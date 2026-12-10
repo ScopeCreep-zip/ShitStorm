@@ -233,6 +233,7 @@ pub fn news(title: &str, cves: &[&str], c: &[&str]) -> NewsItem {
         published_unix: None,
         credit_ids: ids(c),
         overflow_credit_ids: vec![],
+        unconfirmed: None,
     }
 }
 

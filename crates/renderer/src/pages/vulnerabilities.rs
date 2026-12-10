@@ -21,18 +21,10 @@ pub(super) fn vulnerabilities(p: &mut Painter, cards: &[VulnerabilityCard]) {
     }
 }
 
+/// Vendor and product as published, the vendor said once.
 fn product(card: &VulnerabilityCard) -> String {
-    let what = [card.vendor.as_deref(), card.product.as_deref()]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" ");
-    if what.is_empty() {
-        "PRODUCT NOT STATED".to_string()
-    } else {
-        // Vendor and product names stay exactly as published.
-        what
-    }
+    card.product_label()
+        .unwrap_or_else(|| "PRODUCT NOT STATED".to_string())
 }
 
 fn cvss_score(card: &VulnerabilityCard) -> Option<f64> {

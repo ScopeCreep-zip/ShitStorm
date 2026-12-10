@@ -1,10 +1,11 @@
 {
-  "version": "1",
-  "library_id": "consumer-actions-1",
-  "note": "Reviewed consumer advisory categories and the action the station gives for each (products.json consumer: 'approved consumer advisory', binding 'category, reviewed action, attribution; scoped impact'). An advisory is tagged with the first category whose issuer list names its registry source, one of whose terms appears in its title on whole-word boundaries (case-insensitive, punctuation as word breaks), and none of whose exclusions does. Titles only: summaries mention neighbouring products too often to scope a consumer action. Advisories that match nothing stay in the general advisory view and the ledger.",
+  "version": "2",
+  "library_id": "consumer-actions-2",
+  "note": "Reviewed consumer advisory categories and the action the station gives for each (products.json consumer: 'approved consumer advisory', binding 'category, reviewed action, attribution; scoped impact'). An advisory is tagged with the first category whose issuer list names its registry source, one of whose terms appears in its title on whole-word boundaries (case-insensitive, punctuation as word breaks), and none of whose exclusions does. Titles only: summaries mention neighbouring products too often to scope a consumer action. Advisories that match nothing stay in the general advisory view and the ledger. Version 2: `subject` is how the station names the category's devices or software on air (\"On the radar for home routers: a security advisory from CERT Polska.\"); the issuer's own title is never shown.",
   "categories": [
     {
       "category": "Windows",
+      "subject": "Windows PCs",
       "issuers": ["msrc"],
       "terms": ["windows"],
       "exclusions": [
@@ -31,6 +32,7 @@
     },
     {
       "category": "Web browser",
+      "subject": "web browsers",
       "issuers": ["msrc", "ncsc", "jpcert", "cert_cc"],
       "terms": ["chromium", "google chrome", "microsoft edge", "firefox", "safari"],
       "exclusions": ["webview", "electron"],
@@ -38,6 +40,7 @@
     },
     {
       "category": "Microsoft Office",
+      "subject": "Microsoft Office",
       "issuers": ["msrc", "jpcert"],
       "terms": [
         "microsoft office",
@@ -55,6 +58,7 @@
     },
     {
       "category": "PDF reader",
+      "subject": "Adobe Acrobat Reader",
       "issuers": ["jpcert", "ncsc", "cert_cc"],
       "terms": ["adobe acrobat", "acrobat reader", "adobe reader"],
       "exclusions": [],
@@ -62,6 +66,7 @@
     },
     {
       "category": "Phone or tablet",
+      "subject": "phones and tablets",
       "issuers": ["ncsc", "jpcert", "cert_cc"],
       "terms": ["iphone", "ipad", "ipados", "apple ios", "android"],
       "exclusions": ["cisco", "ios xe", "ios xr", "android studio"],
@@ -69,6 +74,7 @@
     },
     {
       "category": "Home router",
+      "subject": "home routers",
       "issuers": ["cert_pl", "cert_cc", "jpcert", "ncsc"],
       "terms": ["router", "routers", "wi fi router", "wireless router"],
       "exclusions": ["enterprise", "industrial", "cisco", "juniper", "core router"],

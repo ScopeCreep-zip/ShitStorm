@@ -18,6 +18,7 @@
 //!   air this block.
 
 mod bulletin;
+mod consumer;
 mod draft;
 #[cfg(test)]
 mod editorial_tests;
@@ -421,14 +422,25 @@ impl Compiler<'_> {
             }
             Built::Data(_) => None,
         };
+        let observed = drafts.is_some();
         if let Some(drafts) = drafts {
             let pages = self.tile(info, start, end, drafts);
             if !pages.is_empty() {
                 return (pages, None);
             }
         }
-        let fallback = self.fallback_of(cue, info.product_id);
-        let drafts = self.fallback_drafts(cue, info.product_id);
+        let (fallback, drafts) = match self.fallback_of(cue, info.product_id) {
+            // Source status says nothing is observed, which is untrue of a
+            // product whose records exist but cannot be shown: local
+            // continuity takes the slot instead.
+            Fallback::SourceStatus if observed => {
+                let title = self.title(info.product_id);
+                let frames = end - start;
+                let tips = self.tips(&title, Audience::Continuity, frames);
+                (Fallback::Continuity, tips)
+            }
+            fallback => (fallback, self.fallback_drafts(cue, info.product_id)),
+        };
         let info = SceneInfo {
             fallback: Some(fallback),
             ..info
@@ -453,7 +465,7 @@ impl Compiler<'_> {
             "radar" => Built::Data(self.radar(&title, false)),
             "vulnerabilities" => Built::Data(self.vulnerabilities(&title)),
             "patch" => Built::Data(lead(self.extended_forecast(), self.patches(&title))),
-            "consumer" => Built::Data(self.advisories(&title)),
+            "consumer" => Built::Data(self.consumer_advisories(&title)),
             "news" => Built::Data(self.headlines(&title)),
             "up-next" => Built::Local(vec![self.up_next(cue)]),
             "briefing" => return self.briefing(cue),

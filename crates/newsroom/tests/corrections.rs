@@ -270,7 +270,7 @@ fn a_consumer_advisory_page_is_built_from_station_claims() {
     let text = |id: &str| publication.claim(id).unwrap().text.clone();
     assert_eq!(
         text(&page.title_claim_id),
-        "Microsoft MSRC has published a security advisory for Windows users."
+        "On the radar for Windows PCs: a security advisory from Microsoft MSRC."
     );
     assert_eq!(
         page.body_claim_ids

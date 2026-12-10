@@ -9,6 +9,9 @@ use crate::sourced::Credits;
 use crate::tile::SceneInfo;
 use crate::{Audience, Compiler, Draft};
 
+/// The most candidates a briefing part has: its record, then a stand-in.
+const PART_CHOICES: usize = 2;
+
 fn first(drafts: Vec<Draft>) -> Option<Draft> {
     drafts.into_iter().next()
 }
@@ -35,6 +38,45 @@ impl Compiler<'_> {
                 return Some(draft);
             }
             draft = self.split(&draft)?.0;
+        }
+    }
+
+    /// Candidate `choice` (below `PART_CHOICES`) of briefing part `index`,
+    /// `None` when it has nothing to show. Built only when asked for, so a
+    /// tip is drawn from the rotation only when the part needs it.
+    fn briefing_choice(
+        &mut self,
+        index: usize,
+        choice: usize,
+        last: bool,
+        info: SceneInfo<'_>,
+        pages: &[Page],
+        start: u64,
+        end: u64,
+    ) -> Option<Draft> {
+        match (index, choice) {
+            (0, 0) => Some(Draft::local(
+                self.title(info.product_id),
+                PageBody::Ident {
+                    tagline: self.station.tagline.clone(),
+                },
+            )),
+            // The Local Forecast leads the conditions part; the board airs
+            // when the forecast cannot be shown in the part.
+            (1, 0) => self.briefing_forecast(info, pages, start, end),
+            (1, 1) => self.conditions(&self.title("conditions")).and_then(first),
+            (2, 0) => self
+                .vulnerabilities(&self.title("vulnerabilities"))
+                .and_then(first),
+            (2, 1) => self.advisories("Official advisories").and_then(first),
+            (3, 0) => self.deadline_action("Defensive action"),
+            (3, 1) => first(self.tips("Defensive action", Audience::Education, 1)),
+            (_, 0) if last => self.recap(pages),
+            // Extra parts in a longer flavor carry reviewed guidance.
+            (_, 0) if index > 3 => {
+                first(self.tips(&self.title(info.product_id), Audience::Education, 1))
+            }
+            _ => None,
         }
     }
 
@@ -117,8 +159,6 @@ impl Compiler<'_> {
     /// page airs over successive blocks).
     pub(crate) fn briefing(&mut self, cue: &Cue) -> Scene {
         let title = self.title(&cue.product_id);
-        let conditions_title = self.title("conditions");
-        let vulnerabilities_title = self.title("vulnerabilities");
         let parts = self.design.flavor.briefing_parts_seconds.clone();
         let mut pages: Vec<Page> = Vec::new();
         let mut fell_back = false;
@@ -139,59 +179,62 @@ impl Compiler<'_> {
             if end <= cursor {
                 continue;
             }
-            let data: Option<Draft> = match index {
-                0 => Some(Draft::local(
-                    title.clone(),
-                    PageBody::Ident {
-                        tagline: self.station.tagline.clone(),
-                    },
-                )),
-                // The Local Forecast leads the conditions part; the board
-                // airs when the forecast cannot be shown in the part.
-                1 => self
-                    .briefing_forecast(info, &pages, cursor, end)
-                    .or_else(|| self.conditions(&conditions_title).and_then(first)),
-                2 => self
-                    .vulnerabilities(&vulnerabilities_title)
-                    .and_then(first)
-                    .or_else(|| self.advisories("Official advisories").and_then(first)),
-                3 => self
-                    .deadline_action("Defensive action")
-                    .or_else(|| first(self.tips("Defensive action", Audience::Education, 1))),
-                _ if last => self.recap(&pages),
-                // Extra parts in a longer flavor carry reviewed guidance.
-                _ => first(self.tips(&title, Audience::Education, 1)),
-            };
-            let candidate = data
-                .filter(|d| !crate::needs_credit(&d.body) || !d.credits.display.is_empty())
-                .map(|d| d.into_page(cursor, end));
-            if let Some(page) = candidate {
-                pages.push(page);
+            // A part's candidates are tried in order of preference and the
+            // first the presenter admits airs, so a record that cannot be
+            // shown gives way to the next candidate, not to the fallback.
+            let mut observed = false;
+            let mut aired = false;
+            for choice in 0..PART_CHOICES {
+                let candidate =
+                    self.briefing_choice(index, choice, last, info, &pages, cursor, end);
+                let Some(draft) = candidate else { continue };
+                if crate::needs_credit(&draft.body) {
+                    if draft.credits.display.is_empty() {
+                        continue;
+                    }
+                    observed = true;
+                }
+                pages.push(draft.into_page(cursor, end));
                 if self.admits(info, &pages, pages.len() - 1) {
-                    cursor = end;
-                    continue;
+                    aired = true;
+                    break;
                 }
                 pages.pop();
             }
+            if aired {
+                cursor = end;
+                continue;
+            }
             fell_back = true;
             // Name the part that is missing, not the briefing as a whole.
-            let (part_product, part_title) = match (cue.fallback, index) {
-                (Fallback::SourceStatus, 2) => ("vulnerabilities", &vulnerabilities_title),
-                (Fallback::SourceStatus, _) => ("conditions", &conditions_title),
-                _ => (cue.product_id.as_str(), &title),
+            let part_product = match (cue.fallback, index) {
+                (Fallback::SourceStatus, 2) => "vulnerabilities",
+                (Fallback::SourceStatus, 3) => "patch",
+                (Fallback::SourceStatus, _) => "conditions",
+                _ => cue.product_id.as_str(),
             };
-            let drafts = if cue.fallback == Fallback::SourceStatus {
-                self.source_status(part_product, part_title)
+            let (fallback, drafts) = if observed {
+                // Source status says nothing is observed, which is untrue
+                // of a part whose records exist but cannot be shown: local
+                // continuity takes the part instead.
+                let tips = self.tips(&title, Audience::Education, 1);
+                (Fallback::Continuity, tips)
+            } else if cue.fallback == Fallback::SourceStatus {
+                let part_title = self.title(part_product);
+                (cue.fallback, self.source_status(part_product, &part_title))
             } else {
                 let part_cue = Cue {
                     start_frame: cursor,
                     end_frame: end,
                     ..cue.clone()
                 };
-                self.fallback_drafts(&part_cue, &cue.product_id)
+                (
+                    cue.fallback,
+                    self.fallback_drafts(&part_cue, &cue.product_id),
+                )
             };
             let fallback_info = SceneInfo {
-                fallback: Some(cue.fallback),
+                fallback: Some(fallback),
                 ..info
             };
             let mut part = self.tile(fallback_info, cursor, end, drafts);

@@ -416,7 +416,11 @@
     "published_unix": 4071034200,
     "credit_ids": [
      "cert"
-    ]
+    ],
+    "consumer": {
+     "category": "Home router",
+     "action": "Check the router maker's website or app for a firmware update and install it."
+    }
    },
    {
     "advisory_id": "EX-CERT-2099-003",
@@ -879,6 +883,47 @@
     "freshness": "unavailable",
     "last_success_unix": null
    }
+  ],
+  "consumer_advisories": [
+   {
+    "advisory_id": "EX-CERT-2099-004",
+    "title_claim_id": "consumer-router-title",
+    "body_claim_ids": [
+     "consumer-router-body"
+    ],
+    "action_claim_ids": [
+     "consumer-router-action"
+    ]
+   }
   ]
- }
+ },
+ "claims": [
+  {
+   "claim_id": "consumer-router-title",
+   "text": "On the radar for home routers: a security advisory from Example CERT (synthetic).",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "cert"
+   ]
+  },
+  {
+   "claim_id": "consumer-router-body",
+   "text": "The advisory covers CVE-2099-1075.",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "cert"
+   ]
+  },
+  {
+   "claim_id": "consumer-router-action",
+   "text": "Check the router maker's website or app for a firmware update and install it.",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "cert"
+   ]
+  }
+ ]
 }

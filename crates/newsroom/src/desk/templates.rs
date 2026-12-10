@@ -22,6 +22,7 @@ struct TemplateFile {
 struct RuleFile {
     version: String,
     rule_id: String,
+    cve_detail: String,
     templates: Vec<TemplateFile>,
     blocked_terms: Vec<String>,
     entity_stopwords: Vec<String>,
@@ -38,6 +39,7 @@ pub struct BriefTemplate {
 pub struct BriefRules {
     pub version: String,
     pub rule_id: String,
+    cve_detail: String,
     templates: Vec<BriefTemplate>,
     blocked: Vec<Vec<String>>,
     stopwords: Vec<String>,
@@ -62,10 +64,18 @@ impl BriefRules {
     pub fn from_json(text: &str) -> Result<Self> {
         let file: RuleFile = serde_json::from_str(text)?;
         let mut templates = Vec::new();
+        if !file.cve_detail.contains("{cves}") {
+            return Err(Error::Invalid(format!(
+                "{BRIEF_RULES_PATH}: cve_detail must name {{cves}}"
+            )));
+        }
         for t in file.templates {
-            if !(t.text.contains("{publisher}") && t.text.contains("{entity}")) {
+            if !["{publisher}", "{entity}", "{detail}"]
+                .iter()
+                .all(|slot| t.text.contains(slot))
+            {
                 return Err(Error::Invalid(format!(
-                    "{BRIEF_RULES_PATH}: template {:?} must name {{publisher}} and {{entity}}",
+                    "{BRIEF_RULES_PATH}: template {:?} must name {{publisher}}, {{entity}} and {{detail}}",
                     t.topic
                 )));
             }
@@ -78,6 +88,7 @@ impl BriefRules {
         Ok(Self {
             version: file.version,
             rule_id: file.rule_id,
+            cve_detail: file.cve_detail,
             templates,
             blocked: phrases(&file.blocked_terms, "blocked term")?,
             stopwords: file
@@ -108,6 +119,18 @@ impl BriefRules {
         })
     }
 
+    /// The `{detail}` of a brief naming `cves` (already in the order to
+    /// say them): up to two ids, the rest counted; empty without any.
+    pub fn cve_detail(&self, cves: &[String]) -> String {
+        let list = match cves {
+            [] => return String::new(),
+            [one] => one.clone(),
+            [a, b] => format!("{a} and {b}"),
+            [a, b, rest @ ..] => format!("{a}, {b} and {} more", rest.len()),
+        };
+        self.cve_detail.replace("{cves}", &list)
+    }
+
     /// Whether `name` may serve as a recognised entity.
     pub fn entity_allowed(&self, name: &str) -> bool {
         let lower = name.trim().to_lowercase();
@@ -122,10 +145,12 @@ impl BriefTemplate {
         self.terms.iter().map(Vec::as_slice)
     }
 
-    pub fn fill(&self, publisher: &str, entity: &str) -> String {
+    /// The template with every slot filled; no other text is added.
+    pub fn fill(&self, publisher: &str, entity: &str, detail: &str) -> String {
         self.text
             .replace("{publisher}", publisher)
             .replace("{entity}", entity)
+            .replace("{detail}", detail)
     }
 }
 
@@ -135,6 +160,31 @@ mod tests {
 
     fn rules() -> BriefRules {
         BriefRules::from_json(SHIPPED_BRIEF_RULES).unwrap()
+    }
+
+    #[test]
+    fn cve_detail_names_two_ids_and_counts_the_rest() {
+        let r = rules();
+        let ids =
+            |n: usize| -> Vec<String> { (1..=n).map(|i| format!("CVE-2026-000{i}")).collect() };
+        assert_eq!(r.cve_detail(&[]), "");
+        assert_eq!(r.cve_detail(&ids(1)), " covering CVE-2026-0001");
+        assert_eq!(
+            r.cve_detail(&ids(2)),
+            " covering CVE-2026-0001 and CVE-2026-0002"
+        );
+        assert_eq!(
+            r.cve_detail(&ids(4)),
+            " covering CVE-2026-0001, CVE-2026-0002 and 2 more"
+        );
+    }
+
+    #[test]
+    fn a_template_without_its_slots_is_refused() {
+        let text = SHIPPED_BRIEF_RULES.replacen("vulnerability{detail}", "vulnerability", 1);
+        assert!(BriefRules::from_json(&text).is_err());
+        let text = SHIPPED_BRIEF_RULES.replacen(" covering {cves}", " covering", 1);
+        assert!(BriefRules::from_json(&text).is_err());
     }
 
     #[test]
@@ -162,9 +212,15 @@ mod tests {
             .unwrap();
         assert_eq!(t.topic, "security update");
         // The reviewed phrasing may be restyled; the slots must be filled.
-        let text = t.fill("BleepingComputer", "Firefox");
-        assert!(text.contains("BleepingComputer reports"), "{text}");
-        assert!(text.contains("Firefox") && !text.contains('{'), "{text}");
+        let detail = r.cve_detail(&["CVE-2026-0001".into()]);
+        let text = t.fill("BleepingComputer", "Mozilla Firefox", &detail);
+        assert!(text.contains("reported by BleepingComputer"), "{text}");
+        assert!(
+            text.contains("Mozilla Firefox") && !text.contains('{'),
+            "{text}"
+        );
+        assert!(text.contains("CVE-2026-0001"), "{text}");
+        assert!(!text.contains("reportedly"), "{text}");
         assert!(r.template("Quarterly earnings beat estimates").is_none());
         assert!(!r.entity_allowed("N/A"));
         assert!(r.entity_allowed("Firefox"));

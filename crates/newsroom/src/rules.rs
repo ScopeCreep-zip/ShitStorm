@@ -331,3 +331,22 @@ pub const BULLETIN_ALLOW_LIST: &[(&str, &str, Scope)] =
 /// the catalog's own `dueDate`, never computed from that rule.
 pub const KEV_DEADLINE_POPULATION: &str =
     "U.S. federal civilian executive branch agencies (CISA BOD 26-04)";
+
+/// The station's on-screen sentence for a KEV required action. Every KEV
+/// `requiredAction` asks for the vendor's updates or mitigations (or to stop
+/// using the product); the issuer's whole text stays in the claim.
+pub fn kev_action_summary(due_date: Option<&str>, issuer: &str) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let by = due_date.and_then(|d| {
+        let (_, rest) = d.split_once('-')?;
+        let (month, day) = rest.split_once('-')?;
+        let month = MONTHS.get(month.parse::<usize>().ok()?.checked_sub(1)?)?;
+        Some(format!(" by {month} {}", day.parse::<u8>().ok()?))
+    });
+    format!(
+        "Apply the vendor fix or mitigations{}, per {issuer}.",
+        by.unwrap_or_default()
+    )
+}

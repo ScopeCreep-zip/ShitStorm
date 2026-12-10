@@ -551,6 +551,26 @@ fn language_rules() {
         cues[1].spoken,
         "Zero of one monitored sources are reporting current data."
     );
+    // Every source current: they have nothing new, never "unavailable"
+    // beside "1 of 1 ... reporting current data".
+    let current = PageBody::SourceStatus {
+        product_title: "Internet radar".into(),
+        sources: vec![SourceRow {
+            source_id: "c".into(),
+            display_name: "C".into(),
+            state: SourceState::Ok,
+            last_success_unix: Some(1),
+        }],
+    };
+    let mut s = scene("radar", 0, 60, current, &[]);
+    s.fallback = Some(Fallback::SourceStatus);
+    let said = captions(&run(&e, vec![s]));
+    assert!(said[0].starts_with("Calm for now: "), "{said:?}");
+    assert!(!said.iter().any(|c| c.contains("unavailable")), "{said:?}");
+    assert_eq!(
+        said[1],
+        "1 of 1 monitored sources are reporting current data."
+    );
 }
 
 #[test]

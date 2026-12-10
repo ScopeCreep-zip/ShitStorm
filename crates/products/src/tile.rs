@@ -222,6 +222,7 @@ impl Compiler<'_> {
             PageBody::Vulnerabilities { cards } => halves!(cards, Vulnerabilities, cards),
             PageBody::Patches { items } => halves!(items, Patches, items),
             PageBody::Advisories { items } => halves!(items, Advisories, items),
+            PageBody::ConsumerAdvisories { items } => halves!(items, ConsumerAdvisories, items),
             PageBody::News { items } => halves!(items, News, items),
             PageBody::Media { items } => halves!(items, Media, items),
             PageBody::UpNext { entries } => {

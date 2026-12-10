@@ -7,8 +7,9 @@
 //! nothing else.
 //!
 //! A consumer advisory page (product-page schema `advisory`) is built from
-//! station claims, not the issuer's title: "<issuer> has published a
-//! security advisory for <category>" as the title, the CVE ids it names as
+//! station claims, not the issuer's title: "On the radar for <subject>: a
+//! security advisory from <issuer>." as the title (the category's reviewed
+//! subject, `production/consumer-actions.json`), the CVE ids it names as
 //! the body, and the reviewed action. The title never states exploitation
 //! or exact remediation.
 
@@ -163,6 +164,14 @@ impl<'a> Deriver<'a> {
             else {
                 continue;
             };
+            let Some(subject) = self
+                .cfg
+                .consumer
+                .subject(&advice.category)
+                .map(str::to_string)
+            else {
+                continue;
+            };
             let lineage_key = format!("advisory:{}", a.advisory_id);
             let key = |part: &str| format!("consumer:{}:{part}", a.advisory_id);
             let value = serde_json::json!({"advisory_id": a.advisory_id, "category": advice.category,
@@ -182,10 +191,7 @@ impl<'a> Deriver<'a> {
             let title = draft(
                 key("title"),
                 "consumer_advisory",
-                format!(
-                    "{issuer} has published a security advisory for {} users.",
-                    advice.category
-                ),
+                format!("On the radar for {subject}: a security advisory from {issuer}."),
             );
             let mut body = Vec::new();
             if !a.cve_ids.is_empty() {

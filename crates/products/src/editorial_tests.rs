@@ -55,6 +55,7 @@ fn publication(news: usize) -> Publication {
             published_unix: Some(NOW - 600 - i64::try_from(i).unwrap()),
             credit_ids: vec!["news".into()],
             overflow_credit_ids: vec![],
+            unconfirmed: None,
         });
     }
     let credit = |id: &str| Credit {

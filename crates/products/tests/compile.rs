@@ -66,7 +66,7 @@ fn live_publication_airs_the_mapped_products() {
         ("radar", None, "outages"),
         ("vulnerabilities", None, "vulnerabilities"),
         ("patch", Some("extended_forecast"), "patches"),
-        ("consumer", None, "advisories"),
+        ("consumer", None, "consumer_advisories"),
         ("news", None, "news"),
         ("up-next", None, "up_next"),
         ("continuity", None, "tip"),

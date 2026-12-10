@@ -21,6 +21,7 @@ pub const SHIPPED_ACTIONS: &str = include_str!("../../../production/consumer-act
 #[serde(deny_unknown_fields)]
 struct CategoryFile {
     category: String,
+    subject: String,
     issuers: Vec<String>,
     terms: Vec<String>,
     exclusions: Vec<String>,
@@ -40,6 +41,7 @@ struct LibraryFile {
 #[derive(Debug, Clone)]
 struct Category {
     advice: ConsumerAdvice,
+    subject: String,
     issuers: Vec<String>,
     terms: Vec<Vec<String>>,
     exclusions: Vec<Vec<String>>,
@@ -78,9 +80,13 @@ impl ConsumerActions {
         }
         let mut categories = Vec::new();
         for c in f.categories {
-            if c.category.is_empty() || c.action.is_empty() || c.issuers.is_empty() {
+            if c.category.is_empty()
+                || c.subject.is_empty()
+                || c.action.is_empty()
+                || c.issuers.is_empty()
+            {
                 return Err(Error::Invalid(format!(
-                    "{CONSUMER_ACTIONS_PATH}: a category needs a name, an action and issuers"
+                    "{CONSUMER_ACTIONS_PATH}: a category needs a name, a subject, an action and issuers"
                 )));
             }
             let terms = phrases(&c.terms, &c.category)?;
@@ -94,6 +100,7 @@ impl ConsumerActions {
                 exclusions: phrases(&c.exclusions, &c.category)?,
                 terms,
                 issuers: c.issuers,
+                subject: c.subject,
                 advice: ConsumerAdvice {
                     category: c.category,
                     action: c.action,
@@ -105,6 +112,14 @@ impl ConsumerActions {
             library_id: f.library_id,
             categories,
         })
+    }
+
+    /// How the station names `category`'s devices or software on air.
+    pub fn subject(&self, category: &str) -> Option<&str> {
+        self.categories
+            .iter()
+            .find(|c| c.advice.category == category)
+            .map(|c| c.subject.as_str())
     }
 
     /// The first category `issuer`'s advisory titled `title` belongs to.
@@ -147,6 +162,8 @@ mod tests {
             .unwrap();
         assert_eq!(windows.category, "Windows");
         assert!(windows.action.contains("Windows updates"));
+        assert_eq!(lib.subject("Windows"), Some("Windows PCs"));
+        assert_eq!(lib.subject("Mainframe"), None);
         assert_eq!(
             category("msrc", "Chromium: CVE-2026-1531 Use after free in ANGLE").as_deref(),
             Some("Web browser")

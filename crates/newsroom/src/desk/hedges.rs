@@ -61,7 +61,8 @@ pub struct HedgeCue {
 pub struct HedgeRules {
     pub version: String,
     pub rule_id: String,
-    /// Appended to a brief that no structured record backs.
+    /// Said once on a news page that carries a brief no structured record
+    /// backs (`NewsItem::unconfirmed`), in its caveat line.
     pub unconfirmed_clause: String,
     window: usize,
     cues: Vec<(HedgeCueKind, Vec<String>)>,

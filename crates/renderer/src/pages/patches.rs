@@ -145,7 +145,13 @@ fn detail(p: &mut Painter, item: &PatchItem) {
             crate::text::clean(&recommendation.issuer)
         );
         p.text_whole(&heading, LEFT, y, BODY_PX, room, GOLD);
-        if let Some(action) = &recommendation.action {
+        // The station's short sentence; the issuer's whole action is in the
+        // published claim.
+        let action = recommendation
+            .summary
+            .as_ref()
+            .or(recommendation.action.as_ref());
+        if let Some(action) = action {
             let (lines, _) = p.fonts.wrap(&upper(action), BODY_PX, &[room], 1);
             for (index, line) in lines.iter().enumerate() {
                 p.text(line, LEFT, y + LEADING * (index + 1) as f32, BODY_PX, CREAM);
@@ -166,11 +172,24 @@ pub fn source_state(state: SourceState) -> (&'static str, Shape, Rgb) {
 }
 
 /// Source availability as aligned rows (R04), under an explicit "not an
-/// all-clear" heading.
+/// all-clear" heading. When every listed source reports current data the
+/// heading says they have nothing new, never that there is no current data.
 pub(super) fn source_status(p: &mut Painter, product_title: &str, sources: &[SourceRow]) {
     p.shape(Shape::Question, LEFT + 26.0, TOP + 34.0, 26.0, GOLD);
     let x = LEFT + 74.0;
-    let heading = upper(&format!("No current data: {product_title}"));
+    let all_current = !sources.is_empty() && sources.iter().all(|s| s.state == SourceState::Ok);
+    let (heading, note) = if all_current {
+        (
+            "No new reports",
+            "NOT AN ALL-CLEAR. NO REPORT IS NOT THE SAME AS NO RISK.",
+        )
+    } else {
+        (
+            "No current data",
+            "NOT AN ALL-CLEAR. CONDITIONS ARE UNKNOWN UNTIL SOURCES REPORT.",
+        )
+    };
+    let heading = upper(&format!("{heading}: {product_title}"));
     p.text_whole(
         &heading,
         x,
@@ -179,13 +198,7 @@ pub(super) fn source_status(p: &mut Painter, product_title: &str, sources: &[Sou
         RIGHT - x,
         TITLE_YELLOW,
     );
-    p.text(
-        "NOT AN ALL-CLEAR. CONDITIONS ARE UNKNOWN UNTIL SOURCES REPORT.",
-        x,
-        TOP + 100.0,
-        META_PX,
-        CREAM,
-    );
+    p.text(note, x, TOP + 100.0, META_PX, CREAM);
 
     const STATUS_X: f32 = 960.0;
     const LAST_X: f32 = 1400.0;

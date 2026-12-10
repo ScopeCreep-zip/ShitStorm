@@ -428,6 +428,7 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
         }
         PageBody::Patches { items } => items::patches_units(ctx, scene, items),
         PageBody::Advisories { items } => records::advisories_units(ctx, page, items),
+        PageBody::ConsumerAdvisories { items } => records::consumer_units(ctx, page, items),
         PageBody::News { items } => records::news_units(ctx, page, items),
         PageBody::Media { items } => records::media_units(ctx, page, items),
         PageBody::Trend { trend } => records::trend_units(ctx, page, trend),

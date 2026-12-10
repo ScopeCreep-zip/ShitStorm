@@ -47,15 +47,9 @@ fn blocks(recap: &Recap<'_>) -> Vec<Block> {
         out.push(block("Current conditions", text.join(" ")));
     }
     if let Some(card) = recap.vulnerability {
-        let what = [card.vendor.as_deref(), card.product.as_deref()]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(" ");
-        let text = if what.is_empty() {
-            card.cve_id.clone()
-        } else {
-            format!("{} in {what}", card.cve_id)
+        let text = match card.product_label() {
+            Some(what) => format!("{} in {what}", card.cve_id),
+            None => card.cve_id.clone(),
         };
         out.push(block("Vulnerability", text));
     } else if let Some(item) = recap.advisory {

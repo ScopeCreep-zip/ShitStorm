@@ -46,7 +46,7 @@ use self::bulletin::{bulletin, correction};
 use self::chrome::{footer, icon_for};
 use self::conditions::conditions;
 use self::feature::strategic;
-use self::news::{advisories, news, tip};
+use self::news::{advisories, consumer, news, tip};
 use self::patches::{patches, source_status};
 use self::radar::{incidents, outages};
 use self::schedule::{ident, up_next};
@@ -93,6 +93,7 @@ pub(crate) fn capacity(
         },
         PageBody::Vulnerabilities { .. } | PageBody::Patches { .. } => cg::TABLE_ROWS,
         PageBody::Advisories { items } => news::advisories_fitted(fonts, items, page),
+        PageBody::ConsumerAdvisories { items } => news::consumer_fitted(fonts, items),
         PageBody::News { items } => news::news_fitted(fonts, items, page),
         PageBody::Media { .. } => MEDIA_ROWS,
         PageBody::UpNext { .. } => UP_NEXT_ROWS,
@@ -118,6 +119,7 @@ pub(crate) fn item_count(body: &PageBody) -> usize {
         PageBody::Vulnerabilities { cards } => cards.len(),
         PageBody::Patches { items } => items.len(),
         PageBody::Advisories { items } => items.len(),
+        PageBody::ConsumerAdvisories { items } => items.len(),
         PageBody::News { items } => items.len(),
         PageBody::Media { items } => items.len(),
         PageBody::UpNext { entries } => entries.len(),
@@ -216,9 +218,17 @@ pub(crate) fn render(
             advisories(p, &items[..shown], page, icon_for(context, scene, page));
             Some("Official advisories, as published.".into())
         }
+        PageBody::ConsumerAdvisories { items } => {
+            consumer(p, &items[..shown], icon_for(context, scene, page));
+            Some("Reviewed advice for home users.".into())
+        }
         PageBody::News { items } => {
             news(p, &items[..shown], page);
-            Some("Headlines are attributed reporting, not station findings.".into())
+            // The hedge rule's clause, once for the page (docs/08 "News desk").
+            let unconfirmed = items[..shown].iter().find_map(|i| i.unconfirmed.clone());
+            Some(unconfirmed.unwrap_or_else(|| {
+                "Headlines are attributed reporting, not station findings.".into()
+            }))
         }
         PageBody::Media { items } => Some(media(p, &items[..shown])),
         PageBody::Trend { trend } => {

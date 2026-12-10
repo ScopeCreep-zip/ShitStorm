@@ -87,6 +87,42 @@ pub fn credit(id: &str, name: &str) -> Credit {
     }
 }
 
+/// Every third advisory is for home users, with its station claims.
+fn with_consumer_advisories(mut p: Publication) -> Publication {
+    for i in (0..p.views.advisories.len()).step_by(3) {
+        let (page, claims) = consumer_advisory(i);
+        p.views.consumer_advisories.push(page);
+        p.claims.extend(claims);
+    }
+    p
+}
+
+/// The consumer page of synthetic advisory `i`, with its title and action
+/// claims.
+fn consumer_advisory(i: usize) -> (ConsumerAdvisory, [PublishedClaim; 2]) {
+    let claim = |part: &str, text: String| PublishedClaim {
+        claim_id: format!("consumer-{i}-{part}"),
+        text,
+        kind: "external".into(),
+        verification: "attributed".into(),
+        credit_ids: ids("kev"),
+    };
+    let page = ConsumerAdvisory {
+        advisory_id: format!("EX-ADV-{i:03}"),
+        title_claim_id: format!("consumer-{i}-title"),
+        body_claim_ids: vec![],
+        action_claim_ids: vec![format!("consumer-{i}-action")],
+    };
+    let claims = [
+        claim(
+            "title",
+            format!("On the radar for example phones: a security advisory {i}."),
+        ),
+        claim("action", "Install the latest system update.".into()),
+    ];
+    (page, claims)
+}
+
 /// A synthetic publication with `n` items in every list view.
 pub fn publication(n: usize) -> Publication {
     let mut views = Views::default();
@@ -171,6 +207,7 @@ pub fn publication(n: usize) -> Publication {
             cve_ids: vec![],
             published_unix: Some(NOW - 1800 - i64::try_from(i).unwrap()),
             overflow_credit_ids: vec![],
+            unconfirmed: None,
             credit_ids: ids("news"),
         });
         views.incidents.push(IncidentItem {
@@ -216,7 +253,7 @@ pub fn publication(n: usize) -> Publication {
         freshness: Freshness::Current,
         last_success_unix: Some(NOW - 900),
     });
-    Publication {
+    with_consumer_advisories(Publication {
         schema_version: PUBLICATION_SCHEMA_VERSION,
         publication_id: "synthetic-test".into(),
         revision: 7,
@@ -234,7 +271,7 @@ pub fn publication(n: usize) -> Publication {
         ],
         claims: Vec::new(),
         views,
-    }
+    })
 }
 
 pub fn plan(block: u64, publication: Option<&Publication>, now: i64) -> BlockPlan {
@@ -278,6 +315,7 @@ pub fn kind(body: &PageBody) -> &'static str {
         PageBody::Vulnerabilities { .. } => "vulnerabilities",
         PageBody::Patches { .. } => "patches",
         PageBody::Advisories { .. } => "advisories",
+        PageBody::ConsumerAdvisories { .. } => "consumer_advisories",
         PageBody::News { .. } => "news",
         PageBody::Media { .. } => "media",
         PageBody::Trend { .. } => "trend",
@@ -300,6 +338,7 @@ pub fn item_count(body: &PageBody) -> (usize, usize) {
         PageBody::Vulnerabilities { cards } => (cards.len(), LIMITS.vulnerability_cards),
         PageBody::Patches { items } => (items.len(), LIMITS.patches),
         PageBody::Advisories { items } => (items.len(), LIMITS.advisories),
+        PageBody::ConsumerAdvisories { items } => (items.len(), LIMITS.advisories),
         PageBody::News { items } => (items.len(), LIMITS.headlines),
         PageBody::Media { items } => (items.len(), LIMITS.media_rows),
         PageBody::UpNext { entries } => (entries.len(), LIMITS.up_next_entries),

@@ -136,6 +136,11 @@ pub enum PageBody {
     Advisories {
         items: Vec<AdvisoryItem>,
     },
+    /// Consumer advisories (product-page schema `advisory`): station
+    /// claims with the reviewed action, never the issuer's own title.
+    ConsumerAdvisories {
+        items: Vec<ConsumerItem>,
+    },
     News {
         items: Vec<NewsItem>,
     },
@@ -270,6 +275,23 @@ pub enum SourceState {
     Stale,
     /// Reported and current.
     Ok,
+}
+
+/// One consumer advisory as aired: the published texts of its title, body
+/// and action claims (`Views::consumer_advisories`, resolved by claim id),
+/// with the advisory's time and CVE ids.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConsumerItem {
+    pub advisory_id: String,
+    pub title: String,
+    pub body: Vec<String>,
+    pub actions: Vec<String>,
+    pub cve_ids: Vec<String>,
+    pub published_unix: Option<i64>,
+    /// The credits of every claim shown, the issuer's first.
+    pub credit_ids: Vec<String>,
+    /// The title claim's credits: who published the advisory.
+    pub issuer_credit_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -6,7 +6,7 @@ use station_contracts::publication::{
     AdvisoryItem, BulletinItem, CorrectionItem, IncidentItem, IncidentPhase, IncidentSeverity,
     KevTrend, MediaItem, NewsItem, OutageItem,
 };
-use station_contracts::scene::{Page, SourceRow, SourceState, UpNextEntry};
+use station_contracts::scene::{ConsumerItem, Page, SourceRow, SourceState, UpNextEntry};
 
 use super::{Class, Ctx, Fill, HEADLINE_CHARS, NAME_CHARS, STATEMENT_CHARS, scope_list};
 use crate::format::{self, Slot};
@@ -121,6 +121,18 @@ pub(super) fn advisories_units(ctx: &mut Ctx<'_>, page: &Page, items: &[Advisory
     }
 }
 
+/// A consumer advisory is said by its issuer and CVE, credited to the
+/// issuer alone; the reviewed action is shown on the page.
+pub(super) fn consumer_units(ctx: &mut Ctx<'_>, page: &Page, items: &[ConsumerItem]) {
+    let records = items
+        .iter()
+        .map(|i| (i.issuer_credit_ids.as_slice(), i.cve_ids.as_slice()));
+    record_units(ctx, page, records, "consumer.advisory_cve");
+    if items.is_empty() {
+        ctx.say_one(Class::Lead, "fallback.no_items", vec![]);
+    }
+}
+
 pub(super) fn news_units(ctx: &mut Ctx<'_>, page: &Page, items: &[NewsItem]) {
     let records = items
         .iter()
@@ -200,16 +212,22 @@ pub(super) fn up_next_units(ctx: &mut Ctx<'_>, entries: &[UpNextEntry]) {
 }
 
 pub(super) fn source_status_units(ctx: &mut Ctx<'_>, product_title: &str, sources: &[SourceRow]) {
+    let current = sources
+        .iter()
+        .filter(|s| s.state == SourceState::Ok)
+        .count();
     let mut alts: Vec<Fill<'_>> = Vec::new();
-    if let Some(p) = ctx.text(product_title, NAME_CHARS) {
-        alts.push(("fallback.product_unavailable", vec![("product", p)]));
+    if !sources.is_empty() && current == sources.len() {
+        // Every listed source reports current data, so "unavailable" would
+        // contradict the count said next: the sources have nothing new.
+        alts.push(("fallback.no_items", vec![]));
+    } else {
+        if let Some(p) = ctx.text(product_title, NAME_CHARS) {
+            alts.push(("fallback.product_unavailable", vec![("product", p)]));
+        }
+        alts.push(("fallback.unavailable", vec![]));
     }
-    alts.push(("fallback.unavailable", vec![]));
     if ctx.say(Class::Lead, &alts) && !sources.is_empty() {
-        let current = sources
-            .iter()
-            .filter(|s| s.state == SourceState::Ok)
-            .count();
         ctx.say_one(
             Class::Supporting,
             "fallback.sources",

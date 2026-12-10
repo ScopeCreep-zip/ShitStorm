@@ -130,6 +130,7 @@ fn news(title: &str) -> PageBody {
             published_unix: Some(NOW),
             credit_ids: vec!["wire".into()],
             overflow_credit_ids: vec![],
+            unconfirmed: None,
         }],
     }
 }

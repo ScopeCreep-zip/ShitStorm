@@ -81,6 +81,7 @@ pub(crate) fn body_words(body: &PageBody) -> u64 {
         PageBody::Vulnerabilities { cards } => cards.iter().map(Sourced::words).sum(),
         PageBody::Patches { items } => items.iter().map(Sourced::words).sum(),
         PageBody::Advisories { items } => items.iter().map(Sourced::words).sum(),
+        PageBody::ConsumerAdvisories { items } => items.iter().map(Sourced::words).sum(),
         PageBody::News { items } => items.iter().map(Sourced::words).sum(),
         PageBody::Media { items } => items.iter().map(Sourced::words).sum(),
         PageBody::Trend { trend } => trend.words(),

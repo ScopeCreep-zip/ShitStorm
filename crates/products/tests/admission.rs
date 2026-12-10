@@ -60,15 +60,19 @@ fn a_refused_page_is_split_and_a_refused_single_item_does_not_air() {
         .expect("the refusal is recorded");
     assert!(rejected.reasons[0].contains("does not fit"));
 
-    // Nothing presentable: the product's own source status, not a cut page.
+    // Nothing presentable: not a cut page, and not source status either,
+    // which would say nothing is observed: local continuity guidance.
     let mut checks = Checks {
         refuse_text: Some("CVE-2099".into()),
         ..Checks::default()
     };
     let plan = plan_checked(BLOCK, Some(&publication), NOW, &mut checks);
     let vulns = scene(&plan, "vulnerabilities");
-    assert_eq!(vulns.fallback, Some(Fallback::SourceStatus));
-    assert!(vulns.pages.iter().all(|p| kind(&p.body) == "source_status"));
+    assert_eq!(vulns.fallback, Some(Fallback::Continuity));
+    assert!(
+        vulns.pages.iter().all(|p| kind(&p.body) == "tip"),
+        "{vulns:?}"
+    );
 }
 
 #[test]
@@ -202,7 +206,7 @@ fn feature_airs_the_eligible_mode_that_aired_least_recently() {
 }
 
 #[test]
-fn a_feature_product_that_cannot_be_shown_uses_its_own_catalog_fallback() {
+fn a_feature_product_with_records_that_cannot_be_shown_airs_guidance_not_source_status() {
     let publication = publication(4);
     let block = feature_block("media");
     let mut checks = Checks {
@@ -217,22 +221,13 @@ fn a_feature_product_that_cannot_be_shown_uses_its_own_catalog_fallback() {
     );
     let feature = scene(&plan, "feature");
     assert_eq!(feature.product_id, "media");
-    // Media's catalog fallback is source status, not the slot's evergreen.
-    assert_eq!(feature.fallback, Some(Fallback::SourceStatus));
-    let media_sources: Vec<String> = station()
-        .sources
-        .rows("media", &[])
-        .into_iter()
-        .map(|r| r.source_id)
-        .collect();
-    for page in &feature.pages {
-        match &page.body {
-            PageBody::SourceStatus { sources, .. } => {
-                assert!(sources.iter().all(|s| media_sources.contains(&s.source_id)));
-            }
-            other => panic!("{other:?}"),
-        }
-    }
+    // Media's catalog fallback is source status, which would say nothing
+    // is observed; its records exist, so local continuity airs instead.
+    assert_eq!(feature.fallback, Some(Fallback::Continuity));
+    assert!(
+        feature.pages.iter().all(|p| kind(&p.body) == "tip"),
+        "{feature:?}"
+    );
 }
 
 #[test]
@@ -277,7 +272,7 @@ fn a_card_carries_its_resolved_action_claim_and_its_credit() {
     p.views.vulnerabilities[0].action_claim_id = Some("claim-action".into());
     let aired = plan(BLOCK, Some(&p), NOW);
     let page = &scene(&aired, "vulnerabilities").pages[0];
-    assert_eq!(page.claims, p.claims);
+    assert_eq!(page.claims, [p.claim("claim-action").unwrap().clone()]);
     assert!(page.credit_ids.contains(&"owasp".to_string()));
     assert!(page.credits.contains(&"OWASP".to_string()));
     // The action's credit stays with the action: the catalog and
@@ -299,4 +294,71 @@ fn a_card_carries_its_resolved_action_claim_and_its_credit() {
     let page = &scene(&aired, "vulnerabilities").pages[0];
     assert!(page.claims.is_empty());
     assert!(!page.credit_ids.contains(&"owasp".to_string()));
+}
+
+/// The consumer page airs only advisories the newsroom matched to a
+/// reviewed consumer category, as their station claims with the reviewed
+/// action; never an issuer's own title or identifier. With none it airs
+/// its catalog fallback instead of the general advisory list.
+#[test]
+fn the_consumer_page_airs_only_consumer_advisories_as_station_claims() {
+    let publication = publication(6);
+    let live = plan(BLOCK, Some(&publication), NOW);
+    let consumer = scene(&live, "consumer");
+    assert_eq!(consumer.fallback, None);
+    let items: Vec<_> = consumer
+        .pages
+        .iter()
+        .flat_map(|p| match &p.body {
+            PageBody::ConsumerAdvisories { items } => items.clone(),
+            other => panic!("not a consumer page: {}", kind(other)),
+        })
+        .collect();
+    let mut ids: Vec<&str> = items.iter().map(|i| i.advisory_id.as_str()).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["EX-ADV-000", "EX-ADV-003"]);
+    for item in &items {
+        assert!(
+            item.title.starts_with("On the radar for example phones"),
+            "{item:?}"
+        );
+        assert_eq!(item.actions, ["Install the latest system update."]);
+        assert!(!item.title.contains("Synthetic advisory"), "{item:?}");
+    }
+
+    let mut general_only = publication.clone();
+    general_only.views.consumer_advisories.clear();
+    let fallback = plan(BLOCK, Some(&general_only), NOW);
+    let consumer = scene(&fallback, "consumer");
+    assert_eq!(consumer.fallback, Some(Fallback::Evergreen));
+    assert!(
+        consumer.pages.iter().all(|p| !matches!(
+            p.body,
+            PageBody::Advisories { .. } | PageBody::ConsumerAdvisories { .. }
+        )),
+        "the general advisory list never stands in"
+    );
+}
+
+/// A brief that names the outlet it credits is not credited twice on the
+/// ticker; one that does not name it keeps its " - Outlet" credit.
+#[test]
+fn a_ticker_headline_that_names_its_outlet_is_not_credited_twice() {
+    let mut p = publication(2);
+    p.views.news[0].title =
+        "Patch news for Example Corp: new security updates, reported by Example News.".into();
+    let aired = plan(BLOCK, Some(&p), NOW);
+    let entry = |start: &str| {
+        aired
+            .ticker
+            .iter()
+            .find(|e| e.starts_with(start))
+            .unwrap_or_else(|| panic!("{start}: {:?}", aired.ticker))
+            .clone()
+    };
+    assert_eq!(
+        entry("Patch news for Example Corp"),
+        "Patch news for Example Corp: new security updates, reported by Example News."
+    );
+    assert!(entry("Synthetic headline 1").ends_with(" - Example News"));
 }

@@ -88,6 +88,7 @@ fn news_names_the_cve_and_never_the_headline() {
         published_unix: None,
         credit_ids: vec!["wire".into()],
         overflow_credit_ids: vec![],
+        unconfirmed: None,
     };
     let cues = compile("news", PageBody::News { items: vec![item] }, Some(3));
     assert_eq!(

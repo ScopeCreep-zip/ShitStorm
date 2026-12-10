@@ -4,7 +4,7 @@ use crate::assets::Icon;
 use crate::canvas::{CREAM, Painter, TITLE_YELLOW, WHITE};
 use crate::text::Fonts;
 use station_contracts::publication::{AdvisoryItem, NewsItem};
-use station_contracts::scene::Page;
+use station_contracts::scene::{ConsumerItem, Page};
 use station_products::time;
 
 /// First baseline of a text page.
@@ -68,6 +68,26 @@ fn advisory_blocks(items: &[AdvisoryItem], page: &Page) -> Vec<Block> {
         .collect()
 }
 
+/// A consumer advisory: the station's title claim as the heading, then
+/// its body and the reviewed action.
+fn consumer_blocks(items: &[ConsumerItem]) -> Vec<Block> {
+    items
+        .iter()
+        .map(|item| Block {
+            heading: item.title.clone(),
+            text: item
+                .body
+                .iter()
+                .chain(&item.actions)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" "),
+            heading_color: TITLE_YELLOW,
+            text_color: WHITE,
+        })
+        .collect()
+}
+
 fn news_blocks(items: &[NewsItem], page: &Page) -> Vec<Block> {
     let source = single_source(page);
     items
@@ -85,6 +105,16 @@ pub(super) fn advisories_fitted(fonts: &mut Fonts, items: &[AdvisoryItem], page:
     flow(
         fonts,
         &advisory_blocks(items, page),
+        FIRST,
+        TEXT_WIDTH - ICON_ROOM,
+    )
+    .1
+}
+
+pub(super) fn consumer_fitted(fonts: &mut Fonts, items: &[ConsumerItem]) -> usize {
+    flow(
+        fonts,
+        &consumer_blocks(items),
         FIRST,
         TEXT_WIDTH - ICON_ROOM,
     )
@@ -121,6 +151,19 @@ pub(super) fn advisories(
     let (lines, _) = flow(
         p.fonts,
         &advisory_blocks(items, page),
+        FIRST,
+        TEXT_WIDTH - ICON_ROOM,
+    );
+    draw_lines(p, &lines, LEFT);
+}
+
+/// Consumer advisories (R08, R14): the station's title line, then the
+/// advisory's scope and the reviewed action, a half line between items.
+pub(super) fn consumer(p: &mut Painter, items: &[ConsumerItem], icon: Option<&Icon>) {
+    period_icon(p, icon);
+    let (lines, _) = flow(
+        p.fonts,
+        &consumer_blocks(items),
         FIRST,
         TEXT_WIDTH - ICON_ROOM,
     );

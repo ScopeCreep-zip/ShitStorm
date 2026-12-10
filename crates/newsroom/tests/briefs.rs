@@ -14,6 +14,23 @@ use station_contracts::publication::*;
 use station_newsroom::timeutil::{DAY, HOUR, MINUTE};
 
 fn news(source: &str, id: &str, title: &str, at: i64) -> Observation {
+    with_excerpt(source, id, title, None, at)
+}
+
+fn with_excerpt(
+    source: &str,
+    id: &str,
+    title: &str,
+    excerpt: Option<&str>,
+    at: i64,
+) -> Observation {
+    let cves = excerpt
+        .into_iter()
+        .chain([title])
+        .flat_map(|t| t.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')))
+        .filter(|w| w.starts_with("CVE-"))
+        .map(str::to_string)
+        .collect();
     published(
         obs(
             source,
@@ -22,9 +39,9 @@ fn news(source: &str, id: &str, title: &str, at: i64) -> Observation {
             Payload::News(News {
                 native_id: id.into(),
                 title: title.into(),
-                excerpt: None,
+                excerpt: excerpt.map(str::to_string),
                 url: None,
-                cves: vec![],
+                cves,
                 content_class: ContentClass::Unknown,
             }),
         ),
@@ -150,16 +167,80 @@ fn a_low_risk_report_airs_as_an_attributed_template() {
     );
     // The reviewed phrasing may be restyled: the attribution, the entity
     // and the template topic are what the rule guarantees.
-    let title = &d.views.news[0].title;
-    assert!(title.contains("Microsoft MSRC reports"), "{title}");
+    let item = &d.views.news[0];
+    let title = &item.title;
+    assert!(title.contains("reported by Microsoft MSRC"), "{title}");
     assert!(
-        title.contains("Acme") && title.contains("vulnerability"),
+        title.contains("Acme Thing") && title.contains("vulnerability"),
         "{title}"
     );
-    // No structured record backs it: the fixed clause follows the template.
+    // No structured record backs it: the page says the hedge rule's clause
+    // once, so the headline does not repeat it.
+    assert!(!title.contains("not independently confirmed"), "{title}");
+    assert_eq!(
+        item.unconfirmed.as_deref(),
+        Some("This report is not independently confirmed.")
+    );
+}
+
+#[test]
+fn reports_on_one_entity_and_topic_air_as_one_brief_for_every_outlet() {
+    let cfg = config(&["kev", "msrc", "vendor_b", "cisa"]);
+    let t = now();
+    let d = derive_from(
+        &cfg,
+        &[
+            kev("CVE-2026-0001", t - 3 * DAY, t - 10 * MINUTE, None),
+            with_excerpt(
+                "msrc",
+                "a",
+                "Acme patches vulnerability",
+                Some("The update covers CVE-2026-0042 in Thing."),
+                t - HOUR,
+            ),
+            news(
+                "vendor_b",
+                "b",
+                "Acme security updates fix vulnerability",
+                t - 2 * HOUR,
+            ),
+            // Linked to the first by its CVE, but it asserts harm: it is
+            // neither credited nor quoted.
+            news(
+                "cisa",
+                "c",
+                "Hackers target Acme vulnerability CVE-2026-0042",
+                t - 3 * HOUR,
+            ),
+        ],
+        t,
+    );
+    assert_eq!(d.views.briefs.len(), 1, "{:?}", d.rejected);
+    let item = &d.views.news[0];
+    let title = &item.title;
+    // The excerpt's CVE and product, the station's own words.
     assert!(
-        title.ends_with(" This report is not independently confirmed."),
+        title.starts_with(
+            "Patch news for Acme Thing: new security updates covering CVE-2026-0042, reported by "
+        ),
         "{title}"
+    );
+    assert!(
+        title.contains("Microsoft MSRC") && title.contains("Vendor B") && !title.contains("CISA"),
+        "{title}"
+    );
+    assert!(
+        !title.contains("The update covers"),
+        "no excerpt wording: {title}"
+    );
+    assert_eq!(item.cve_ids, vec!["CVE-2026-0042"]);
+    assert_eq!(item.credit_ids.len() + item.overflow_credit_ids.len(), 2);
+    assert!(
+        d.rejected
+            .iter()
+            .any(|(id, why)| id.starts_with("cisa:") && why == "discovery_only:high_impact:hackers"),
+        "{:?}",
+        d.rejected
     );
 }
 

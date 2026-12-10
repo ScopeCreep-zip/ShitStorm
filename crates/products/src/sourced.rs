@@ -6,6 +6,7 @@ use station_contracts::publication::{
     KevTrend, MediaItem, NewsItem, OutageItem, PatchItem, Publication, PublishedClaim,
     ScopeAssessment, VulnerabilityCard,
 };
+use station_contracts::scene::ConsumerItem;
 
 /// An item's credits, the newest time it carries, roughly how many words a
 /// viewer must read, its canonical id and its own expiry.
@@ -129,6 +130,27 @@ impl Sourced for AdvisoryItem {
     }
     fn words(&self) -> u64 {
         2 + word_count(&self.title)
+    }
+    fn evidence_id(&self) -> String {
+        format!("advisory:{}", self.advisory_id)
+    }
+}
+
+impl Sourced for ConsumerItem {
+    fn credit_ids(&self) -> &[String] {
+        &self.credit_ids
+    }
+    fn time(&self) -> Option<i64> {
+        self.published_unix
+    }
+    fn words(&self) -> u64 {
+        word_count(&self.title)
+            + self
+                .body
+                .iter()
+                .chain(&self.actions)
+                .map(|t| word_count(t))
+                .sum::<u64>()
     }
     fn evidence_id(&self) -> String {
         format!("advisory:{}", self.advisory_id)

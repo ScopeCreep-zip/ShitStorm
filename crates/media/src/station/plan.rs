@@ -98,6 +98,7 @@ pub(super) fn listed(body: &PageBody) -> Option<usize> {
         PageBody::Vulnerabilities { cards } => cards.len(),
         PageBody::Patches { items } => items.len(),
         PageBody::Advisories { items } => items.len(),
+        PageBody::ConsumerAdvisories { items } => items.len(),
         PageBody::News { items } => items.len(),
         PageBody::Media { items } => items.len(),
         PageBody::UpNext { entries } => entries.len(),

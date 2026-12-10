@@ -11,8 +11,11 @@
 //! - `attributed_report`: no structured evidence, but a reviewed template
 //!   (`production/news-briefs.json`) matches its topic, it names an entity
 //!   from the station's KEV and CVE vocabulary, and it asserts nothing
-//!   high-impact. The headline is the template, attributed to the publisher.
+//!   high-impact. The headline is the template, attributed to every outlet
+//!   whose own report passes the same checks.
 //!
+//! Briefs about the same CVE, or about the same entity under the same
+//! template topic, merge into one item credited to all their outlets.
 //! Everything else stays discovery-only, recorded with its reason. Ranking:
 //! basis (KEV-backed, then card-backed, then template), newest report,
 //! least recently aired, stable id; the first pass takes one brief per
@@ -22,21 +25,29 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use station_contracts::observation::{News, Payload};
-use station_contracts::publication::{BriefBasis, NewsBrief, NewsItem, Scope, VulnerabilityCard};
+use station_contracts::publication::{
+    BriefBasis, NewsBrief, NewsItem, Scope, VulnerabilityCard, vendor_product,
+};
 
 use crate::claims::{ClaimDraft, ClaimKind};
 use crate::derive::{Deriver, KevState, Story};
-use crate::relevance::{positions, words};
+use crate::relevance::words;
 use crate::resolver::{Candidate, Domain};
 use crate::rules;
 use crate::store::{LedgerItem, Prior, StoredObservation};
 use crate::util::{normalize_cves, sha256_hex};
 
+mod attributed;
 pub(crate) mod discover;
 pub mod hedges;
 pub mod templates;
 
+use attributed::{named_product, outlet_list};
 use discover::{Item, candidate_links};
+use templates::BriefTemplate;
+
+/// A known name as lowercase words, as published, and its vendor.
+type Vocabulary = [(Vec<String>, String, String)];
 
 /// A brief before its claims exist: the claim keys its ids are filled from.
 pub(crate) struct BriefKeys {
@@ -58,17 +69,29 @@ enum Plan<'a> {
     },
     Card(String),
     Template {
-        topic: String,
-        /// The filled template with `{publisher}` still open.
-        text: String,
+        template: BriefTemplate,
         entity: String,
+        vendor: String,
     },
+}
+
+impl Plan<'_> {
+    /// Proposals with the same key are one story.
+    fn key(&self) -> String {
+        match self {
+            Plan::Kev { cve, .. } | Plan::Card(cve) => format!("cve\u{1f}{cve}"),
+            Plan::Template {
+                template, entity, ..
+            } => format!("{}\u{1f}{}", template.topic, entity.to_lowercase()),
+        }
+    }
 }
 
 struct Proposal<'a> {
     brief: NewsBrief,
     plan: Plan<'a>,
     rank: (u8, Reverse<i64>, u64),
+    key: String,
     publisher: String,
     /// Indices into the reports, lead first.
     reports: Vec<usize>,
@@ -209,6 +232,7 @@ impl<'a> Deriver<'a> {
             }
         }
         candidates.sort_by(|a, b| (a.rank, &a.brief.brief_id).cmp(&(b.rank, &b.brief.brief_id)));
+        let candidates = Self::merge(candidates);
 
         // One brief per leading publisher first, then fill.
         let mut chosen = vec![false; candidates.len()];
@@ -231,7 +255,7 @@ impl<'a> Deriver<'a> {
             if !keep {
                 continue;
             }
-            let Some((brief_keys, drafts)) = self.build(&c, &reports) else {
+            let Some((brief_keys, drafts)) = self.build(&c, &reports, &vocabulary) else {
                 continue;
             };
             for &i in &c.reports {
@@ -260,11 +284,33 @@ impl<'a> Deriver<'a> {
                 published_unix: c.brief.published_unix,
                 credit_ids: Vec::new(),
                 overflow_credit_ids: Vec::new(),
+                unconfirmed: (c.brief.basis == BriefBasis::AttributedReport)
+                    .then(|| self.cfg.hedges.unconfirmed_clause.clone()),
             });
             briefs.push(c.brief);
             keys.push(brief_keys);
         }
         (news, briefs, keys)
+    }
+
+    /// One proposal per story key: the best ranked keeps its id and rank
+    /// and takes the others' reports and CVE ids.
+    fn merge(candidates: Vec<Proposal<'a>>) -> Vec<Proposal<'a>> {
+        let mut out: Vec<Proposal<'a>> = Vec::new();
+        for c in candidates {
+            let Some(first) = out.iter_mut().find(|m| m.key == c.key) else {
+                out.push(c);
+                continue;
+            };
+            for i in c.reports {
+                if !first.reports.contains(&i) {
+                    first.reports.push(i);
+                }
+            }
+            let cves = [first.brief.cve_ids.as_slice(), &c.brief.cve_ids].concat();
+            first.brief.cve_ids = normalize_cves(&cves);
+        }
+        out
     }
 
     /// What a cluster can air as, decided before anything is credited;
@@ -275,11 +321,10 @@ impl<'a> Deriver<'a> {
         reports: &[Report<'a>],
         kev: &KevState<'a>,
         cards: &[VulnerabilityCard],
-        vocabulary: &[(Vec<String>, String, String)],
+        vocabulary: &Vocabulary,
         aired: &BTreeMap<&str, u64>,
     ) -> Option<Proposal<'a>> {
-        let members: Vec<&Report<'a>> = cluster.iter().map(|&i| &reports[i]).collect();
-        let lead = members[0];
+        let lead = &reports[cluster[0]];
         let group = self
             .cfg
             .source(&lead.obs.obs.source_id)?
@@ -288,11 +333,15 @@ impl<'a> Deriver<'a> {
             .clone();
         let id = sha256_hex(format!("{group}\u{1f}{}", lead.news.native_id).as_bytes());
         let brief_id = format!("story-{}", &id[..16]);
-        let cves: Vec<String> = members
-            .iter()
-            .flat_map(|r| r.item.ids.iter().chain(&r.news.cves).cloned())
-            .collect();
-        let cves = normalize_cves(&cves);
+        let cves_of = |members: &[usize]| {
+            let cves: Vec<String> = members
+                .iter()
+                .flat_map(|&i| reports[i].item.ids.iter().chain(&reports[i].news.cves))
+                .cloned()
+                .collect();
+            normalize_cves(&cves)
+        };
+        let mut cves = cves_of(&cluster);
         let kev_hit = cves.iter().find_map(|c| {
             kev.fresh
                 .then(|| kev.members.get(c))
@@ -302,46 +351,22 @@ impl<'a> Deriver<'a> {
         let card = cves
             .iter()
             .find_map(|c| cards.iter().find(|k| &k.cve_id == c));
-        let (plan, rank, scope) = if let Some((cve, obs)) = kev_hit {
+        let (plan, rank, scope, cluster) = if let Some((cve, obs)) = kev_hit {
             let Payload::Kev(k) = &obs.obs.payload else {
                 return None;
             };
-            (Plan::Kev { cve, obs }, 0, vendor_scope(&k.vendor))
+            (Plan::Kev { cve, obs }, 0, vendor_scope(&k.vendor), cluster)
         } else if let Some(c) = card {
             let scope = c.vendor.as_deref().map_or(Scope::Enterprise, vendor_scope);
-            (Plan::Card(c.cve_id.clone()), 1, scope)
+            (Plan::Card(c.cve_id.clone()), 1, scope, cluster)
         } else {
-            let title = &lead.news.title;
-            let excerpt = lead.news.excerpt.as_deref().unwrap_or_default();
-            if let Some(why) = self.cfg.briefs.blocked(title, excerpt) {
-                return self.discovery_only(&members, &format!("discovery_only:{why}"));
-            }
-            let Some(template) = self.cfg.briefs.template(title) else {
-                return self.discovery_only(&members, "discovery_only:no_template");
+            let (plan, kept) = self.template_plan(&cluster, reports, vocabulary)?;
+            cves = cves_of(&kept);
+            let Plan::Template { vendor, .. } = &plan else {
+                return None;
             };
-            let text = words(title);
-            let Some((entity_words, entity, vendor)) = vocabulary
-                .iter()
-                .find(|(w, _, _)| !positions(&text, w).is_empty())
-            else {
-                return self.discovery_only(&members, "discovery_only:no_entity");
-            };
-            // A cue scoped to what the brief would state (its entity, its
-            // topic, a security term) would be flattened by the template.
-            let anchors: Vec<&[String]> = std::iter::once(entity_words.as_slice())
-                .chain(template.terms())
-                .chain(self.cfg.relevance.security_terms())
-                .collect();
-            if let Some(cue) = self.cfg.hedges.find(title, excerpt, &anchors) {
-                let why = format!("discovery_only:{}:{}", cue.kind.reason(), cue.cue);
-                return self.discovery_only(&members, &why);
-            }
-            let plan = Plan::Template {
-                topic: template.topic.clone(),
-                text: template.fill("{publisher}", entity),
-                entity: entity.clone(),
-            };
-            (plan, 2, vendor_scope(vendor))
+            let scope = vendor_scope(vendor);
+            (plan, 2, scope, kept)
         };
         let last_aired = aired
             .get(format!("news:{brief_id}").as_str())
@@ -349,6 +374,7 @@ impl<'a> Deriver<'a> {
             .unwrap_or(0);
         Some(Proposal {
             rank: (rank, Reverse(lead.item.at), last_aired),
+            key: plan.key(),
             publisher: group,
             reports: cluster,
             plan,
@@ -373,20 +399,18 @@ impl<'a> Deriver<'a> {
         &mut self,
         p: &Proposal<'a>,
         reports: &[Report<'a>],
+        vocabulary: &Vocabulary,
     ) -> Option<(BriefKeys, Vec<ClaimDraft>)> {
         let members: Vec<&Report<'a>> = p.reports.iter().map(|&i| &reports[i]).collect();
         let lead = members[0];
         let brief_id = &p.brief.brief_id;
         let headline_key = format!("brief:{brief_id}:headline");
         let reporting_key = format!("brief:{brief_id}:reporting");
-        let reporting = self.story_credit(
-            &reporting_key,
-            &Story {
-                representative: lead.obs,
-                all: members.iter().map(|r| r.obs).collect(),
-                time: lead.item.at,
-            },
-        )?;
+        let story = Story {
+            representative: lead.obs,
+            all: members.iter().map(|r| r.obs).collect(),
+            time: lead.item.at,
+        };
         let name = |d: &Self, id: &String, spoken: bool| {
             d.book.get(id).map(|c| {
                 if spoken {
@@ -396,11 +420,6 @@ impl<'a> Deriver<'a> {
                 }
             })
         };
-        let names: Vec<String> = reporting
-            .ids
-            .iter()
-            .filter_map(|id| name(self, id, false))
-            .collect();
         // The rule, version and signal that admitted the lead report.
         let rule = &self.cfg.relevance;
         let relevance = rule
@@ -420,14 +439,15 @@ impl<'a> Deriver<'a> {
                 };
                 let credited = self.credit(&headline_key, &[candidate], 1)?;
                 let issuer = credited.ids.first().and_then(|id| name(self, id, false))?;
+                let what = vendor_product(Some(&k.vendor), Some(&k.product))?;
                 drafts.push(ClaimDraft {
                     kind: ClaimKind::External,
                     key: headline_key.clone(),
                     lineage_key: headline_key.clone(),
                     predicate: "brief_headline",
                     text: format!(
-                        "{issuer} lists {} {} vulnerability {cve} in its Known Exploited Vulnerabilities catalog, added {}.",
-                        k.vendor, k.product, k.date_added
+                        "{issuer} lists {what} vulnerability {cve} in its Known Exploited Vulnerabilities catalog, added {}.",
+                        k.date_added
                     ),
                     value: serde_json::json!({"cve": cve, "kev_date_added": k.date_added}),
                     credit_ids: credited.ids,
@@ -439,39 +459,62 @@ impl<'a> Deriver<'a> {
             }
             Plan::Card(cve) => format!("vulnerability:{cve}"),
             Plan::Template {
-                topic,
-                text,
+                template,
                 entity,
+                vendor,
             } => {
-                let credited = self.story_credit(
-                    &headline_key,
-                    &Story {
-                        representative: lead.obs,
-                        all: vec![lead.obs],
-                        time: lead.item.at,
-                    },
-                )?;
-                let publisher = credited.ids.first().and_then(|id| name(self, id, true))?;
+                let credited = self.story_credit(&headline_key, &story)?;
+                let credit_ids: Vec<String> =
+                    credited.ids.into_iter().chain(credited.overflow).collect();
+                let outlets: Vec<String> = credit_ids
+                    .iter()
+                    .filter_map(|id| name(self, id, true))
+                    .collect();
+                if outlets.is_empty() {
+                    return None;
+                }
+                // The entity is the vendor: name its product when the
+                // reports name exactly one.
+                let texts: Vec<String> = members
+                    .iter()
+                    .map(|r| {
+                        format!(
+                            "{} {}",
+                            r.news.title,
+                            r.news.excerpt.as_deref().unwrap_or_default()
+                        )
+                    })
+                    .collect();
+                let subject = (entity.eq_ignore_ascii_case(vendor))
+                    .then(|| named_product(vendor, &texts, vocabulary))
+                    .flatten()
+                    .unwrap_or_else(|| entity.clone());
+                let detail = self.cfg.briefs.cve_detail(&p.brief.cve_ids);
                 drafts.push(ClaimDraft {
                     kind: ClaimKind::External,
                     key: headline_key.clone(),
                     lineage_key: headline_key.clone(),
                     predicate: "brief_headline",
-                    // No structured record backs a template brief.
-                    text: format!(
-                        "{} {}",
-                        text.replace("{publisher}", &publisher),
-                        self.cfg.hedges.unconfirmed_clause
-                    ),
-                    value: serde_json::json!({"topic": topic, "entity": entity, "relevance": relevance,
+                    text: template.fill(&outlet_list(&outlets), &subject, &detail),
+                    // No structured record backs a template brief: the page
+                    // says the hedge rule's clause once (`NewsItem::unconfirmed`).
+                    value: serde_json::json!({"topic": template.topic, "entity": entity,
+                                              "subject": subject, "cve_ids": p.brief.cve_ids,
+                                              "outlets": outlets, "relevance": relevance,
                                               "brief_rule": self.cfg.briefs.rule_id,
                                               "hedge_rule": self.cfg.hedges.rule_id}),
-                    credit_ids: credited.ids,
+                    credit_ids,
                 });
                 headline_key
             }
         };
-        if p.brief.basis == BriefBasis::Structured || names.len() > 1 {
+        if p.brief.basis == BriefBasis::Structured {
+            let reporting = self.story_credit(&reporting_key, &story)?;
+            let names: Vec<String> = reporting
+                .ids
+                .iter()
+                .filter_map(|id| name(self, id, false))
+                .collect();
             let verb = if names.len() > 1 { "are" } else { "is" };
             drafts.push(ClaimDraft {
                 kind: ClaimKind::External,
@@ -493,9 +536,15 @@ impl<'a> Deriver<'a> {
         Some((BriefKeys { headline, body }, drafts))
     }
 
-    fn discovery_only<T>(&mut self, members: &[&Report<'a>], why: &str) -> Option<T> {
-        for r in members {
-            self.rejected.insert((r.obs.evidence_id(), why.to_string()));
+    fn discovery_only<T>(
+        &mut self,
+        members: &[usize],
+        reports: &[Report<'a>],
+        why: &str,
+    ) -> Option<T> {
+        for &i in members {
+            self.rejected
+                .insert((reports[i].obs.evidence_id(), why.to_string()));
         }
         None
     }

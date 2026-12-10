@@ -48,6 +48,9 @@ fn epss_sort_key(probability: f64) -> i64 {
     (probability * 1e9) as i64
 }
 
+/// The observation schema's bound on a KEV `requiredAction`.
+const KEV_ACTION_MAX: usize = 1000;
+
 fn text(s: &str) -> Option<String> {
     Some(sanitize(s, rules::MAX_TEXT_CHARS)).filter(|t| !t.is_empty())
 }
@@ -382,6 +385,7 @@ impl<'a> Deriver<'a> {
             published_unix,
             affected_population: None,
             action: None,
+            summary: None,
             deadline: None,
             obligation: Obligation::Recommendation,
             supersedes: self.superseded_revision(o),
@@ -393,18 +397,22 @@ impl<'a> Deriver<'a> {
         let Payload::Kev(k) = &kev.obs.payload else {
             return None;
         };
+        let issuer = self
+            .cfg
+            .source(&kev.obs.source_id)?
+            .attribution
+            .display_name
+            .clone();
         Some(Recommendation {
-            issuer: self
-                .cfg
-                .source(&kev.obs.source_id)?
-                .attribution
-                .display_name
-                .clone(),
+            summary: Some(rules::kev_action_summary(k.due_date.as_deref(), &issuer)),
+            issuer,
             reference: k.cve.to_uppercase(),
             // The catalog entry's own day-precision date.
             published_unix: parse_date(&k.date_added).map(|d| d * DAY),
             affected_population: Some(rules::KEV_DEADLINE_POPULATION.into()),
-            action: text(&k.required_action),
+            // Whole: the observation already bounds it (1,000 characters),
+            // and a cut sentence is not the issuer's action.
+            action: Some(sanitize(&k.required_action, KEV_ACTION_MAX)).filter(|t| !t.is_empty()),
             deadline: k.due_date.clone(),
             obligation: Obligation::Requirement,
             supersedes: None,

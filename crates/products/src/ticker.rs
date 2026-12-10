@@ -131,8 +131,16 @@ impl Compiler<'_> {
         }
 
         for item in self.news_items().into_iter().take(LIMITS.ticker_headlines) {
-            let credits = Credits::of(publication, std::slice::from_ref(&item));
-            out.push(entries(item.title.trim(), &sources(credits)));
+            let credits = sources(Credits::of(publication, std::slice::from_ref(&item)));
+            let title = item.title.trim();
+            // A brief that names every outlet it credits, in one entry, is
+            // already attributed: no " - Outlet" repeat.
+            let whole = pieces(title, LIMITS.ticker_entry_chars);
+            if whole.len() == 1 && credits.iter().all(|c| title.contains(c.as_str())) {
+                out.push(whole);
+            } else {
+                out.push(entries(title, &credits));
+            }
         }
         out
     }

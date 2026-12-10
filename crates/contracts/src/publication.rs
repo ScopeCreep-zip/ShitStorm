@@ -9,7 +9,9 @@
 use serde::{Deserialize, Serialize};
 
 mod briefs;
+mod label;
 pub use briefs::{BriefBasis, ConsumerAdvisory, NewsBrief};
+pub use label::vendor_product;
 
 pub const PUBLICATION_SCHEMA_VERSION: u32 = 1;
 
@@ -369,6 +371,10 @@ pub struct Recommendation {
     /// Who the action is addressed to, when the issuer's role defines it.
     pub affected_population: Option<String>,
     pub action: Option<String>,
+    /// The station's short reviewed sentence for `action` (kept whole),
+    /// shown on screen in its place; built from the record's fields.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
     /// `YYYY-MM-DD`.
     pub deadline: Option<String>,
     pub obligation: Obligation,
@@ -433,6 +439,9 @@ pub struct NewsItem {
     pub credit_ids: Vec<String>,
     #[serde(default)]
     pub overflow_credit_ids: Vec<String>,
+    /// The hedge rule's unconfirmed clause, said once per page (caveat line).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unconfirmed: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

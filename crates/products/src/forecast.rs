@@ -77,19 +77,25 @@ fn capitalized(text: &str) -> String {
     })
 }
 
-/// "a", "a and b", "a, b and c", "a, b, c and 2 other <kind>s".
-fn list(names: &[String], kind: (&str, &str)) -> String {
+/// "a", "a and b", "a, b and c"; past `cap` names, "a, b, c and 2 other
+/// <kind>s".
+fn list(names: &[String], cap: usize, kind: (&str, &str)) -> String {
     match names {
         [] => String::new(),
         [one] => one.clone(),
-        _ if names.len() > MAX_NAMED => {
-            let rest = names.len() - MAX_NAMED;
+        _ if names.len() > cap => {
+            let rest = names.len() - cap;
             let kind = if rest == 1 { kind.0 } else { kind.1 };
-            format!("{} and {rest} other {kind}", names[..MAX_NAMED].join(", "))
+            format!("{} and {rest} other {kind}", names[..cap].join(", "))
         }
         [init @ .., last] => format!("{} and {last}", init.join(", ")),
     }
 }
+
+/// Time cues opening a line about what is observed now and the outlook.
+const NOW: &str = "Right now, ";
+const AHEAD: &str = "Looking ahead, ";
+const QUIET: &str = ", with no new reports in monitored sources";
 
 fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
@@ -123,26 +129,32 @@ pub(crate) fn rows(publication: &Publication) -> Vec<ScopeAssessment> {
         .collect()
 }
 
-/// One sentence naming every audience in `group`, credited to their rows;
-/// `None` for an empty group.
+/// One sentence naming every audience in `group` (all six fit), opened by
+/// `lead` and credited to their rows; `None` for an empty group.
 fn group_statement(
     publication: &Publication,
     group: &[&ScopeAssessment],
-    (phrase, frame): (&Phrase, &str),
+    (lead, phrase, frame): (&str, &Phrase, &str),
     attributed: bool,
 ) -> Option<Statement> {
     let names: Vec<String> = group.iter().map(|r| audience(r.scope).into()).collect();
-    let scope = list(&names, ("audience", "audiences"));
+    let scope = list(&names, Scope::ALL.len(), ("audience", "audiences"));
     let owned: Vec<ScopeAssessment> = group.iter().map(|r| (*r).clone()).collect();
     (!group.is_empty()).then(|| Statement {
-        text: capitalized(&format!("{}{frame}", phrase.fill(&[("scope", &scope)]))),
+        text: capitalized(&format!(
+            "{lead}{}{frame}",
+            phrase.fill(&[("scope", &scope)])
+        )),
         credits: Credits::of(publication, &owned),
         attributed,
     })
 }
 
-/// One sentence per stated level, strongest first, then the quiet and the
-/// unknown audiences, so a page can never leave an audience out.
+/// The conditions as a forecaster gives them: what is observed now
+/// (strongest first, the quiet audiences last), then the outlook (strongest
+/// first), each line opened by its time cue so an audience that is calm now
+/// and under a watch ahead never reads as both at once; then the audiences
+/// with neither, whose line holds for both. No audience is left out.
 fn condition_statements(publication: &Publication, lexicon: &ForecastLexicon) -> Vec<Statement> {
     let rows = rows(publication);
     let mut out = Vec::new();
@@ -151,11 +163,15 @@ fn condition_statements(publication: &Publication, lexicon: &ForecastLexicon) ->
         CurrentCondition::LocalizedIncident,
         CurrentCondition::Recovering,
         CurrentCondition::NoWidespreadHarmEstablished,
+        CurrentCondition::NoNewReports,
     ] {
         let group: Vec<&ScopeAssessment> = rows.iter().filter(|r| r.current == state).collect();
-        let single = group.len() == 1 && group[0].current_event_count <= 1;
-        let phrase = (lexicon.current(state, single), "");
-        out.extend(group_statement(publication, &group, phrase, true));
+        // "Calm" is said only with "no new reports" and stays off the ticker.
+        let quiet = state == CurrentCondition::NoNewReports;
+        let single = !quiet && group.len() == 1 && group[0].current_event_count <= 1;
+        let frame = if quiet { QUIET } else { "" };
+        let phrase = (NOW, lexicon.current(state, single), frame);
+        out.extend(group_statement(publication, &group, phrase, !quiet));
     }
     for state in [
         ThreatOutlook::SevereThreatWarning,
@@ -164,18 +180,9 @@ fn condition_statements(publication: &Publication, lexicon: &ForecastLexicon) ->
         ThreatOutlook::ResearchAdvisory,
     ] {
         let group: Vec<&ScopeAssessment> = rows.iter().filter(|r| r.outlook == state).collect();
-        let phrase = (lexicon.outlook(state), "");
+        let phrase = (AHEAD, lexicon.outlook(state), "");
         out.extend(group_statement(publication, &group, phrase, true));
     }
-    let quiet: Vec<&ScopeAssessment> = rows
-        .iter()
-        .filter(|r| r.current == CurrentCondition::NoNewReports)
-        .collect();
-    let phrase = (
-        lexicon.current(CurrentCondition::NoNewReports, false),
-        ", with no new reports in monitored sources",
-    );
-    out.extend(group_statement(publication, &quiet, phrase, false));
     let reasons = UNKNOWN_ORDER.map(Some).into_iter().chain([None]);
     out.extend(reasons.filter_map(|reason| unknown_statement(publication, &rows, reason, lexicon)));
     out
@@ -199,8 +206,9 @@ fn unknown_statement(
         .filter(|r| unassessed(r) && r.unknown_reason == reason)
         .collect();
     let phrase = match lexicon.unknown_reason(reason) {
-        Some(said) => (&said.phrase, ""),
+        Some(said) => ("", &said.phrase, ""),
         None => (
+            "",
             lexicon.current(CurrentCondition::Unknown, false),
             ": not enough current observations",
         ),
@@ -331,7 +339,7 @@ fn deadline_statement(
     }
     let text = lexicon
         .evidence(Evidence::DeadlineDue)
-        .fill(&[("subject", &list(&names, ("product", "products")))]);
+        .fill(&[("subject", &list(&names, MAX_NAMED, ("product", "products")))]);
     Some(Statement {
         text: capitalized(&text),
         credits: Credits::of(publication, &items),

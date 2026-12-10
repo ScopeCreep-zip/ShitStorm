@@ -177,6 +177,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                     published_unix: if i % 2 == 0 { Some(NOW) } else { None },
                     credit_ids: c(),
                     overflow_credit_ids: vec![],
+                    unconfirmed: None,
                 })
                 .collect(),
         },

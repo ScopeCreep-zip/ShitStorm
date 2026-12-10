@@ -1,5 +1,6 @@
-//! The forecast pages: Local Forecast (R08), period paragraphs at fixed
-//! leading, and Extended Forecast (R03), three tall day panels.
+//! The forecast pages: Local Forecast (R08), period labels over their
+//! lines at fixed leading, and Extended Forecast (R03), three tall day
+//! panels.
 
 use super::cg::{BLOCK_GAP, BODY_BOTTOM, LEADING, TEXT_WIDTH, body_bottom, upper};
 use super::chrome::{BODY_PX, LEFT, TOP};
@@ -12,33 +13,32 @@ use station_narration::forecast::{ForecastLexicon, SkyClass};
 
 /// First baseline of the Local Forecast text.
 const FIRST: f32 = TOP + 50.0;
-/// Joins a period label to its paragraph, as R08 ("THIS AFTERNOON...").
-const LABEL_JOIN: &str = "...";
+/// Ends a period label, as R08 ("THIS AFTERNOON...").
+const LABEL_END: &str = "...";
+/// Hanging indent of a forecast line's continuation rows, so each line's
+/// start stands out at the left edge.
+const HANG: f32 = 48.0;
 
-/// One laid-out line; `label` is the gold prefix the first line of a
-/// paragraph starts with.
+/// One laid-out row: a gold period label or a row of a forecast line.
 struct Laid {
-    label: Option<String>,
+    label: bool,
     text: String,
+    x: f32,
     baseline: f32,
 }
 
-/// The gold label of a period and its paragraph of `lines`.
-fn paragraph(label: &str, lines: &[String]) -> (String, String) {
-    let label = format!("{}{LABEL_JOIN}", upper(label.trim_end_matches('.')));
-    (label.clone(), format!("{label} {}", lines.join(" ")))
-}
-
-/// Lay the forecast out from the top of the body to its foot: each
-/// period one paragraph, a half line between periods, a line placed whole
-/// or not at all. Returns the laid lines and how many forecast lines they
-/// hold; lines that do not fit are left for the next page. Under a raised
-/// body the lowest lines meet the strip and the page fails validation, so
-/// the compiler gives the forecast smaller pages (as `cg::flow`).
+/// Lay the forecast out from the top of the body to its foot: each period
+/// its gold label on a row of its own, then each of its lines starting on a
+/// new row with later rows indented, a half line between periods, a line
+/// placed whole or not at all. Returns the laid rows and how many forecast
+/// lines they hold; lines that do not fit are left for the next page. Under
+/// a raised body the lowest rows meet the strip and the page fails
+/// validation, so the compiler gives the forecast smaller pages (as
+/// `cg::flow`).
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "line counts are small numbers derived from the 1080px frame and checked positive"
+    reason = "row counts are small numbers derived from the 1080px frame and checked positive"
 )]
 fn layout(fonts: &mut Fonts, forecast: &LocalForecast) -> (Vec<Laid>, usize) {
     let bottom = BODY_BOTTOM;
@@ -46,43 +46,46 @@ fn layout(fonts: &mut Fonts, forecast: &LocalForecast) -> (Vec<Laid>, usize) {
     let mut fitted = 0;
     let mut y = FIRST;
     let all = usize::MAX / 4;
-    for (index, period) in forecast.periods.iter().enumerate() {
+    'periods: for (index, period) in forecast.periods.iter().enumerate() {
         if index > 0 {
             y += BLOCK_GAP;
         }
-        if y > bottom {
-            break;
-        }
-        let room = ((bottom - y) / LEADING).floor() as usize + 1;
-        let texts: Vec<String> = period.lines.iter().map(|l| upper(&l.text)).collect();
-        // The most lines of this period whose paragraph fits the room.
-        let mut best: Option<(usize, String, Vec<String>)> = None;
-        for count in 1..=texts.len() {
-            let (label, text) = paragraph(&period.label, &texts[..count]);
-            let (wrapped, _) = fonts.wrap(&text, BODY_PX, &[TEXT_WIDTH], all);
-            if wrapped.len() > room {
-                break;
-            }
-            best = Some((count, label, wrapped));
-        }
-        let Some((count, label, wrapped)) = best else {
-            break;
+        let label = Laid {
+            label: true,
+            text: format!("{}{LABEL_END}", upper(period.label.trim_end_matches('.'))),
+            x: LEFT,
+            baseline: y,
         };
-        for (n, line) in wrapped.into_iter().enumerate() {
-            let (label, text) = match line.strip_prefix(&label) {
-                Some(rest) if n == 0 => (Some(label.clone()), rest.to_string()),
-                _ => (None, line),
+        let mut pending = Some(label);
+        y += LEADING;
+        for line in &period.lines {
+            let (rows, _) = fonts.wrap(
+                &upper(&line.text),
+                BODY_PX,
+                &[TEXT_WIDTH, TEXT_WIDTH - HANG],
+                all,
+            );
+            // Rows left from `y` down to the foot, the row at `y` included.
+            let room = if y > bottom {
+                0
+            } else {
+                ((bottom - y) / LEADING).floor() as usize + 1
             };
-            laid.push(Laid {
-                label,
-                text,
-                baseline: y,
-            });
-            y += LEADING;
-        }
-        fitted += count;
-        if count < texts.len() {
-            break;
+            if rows.len() > room {
+                break 'periods;
+            }
+            // A label is drawn only over a line of its own period.
+            laid.extend(pending.take());
+            for (n, row) in rows.into_iter().enumerate() {
+                laid.push(Laid {
+                    label: false,
+                    text: row,
+                    x: if n == 0 { LEFT } else { LEFT + HANG },
+                    baseline: y,
+                });
+                y += LEADING;
+            }
+            fitted += 1;
         }
     }
     (laid, fitted)
@@ -99,16 +102,12 @@ pub(super) fn local_fitted(fonts: &mut Fonts, forecast: &LocalForecast) -> usize
 }
 
 /// Local Forecast (R08): one blue text field; each period's gold label
-/// opens its paragraph, a half line separates periods.
+/// over its lines, a half line separating periods.
 pub(super) fn local_forecast(p: &mut Painter, forecast: &LocalForecast) {
     let (laid, _) = layout(p.fonts, forecast);
-    for line in &laid {
-        let mut x = LEFT;
-        if let Some(label) = &line.label {
-            x = p.text(label, x, line.baseline, BODY_PX, GOLD);
-            x += p.measure(" ", BODY_PX);
-        }
-        p.text(&line.text, x, line.baseline, BODY_PX, WHITE);
+    for row in &laid {
+        let color = if row.label { GOLD } else { WHITE };
+        p.text(&row.text, row.x, row.baseline, BODY_PX, color);
     }
 }
 

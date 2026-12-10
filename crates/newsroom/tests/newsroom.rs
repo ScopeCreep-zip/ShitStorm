@@ -1047,7 +1047,7 @@ fn news_and_advisories_expire_dedupe_and_admit_bulletins() {
     );
     let titles: Vec<&str> = d.views.news.iter().map(|n| n.title.as_str()).collect();
     assert!(
-        matches!(titles[..], [t] if t.contains("BleepingComputer reports") && t.contains("Cisco") && t.contains("security updates")),
+        matches!(titles[..], [t] if t.contains("reported by BleepingComputer") && t.contains("Cisco") && t.contains("security updates")),
         "24 hour expiry, same guid collapses, the publisher's title never airs: {titles:?}"
     );
     assert!(d.views.news[0].story_id.starts_with("story-"));
@@ -1096,7 +1096,7 @@ fn syndicated_copies_count_as_one_origin() {
     assert_eq!(d.views.news.len(), 1, "linked copies are one brief");
     let title = &d.views.news[0].title;
     assert!(
-        title.contains("Wire B reports") && title.contains("Cisco"),
+        title.contains("reported by Wire B") && title.contains("Cisco"),
         "{title}"
     );
     assert!(

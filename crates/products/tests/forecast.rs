@@ -66,7 +66,7 @@ fn the_local_forecast_runs_now_tonight_tomorrow_and_credits_every_fact() {
         .map(|l| l.text.as_str())
         .collect();
     assert!(
-        now.contains(&"A cyber watch for consumers and critical infrastructure."),
+        now.contains(&"Looking ahead, a cyber watch for consumers and critical infrastructure."),
         "{now:?}"
     );
     assert!(
@@ -97,7 +97,7 @@ fn a_storm_needs_the_severe_level_and_is_always_scoped() {
         .collect();
     assert_eq!(
         storm,
-        ["A storm of severe disruption over enterprise organizations."]
+        ["Right now, a storm of severe disruption over enterprise organizations."]
     );
 }
 
@@ -187,7 +187,8 @@ fn the_ticker_speaks_in_the_forecast_voice_with_its_sources() {
     assert!(
         plan.ticker
             .iter()
-            .any(|e| e == "A cyber watch for consumers and critical infrastructure. - Example KEV"),
+            .any(|e| e
+                == "Looking ahead, a cyber watch for consumers and critical infrastructure. - Example KEV"),
         "{:?}",
         plan.ticker
     );
