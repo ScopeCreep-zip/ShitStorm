@@ -24,13 +24,16 @@ fn revisions_in_quick_succession_never_restart_the_encoder() {
     std::fs::write(&current, serde_json::to_vec(&publication).unwrap()).unwrap();
     let start = publication["created_unix"].as_u64().unwrap() + 60;
 
+    // 90 s leaves room for the last revision's compile in this debug build
+    // (4-10 s a block, slower on a loaded test run; a release build takes
+    // under a quarter of a second).
     let log = std::fs::File::create(dir.join("playout.log")).unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_station-playout"))
         .arg("--config")
         .arg(repo_root())
         .arg("--state")
         .arg(&state)
-        .args(["--encoder", "x264", "--duration-seconds", "40"])
+        .args(["--encoder", "x264", "--duration-seconds", "90"])
         .args(["--start-unix", &start.to_string()])
         .arg("--output-file")
         .arg(dir.join("out.flv"))
@@ -39,10 +42,22 @@ fn revisions_in_quick_succession_never_restart_the_encoder() {
         .spawn()
         .unwrap();
 
-    // Wait until the first block is on air, then publish six revisions,
-    // each a second or two after the last: every one is compiled into the
-    // block on air while frames keep going out.
-    std::thread::sleep(Duration::from_secs(12));
+    // Wait until playout reports LIVE (self-test and the probe encode take
+    // longer on a loaded machine), then publish six revisions, each a
+    // second or two after the last: every one is compiled into the block on
+    // air while frames keep going out.
+    let deadline = std::time::Instant::now() + Duration::from_secs(90);
+    while !std::fs::read_to_string(dir.join("playout.log"))
+        .unwrap_or_default()
+        .contains("life cycle: LIVE")
+    {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "playout never went live"
+        );
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    std::thread::sleep(Duration::from_secs(2));
     let first = publication["revision"].as_u64().unwrap();
     for n in 1..=6 {
         publication["revision"] = (first + n).into();

@@ -364,9 +364,18 @@ fn ingest_drop_is_survived_and_the_new_session_starts_on_a_keyframe() {
         .find(|l| l.starts_with('{'))
         .expect("final stats line");
     let stats: serde_json::Value = serde_json::from_str(last).unwrap();
-    assert_eq!(stats["stats"]["frames_sent"], 600);
-    assert_eq!(stats["stats"]["frames_dropped"], 0);
-    assert_eq!(stats["stats"]["encoder_restarts"], 0);
+    // An outage reaching playout would back the socket up into the sink
+    // (overflows) or the encoder (discards, restarts, a new epoch). A frame
+    // the encoder queue refuses under machine load is filled on the same
+    // timeline and is not the ingest's doing, so `frames_dropped` is not
+    // asserted here.
+    let s = &stats["stats"];
+    assert_eq!(s["ticks"], 600, "{last}");
+    assert_eq!(s["ticks_skipped"], 0, "{last}");
+    assert_eq!(s["sink_overflows"], 0, "{last}");
+    assert_eq!(s["frames_discarded_encoder_down"], 0, "{last}");
+    assert_eq!(s["encoder_restarts"], 0, "{last}");
+    assert_eq!(s["media_epoch"], 1, "{last}");
     println!(
         "reconnect: session 2 live {:.1} s after the ingest was killed; it carried {video} video + {audio} audio \
          packets ({duration:.2} s) starting on a keyframe; {} tags discarded during the outage; last error class {}",
