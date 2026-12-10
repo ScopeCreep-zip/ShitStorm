@@ -73,10 +73,19 @@ fn renders_published_and_fallback_programme_and_logs_as_aired() {
     );
     controls.set_force_fallback(false);
 
-    // No approved music or voice: the programme audio is exact silence.
-    let mut buf = vec![1.0f32; 1600 * 2];
-    audio.fill(block * 600 * 48_000 + 1600 * 10, &mut buf);
-    assert!(buf.iter().all(|s| *s == 0.0));
+    // The music bed plays when the library's tracks have been fetched into
+    // the checkout (git-ignored, tools/fetch-music.py); without them, and
+    // with no approved voice, the programme audio is exact silence.
+    let fetched = std::fs::read_dir(root().join("production/music/tracks"))
+        .is_ok_and(|d| d.flatten().any(|e| e.path().is_file()));
+    let mut buf = vec![1.0f32; 48_000 * 2];
+    audio.fill(block * 600 * 48_000 + 48_000 * 10, &mut buf);
+    if fetched {
+        assert!(buf.iter().any(|s| *s != 0.0), "fetched music is silent");
+        assert!(buf.iter().all(|s| s.abs() <= 1.0));
+    } else {
+        assert!(buf.iter().all(|s| *s == 0.0));
+    }
 
     // Every page that left the air has one record, written by the planner.
     drop(frames);

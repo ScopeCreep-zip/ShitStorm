@@ -151,7 +151,7 @@ fn production_library_loads_every_fetched_track_and_plays_music() {
         return;
     }
     assert_eq!(lib.rejected, Vec::new(), "tracks not playable");
-    assert_eq!(lib.tracks.len(), 14);
+    assert!(lib.tracks.len() >= 60, "library target is 60-100 tracks");
     let bed = MusicBed::new(
         lib,
         BedConfig::from_policy(&p),
@@ -188,7 +188,7 @@ fn production_catalog_carries_the_reviewed_corrections() {
     )
     .unwrap();
     let tracks = v["tracks"].as_array().unwrap();
-    assert_eq!(tracks.len(), 14);
+    assert!(tracks.len() > 14, "the design's 14 plus station additions");
     let get = |id: &str| tracks.iter().find(|t| t["id"] == id).unwrap();
     for t in tracks {
         assert!(

@@ -77,7 +77,7 @@ def main():
             failures += 1
             print(f"FAILED  {track['id']}: {err}", file=sys.stderr)
     if catalog_changed:
-        CATALOG.write_text(json.dumps(catalog, indent=2) + "\n")
+        CATALOG.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n")
     print(f"{len(catalog['tracks']) - failures} of {len(catalog['tracks'])} tracks present")
     return 1 if failures else 0
 
