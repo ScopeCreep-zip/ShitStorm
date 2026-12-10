@@ -56,7 +56,7 @@ def main():
     engine["note"] = (
         "Speech engine for station-tts. Piper runs as a separate process; text goes on "
         "standard input; {model} and {output} are filled in by the worker. Set `program` "
-        "to the piper executable on the host (tools/fetch-voice.py downloads the voice)."
+        "to the piper-tts executable on the host (tools/fetch-voice.py downloads the voice)."
     )
     ENGINE.write_text(json.dumps(engine, indent=2) + "\n")
     print(f"voice {voice}: {len(data) // (1024 * 1024)} MiB, sha256 {engine['model_sha256']}")

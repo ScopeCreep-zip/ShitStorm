@@ -104,7 +104,7 @@ check that `design/` matches the design zip, the design's own verifier, and
 ```
 python3 -I tools/fetch-music.py     # 14 tracks into production/music/tracks/
 python3 -I tools/fetch-voice.py     # Piper voice into production/narration/voices/
-PIPER=/path/to/piper tools/demo.sh 600 demo.mp4
+PIPER=/path/to/piper-tts tools/demo.sh 600 demo.mp4
 ```
 
 ## Going live

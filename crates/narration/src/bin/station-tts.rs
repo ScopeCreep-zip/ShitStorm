@@ -70,7 +70,7 @@ fn main() -> ExitCode {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: station-tts [--config <dir>] [--state <dir>] [--engine <piper executable>] [--once]"
+        "usage: station-tts [--config <dir>] [--state <dir>] [--engine <piper-tts executable>] [--once]"
     );
     ExitCode::from(2)
 }

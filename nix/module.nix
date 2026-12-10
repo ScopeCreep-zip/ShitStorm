@@ -317,8 +317,11 @@ in
     };
     brokerNetwork = lib.mkEnableOption "broker networking for sources enabled in the packaged registry";
     enableTts = lib.mkEnableOption "starting the approved offline TTS worker with the station";
-    ttsEngine = lib.mkPackageOption pkgs "piper-tts" {
-      extraDescription = "station-tts runs it with the voice model pinned in production/narration/tts-engine.json.";
+    ttsEngine = lib.mkOption {
+      type = lib.types.package;
+      default = import ./piper-tts.nix { inherit pkgs; };
+      defaultText = lib.literalMD "Piper 1.9.0 from `nix/piper-tts.nix`";
+      description = "The speech engine package. station-tts runs it with the voice model pinned in production/narration/tts-engine.json.";
     };
   };
 

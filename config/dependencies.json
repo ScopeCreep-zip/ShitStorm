@@ -526,9 +526,10 @@
       "note": "newer than the package bootstrap_ref 3fa8acbc070d on the same release branch"
     },
     "piper": {
-      "locked": "1.8.0 (nixpkgs piper-tts at the locked rev)",
-      "latest_stable": "1.9.0 (v1.9.0, 2026-12-03)",
-      "behind_latest": true
+      "locked": "1.9.0 (nix/piper-tts.nix: tag v1.9.0, commit 6383ff2c30fc, src hash sha256-mR5MZ0O2bYRiva6Ay3jAQoXo1BqV21nG+uPFsyz0SNg=; the locked nixpkgs has 1.8.0)",
+      "latest_stable": "1.9.0 (v1.9.0, 2026-12-03; GitHub releases API, checked 2026-12-10)",
+      "behind_latest": false,
+      "program": "piper-tts"
     },
     "additional_direct_crates": [
       {

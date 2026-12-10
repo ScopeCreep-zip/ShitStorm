@@ -11,7 +11,7 @@
 #
 # Needs cargo and ffmpeg. Music plays if tools/fetch-music.py has been run;
 # narration is spoken if tools/fetch-voice.py has been run and Piper is found
-# (on PATH, or PIPER=/path/to/piper). State goes in a fresh temporary directory.
+# (piper-tts on PATH, or PIPER=/path/to/piper-tts). State goes in a fresh temporary directory.
 set -euo pipefail
 
 watch=false
@@ -63,7 +63,7 @@ bin="${CARGO_TARGET_DIR:-$root/target}/release"
 "$bin/station-parser" once --config "$root" --state "$state"
 "$bin/station-newsroom" once --config "$root" --state "$state" --as-of "$as_of"
 "$bin/station-newsroom" show --config "$root" --state "$state" || true
-piper=${PIPER:-$(command -v piper || true)}
+piper=${PIPER:-$(command -v piper-tts || true)}
 if [ -n "$piper" ]; then
   # Playout queues only the sentences within its lookahead (60 s,
   # tts-engine.json) and at most 16 at once (05 "Speech cache"), so warm up
@@ -92,7 +92,7 @@ if [ -n "$piper" ]; then
   done
   echo "synthesized $total sentences with $piper"
 else
-  echo "piper not found: narration will be captions only (set PIPER=/path/to/piper)"
+  echo "piper-tts not found: narration will be captions only (set PIPER=/path/to/piper-tts)"
 fi
 
 if $watch; then
