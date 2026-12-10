@@ -101,3 +101,31 @@ fn the_live_local_forecast_names_every_audience_and_says_when() {
         "{lines:?}"
     );
 }
+
+#[test]
+fn the_conditions_slot_airs_the_forecast_then_the_board() {
+    let plan = live_plan();
+    let conditions = plan
+        .scenes
+        .iter()
+        .find(|s| s.product_id == "conditions")
+        .unwrap();
+    let kinds: Vec<&str> = conditions
+        .pages
+        .iter()
+        .map(|p| match p.body {
+            PageBody::LocalForecast { .. } => "forecast",
+            PageBody::Conditions { .. } => "board",
+            _ => "other",
+        })
+        .collect();
+    // Four forecast lines with their narration held the whole slot, so the
+    // board never aired outside the briefing.
+    assert_eq!(kinds.first(), Some(&"forecast"), "{kinds:?}");
+    assert_eq!(kinds.get(1), Some(&"board"), "{kinds:?}");
+    assert!(
+        plan.rejected.iter().all(|r| r.product_id != "conditions"),
+        "{:?}",
+        plan.rejected
+    );
+}

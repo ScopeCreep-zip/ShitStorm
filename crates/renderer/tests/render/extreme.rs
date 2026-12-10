@@ -109,6 +109,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                     overflow_credit_ids: vec![],
                     coverage: None,
                     units: None,
+                    measured_by: None,
                 })
                 .collect(),
         },

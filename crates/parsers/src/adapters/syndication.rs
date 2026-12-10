@@ -74,13 +74,20 @@ fn child_text(node: Node<'_, '_>, ns: Option<&str>, name: &str) -> Option<String
     child(node, ns, name).map(text_of)
 }
 
-struct Item {
-    id: Option<String>,
-    title: Option<String>,
-    link: Option<String>,
-    published: Option<String>,
-    updated: Option<String>,
-    summary: Option<String>,
+/// One RSS item or Atom entry, as read: raw text, nothing normalised.
+pub(crate) struct Item {
+    pub id: Option<String>,
+    pub title: Option<String>,
+    pub link: Option<String>,
+    pub published: Option<String>,
+    pub updated: Option<String>,
+    pub summary: Option<String>,
+}
+
+/// A feed's own title and its items, newest first as the feed lists them.
+pub(crate) struct Feed {
+    pub title: Option<String>,
+    pub items: Vec<Item>,
 }
 
 fn rss_item(item: Node<'_, '_>, ns: Option<&str>) -> Item {
@@ -133,13 +140,9 @@ fn check_depth(doc: &Document<'_>, max: usize) -> Result<(), ParseError> {
     Ok(())
 }
 
-pub fn parse(
-    body: &[u8],
-    receipt: &Receipt,
-    limits: &Limits,
-    sink: &mut Sink<'_>,
-) -> Result<(), ParseError> {
-    let kind = kind_for_role(&receipt.role)?;
+/// Parse an RSS 2.0, Atom 1.0 or RSS 1.0 document under the node and depth
+/// caps, refusing DTDs.
+pub(crate) fn read_feed(body: &[u8], limits: &Limits) -> Result<Feed, ParseError> {
     let text = std::str::from_utf8(body).map_err(|_| ParseError::malformed("feed is not UTF-8"))?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     if text.contains('\0') {
@@ -161,7 +164,7 @@ pub fn parse(
 
     let root = doc.root_element();
     let root_name = (root.tag_name().namespace(), root.tag_name().name());
-    let items: Vec<Item> = match root_name {
+    let feed = match root_name {
         (None, "rss") => {
             let channel = child(root, None, "channel")
                 .ok_or_else(|| ParseError::malformed("rss without channel"))?;
@@ -170,7 +173,10 @@ pub fn parse(
                     && c.tag_name().name() == "item"
                     && c.tag_name().namespace().is_none()
             });
-            collect(nodes, limits, |n| rss_item(n, None))
+            Feed {
+                title: child_text(channel, None, "title"),
+                items: collect(nodes, limits, |n| rss_item(n, None)),
+            }
         }
         (Some(ATOM_NS), "feed") => {
             let nodes = root.children().filter(|c| {
@@ -178,7 +184,10 @@ pub fn parse(
                     && c.tag_name().name() == "entry"
                     && c.tag_name().namespace() == Some(ATOM_NS)
             });
-            collect(nodes, limits, atom_entry)
+            Feed {
+                title: child_text(root, Some(ATOM_NS), "title"),
+                items: collect(nodes, limits, atom_entry),
+            }
         }
         (Some(RDF_NS), "RDF") => {
             let nodes = root.children().filter(|c| {
@@ -186,7 +195,11 @@ pub fn parse(
                     && c.tag_name().name() == "item"
                     && c.tag_name().namespace() == Some(RSS1_NS)
             });
-            collect(nodes, limits, |n| rss_item(n, Some(RSS1_NS)))
+            Feed {
+                title: child(root, Some(RSS1_NS), "channel")
+                    .and_then(|c| child_text(c, Some(RSS1_NS), "title")),
+                items: collect(nodes, limits, |n| rss_item(n, Some(RSS1_NS))),
+            }
         }
         _ => {
             return Err(ParseError::malformed(
@@ -194,6 +207,17 @@ pub fn parse(
             ));
         }
     };
+    Ok(feed)
+}
+
+pub fn parse(
+    body: &[u8],
+    receipt: &Receipt,
+    limits: &Limits,
+    sink: &mut Sink<'_>,
+) -> Result<(), ParseError> {
+    let kind = kind_for_role(&receipt.role)?;
+    let items = read_feed(body, limits)?.items;
 
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::with_capacity(items.len());

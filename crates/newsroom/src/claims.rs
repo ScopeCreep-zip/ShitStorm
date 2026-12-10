@@ -484,15 +484,19 @@ impl Builder<'_> {
         }
         for i in &views.outages {
             let key = format!("outage:{}", i.event_id);
-            let text = format!(
-                "Connectivity observations from {} indicate {} outage in {} ({}).",
-                self.names(&i.credit_ids),
-                if i.ongoing { "an ongoing" } else { "an ended" },
-                i.entity_name,
-                i.entity_code
-            );
+            let names = self.names(&i.credit_ids);
+            let (place, code) = (&i.entity_name, &i.entity_code);
+            let state = if i.ongoing { "an ongoing" } else { "an ended" };
+            let text = if i.measured_by.is_some() {
+                format!("{names} measures a connectivity drop in {place} ({code}).")
+            } else {
+                format!(
+                    "Connectivity observations from {names} indicate {state} outage in {place} ({code})."
+                )
+            };
             let value = json!({"entity_type": i.entity_type, "entity_code": i.entity_code,
                 "scope": i.scope, "cause": i.cause, "ongoing": i.ongoing,
+                "measured_by": i.measured_by,
                 "coverage": i.coverage, "units": i.units,
                 "started": i.started_unix.map(format_rfc3339), "ended": i.ended_unix.map(format_rfc3339)});
             let ids = joined(&i.credit_ids, &i.overflow_credit_ids);

@@ -152,6 +152,19 @@ pub struct Discovery {
 
 pub const DISCOVERY_GITHUB_RELEASE_ASSET: &str = "github_release_asset";
 
+/// A query window ending at the poll: `<start_param>=<now - seconds>` and
+/// `<end_param>=<now>`, in Unix seconds, appended to `url` on each poll.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimeWindow {
+    pub seconds: u64,
+    pub start_param: String,
+    pub end_param: String,
+}
+
+/// Longest query window: one week.
+const TIME_WINDOW_MAX_SECONDS: u64 = 7 * 24 * 3600;
+
 /// One registry entry. Fields the broker does not use (attribution, rights
 /// notes) are ignored here; they belong to the newsroom.
 #[derive(Debug, Clone, Deserialize)]
@@ -177,6 +190,8 @@ pub struct Source {
     /// `summary.json` drops (02 "Statuspage").
     #[serde(default)]
     pub incidents_url: Option<String>,
+    #[serde(default)]
+    pub time_window: Option<TimeWindow>,
 }
 
 /// Cursor key of a source's `incidents_url` endpoint. Not a source id: the
@@ -227,6 +242,24 @@ impl Source {
             "needs_parameters" => Some("endpoint needs parameters"),
             "not_pollable" => Some("endpoint is not pollable"),
             _ => Some("endpoint unconfirmed"),
+        }
+    }
+
+    /// The source as requested at `now_unix`: with a `time_window`, its
+    /// URL carries the window ending now; otherwise it is unchanged.
+    #[must_use]
+    pub fn at(&self, now_unix: i64) -> Source {
+        let Some(w) = &self.time_window else {
+            return self.clone();
+        };
+        let start = now_unix.saturating_sub_unsigned(w.seconds);
+        let separator = if self.url.contains('?') { '&' } else { '?' };
+        Source {
+            url: format!(
+                "{}{separator}{}={start}&{}={now_unix}",
+                self.url, w.start_param, w.end_param
+            ),
+            ..self.clone()
         }
     }
 
@@ -318,6 +351,17 @@ impl Source {
                     .all(|b| b.is_ascii_alphanumeric() || b == b' ')
             {
                 return Err("credential.prefix must be short plain text".into());
+            }
+        }
+        if let Some(w) = &self.time_window {
+            if !(60..=TIME_WINDOW_MAX_SECONDS).contains(&w.seconds) {
+                return Err("time_window.seconds must be between 60 and 604800".into());
+            }
+            if !is_token(&w.start_param, 32) || !is_token(&w.end_param, 32) {
+                return Err("time_window parameters are not plain names".into());
+            }
+            if self.method != "GET" || self.discovery.is_some() || self.incidents_url.is_some() {
+                return Err("time_window is only defined for a plain GET source".into());
             }
         }
         if let Some(d) = &self.discovery {

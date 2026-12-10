@@ -314,5 +314,6 @@ fn outage(code: &str, kind: &str, name: &str, ongoing: bool) -> OutageItem {
         overflow_credit_ids: vec![],
         coverage: None,
         units: None,
+        measured_by: None,
     }
 }

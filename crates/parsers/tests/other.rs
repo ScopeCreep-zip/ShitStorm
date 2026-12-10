@@ -508,7 +508,7 @@ fn gdelt_malformed_duplicate_and_oversized() {
 
 #[test]
 fn unknown_adapters_are_refused_with_a_reason() {
-    for adapter in ["unresolved", "nvd", "osv", "ioda", "ripe", "deps", "radar"] {
+    for adapter in ["unresolved", "nvd", "osv", "ripe", "deps", "radar"] {
         let err = run(adapter, "", b"{}").unwrap_err();
         assert_eq!(err.code, "unsupported_adapter", "{adapter}");
         assert!(err.detail.contains(adapter));

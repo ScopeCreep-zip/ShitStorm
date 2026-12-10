@@ -89,6 +89,7 @@ pub(crate) fn capacity(
         PageBody::Incidents { items } => radar::incidents_fitted(fonts, items),
         PageBody::Outages { items } => match map {
             Some(world) if radar::on_map(world, items) > 0 => radar::on_map(world, items),
+            _ if radar::calm_page(items) => cg::TABLE_ROWS - radar::CALM_ROWS,
             _ => cg::TABLE_ROWS,
         },
         PageBody::Vulnerabilities { .. } | PageBody::Patches { .. } => cg::TABLE_ROWS,
@@ -167,8 +168,9 @@ pub(crate) fn render(
         bulletin(p, context, page, item, numbering);
         return;
     }
+    // The calm radar is a map even with nothing on it.
     if let (PageBody::Outages { items }, Some(world)) = (&page.body, context.map)
-        && radar::on_map(world, items) > 0
+        && (radar::calm_page(items) || radar::on_map(world, items) > 0)
     {
         let regional = scene.template == "map.regional";
         radar::map_page(p, context, world, page, numbering, regional);
@@ -196,16 +198,13 @@ pub(crate) fn render(
         }
         PageBody::Conditions { rows } => {
             conditions(p, context, &rows[..shown]);
-            Some("Current conditions are observed; threat outlook is prospective.".into())
+            Some("Conditions observed; outlook prospective.".into())
         }
         PageBody::Incidents { items } => {
             incidents(p, &items[..shown]);
             Some("Provider-reported incidents. Severity is the provider's own label.".into())
         }
-        PageBody::Outages { items } => {
-            outages(p, &items[..shown]);
-            Some("Measured connectivity outages by region or network.".into())
-        }
+        PageBody::Outages { items } => Some(outages(p, &items[..shown], &page.credits).into()),
         PageBody::Vulnerabilities { cards } => {
             vulnerabilities(p, &cards[..shown]);
             Some("Catalog listing is not a report of a new attack.".into())

@@ -10,6 +10,7 @@ use station_contracts::scene::{ConsumerItem, Page, SourceRow, SourceState, UpNex
 
 use super::{Class, Ctx, Fill, HEADLINE_CHARS, NAME_CHARS, STATEMENT_CHARS, scope_list};
 use crate::format::{self, Slot};
+use crate::vocabulary::Claim;
 
 fn severity_word(s: Option<IncidentSeverity>) -> Slot {
     let w = match s {
@@ -67,6 +68,13 @@ pub(super) fn incidents_units(ctx: &mut Ctx<'_>, page: &Page, items: &[IncidentI
 }
 
 pub(super) fn outage_units(ctx: &mut Ctx<'_>, page: &Page, product_id: &str, items: &[OutageItem]) {
+    // With no reported outage the radar is calm; its measured signals stay
+    // on screen, since "scattered trouble" would contradict the calm.
+    let calm = items.iter().all(|i| i.measured_by.is_some());
+    if calm && product_id == "radar" {
+        ctx.say_one(Class::Lead, "radar.none", vec![]);
+        return;
+    }
     for item in items {
         let (Some(src), Some(region)) = (
             ctx.item_sources(page, &item.credit_ids),
@@ -122,12 +130,41 @@ pub(super) fn advisories_units(ctx: &mut Ctx<'_>, page: &Page, items: &[Advisory
 }
 
 /// A consumer advisory is said by its issuer and CVE, credited to the
-/// issuer alone; the reviewed action is shown on the page.
+/// issuer alone, then each action. An action claim with a source the
+/// vocabulary names for an action (OWASP mobile guidance) is "What to do:
+/// …, says <source>"; a local claim with none (the reviewed library text,
+/// credited to the library, never to the issuer) is "Our advice: …", the
+/// station's own words. Any other action, or one whose advisory went
+/// unsaid, is not spoken.
 pub(super) fn consumer_units(ctx: &mut Ctx<'_>, page: &Page, items: &[ConsumerItem]) {
-    let records = items
-        .iter()
-        .map(|i| (i.issuer_credit_ids.as_slice(), i.cve_ids.as_slice()));
-    record_units(ctx, page, records, "consumer.advisory_cve");
+    for item in items {
+        let (Some(src), Some(cve)) = (
+            ctx.item_sources(page, &item.issuer_credit_ids),
+            item.cve_ids.iter().find_map(|c| format::cve(c)),
+        ) else {
+            continue;
+        };
+        let slots = vec![("source", src.slot()), ("cve", cve)];
+        if !ctx.say_one(Class::Lead, "consumer.advisory_cve", slots) {
+            continue;
+        }
+        for claim in &item.actions {
+            let text = super::items::action_sentence(&claim.text);
+            let Some(action) = ctx.closing_text(text, STATEMENT_CHARS) else {
+                continue;
+            };
+            if let Some(src) = ctx.claim_sources(&[&claim.credit_ids], Claim::Action, true) {
+                let slots = vec![("action", action), ("source", src.slot())];
+                ctx.say_one(Class::Supporting, "vulnerabilities.action", slots);
+            } else if claim.kind == "local" {
+                ctx.say_one(
+                    Class::Supporting,
+                    "consumer.advice",
+                    vec![("action", action)],
+                );
+            }
+        }
+    }
     if items.is_empty() {
         ctx.say_one(Class::Lead, "fallback.no_items", vec![]);
     }

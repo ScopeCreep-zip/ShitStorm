@@ -140,14 +140,18 @@ pub(crate) struct Story<'a> {
 
 /// What an outage record's region id names: an autonomous system, or a
 /// country when the provider calls the outage nationwide, else a region of
-/// it.
-fn entity_type(code: &str, observed_impact: Option<&str>) -> &'static str {
+/// it. A connectivity-impact source (IODA) reports per entity, and its
+/// adapter asks for country entities only, so its alpha-2 code is the
+/// country itself.
+fn entity_type(code: &str, observed_impact: Option<&str>, per_country: bool) -> &'static str {
     let asn = code
         .strip_prefix("AS")
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    let alpha2 = code.len() == 2 && code.bytes().all(|b| b.is_ascii_uppercase());
     match (asn, observed_impact) {
         (true, _) => "network",
         (false, Some("nationwide")) => "country",
+        (false, _) if per_country && alpha2 => "country",
         (false, _) => "region",
     }
 }
@@ -536,11 +540,11 @@ impl<'a> Deriver<'a> {
                 continue;
             };
             // Status-page incidents are the incident view's.
-            if self
-                .cfg
-                .source(&o.obs.source_id)
-                .is_none_or(|s| rules::class_for_role(&s.role) == rules::SourceClass::ServiceStatus)
-            {
+            let Some(source) = self.cfg.source(&o.obs.source_id) else {
+                continue;
+            };
+            let class = rules::class_for_role(&source.role);
+            if class == rules::SourceClass::ServiceStatus {
                 continue;
             }
             let Some(code) = x.region_ids.first() else {
@@ -562,6 +566,9 @@ impl<'a> Deriver<'a> {
             if ended.is_none() && !ongoing {
                 continue;
             }
+            // Connectivity measurement (IODA) is a measured signal, not a
+            // reported outage: shown, never an audience's evidence.
+            let measured = class == rules::SourceClass::Outage;
             let candidates = [Candidate {
                 priority: 0,
                 domain: Domain::Connectivity,
@@ -575,7 +582,7 @@ impl<'a> Deriver<'a> {
             out.push((
                 OutageItem {
                     event_id: text(&x.incident_id),
-                    entity_type: entity_type(code, x.observed_impact.as_deref()).into(),
+                    entity_type: entity_type(code, x.observed_impact.as_deref(), measured).into(),
                     entity_code: text(code),
                     entity_name: text(&x.title),
                     scope: x
@@ -591,6 +598,7 @@ impl<'a> Deriver<'a> {
                     overflow_credit_ids: credited.overflow,
                     coverage: None,
                     units: None,
+                    measured_by: measured.then(|| source.attribution.display_name.clone()),
                 },
                 o,
             ));
@@ -739,8 +747,11 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
     let mut current_events = rows.current_events;
 
     let mut outage_rows = d.outage_items();
+    // A measured signal may sit beside a reported outage on the radar but
+    // never creates an event for an audience on its own (02 "Evidence":
+    // measurement prompts discovery).
     for (item, obs) in &outage_rows {
-        if item.ongoing {
+        if item.ongoing && item.measured_by.is_none() {
             current_events.push((
                 rules::outage_scopes(&item.entity_type).to_vec(),
                 *obs,

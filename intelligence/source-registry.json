@@ -3,8 +3,9 @@
   "status": "48 candidate sources; no live activation; per-source adapter contract and onboarding gate",
   "fields": {
     "method": "HTTP method; the broker polls GET sources only",
-    "adapter": "parser that handles the body; 'unresolved' means no parser exists and the broker will not fetch. integration.contract names the v0.21 adapter contract: radar_outages is the parser for the radar contract's outages route; deps stays unresolved until its parser exists",
+    "adapter": "parser that handles the body; 'unresolved' means no parser exists and the broker will not fetch. integration.contract names the v0.21 adapter contract: radar_outages is the parser for the radar contract's outages route; status_feed reads provider status feeds (RSS or Atom) whose contract is unresolved; deps stays unresolved until its parser exists",
     "discovery": "optional two-step fetch: the url is a discovery document and the body is an asset it names",
+    "time_window": "optional query window ending at each poll: <start_param>=<now - seconds>&<end_param>=<now>, Unix seconds, appended to url",
     "incidents_url": "statuspage sources only: the provider's recent-incidents document on allowed_origin, fetched after url in the same poll; it carries explicit resolutions that summary.json drops",
     "credential": "optional request header carrying a token read from <credentials dir>/<id>; sent to allowed_origin only",
     "allowed_origin": "origin of url; the only origin that ever receives the credential",
@@ -1047,7 +1048,7 @@
       "id": "azure",
       "url": "https://azure.status.microsoft/en-us/status/feed/",
       "method": "GET",
-      "adapter": "unresolved",
+      "adapter": "status_feed",
       "poll_minutes": 5,
       "role": "service impact",
       "auth": "none",
@@ -1065,7 +1066,7 @@
         "text/xml"
       ],
       "endpoint_status": "verified",
-      "endpoint_note": "RSS 2.0, empty when there is no qualifying public incident; item fields not yet observed; no status parser yet",
+      "endpoint_note": "RSS 2.0, empty when there is no qualifying public incident (no items observed on 2026-12-09 or 2026-12-10); status_feed parser: a state only from the title's first word",
       "attribution": {
         "display_name": "Microsoft Azure",
         "spoken_name": "Microsoft Azure",
@@ -1095,7 +1096,7 @@
       "id": "okta",
       "url": "https://feeds.feedburner.com/OktaStatusRSS",
       "method": "GET",
-      "adapter": "unresolved",
+      "adapter": "status_feed",
       "poll_minutes": 5,
       "role": "service impact",
       "auth": "none",
@@ -1112,8 +1113,8 @@
         "application/xml",
         "text/xml"
       ],
-      "endpoint_status": "unconfirmed",
-      "endpoint_note": "FeedBurner URL from Okta's support article, not fetched; OktaTrustRSS is the other candidate; state is free text in titles; no status parser yet",
+      "endpoint_status": "verified",
+      "endpoint_note": "Atom, 200 entries back to 2017 (observed 2026-12-10); state is written only as the title prefix ('Resolved Service Disruption'), which the status_feed parser reads; OktaTrustRSS stopped in April 2025",
       "attribution": {
         "display_name": "Okta",
         "spoken_name": "Okta",
@@ -1188,7 +1189,7 @@
       "id": "fastly",
       "url": "https://www.fastlystatus.com/rss/",
       "method": "GET",
-      "adapter": "unresolved",
+      "adapter": "status_feed",
       "poll_minutes": 5,
       "role": "service impact",
       "auth": "none",
@@ -1205,8 +1206,8 @@
         "application/xml",
         "text/xml"
       ],
-      "endpoint_status": "unconfirmed",
-      "endpoint_note": "documented RSS URL; the host answered 403 to a generic client, format not observed; no status parser yet",
+      "endpoint_status": "verified",
+      "endpoint_note": "RSS 2.0 (StatusCast), one item per incident update, observed 200 to a generic client on 2026-12-10; no structured state, so status_feed leaves its incidents unknown; maintenance items carry future pubDates; /api/v2/summary.json answers 403",
       "attribution": {
         "display_name": "Fastly",
         "spoken_name": "Fastly",
@@ -1277,7 +1278,12 @@
     },
     {
       "id": "ioda",
-      "url": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/summary",
+      "url": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/summary?entityType=country",
+      "time_window": {
+        "seconds": 3600,
+        "start_param": "from",
+        "end_param": "until"
+      },
       "method": "GET",
       "adapter": "ioda",
       "poll_minutes": 5,
@@ -1292,8 +1298,8 @@
       "accept": [
         "application/json"
       ],
-      "endpoint_status": "needs_parameters",
-      "endpoint_note": "needs from/until epoch-second parameters (optional entityType, limit); no request builder or parser yet",
+      "endpoint_status": "verified",
+      "endpoint_note": "country summaries over the hour ending at each poll (time_window); requires from and until (a request without them answers 400); spec embedded in the /v2/ docs page; checked live 2026-12-10",
       "attribution": {
         "display_name": "IODA",
         "spoken_name": "IODA",

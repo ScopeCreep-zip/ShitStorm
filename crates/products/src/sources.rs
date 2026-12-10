@@ -215,7 +215,17 @@ mod tests {
     fn every_registry_source_feeds_some_product_and_lists_with_its_state() {
         let directory = SourceDirectory::load(&root()).unwrap();
         assert_eq!(directory.sources.len(), 48);
-        assert!(directory.sources.iter().all(|s| !s.products.is_empty()));
+        // RIPEstat alone is kept off every status page (docs/08).
+        let unlisted: Vec<&str> = directory
+            .sources
+            .iter()
+            .filter(|s| s.products.is_empty())
+            .map(|s| s.id.as_str())
+            .collect();
+        assert_eq!(unlisted, ["ripe"]);
+        let radar = directory.rows("radar", &[]);
+        assert!(radar.iter().any(|r| r.source_id == "ioda"));
+        assert!(radar.iter().all(|r| r.source_id != "ripe"));
 
         let mut enabled = directory.clone();
         for source in &mut enabled.sources {

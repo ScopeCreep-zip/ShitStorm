@@ -285,7 +285,8 @@ pub struct ConsumerItem {
     pub advisory_id: String,
     pub title: String,
     pub body: Vec<String>,
-    pub actions: Vec<String>,
+    /// The action claims whole, so each is said with its own credits.
+    pub actions: Vec<PublishedClaim>,
     pub cve_ids: Vec<String>,
     pub published_unix: Option<i64>,
     /// The credits of every claim shown, the issuer's first.

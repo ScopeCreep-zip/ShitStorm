@@ -7,12 +7,14 @@
 //! in the general advisory view and the ledger.
 
 use serde::Deserialize;
-use station_contracts::publication::ConsumerAdvice;
+use station_contracts::publication::{ConsumerAdvice, Credit};
 
 use crate::error::{Error, Result};
 use crate::relevance::{positions, words};
 
 pub const CONSUMER_ACTIONS_PATH: &str = "production/consumer-actions.json";
+/// The source id the library's credit carries; not a registry source.
+pub const CONSUMER_ACTIONS_SOURCE_ID: &str = "consumer_actions";
 
 /// The library as shipped; `Config::load` reads the configured copy instead.
 pub const SHIPPED_ACTIONS: &str = include_str!("../../../production/consumer-actions.json");
@@ -112,6 +114,21 @@ impl ConsumerActions {
             library_id: f.library_id,
             categories,
         })
+    }
+
+    /// The credit of an action from this library: the station's own
+    /// reviewed text, so no publication time and no public page.
+    pub fn credit(&self) -> Credit {
+        Credit {
+            id: format!("{CONSUMER_ACTIONS_SOURCE_ID}:{}", self.library_id),
+            source_id: CONSUMER_ACTIONS_SOURCE_ID.into(),
+            display_name: format!("Station advice ({})", self.library_id),
+            spoken_name: "the station".into(),
+            evidence_unix: None,
+            advisory_id: Some(self.library_id.clone()),
+            public_url: None,
+            retrospective: false,
+        }
     }
 
     /// How the station names `category`'s devices or software on air.

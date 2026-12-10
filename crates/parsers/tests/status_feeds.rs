@@ -1,0 +1,165 @@
+//! Provider status feeds (`status_feed`): Azure, Okta and Fastly, from
+//! their real feeds of 2026-12-10, trimmed.
+
+pub mod common;
+
+use common::{code, fixture, fixture_text, run};
+use station_contracts::observation::{IncidentState as State, Observation, Outage, Payload};
+
+fn outage(o: &Observation) -> &Outage {
+    match &o.payload {
+        Payload::Outage(s) => s,
+        _ => panic!("kind"),
+    }
+}
+
+fn okta(text: &str) -> Vec<Observation> {
+    run("status_feed", "service impact", text.as_bytes()).unwrap()
+}
+
+#[test]
+fn okta_states_its_resolution_in_the_title() {
+    // Retrieved 2026-12-09T18:00Z: only the December 7 incident is inside
+    // the seven-day window.
+    let out = okta(&fixture_text("status_feed_okta.atom.xml"));
+    assert_eq!(out.len(), 1);
+    let o = &out[0];
+    assert_eq!(o.record_id, "a9CWR0000002Tva2AE");
+    assert_eq!(o.revision, "2026-12-07T16:31:46Z");
+    assert_eq!(o.observed_at.as_deref(), Some("2026-12-07T16:31:46Z"));
+    assert_eq!(
+        (o.event_at.as_deref(), o.published_at.as_deref()),
+        (None, None)
+    );
+    let s = outage(o);
+    assert_eq!(s.state, State::Resolved);
+    assert_eq!(s.provider, "Okta Status");
+    assert_eq!(s.title, "Resolved Service Disruption");
+    assert_eq!(s.update_at, "2026-12-07T16:31:46Z");
+    assert_eq!(
+        s.url.as_deref(),
+        Some("https://status.okta.com/#incident/a9CWR0000002Tva2AE")
+    );
+    assert!(s.components.is_empty() && s.region_ids.is_empty());
+    assert_eq!(
+        (s.observed_impact.as_deref(), s.cause.as_deref()),
+        (None, None)
+    );
+}
+
+#[test]
+fn a_state_is_read_only_from_the_first_word_of_the_title() {
+    let text = fixture_text("status_feed_okta.atom.xml");
+    let first = "<title>Resolved Service Disruption</title>";
+    let with = |title: &str| {
+        let out = okta(&text.replacen(first, &format!("<title>{title}</title>"), 1));
+        outage(&out[0]).state
+    };
+    assert_eq!(
+        with("Investigating: Service Disruption"),
+        State::Investigating
+    );
+    assert_eq!(with("Identified - Service Degradation"), State::Identified);
+    assert_eq!(with("MONITORING Feature Disruption"), State::Monitoring);
+    // The entry's body says "The issue is resolved"; without the title
+    // prefix the state stays unknown.
+    assert_eq!(with("Service Disruption"), State::Unknown);
+    assert_eq!(with("Unresolved Service Disruption"), State::Unknown);
+    assert_eq!(with("Service Disruption Resolved"), State::Unknown);
+}
+
+#[test]
+fn fastly_updates_are_grouped_per_incident_and_left_unknown() {
+    let out = run(
+        "status_feed",
+        "service impact",
+        &fixture("status_feed_fastly.rss.xml"),
+    )
+    .unwrap();
+    let ids: Vec<&str> = out.iter().map(|o| o.record_id.as_str()).collect();
+    // Nine items, five incidents, in the feed's order of first appearance.
+    assert_eq!(ids, ["379022", "379027", "379030", "379026", "379025"]);
+    // Fastly writes no state; "has been fully restored" in the newest
+    // Bogota update is not read as a resolution.
+    assert!(out.iter().all(|o| outage(o).state == State::Unknown));
+
+    let bogota = &out[2];
+    let s = outage(bogota);
+    assert_eq!(s.title, "Elevated Errors & Latency for Bogota (BOG)");
+    assert_eq!(s.provider, "fastly rss feed");
+    // The newest of its four updates stands for the incident.
+    assert_eq!(s.update_at, "2026-12-10T03:03:00Z");
+    assert_eq!(bogota.published_at.as_deref(), Some("2026-12-10T03:03:00Z"));
+    assert_eq!(
+        s.url.as_deref(),
+        Some("https://www.fastlystatus.com/incident/379030")
+    );
+    // A maintenance notice dated ahead is carried with its stated date.
+    assert_eq!(outage(&out[0]).update_at, "2026-12-15T09:00:00Z");
+}
+
+#[test]
+fn an_empty_azure_feed_is_an_accepted_document_with_no_incidents() {
+    let out = run(
+        "status_feed",
+        "service impact",
+        &fixture("status_feed_azure.rss.xml"),
+    )
+    .unwrap();
+    assert!(out.is_empty());
+}
+
+#[test]
+fn undated_untitled_and_hostile_feeds_are_refused_whole() {
+    let text = fixture_text("status_feed_okta.atom.xml");
+    let undated = text.replacen("<updated>2026-12-07T16:31:46.000Z</updated>", "", 1);
+    assert_eq!(
+        code(run("status_feed", "service impact", undated.as_bytes())),
+        "invalid_field"
+    );
+    let untitled = text.replacen(
+        "<title>Resolved Service Disruption</title>",
+        "<title></title>",
+        1,
+    );
+    assert_eq!(
+        code(run("status_feed", "service impact", untitled.as_bytes())),
+        "invalid_field"
+    );
+    let nameless = text.replacen("<title>Okta Status</title>", "", 1);
+    assert_eq!(
+        code(run("status_feed", "service impact", nameless.as_bytes())),
+        "invalid_field"
+    );
+    let dtd = format!("<!DOCTYPE feed [<!ENTITY x \"y\">]>{}", &text[38..]);
+    assert_eq!(
+        code(run("status_feed", "service impact", dtd.as_bytes())),
+        "dtd_refused"
+    );
+    assert_eq!(
+        code(run("status_feed", "service impact", b"{\"incidents\": []}")),
+        "malformed"
+    );
+}
+
+#[test]
+fn an_item_without_an_incident_path_keeps_its_own_identifier() {
+    let text = fixture_text("status_feed_azure.rss.xml").replacen(
+        "</lastBuildDate>",
+        "</lastBuildDate><item><title>Mitigated - Storage in West Europe</title>\
+         <guid isPermaLink=\"false\">TRK-123 ABC</guid>\
+         <pubDate>Wed, 09 Dec 2026 12:00:00 Z</pubDate></item>",
+        1,
+    );
+    let out = run("status_feed", "service impact", text.as_bytes()).unwrap();
+    assert_eq!(out.len(), 1);
+    // A guid with a space is not a plain identifier: it is hashed.
+    assert!(
+        out[0].record_id.starts_with("sha256:"),
+        "{}",
+        out[0].record_id
+    );
+    // "Mitigated" is not one of the four states.
+    assert_eq!(outage(&out[0]).state, State::Unknown);
+    assert_eq!(outage(&out[0]).url, None);
+}

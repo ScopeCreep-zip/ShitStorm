@@ -87,7 +87,7 @@ fn card_lead(ctx: &mut Ctx<'_>, card: &VulnerabilityCard, cve: &Slot) -> Option<
 
 /// The action of a guidance claim, without the guidance edition the
 /// newsroom's template appends ("... Guidance: OWASP <project> <version>.").
-fn action_sentence(text: &str) -> &str {
+pub(super) fn action_sentence(text: &str) -> &str {
     text.split_once(" Guidance: ")
         .map_or(text, |(action, _)| action)
 }

@@ -5,7 +5,7 @@
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// A key that exists only in these tests. Distinctive so its absence from
@@ -72,12 +72,22 @@ pub fn workdir(name: &str) -> PathBuf {
     dir
 }
 
+/// A loopback port no other test in this binary has been given, chosen below
+/// the ephemeral ranges (Linux 32768+, macOS 49152+). An ephemeral port can
+/// be the local end of another test's outgoing connection, which makes the
+/// listening probe report a fake ingest that never bound.
 pub fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    static NEXT: Mutex<Option<u16>> = Mutex::new(None);
+    let mut next = NEXT.lock().unwrap();
+    // Spread concurrent test binaries apart by process id.
+    let mut port = next.unwrap_or(20_000 + u16::try_from(std::process::id() % 1_000).unwrap() * 10);
+    loop {
+        port = if port >= 32_000 { 20_000 } else { port + 1 };
+        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            *next = Some(port);
+            return port;
+        }
+    }
 }
 
 fn port_is_listening(port: u16) -> bool {
@@ -159,9 +169,15 @@ pub fn fake_ingest(port: u16, publish_name: &str, output: &Path, log: &Path) -> 
         .arg(format!("rtmp://127.0.0.1:{port}/app/{publish_name}"))
         .args(["-c", "copy", "-f", "flv", "-y"])
         .arg(output);
-    let proc = Proc::spawn(command, log);
+    let mut proc = Proc::spawn(command, log);
+    // `-listen 1` closes its listening socket once it accepts, and a
+    // reconnecting transmitter can be accepted before the first probe runs.
+    // ffmpeg creates the output only after accepting, so either sign is ready.
     wait_for("fake ingest to listen", Duration::from_secs(30), || {
-        port_is_listening(port)
+        if let Some(status) = proc.child.try_wait().unwrap() {
+            panic!("fake ingest exited ({status}); log:\n{}", proc.log_text());
+        }
+        port_is_listening(port) || output.exists()
     });
     proc
 }

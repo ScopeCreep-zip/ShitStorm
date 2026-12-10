@@ -105,6 +105,12 @@ pub fn credits() -> Vec<Credit> {
         c("status", "github_status", "Example Cloud", "Example Cloud"),
         c("evil", "cisa", "see https://evil.example", "evil"),
         c("owasp", "owasp_guidance", "OWASP", "OWASP"),
+        c(
+            "library",
+            "consumer_actions",
+            "Station advice (consumer-actions-2)",
+            "the station",
+        ),
     ]
 }
 

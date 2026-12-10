@@ -48,7 +48,7 @@ fn item(
         advisory_id: advisory.advisory_id.clone(),
         title: title.text.clone(),
         body: body.iter().map(|c| c.text.clone()).collect(),
-        actions: actions.iter().map(|c| c.text.clone()).collect(),
+        actions: actions.iter().map(|&c| c.clone()).collect(),
         cve_ids: advisory.cve_ids.clone(),
         published_unix: advisory.published_unix,
         credit_ids: credit_ids(shown),

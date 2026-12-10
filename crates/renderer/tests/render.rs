@@ -4,6 +4,8 @@
 
 #[path = "render/assets.rs"]
 mod assets;
+#[path = "render/calm_radar.rs"]
+mod calm_radar;
 mod common;
 #[path = "render/composition.rs"]
 mod composition;

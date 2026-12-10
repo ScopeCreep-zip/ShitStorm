@@ -141,6 +141,18 @@ impl Compiler<'_> {
                 return Vec::new();
             }
             let needs = self.needs(info, &drafts);
+            // A leading Local Forecast leaves room for the product's own
+            // lead page: while the two do not fit the slot together it is
+            // halved, its later lines following the product's pages.
+            if matches!(drafts[0].body, PageBody::LocalForecast { .. })
+                && needs.len() > 1
+                && needs[0] + needs[1] > end.saturating_sub(start)
+                && let Some((first, second)) = self.split(&drafts[0])
+            {
+                drafts[0] = first;
+                drafts.push(second);
+                continue;
+            }
             let pages = Self::place(start, end, &drafts, &needs);
             let Some((index, reasons)) = self.refused(info, &pages) else {
                 return pages;

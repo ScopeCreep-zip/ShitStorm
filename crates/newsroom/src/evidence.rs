@@ -171,4 +171,33 @@ mod tests {
                 .is_none()
         );
     }
+
+    /// The station's outage list adds the registry's other official status
+    /// pages (docs/08 C13); a measurement source is still not one.
+    #[test]
+    fn every_official_status_page_qualifies_and_a_measurement_does_not() {
+        let r = rules();
+        let at = |s: &str| parse_rfc3339(s).unwrap();
+        let from = |source: &str| -> Observation {
+            serde_json::from_value(json!({
+                "schema_version": 2, "source_id": source, "record_id": "i1",
+                "revision": "1", "kind": "outage", "received_at": "2026-12-10T05:01:00Z",
+                "event_at": null, "published_at": null,
+                "observed_at": "2026-12-10T05:00:00Z", "effective_date": null, "digest": "d",
+                "payload": {"incident_id": "i1", "provider": source, "title": "t",
+                            "state": "investigating", "components": [], "region_ids": [],
+                            "observed_impact": null, "cause": null, "url": null,
+                            "update_at": "2026-12-10T05:00:00Z"}
+            }))
+            .unwrap()
+        };
+        let (received, now) = (at("2026-12-10T05:01:00Z"), at("2026-12-10T05:30:00Z"));
+        for source in ["cloudflare_status", "azure", "okta", "stripe", "fastly"] {
+            assert!(
+                r.qualifies(&from(source), received, now).is_some(),
+                "{source}"
+            );
+        }
+        assert!(r.qualifies(&from("ioda"), received, now).is_none());
+    }
 }

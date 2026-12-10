@@ -75,10 +75,12 @@ pub const ADAPTERS: &[&str] = &[
     "kev_json",
     "epss_csv",
     "statuspage",
+    "status_feed",
     "gcp_incidents",
     "syndication",
     "github_advisory",
     "radar_outages",
+    "ioda",
     "gdelt",
     "cve_release",
 ];
@@ -173,10 +175,12 @@ pub fn parse_into(
         "kev_json" => adapters::kev::parse(body, receipt, limits, sink),
         "epss_csv" => adapters::epss::parse(body, receipt, limits, sink),
         "statuspage" => adapters::statuspage::parse(body, receipt, limits, sink),
+        "status_feed" => adapters::status_feed::parse(body, receipt, limits, sink),
         "gcp_incidents" => adapters::gcp::parse(body, receipt, limits, sink),
         "syndication" => adapters::syndication::parse(body, receipt, limits, sink),
         "github_advisory" => adapters::github_advisory::parse(body, receipt, limits, sink),
         "radar_outages" => adapters::radar::parse(body, receipt, limits, sink),
+        "ioda" => adapters::ioda::parse(body, receipt, limits, sink),
         "gdelt" => adapters::gdelt::parse(body, receipt, limits, sink),
         "cve_release" => {
             adapters::cve_release::parse(std::io::Cursor::new(body), receipt, limits, sink)

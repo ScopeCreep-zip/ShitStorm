@@ -128,12 +128,19 @@ fn every_parser_fixture_validates_against_the_schema() {
         ("statuspage", "service impact", "statuspage_summary.json"),
         ("statuspage", "service impact", "statuspage_incidents.json"),
         ("gcp_incidents", "service impact", "gcp_incidents.json"),
+        ("status_feed", "service impact", "status_feed_okta.atom.xml"),
+        (
+            "status_feed",
+            "service impact",
+            "status_feed_fastly.rss.xml",
+        ),
         (
             "github_advisory",
             "affected packages",
             "github_advisories.json",
         ),
         ("radar_outages", "aggregate telemetry", "radar_outages.json"),
+        ("ioda", "connectivity impact", "ioda_summary.json"),
         ("gdelt", "media attention", "gdelt_timelinevolraw.json"),
         ("epss_csv", "probability", "epss.csv"),
     ] {

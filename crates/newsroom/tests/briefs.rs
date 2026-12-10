@@ -91,10 +91,7 @@ fn a_report_naming_a_catalogued_cve_airs_the_catalog_entry() {
     assert_eq!(b.basis, BriefBasis::Structured);
     assert_eq!(
         text(&b.headline_claim_id),
-        format!(
-            "CISA lists Acme Thing vulnerability CVE-2026-0001 in its Known Exploited Vulnerabilities catalog, added {}.",
-            day(t - 3 * DAY)
-        )
+        "An exploitation watch for Acme Thing: CISA added CVE-2026-0001 to its known exploited list on December 6."
     );
     let body: Vec<String> = b.body_claim_ids.iter().map(|id| text(id)).collect();
     assert!(

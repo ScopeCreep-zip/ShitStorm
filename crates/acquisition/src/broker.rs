@@ -364,7 +364,9 @@ impl Broker {
     }
 
     /// Fetch one source with in-cycle retries, then record the result.
-    fn poll(&self, source: &Source, now: OffsetDateTime) -> Outcome {
+    fn poll(&self, registered: &Source, now: OffsetDateTime) -> Outcome {
+        let request = registered.at(now.unix_timestamp());
+        let source = &request;
         let mut cursor = self.cursor(&source.id);
         cursor.last_attempt_at = Some(timeutil::rfc3339(now));
         pending::settle(&self.state_dir, &source.id, &mut cursor);

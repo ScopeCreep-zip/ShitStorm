@@ -25,6 +25,7 @@ fn outage(code: &str, kind: &str, name: &str, ongoing: bool) -> OutageItem {
         overflow_credit_ids: vec![],
         coverage: None,
         units: None,
+        measured_by: None,
     }
 }
 
@@ -213,5 +214,23 @@ fn a_tampered_or_missing_map_falls_back_to_the_text_table() {
     assert_opaque(&out);
     assert_eq!(count_color(&out, MAP_WATER), 0);
     assert!(ink(&out, SAFE_LEFT + 8, SAFE_RIGHT - 8, PANEL_TOP + 8, 716) > 4000);
+    // The calm radar without a map is its statement as text.
+    let calm = frame(
+        &mut missing,
+        &map_plan(vec![], "map.timeline"),
+        150,
+        None,
+        NOW,
+    );
+    assert_eq!(count_color(&calm, MAP_WATER), 0);
+    assert!(
+        ink(
+            &calm,
+            SAFE_LEFT + 8,
+            SAFE_RIGHT - 8,
+            PANEL_TOP + 8,
+            PANEL_TOP + 90
+        ) > 3000
+    );
     fs::remove_dir_all(&dir).unwrap();
 }

@@ -42,8 +42,18 @@ fn heading(id: Option<&str>, source: Option<&str>, unix: Option<i64>) -> String 
     parts.join(DOT)
 }
 
-/// The text with its CVE identifiers in brackets, whole.
+/// The text with its CVE identifiers in brackets, whole; identifiers the
+/// text already names are not repeated.
 fn with_ids(text: &str, ids: &[String]) -> String {
+    let upper = text.to_ascii_uppercase();
+    let named: Vec<&str> = upper
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+        .collect();
+    let ids: Vec<&str> = ids
+        .iter()
+        .map(String::as_str)
+        .filter(|id| !named.contains(&id.to_ascii_uppercase().as_str()))
+        .collect();
     if ids.is_empty() {
         text.to_string()
     } else {
@@ -78,7 +88,7 @@ fn consumer_blocks(items: &[ConsumerItem]) -> Vec<Block> {
             text: item
                 .body
                 .iter()
-                .chain(&item.actions)
+                .chain(item.actions.iter().map(|c| &c.text))
                 .cloned()
                 .collect::<Vec<_>>()
                 .join(" "),
@@ -200,7 +210,22 @@ pub(super) fn tip(p: &mut Painter, heading: &str, text: &str, icon: Option<&Icon
 
 #[cfg(test)]
 mod tests {
-    use super::heading;
+    use super::{heading, with_ids};
+
+    #[test]
+    fn identifiers_the_text_names_are_not_repeated() {
+        let ids = vec!["CVE-2026-142748".to_string(), "CVE-2026-0001".to_string()];
+        assert_eq!(
+            with_ids("CISA added cve-2026-142748 to its list.", &ids),
+            "CISA added cve-2026-142748 to its list. (CVE-2026-0001)"
+        );
+        assert_eq!(
+            with_ids("Covers CVE-2026-1427480.", &ids[..1]),
+            "Covers CVE-2026-1427480. (CVE-2026-142748)",
+            "a longer identifier is a different one"
+        );
+        assert_eq!(with_ids("No ids here.", &[]), "No ids here.");
+    }
 
     #[test]
     fn heading_line_keeps_the_identifier_as_published() {

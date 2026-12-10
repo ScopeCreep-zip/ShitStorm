@@ -285,6 +285,22 @@ fn a_consumer_advisory_page_is_built_from_station_claims() {
     );
     // The issuer's title, which names the flaw's effect, is not the page's.
     assert!(!text(&page.title_claim_id).contains("Remote Code Execution"));
+    // The advisory is the issuer's; the action is the station's library text.
+    let source = |id: &str| -> Vec<String> {
+        let claim = publication.claim(id).unwrap();
+        claim
+            .credit_ids
+            .iter()
+            .map(|c| {
+                let credit = publication.credits.iter().find(|x| &x.id == c).unwrap();
+                credit.source_id.clone()
+            })
+            .collect()
+    };
+    assert_eq!(source(&page.title_claim_id), ["msrc"]);
+    let action = publication.claim(&page.action_claim_ids[0]).unwrap();
+    assert_eq!(action.kind, "local");
+    assert_eq!(source(&page.action_claim_ids[0]), ["consumer_actions"]);
 }
 
 /// Playout's aired-items index says which revision the corrected card

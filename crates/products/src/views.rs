@@ -297,11 +297,14 @@ impl Compiler<'_> {
         items
     }
 
-    /// Measured outages if there are any, otherwise provider-reported
-    /// incidents. Never a synthesized map.
+    /// Reported outages if there are any, with the measured signals beside
+    /// them, otherwise provider-reported incidents, otherwise the calm
+    /// radar with the measured signals alone. Never a synthesized map. The
+    /// regional feature shows measured signals as they are.
     pub(crate) fn radar(&self, title: &str, by_region: bool) -> Option<Vec<Draft>> {
         let mut outages = self.outage_items();
-        if !outages.is_empty() {
+        let reported = outages.iter().any(|o| o.measured_by.is_none());
+        if reported || (by_region && !outages.is_empty()) {
             if by_region {
                 outages.sort_by(|a, b| {
                     a.entity_type
@@ -333,6 +336,9 @@ impl Compiler<'_> {
             });
         }
         let incidents = self.rotated(incidents);
+        if incidents.is_empty() && !by_region {
+            return self.calm_radar(title, outages);
+        }
         self.list(title, &incidents, LIMITS.incidents, |items| {
             PageBody::Incidents { items }
         })

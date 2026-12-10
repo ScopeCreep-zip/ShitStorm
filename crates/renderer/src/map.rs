@@ -74,6 +74,9 @@ pub enum Mark {
     Regional,
     /// A measured outage that has ended: pale hatching.
     Ended,
+    /// A connectivity drop a measurement (IODA) saw, not a reported
+    /// outage: yellow dots on the land.
+    Measured,
 }
 
 /// On-air map credit (`geography.json` `credit`, naming the pinned build
@@ -293,6 +296,30 @@ fn stripes(color: Rgb, ground: Option<Rgb>, size: u32, width: u32, rising: bool)
     Some(tile)
 }
 
+/// A small repeating tile of square dots for the measured fill.
+fn dots(color: Rgb, ground: Rgb, size: u32, dot: u32) -> Option<Pixmap> {
+    let mut tile = Pixmap::new(size, size)?;
+    let data = tile.data_mut();
+    for y in 0..size {
+        for x in 0..size {
+            let at = ((y * size + x) * 4) as usize;
+            let c = if x < dot && y < dot { color } else { ground };
+            data[at..at + 4].copy_from_slice(&[c[0], c[1], c[2], 255]);
+        }
+    }
+    Some(tile)
+}
+
+/// The fill tile of each patterned mark; `None` for the solid fill.
+fn tile(mark: Mark) -> Option<Pixmap> {
+    match mark {
+        Mark::Ongoing => None,
+        Mark::Regional => stripes(ONGOING_FILL, Some(MAP_LAND), 14, 6, true),
+        Mark::Ended => stripes(ENDED_HATCH, Some(MAP_LAND), 12, 3, false),
+        Mark::Measured => dots(ONGOING_FILL, MAP_LAND, 10, 5),
+    }
+}
+
 #[expect(
     clippy::cast_precision_loss,
     reason = "the renderer projects paths relative to a map origin within the 1920x1080 canvas"
@@ -365,17 +392,18 @@ pub fn draw(painter: &mut Painter, map: &WorldMap, view: &View, marks: &[(usize,
         pixmap.fill_path(path, &land, FillRule::EvenOdd, Transform::identity(), None);
     }
 
-    let regional = stripes(ONGOING_FILL, Some(MAP_LAND), 14, 6, true);
-    let ended = stripes(ENDED_HATCH, Some(MAP_LAND), 12, 3, false);
+    let tiles: Vec<(Mark, Option<Pixmap>)> = [Mark::Regional, Mark::Ended, Mark::Measured]
+        .into_iter()
+        .map(|m| (m, tile(m)))
+        .collect();
     for (index, mark) in marks {
         let Some(Some(path)) = paths.get(*index) else {
             continue;
         };
-        let tile = match mark {
-            Mark::Ongoing => None,
-            Mark::Regional => regional.as_ref(),
-            Mark::Ended => ended.as_ref(),
-        };
+        let tile = tiles
+            .iter()
+            .find(|(m, _)| m == mark)
+            .and_then(|(_, t)| t.as_ref());
         let paint = match tile {
             None => solid(ONGOING_FILL),
             Some(tile) => Paint {
@@ -419,15 +447,10 @@ pub fn draw(painter: &mut Painter, map: &WorldMap, view: &View, marks: &[(usize,
 #[expect(
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    reason = "stripe tiles are 12 or 14 pixels wide and legend swatches use 26 positive pixels per side"
+    reason = "fill tiles are 10 to 14 pixels wide and legend swatches use 26 positive pixels per side"
 )]
 pub fn swatch(p: &mut Painter, mark: Option<Mark>, x: i32, y: i32, size: i32) {
-    let tile = match mark {
-        None | Some(Mark::Ongoing) => None,
-        Some(Mark::Regional) => stripes(ONGOING_FILL, Some(MAP_LAND), 14, 6, true),
-        Some(Mark::Ended) => stripes(ENDED_HATCH, Some(MAP_LAND), 12, 3, false),
-    };
-    match (mark, tile) {
+    match (mark, mark.and_then(tile)) {
         (Some(Mark::Ongoing), _) => p.rect(x, y, size, size, ONGOING_FILL),
         (_, Some(tile)) => {
             let n = tile.width() as i32;

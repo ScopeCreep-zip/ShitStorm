@@ -236,6 +236,7 @@ pub fn publication(n: usize) -> Publication {
             overflow_credit_ids: vec![],
             coverage: None,
             units: None,
+            measured_by: None,
         });
         views.media.push(MediaItem {
             query_id: format!("q-{i}"),

@@ -502,6 +502,7 @@ pub struct OutageItem {
     /// Units of the provider's measurement, as published.
     #[serde(default)]
     pub units: Option<String>,
+    pub measured_by: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

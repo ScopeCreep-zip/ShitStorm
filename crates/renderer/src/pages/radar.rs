@@ -111,11 +111,11 @@ pub(super) fn incidents(p: &mut Painter, items: &[IncidentItem]) {
     }
 }
 
-fn outage_status(ongoing: bool) -> (&'static str, Shape, Rgb) {
-    if ongoing {
-        ("ONGOING", Shape::Diamond, WARNING_ORANGE)
-    } else {
-        ("ENDED", Shape::Ring, PALE_BLUE)
+fn outage_status(item: &OutageItem) -> (&'static str, Shape, Rgb) {
+    match (&item.measured_by, item.ongoing) {
+        (Some(_), _) => ("MEASURED", Shape::RingDot, map::ONGOING_FILL),
+        (None, true) => ("ONGOING", Shape::Diamond, WARNING_ORANGE),
+        (None, false) => ("ENDED", Shape::Ring, PALE_BLUE),
     }
 }
 
@@ -130,9 +130,120 @@ fn outage_interval(item: &OutageItem) -> String {
 const OUTAGE_CODE_X: f32 = 860.0;
 const OUTAGE_STATUS_X: f32 = 1140.0;
 
-/// Measured outages as aligned rows (R04): the page for items without
-/// geography, and the fallback when no map is loaded.
-pub(super) fn outages(p: &mut Painter, items: &[OutageItem]) {
+fn joined(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// A page of outages none of which a provider or authority reported is
+/// the calm radar: measured signals alone, or nothing at all.
+pub(super) fn calm_page(items: &[OutageItem]) -> bool {
+    items.iter().all(|i| i.measured_by.is_some())
+}
+
+/// Table rows the calm statement takes above any measured rows.
+pub(super) const CALM_ROWS: usize = 2;
+
+/// The calm radar's statement. With nothing measured the page's credits
+/// are the monitors that report nothing; with measured signals it names
+/// the measurement and how many places it marks.
+fn calm_line(credits: &[String], measured: &[OutageItem]) -> String {
+    if measured.is_empty() {
+        return upper(&format!(
+            "Calm: no outages reported by {}.",
+            joined(credits)
+        ));
+    }
+    let mut names: Vec<String> = Vec::new();
+    for name in measured.iter().filter_map(|i| i.measured_by.clone()) {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    let verb = if names.len() == 1 {
+        "measures"
+    } else {
+        "measure"
+    };
+    let n = measured.len();
+    let countries = measured.iter().all(|i| i.entity_type == "country");
+    let place = match (countries, n) {
+        (true, 1) => "country",
+        (true, _) => "countries",
+        (false, 1) => "area",
+        (false, _) => "areas",
+    };
+    upper(&format!(
+        "Calm: no provider outages. {} {verb} connectivity drops in {n} {place}.",
+        joined(&names)
+    ))
+}
+
+/// Footer note of a calm radar page.
+const CALM_NOTE: &str = "No report is not the same as no risk.";
+
+/// The calm statement over the map or table, at most two lines; text that
+/// does not fit is recorded and the page refused.
+fn calm(
+    p: &mut Painter,
+    credits: &[String],
+    measured: &[OutageItem],
+    left: f32,
+    first_baseline: f32,
+    width: f32,
+) {
+    p.paragraph(
+        &calm_line(credits, measured),
+        left,
+        first_baseline,
+        BODY_PX,
+        LEADING,
+        width,
+        2,
+        TITLE_YELLOW,
+    );
+}
+
+fn outage_row(p: &mut Painter, item: &OutageItem, y: f32) {
+    p.text_whole(
+        &upper(&item.entity_name),
+        LEFT,
+        y,
+        BODY_PX,
+        OUTAGE_CODE_X - LEFT - 24.0,
+        WHITE,
+    );
+    // Codes (ISO 3166, AS numbers) exactly as published.
+    p.text_whole(
+        &item.entity_code,
+        OUTAGE_CODE_X,
+        y,
+        BODY_PX,
+        OUTAGE_STATUS_X - OUTAGE_CODE_X - 24.0,
+        CREAM,
+    );
+    let (label, shape, color) = outage_status(item);
+    p.shape(shape, OUTAGE_STATUS_X + 14.0, y - 15.0, 15.0, color);
+    p.text(label, OUTAGE_STATUS_X + 42.0, y, BODY_PX, WHITE);
+    if item.measured_by.is_none() {
+        p.text_right(&outage_interval(item), RIGHT, y, BODY_PX, CREAM);
+    }
+}
+
+/// Outages as aligned rows (R04): the page for items without geography,
+/// and the fallback when no map is loaded. The calm radar's text form is
+/// its statement, then any measured rows below it.
+pub(super) fn outages(p: &mut Painter, items: &[OutageItem], credits: &[String]) -> &'static str {
+    if calm_page(items) {
+        calm(p, credits, items, LEFT, row(0), RIGHT - LEFT);
+        for (index, item) in items.iter().enumerate() {
+            outage_row(p, item, row(CALM_ROWS + index));
+        }
+        return CALM_NOTE;
+    }
     column_header(
         p,
         &[
@@ -143,29 +254,9 @@ pub(super) fn outages(p: &mut Painter, items: &[OutageItem]) {
         ],
     );
     for (index, item) in items.iter().enumerate() {
-        let y = row(index);
-        p.text_whole(
-            &upper(&item.entity_name),
-            LEFT,
-            y,
-            BODY_PX,
-            OUTAGE_CODE_X - LEFT - 24.0,
-            WHITE,
-        );
-        // Codes (ISO 3166, AS numbers) exactly as published.
-        p.text_whole(
-            &item.entity_code,
-            OUTAGE_CODE_X,
-            y,
-            BODY_PX,
-            OUTAGE_STATUS_X - OUTAGE_CODE_X - 24.0,
-            CREAM,
-        );
-        let (label, shape, color) = outage_status(item.ongoing);
-        p.shape(shape, OUTAGE_STATUS_X + 14.0, y - 15.0, 15.0, color);
-        p.text(label, OUTAGE_STATUS_X + 42.0, y, BODY_PX, WHITE);
-        p.text_right(&outage_interval(item), RIGHT, y, BODY_PX, CREAM);
+        outage_row(p, item, row(index));
     }
+    "Measured connectivity outages by region or network."
 }
 
 // Map pages: the map fills the content width from the heading field to the
@@ -183,6 +274,7 @@ fn mark_shape(mark: Mark) -> (Shape, Rgb) {
         Mark::Ongoing => (Shape::Diamond, map::ONGOING_FILL),
         Mark::Regional => (Shape::TriangleOutline, map::ONGOING_FILL),
         Mark::Ended => (Shape::Ring, PALE_BLUE),
+        Mark::Measured => (Shape::RingDot, map::ONGOING_FILL),
     }
 }
 
@@ -203,10 +295,11 @@ fn outage_mark(world: &WorldMap, item: &OutageItem) -> Option<(usize, Mark)> {
         }
         _ => return None,
     };
-    let mark = match (item.ongoing, part) {
-        (false, _) => Mark::Ended,
-        (true, false) => Mark::Ongoing,
-        (true, true) => Mark::Regional,
+    let mark = match (item.measured_by.is_some(), item.ongoing, part) {
+        (true, _, _) => Mark::Measured,
+        (false, false, _) => Mark::Ended,
+        (false, true, false) => Mark::Ongoing,
+        (false, true, true) => Mark::Regional,
     };
     Some((index, mark))
 }
@@ -248,7 +341,8 @@ fn legend(p: &mut Painter) {
 /// A measured-outage page with geography (R05 radar, R07 regional): the
 /// map fills the body with names placed on it; the credits region below
 /// keeps source and time. Items without geography are counted in the
-/// footer for a text page of their own.
+/// footer for a text page of their own. With no items it is the calm
+/// radar: the world with no marks and the calm statement over it.
 pub(super) fn map_page(
     p: &mut Painter,
     context: &PageContext,
@@ -281,7 +375,25 @@ pub(super) fn map_page(
     };
     map::draw(p, world, &view, &marks);
     labels(p, world, &view, &placed);
-    let [mx, my, _, mh] = MAP_RECT;
+    let [mx, my, mw, mh] = MAP_RECT;
+    let calm_map = calm_page(items);
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "frame coordinates below 1920 are exact in f32"
+    )]
+    if calm_map {
+        calm(
+            p,
+            &page.credits,
+            items,
+            (mx + 24) as f32,
+            (my + 56) as f32,
+            (mw - 48) as f32,
+        );
+    }
+    if marks.iter().any(|(_, m)| *m == Mark::Measured) {
+        measured_key(p);
+    }
     let (credit_x, credit_y) = (f64::from(mx + 16), f64::from(my + mh - 16));
     #[expect(
         clippy::cast_possible_truncation,
@@ -303,14 +415,35 @@ pub(super) fn map_page(
         });
     }
     let more = (hidden > 0).then(|| format!("+{hidden} NOT ON MAP"));
-    footer(
+    let note = if calm_map {
+        CALM_NOTE
+    } else {
+        "Yellow marks scope, not severity. Other areas are unassessed."
+    };
+    footer(p, context, page, numbering, Some(note), more.as_deref());
+}
+
+/// The measured mark's key, in the map's lower right corner: the heading
+/// field's legend has no room for a fourth pattern.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "the key is placed at whole pixels inside the map rectangle"
+)]
+fn measured_key(p: &mut Painter) {
+    const LABEL: &str = "MEASURED DROP";
+    let [mx, my, mw, mh] = MAP_RECT;
+    let baseline = (my + mh - 16) as f32;
+    let right = (mx + mw - 16) as f32;
+    let x = right - p.measure(LABEL, META_PX) - 36.0;
+    map::swatch(
         p,
-        context,
-        page,
-        numbering,
-        Some("Yellow marks scope, not severity. Other areas are unassessed."),
-        more.as_deref(),
+        Some(Mark::Measured),
+        x as i32,
+        (baseline - 24.0) as i32,
+        26,
     );
+    p.text_right(LABEL, right, baseline, META_PX, WHITE);
 }
 
 /// The radar's whole-world view (R05), without the high Arctic.
@@ -374,7 +507,11 @@ fn labels(p: &mut Painter, world: &WorldMap, view: &View, placed: &[(&OutageItem
         if !p.fits_whole(&name, NAME_PX, 480.0) {
             continue;
         }
-        let interval = format!("{} UTC", outage_interval(item));
+        let interval = if item.measured_by.is_some() {
+            "MEASURED DROP".to_string()
+        } else {
+            format!("{} UTC", outage_interval(item))
+        };
         let width = p.measure(&name, NAME_PX).max(p.measure(&interval, META_PX)) + 40.0;
         let (lx, ly) = view.frame(world.countries[*index].label);
         // Beside the label point first, then above or below it, then to

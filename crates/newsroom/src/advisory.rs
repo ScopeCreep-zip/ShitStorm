@@ -201,7 +201,21 @@ impl<'a> Deriver<'a> {
                     format!("The advisory covers {}.", a.cve_ids.join(", ")),
                 ));
             }
-            let action = draft(key("action"), "consumer_action", advice.action.clone());
+            // The action is the library's reviewed text, not the issuer's:
+            // a local claim credited to the library, resting on no
+            // observation (docs/08 "Consumer page").
+            let action = key("action");
+            let library = self.cfg.consumer.credit();
+            self.drafts.push(ClaimDraft {
+                kind: ClaimKind::Local,
+                key: action.clone(),
+                lineage_key: action.clone(),
+                predicate: "consumer_action",
+                text: advice.action.clone(),
+                value,
+                credit_ids: vec![library.id.clone()],
+            });
+            self.book.insert(library.id.clone(), library);
             let guidance = self.consumer_guidance(&a.advisory_id, &a.title);
             out.push(ConsumerKeys {
                 advisory_id: a.advisory_id.clone(),

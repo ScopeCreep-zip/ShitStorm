@@ -6,8 +6,10 @@ pub mod epss;
 pub mod gcp;
 pub mod gdelt;
 pub mod github_advisory;
+pub mod ioda;
 pub mod kev;
 pub mod radar;
+pub mod status_feed;
 pub mod statuspage;
 pub mod syndication;
 

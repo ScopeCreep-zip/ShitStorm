@@ -322,7 +322,8 @@ fn the_consumer_page_airs_only_consumer_advisories_as_station_claims() {
             item.title.starts_with("On the radar for example phones"),
             "{item:?}"
         );
-        assert_eq!(item.actions, ["Install the latest system update."]);
+        let actions: Vec<&str> = item.actions.iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(actions, ["Install the latest system update."]);
         assert!(!item.title.contains("Synthetic advisory"), "{item:?}");
     }
 

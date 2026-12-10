@@ -811,6 +811,16 @@
       "attribution": "source",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "consumer.advice",
+      "text": "Our advice: {action}.",
+      "fields": [
+        "action"
+      ],
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "a consumer advisory's action claim of kind local with no source the vocabulary names for an action: the station's reviewed library text (production/consumer-actions.json), spoken whole as the station's own advice"
     }
   ],
   "news": [

@@ -440,14 +440,16 @@ impl<'a> Deriver<'a> {
                 let credited = self.credit(&headline_key, &[candidate], 1)?;
                 let issuer = credited.ids.first().and_then(|id| name(self, id, false))?;
                 let what = vendor_product(Some(&k.vendor), Some(&k.product))?;
+                let added = rules::month_day(&k.date_added, false)?;
                 drafts.push(ClaimDraft {
                     kind: ClaimKind::External,
                     key: headline_key.clone(),
                     lineage_key: headline_key.clone(),
                     predicate: "brief_headline",
+                    // The forecast voice of the ticker and the narration's
+                    // `vulnerabilities.kev_product` line.
                     text: format!(
-                        "{issuer} lists {what} vulnerability {cve} in its Known Exploited Vulnerabilities catalog, added {}.",
-                        k.date_added
+                        "An exploitation watch for {what}: {issuer} added {cve} to its known exploited list on {added}."
                     ),
                     value: serde_json::json!({"cve": cve, "kev_date_added": k.date_added}),
                     credit_ids: credited.ids,

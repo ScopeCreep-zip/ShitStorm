@@ -336,17 +336,33 @@ pub const KEV_DEADLINE_POPULATION: &str =
 /// `requiredAction` asks for the vendor's updates or mitigations (or to stop
 /// using the product); the issuer's whole text stays in the claim.
 pub fn kev_action_summary(due_date: Option<&str>, issuer: &str) -> String {
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    let by = due_date.and_then(|d| {
-        let (_, rest) = d.split_once('-')?;
-        let (month, day) = rest.split_once('-')?;
-        let month = MONTHS.get(month.parse::<usize>().ok()?.checked_sub(1)?)?;
-        Some(format!(" by {month} {}", day.parse::<u8>().ok()?))
-    });
+    let by = due_date.and_then(|d| month_day(d, true));
     format!(
         "Apply the vendor fix or mitigations{}, per {issuer}.",
-        by.unwrap_or_default()
+        by.map(|d| format!(" by {d}")).unwrap_or_default()
     )
+}
+
+/// "December 9" (or "Dec 9" when `short`) for a catalog `YYYY-MM-DD` date;
+/// `None` for anything else.
+pub fn month_day(date: &str, short: bool) -> Option<String> {
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    let (_, rest) = date.split_once('-')?;
+    let (month, day) = rest.split_once('-')?;
+    let month = MONTHS.get(month.parse::<usize>().ok()?.checked_sub(1)?)?;
+    let month = if short { &month[..3] } else { month };
+    Some(format!("{month} {}", day.parse::<u8>().ok()?))
 }

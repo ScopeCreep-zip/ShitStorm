@@ -18,6 +18,7 @@
 //!   air this block.
 
 mod bulletin;
+mod calm;
 mod consumer;
 mod draft;
 #[cfg(test)]

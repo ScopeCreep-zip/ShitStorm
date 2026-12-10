@@ -148,7 +148,7 @@ impl Sourced for ConsumerItem {
             + self
                 .body
                 .iter()
-                .chain(&self.actions)
+                .chain(self.actions.iter().map(|c| &c.text))
                 .map(|t| word_count(t))
                 .sum::<u64>()
     }
@@ -207,8 +207,9 @@ impl Sourced for OutageItem {
     fn evidence_id(&self) -> String {
         format!("outage:{}", self.event_id)
     }
+    /// An ongoing reported outage; a measured signal is context only.
     fn urgent(&self, _air_unix: i64) -> bool {
-        self.ongoing
+        self.ongoing && self.measured_by.is_none()
     }
 }
 

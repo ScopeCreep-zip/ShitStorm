@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "reviewed mapping from source-registry roles to the catalog products whose source-status page lists them; every registry role must appear",
+  "status": "reviewed mapping from source-registry roles to the catalog products whose source-status page lists them; every registry role must appear; an empty list keeps a role off every status page (RIPEstat routing-status is not a station source, docs/08 \"Measured outage sources\")",
   "roles": {
     "exploitation evidence": ["conditions", "vulnerabilities", "patch", "trends", "briefing", "bulletin"],
     "probability": ["vulnerabilities", "briefing"],
@@ -11,7 +11,7 @@
     "advisory discovery": ["conditions", "patch", "consumer", "briefing", "bulletin", "correction"],
     "service impact": ["conditions", "radar", "regional", "briefing"],
     "connectivity impact": ["conditions", "radar", "regional", "briefing"],
-    "routing context": ["radar", "regional"],
+    "routing context": [],
     "aggregate telemetry": ["radar", "regional"],
     "media discovery": ["news", "media"],
     "media attention": ["media"]

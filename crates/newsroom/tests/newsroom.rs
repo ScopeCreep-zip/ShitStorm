@@ -50,7 +50,7 @@ const SOURCES: &[(&str, &str, u64, &str, &str)] = &[
         "cloudflare",
     ),
     ("github_status", "service impact", 5, "GitHub", "github"),
-    ("ioda", "connectivity impact", 5, "IODA", "ioda"),
+    ("radar", "aggregate telemetry", 5, "Radar", "radar"),
     ("wire_a", "media discovery", 30, "Wire A", "wire"),
     ("wire_b", "media discovery", 30, "Wire B", "wire"),
     (
@@ -522,15 +522,15 @@ fn stale_monitoring_is_unknown_and_fresh_empty_is_no_new_reports() {
 
 #[test]
 fn incidents_and_outages_map_to_scopes() {
-    let cfg = config(&["cloudflare_status", "github_status", "ioda"]);
+    let cfg = config(&["cloudflare_status", "github_status", "radar"]);
     let t = now();
     let mut outage = obs(
-        "ioda",
+        "radar",
         "ev1",
         t - MINUTE,
         Payload::Outage(Outage {
             incident_id: "ev1".into(),
-            provider: "IODA".into(),
+            provider: "Radar".into(),
             title: "Exampleland".into(),
             state: IncidentState::Unknown,
             components: Vec::new(),
@@ -609,12 +609,12 @@ fn incidents_and_outages_map_to_scopes() {
 
 fn d_outage_only(t: i64) -> Observation {
     let mut o = obs(
-        "ioda",
+        "radar",
         "ev1",
         t - MINUTE,
         Payload::Outage(Outage {
             incident_id: "ev1".into(),
-            provider: "IODA".into(),
+            provider: "Radar".into(),
             title: "Exampleland".into(),
             state: IncidentState::Unknown,
             components: Vec::new(),
@@ -734,7 +734,13 @@ fn threat_outlook_levels() {
 
 #[test]
 fn media_volume_never_changes_an_assessment() {
-    let cfg = config(&["kev", "cloudflare_status", "github_status", "ioda", "gdelt"]);
+    let cfg = config(&[
+        "kev",
+        "cloudflare_status",
+        "github_status",
+        "radar",
+        "gdelt",
+    ]);
     let t = now();
     let base = vec![
         kev("CVE-2026-2000", "Cisco", t - 2 * DAY, t - 10 * MINUTE),
@@ -791,7 +797,7 @@ fn media_volume_never_changes_an_assessment() {
 
 #[test]
 fn severe_labels_are_never_emitted() {
-    let cfg = config(&["kev", "cloudflare_status", "github_status", "ioda"]);
+    let cfg = config(&["kev", "cloudflare_status", "github_status", "radar"]);
     assert!(
         !cfg.impact.public_severe_labels_enabled,
         "policy file must keep severe labels off"
@@ -1444,7 +1450,13 @@ fn run_pipeline(name: &str, cfg: &Config, t: i64, reverse: bool) -> (PathBuf, Pu
 
 #[test]
 fn same_inputs_and_as_of_give_byte_identical_publications() {
-    let cfg = config(&["kev", "cloudflare_status", "github_status", "ioda", "gdelt"]);
+    let cfg = config(&[
+        "kev",
+        "cloudflare_status",
+        "github_status",
+        "radar",
+        "gdelt",
+    ]);
     let t = now();
     let (state_a, a) = run_pipeline("deterministic-a", &cfg, t, false);
     let (state_b, b) = run_pipeline("deterministic-b", &cfg, t, true);
