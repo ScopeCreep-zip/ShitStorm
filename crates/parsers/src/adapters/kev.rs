@@ -8,10 +8,10 @@
 use std::collections::HashSet;
 
 use serde::Deserialize;
-use station_contracts::observation::{Kev, Payload};
+use station_contracts::observation::{Kev, Payload, RansomwareUse};
 
 use super::{LONG_TEXT_MAX, NAME_MAX, TITLE_MAX, json};
-use crate::sanitize::{clean, clean_required, is_cve_id};
+use crate::sanitize::{clean_required, is_cve_id};
 use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
 
 #[derive(Deserialize)]
@@ -100,16 +100,20 @@ pub fn parse(
             }
         };
         let kev = Kev {
-            cve_id: e.cve_id.clone(),
-            vendor_project: clean(&e.vendor_project, NAME_MAX)?,
-            product: clean(&e.product, NAME_MAX)?,
-            vulnerability_name: clean(&e.vulnerability_name, TITLE_MAX)?,
+            cve: e.cve_id.clone(),
+            catalog_version: revision.clone(),
             date_added: e.date_added.clone(),
+            vendor: clean_required(&e.vendor_project, NAME_MAX, "vendorProject")?,
+            product: clean_required(&e.product, NAME_MAX, "product")?,
+            name: clean_required(&e.vulnerability_name, TITLE_MAX, "vulnerabilityName")?,
+            required_action: clean_required(&e.required_action, LONG_TEXT_MAX, "requiredAction")?,
             due_date,
-            required_action: clean(&e.required_action, LONG_TEXT_MAX)?,
             // "Unknown" means CISA lacks confirmation, not that there is none.
-            known_ransomware_use: (e.known_ransomware_campaign_use.as_deref() == Some("Known"))
-                .then_some(true),
+            ransomware_use: if e.known_ransomware_campaign_use.as_deref() == Some("Known") {
+                RansomwareUse::Known
+            } else {
+                RansomwareUse::Unknown
+            },
         };
         let mut d = Draft::new(e.cve_id.clone(), revision.clone(), Payload::Kev(kev));
         d.published_at = Some(released.clone());

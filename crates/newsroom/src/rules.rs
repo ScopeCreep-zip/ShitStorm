@@ -143,9 +143,9 @@ pub fn staleness_limit(source: &Source) -> i64 {
 /// source's staleness limit; dated facts live longer.
 pub fn evidence_max_age(source: &Source, payload: &Payload) -> i64 {
     match payload {
-        Payload::ServiceStatus(_) | Payload::Outage(_) => staleness_limit(source),
+        Payload::Outage(_) | Payload::Traffic(_) => staleness_limit(source),
         Payload::Kev(_) | Payload::Epss(_) | Payload::Advisory(_) | Payload::News(_) => 7 * DAY,
-        Payload::Vulnerability(_) | Payload::Vendor(_) => 30 * DAY,
+        Payload::Vulnerability(_) | Payload::Vendor(_) | Payload::Dependency(_) => 30 * DAY,
         Payload::Media(_) => 2 * DAY,
     }
 }

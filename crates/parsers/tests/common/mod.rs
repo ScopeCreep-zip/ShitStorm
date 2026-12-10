@@ -52,7 +52,7 @@ pub fn run_with(
 
 /// Invariants every emitted observation must satisfy.
 pub fn check_envelope(o: &Observation) {
-    assert_eq!(o.schema_version, 1);
+    assert_eq!(o.schema_version, 2);
     assert_eq!(o.source_id, "src");
     assert_eq!(o.received_at, RETRIEVED_AT);
     assert!(
@@ -60,7 +60,8 @@ pub fn check_envelope(o: &Observation) {
         "record id bound"
     );
     assert!(o.revision.len() <= 128, "revision bound");
-    assert_eq!(o.digest, canonical::payload_digest(&o.payload).unwrap());
+    station_contracts::observation::validate(o).unwrap();
+    assert_eq!(o.digest, canonical::content_digest(o).unwrap());
     assert_eq!(o.digest.len(), 64);
     let json = serde_json::to_string(o).unwrap();
     assert!(!json.contains('\n'), "one line per observation");

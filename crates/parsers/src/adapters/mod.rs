@@ -16,6 +16,17 @@ use crate::ParseError;
 pub(crate) const TITLE_MAX: usize = 300;
 pub(crate) const NAME_MAX: usize = 200;
 pub(crate) const LONG_TEXT_MAX: usize = 1000;
+/// Longest feed summary kept as an excerpt, in bytes (the contract's limit
+/// is 4096 characters).
+pub(crate) const EXCERPT_MAX: usize = 4096;
+/// Most CVE ids one record carries (the contract's array bound).
+pub(crate) const CVES_MAX: usize = 128;
+
+/// An inert `https://` locator, or `None`: the contract admits no other
+/// scheme.
+pub(crate) fn https_url(s: &str) -> Option<String> {
+    crate::sanitize::safe_url(s).filter(|u| u.starts_with("https://"))
+}
 
 /// Deserialize JSON, refusing NUL bytes and non-UTF-8 input up front.
 pub(crate) fn json<'a, T: serde::Deserialize<'a>>(body: &'a [u8]) -> Result<T, ParseError> {

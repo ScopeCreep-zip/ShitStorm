@@ -11,12 +11,15 @@
 //!
 //! Only `CVE-*.json` records are read; any other file type is refused, and so
 //! is a nested archive anywhere but as the baseline's single entry.
-//! Published records become `Vulnerability` observations with the CNA title,
-//! affected vendor/product pairs, the newest CVSS the record carries, and the
-//! CISA ADP SSVC decision points when all three are present and recognised.
-//! A rejected record is emitted as a revision with `state: rejected` and no
-//! facts, so anything published about the CVE can be withdrawn; reserved
-//! records are not emitted.
+//! Published records become `vulnerability` observations (adapter contract
+//! `cve_release`): the CNA's English description, one affected entry per
+//! stated version with its original range text and status, the CNA's CVSS
+//! score attributed to the CNA (the CISA ADP's when the CNA gives none) and
+//! the record's `https://` references as inert text. The ADP's SSVC
+//! decision points have no field in the observation contract and are not
+//! read. A rejected record is emitted as a revision with `state: rejected`
+//! and no facts, so anything published about the CVE can be withdrawn;
+//! reserved records are not emitted.
 
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
@@ -24,15 +27,17 @@ use std::path::Path;
 
 use serde_json::Value;
 use station_contracts::observation::{
-    AffectedProduct, Cvss, Payload, RecordState, Ssvc, Vulnerability,
+    Affected, AffectedStatus, Payload, RecordState, Severity, Vulnerability,
 };
 use zip::ZipArchive;
 
-use super::{NAME_MAX, TITLE_MAX};
+use super::{EXCERPT_MAX, NAME_MAX, https_url};
 use crate::sanitize::{clean, is_cve_id};
 use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
 
-const AFFECTED_MAX: usize = 32;
+const AFFECTED_MAX: usize = 256;
+const REFERENCES_MAX: usize = 32;
+const VERSION_MAX: usize = 200;
 const IGNORED_FILES: &[&str] = &["delta.json", "deltaLog.json"];
 
 pub(crate) fn archive_err(detail: impl Into<String>) -> ParseError {
@@ -76,7 +81,7 @@ fn str_at<'a>(v: &'a Value, path: &[&str]) -> Option<&'a str> {
         .and_then(Value::as_str)
 }
 
-fn cvss_from(metrics: Option<&Value>, issuer: &str) -> Result<Option<Cvss>, ParseError> {
+fn cvss_from(metrics: Option<&Value>, issuer: &str) -> Result<Option<Severity>, ParseError> {
     let Some(list) = metrics.and_then(Value::as_array) else {
         return Ok(None);
     };
@@ -102,47 +107,87 @@ fn cvss_from(metrics: Option<&Value>, issuer: &str) -> Result<Option<Cvss>, Pars
             if !(0.0..=10.0).contains(&score) || !vector_ok {
                 continue;
             }
-            return Ok(Some(Cvss {
-                version: version.to_string(),
-                base_score: score,
-                vector: vector.to_string(),
-                issuer: clean(issuer, 80)?,
+            return Ok(Some(Severity {
+                system: format!("CVSS {version}"),
+                score,
+                vector: Some(vector.to_string()),
+                assessor: clean(issuer, 80)?,
             }));
         }
     }
     Ok(None)
 }
 
-fn ssvc_from(adp: &Value) -> Option<Ssvc> {
-    let content = adp
-        .get("metrics")?
-        .as_array()?
-        .iter()
-        .take(64)
-        .filter_map(|m| m.get("other"))
-        .find(|o| o.get("type").and_then(Value::as_str) == Some("ssvc"))?
-        .get("content")?;
-    let (mut exploitation, mut automatable, mut impact) = (None, None, None);
-    for option in content.get("options")?.as_array()?.iter().take(16) {
-        for (k, v) in option.as_object()? {
-            let v = v.as_str()?.to_ascii_lowercase();
-            match k.as_str() {
-                "Exploitation" => exploitation = Some(v),
-                "Automatable" => automatable = Some(v),
-                "Technical Impact" => impact = Some(v),
-                _ => {}
+/// One affected entry per stated version, keeping the CNA's own range
+/// text; a product with no versions is one entry of unknown status.
+fn affected_from(cna: Option<&Value>) -> Result<Vec<Affected>, ParseError> {
+    let mut out: Vec<Affected> = Vec::new();
+    for a in cna
+        .and_then(|c| c.get("affected"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(AFFECTED_MAX)
+    {
+        let Some(product) = a.get("product").and_then(Value::as_str) else {
+            continue;
+        };
+        let product = clean(product, NAME_MAX)?;
+        if product.is_empty() {
+            continue;
+        }
+        let vendor = match a.get("vendor").and_then(Value::as_str) {
+            Some(v) => Some(clean(v, NAME_MAX)?).filter(|v| !v.is_empty()),
+            None => None,
+        };
+        let versions: Vec<&Value> = a
+            .get("versions")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .take(AFFECTED_MAX)
+            .collect();
+        let entry = |version_text: Option<String>, status: AffectedStatus| Affected {
+            ecosystem: None,
+            vendor: vendor.clone(),
+            product: product.clone(),
+            version_text,
+            status,
+            fixed_version: None,
+        };
+        let mut push = |e: Affected| {
+            if !out.contains(&e) {
+                out.push(e);
             }
+        };
+        if versions.is_empty() {
+            push(entry(None, AffectedStatus::Unknown));
+        }
+        for v in versions {
+            let mut text = v
+                .get("version")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            for (key, op) in [("lessThan", "<"), ("lessThanOrEqual", "<=")] {
+                if let Some(bound) = v.get(key).and_then(Value::as_str) {
+                    text = format!("{text} {op}{bound}");
+                }
+            }
+            let status = match v.get("status").and_then(Value::as_str) {
+                Some("affected") => AffectedStatus::Affected,
+                Some("unaffected") => AffectedStatus::Unaffected,
+                _ => AffectedStatus::Unknown,
+            };
+            let text = Some(clean(text.trim(), VERSION_MAX)?).filter(|t| !t.is_empty());
+            push(entry(text, status));
+        }
+        if out.len() >= AFFECTED_MAX {
+            out.truncate(AFFECTED_MAX);
+            break;
         }
     }
-    let (exploitation, automatable, technical_impact) = (exploitation?, automatable?, impact?);
-    let known = matches!(exploitation.as_str(), "none" | "poc" | "active")
-        && matches!(automatable.as_str(), "yes" | "no")
-        && matches!(technical_impact.as_str(), "partial" | "total");
-    known.then_some(Ssvc {
-        exploitation,
-        automatable,
-        technical_impact,
-    })
+    Ok(out)
 }
 
 /// One CVE record. `Ok(None)` for states that are neither published nor
@@ -173,12 +218,13 @@ pub fn record(
         Some("PUBLISHED") => {}
         Some("REJECTED") => {
             let payload = Vulnerability {
-                cve_id: id.to_string(),
-                title: None,
-                cvss: None,
-                ssvc: None,
-                affected: Vec::new(),
+                id: id.to_string(),
+                aliases: Vec::new(),
                 state: RecordState::Rejected,
+                description: None,
+                affected: Vec::new(),
+                severity: Vec::new(),
+                references: Vec::new(),
             };
             let mut d = Draft::new(id, revision, Payload::Vulnerability(payload));
             d.published_at = timefmt::normalize_opt(str_at(&v, &["cveMetadata", "dateRejected"]));
@@ -187,36 +233,32 @@ pub fn record(
         _ => return Ok(None),
     }
     let cna = v.get("containers").and_then(|c| c.get("cna"));
-    let title = match cna.and_then(|c| c.get("title")).and_then(Value::as_str) {
-        Some(t) => Some(clean(t, TITLE_MAX)?).filter(|t| !t.is_empty()),
+    let description = match cna
+        .and_then(|c| c.get("descriptions"))
+        .and_then(Value::as_array)
+        .and_then(|list| {
+            list.iter().take(64).find(|d| {
+                d.get("lang")
+                    .and_then(Value::as_str)
+                    .is_some_and(|l| l.starts_with("en"))
+            })
+        })
+        .and_then(|d| d.get("value"))
+        .and_then(Value::as_str)
+    {
+        Some(t) => Some(clean(t, EXCERPT_MAX)?).filter(|t| !t.is_empty()),
         None => None,
     };
-    let mut affected: Vec<AffectedProduct> = Vec::new();
-    for a in cna
-        .and_then(|c| c.get("affected"))
+    let affected = affected_from(cna)?;
+    let references = cna
+        .and_then(|c| c.get("references"))
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .take(256)
-    {
-        let (Some(vendor), Some(product)) = (
-            a.get("vendor").and_then(Value::as_str),
-            a.get("product").and_then(Value::as_str),
-        ) else {
-            continue;
-        };
-        let entry = AffectedProduct {
-            vendor: clean(vendor, NAME_MAX)?,
-            product: clean(product, NAME_MAX)?,
-        };
-        if entry.vendor.is_empty() || entry.product.is_empty() || affected.contains(&entry) {
-            continue;
-        }
-        affected.push(entry);
-        if affected.len() == AFFECTED_MAX {
-            break;
-        }
-    }
+        .filter_map(|r| r.get("url").and_then(Value::as_str).and_then(https_url))
+        .filter(|u| u.chars().count() <= 2048)
+        .take(REFERENCES_MAX)
+        .collect();
     let cisa_adp = v
         .get("containers")
         .and_then(|c| c.get("adp"))
@@ -236,12 +278,13 @@ pub fn record(
         cvss = cvss_from(cisa_adp.and_then(|a| a.get("metrics")), "CISA-ADP")?;
     }
     let payload = Vulnerability {
-        cve_id: id.to_string(),
-        title,
-        cvss,
-        ssvc: cisa_adp.and_then(ssvc_from),
-        affected,
+        id: id.to_string(),
+        aliases: Vec::new(),
         state: RecordState::Published,
+        description,
+        affected,
+        severity: cvss.into_iter().collect(),
+        references,
     };
     let mut d = Draft::new(id, revision, Payload::Vulnerability(payload));
     d.published_at = timefmt::normalize_opt(str_at(&v, &["cveMetadata", "datePublished"]));

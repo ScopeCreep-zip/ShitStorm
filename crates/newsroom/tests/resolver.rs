@@ -35,14 +35,25 @@ fn cfg() -> Config {
 }
 
 fn fix(id: i64, source: &str, cve: &str, published: i64, withdrawn: bool) -> StoredObservation {
-    let payload = Payload::Vendor(VendorFix {
-        vendor: "Acme".into(),
-        product: "Thing".into(),
-        advisory_id: format!("{source}-1"),
-        cve_ids: vec![cve.into()],
-        fixed_version: Some("1.2.3".into()),
-        remediation: Remediation::VendorFix,
-        withdrawn,
+    let payload = Payload::Vulnerability(Vulnerability {
+        id: format!("{source}-1"),
+        aliases: vec![cve.into()],
+        state: if withdrawn {
+            RecordState::Withdrawn
+        } else {
+            RecordState::Published
+        },
+        description: None,
+        affected: vec![Affected {
+            ecosystem: None,
+            vendor: Some("Acme".into()),
+            product: "Thing".into(),
+            version_text: None,
+            status: AffectedStatus::Affected,
+            fixed_version: Some("1.2.3".into()),
+        }],
+        severity: Vec::new(),
+        references: Vec::new(),
     });
     StoredObservation {
         id,

@@ -23,7 +23,11 @@ impl Deriver<'_> {
             };
             // A stable id that does not expose the feed's guid (often a URL).
             let id = sha256_hex(
-                format!("{}\u{1f}{}", source.attribution.publisher_group, n.guid).as_bytes(),
+                format!(
+                    "{}\u{1f}{}",
+                    source.attribution.publisher_group, n.native_id
+                )
+                .as_bytes(),
             );
             let story_id = format!("story-{}", &id[..16]);
             let Some(credited) = self.story_credit(&format!("news:{story_id}"), &story) else {
@@ -32,7 +36,7 @@ impl Deriver<'_> {
             out.push(NewsItem {
                 story_id,
                 title: sanitize(&n.title, rules::MAX_TEXT_CHARS),
-                cve_ids: normalize_cves(&n.cve_ids),
+                cve_ids: normalize_cves(&n.cves),
                 published_unix: Self::dated_time(o),
                 credit_ids: credited.ids,
                 overflow_credit_ids: credited.overflow,

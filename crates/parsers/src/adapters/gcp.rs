@@ -6,25 +6,21 @@
 //! one of the three known service states is `Identified` (the provider has
 //! publicly stated it). Anything else is `Unknown`.
 //!
-//! Impact carries the provider's own `status_impact` and `severity`; it is not
-//! a station severity:
-//!
-//! | `status_impact`        | low   | medium | high     |
-//! |----------------------|-------|--------|----------|
-//! | `SERVICE_INFORMATION`  | None  | None   | None     |
-//! | `SERVICE_DISRUPTION`   | Minor | Minor  | Major    |
-//! | `SERVICE_OUTAGE`       | Major | Major  | Critical |
-//!
-//! Unknown values of either field give `Unknown`.
+//! `status_impact` and `severity` are the provider's own impact labels;
+//! the observation contract has no field for them and they are not read.
+//! The feed names no provider, so `provider` is the fixed name of the one
+//! documented endpoint this adapter reads.
 
 use std::collections::HashSet;
 
 use serde::Deserialize;
-use station_contracts::observation::{IncidentImpact, IncidentStatus, Payload, ServiceStatus};
+use station_contracts::observation::{IncidentState, Outage, Payload};
 use time::Duration;
 
 use super::statuspage::COMPONENTS_MAX;
 use super::{NAME_MAX, TITLE_MAX, json, provider_id};
+
+const PROVIDER: &str = "Google Cloud";
 use crate::sanitize::{clean, clean_required};
 use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
 
@@ -43,10 +39,6 @@ struct Incident {
     #[serde(default)]
     most_recent_update: Option<Update>,
     #[serde(default)]
-    status_impact: Option<String>,
-    #[serde(default)]
-    severity: Option<String>,
-    #[serde(default)]
     affected_products: Option<Vec<Product>>,
 }
 
@@ -62,30 +54,13 @@ struct Product {
 }
 
 #[must_use]
-pub fn map_impact(status_impact: Option<&str>, severity: Option<&str>) -> IncidentImpact {
-    let level = match severity {
-        Some("low") => 0,
-        Some("medium") => 1,
-        Some("high") => 2,
-        _ => return IncidentImpact::Unknown,
-    };
-    match (status_impact, level) {
-        (Some("SERVICE_INFORMATION"), _) => IncidentImpact::None,
-        (Some("SERVICE_DISRUPTION"), 0 | 1) => IncidentImpact::Minor,
-        (Some("SERVICE_DISRUPTION"), _) | (Some("SERVICE_OUTAGE"), 0 | 1) => IncidentImpact::Major,
-        (Some("SERVICE_OUTAGE"), _) => IncidentImpact::Critical,
-        _ => IncidentImpact::Unknown,
-    }
-}
-
-#[must_use]
-pub fn map_status(has_end: bool, update_status: Option<&str>) -> IncidentStatus {
+pub fn map_status(has_end: bool, update_status: Option<&str>) -> IncidentState {
     match (has_end, update_status) {
-        (true, _) | (_, Some("AVAILABLE")) => IncidentStatus::Resolved,
+        (true, _) | (_, Some("AVAILABLE")) => IncidentState::Resolved,
         (false, Some("SERVICE_INFORMATION" | "SERVICE_DISRUPTION" | "SERVICE_OUTAGE")) => {
-            IncidentStatus::Identified
+            IncidentState::Identified
         }
-        _ => IncidentStatus::Unknown,
+        _ => IncidentState::Unknown,
     }
 }
 
@@ -134,7 +109,7 @@ pub fn parse(
             .flatten()
             .filter_map(|t| timefmt::parse(t))
             .max();
-        if status == IncidentStatus::Resolved && last_change.is_none_or(|t| t < cutoff) {
+        if status == IncidentState::Resolved && last_change.is_none_or(|t| t < cutoff) {
             continue;
         }
 
@@ -145,26 +120,28 @@ pub fn parse(
                 components.push(title);
             }
         }
-        let payload = ServiceStatus {
-            incident_id: id.clone(),
-            name: clean_required(&inc.external_desc, TITLE_MAX, "external_desc")?,
-            status,
-            impact: map_impact(inc.status_impact.as_deref(), inc.severity.as_deref()),
-            components,
-            started_at: begin.clone(),
-            updated_at: modified.clone(),
-            resolved_at: end,
-            component_ids: Vec::new(),
-            updates: Vec::new(),
+        let Some(update_at) = last_change.map(timefmt::format_utc) else {
+            return Err(ParseError::new(
+                "invalid_field",
+                format!("incident {id} has no timestamp"),
+            ));
         };
-        let revision = modified
-            .clone()
-            .or_else(|| created.clone())
-            .unwrap_or_default();
-        let mut d = Draft::new(id, revision, Payload::ServiceStatus(payload));
+        let payload = Outage {
+            incident_id: id.clone(),
+            provider: PROVIDER.to_string(),
+            title: clean_required(&inc.external_desc, TITLE_MAX, "external_desc")?,
+            state: status,
+            components,
+            region_ids: Vec::new(),
+            observed_impact: None,
+            cause: None,
+            url: None,
+            update_at: update_at.clone(),
+        };
+        let mut d = Draft::new(id, update_at.clone(), Payload::Outage(payload));
         d.event_at = begin;
         d.published_at = created;
-        d.observed_at = modified;
+        d.observed_at = Some(update_at);
         out.push(d.finish(receipt)?);
     }
     for o in out {

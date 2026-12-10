@@ -17,7 +17,7 @@
 use std::collections::BTreeSet;
 
 use station_contracts::locator::public_locator;
-use station_contracts::observation::{Payload, RecordState};
+use station_contracts::observation::{Payload, RecordState, Vulnerability};
 use station_contracts::publication::Credit;
 
 use crate::config::Config;
@@ -123,18 +123,9 @@ pub fn evidence_time(o: &StoredObservation) -> Option<i64> {
             })
     };
     match &o.obs.payload {
-        Payload::ServiceStatus(s) => p(&s.updated_at)
-            .or_else(|| p(&s.resolved_at))
-            .or_else(|| p(&s.started_at))
-            .or_else(envelope),
-        Payload::Outage(x) => p(&o.obs.observed_at)
-            .or_else(|| p(&x.ended_at))
-            .or_else(|| p(&x.started_at))
-            .or_else(envelope),
-        Payload::Media(m) => parse_rfc3339(&m.interval_end),
-        // A feed entry with only an update time is dated by it.
-        Payload::News(n) => envelope().or_else(|| p(&n.updated_at)),
-        Payload::Advisory(a) => envelope().or_else(|| p(&a.updated_at)),
+        // The provider's own time for the state the record carries.
+        Payload::Outage(x) => parse_rfc3339(&x.update_at).or_else(envelope),
+        Payload::Media(m) => parse_rfc3339(&m.end),
         // The catalog and score dates are the facts' own day-precision times.
         Payload::Kev(k) => envelope().or_else(|| parse_date(&k.date_added).map(|d| d * DAY)),
         Payload::Epss(e) => envelope().or_else(|| parse_date(&e.score_date).map(|d| d * DAY)),
@@ -145,9 +136,9 @@ pub fn evidence_time(o: &StoredObservation) -> Option<i64> {
 /// The issuer has withdrawn the record (or the CVE Program rejected it).
 pub fn withdrawn(payload: &Payload) -> bool {
     match payload {
-        Payload::Advisory(a) => a.withdrawn,
-        Payload::Vendor(v) => v.withdrawn,
-        Payload::Vulnerability(v) => v.state == RecordState::Rejected,
+        Payload::Vulnerability(v) => {
+            matches!(v.state, RecordState::Rejected | RecordState::Withdrawn)
+        }
         _ => false,
     }
 }
@@ -155,14 +146,22 @@ pub fn withdrawn(payload: &Payload) -> bool {
 /// The CVE ids an observation speaks about.
 pub fn subjects(payload: &Payload) -> Vec<String> {
     match payload {
-        Payload::Kev(k) => normalize_cves(std::slice::from_ref(&k.cve_id)),
-        Payload::Epss(e) => normalize_cves(std::slice::from_ref(&e.cve_id)),
-        Payload::Vulnerability(v) => normalize_cves(std::slice::from_ref(&v.cve_id)),
-        Payload::Vendor(v) => normalize_cves(&v.cve_ids),
-        Payload::Advisory(a) => normalize_cves(&a.cve_ids),
-        Payload::News(n) => normalize_cves(&n.cve_ids),
+        Payload::Kev(k) => normalize_cves(std::slice::from_ref(&k.cve)),
+        Payload::Epss(e) => normalize_cves(std::slice::from_ref(&e.cve)),
+        Payload::Vulnerability(v) => vulnerability_cves(v),
+        Payload::Vendor(v) => normalize_cves(&v.cves),
+        Payload::Advisory(a) => normalize_cves(&a.cves),
+        Payload::News(n) => normalize_cves(&n.cves),
         _ => Vec::new(),
     }
+}
+
+/// The CVEs a vulnerability record is about: its id when that is a CVE (a
+/// CVE record) and its CVE aliases (a GHSA record).
+pub fn vulnerability_cves(v: &Vulnerability) -> Vec<String> {
+    let mut ids = v.aliases.clone();
+    ids.push(v.id.clone());
+    normalize_cves(&ids)
 }
 
 /// Firsthand proximity, closest first: the party speaking about its own
@@ -230,8 +229,11 @@ fn locators(payload: &Payload) -> (Option<String>, Option<String>) {
             id(&a.advisory_id),
             a.url.as_deref().and_then(public_locator),
         ),
-        Payload::Vendor(v) => (id(&v.advisory_id), None),
-        Payload::Vulnerability(v) => (id(&v.cve_id.to_uppercase()), None),
+        Payload::Vendor(v) => (
+            id(&v.advisory_id),
+            v.url.as_deref().and_then(public_locator),
+        ),
+        Payload::Vulnerability(v) => (id(&v.id), None),
         Payload::News(n) => (None, n.url.as_deref().and_then(public_locator)),
         _ => (None, None),
     }

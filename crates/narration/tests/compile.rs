@@ -24,7 +24,7 @@ fn condition_and_vulnerability_pages() -> Vec<PageFixture> {
         provider: provider.into(),
         title: "Elevated error rates".into(),
         phase,
-        provider_severity: IncidentSeverity::Major,
+        provider_severity: Some(IncidentSeverity::Major),
         components: vec![],
         started_unix: None,
         updated_unix: None,

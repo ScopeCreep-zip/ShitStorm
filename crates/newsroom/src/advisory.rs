@@ -34,7 +34,7 @@ impl<'a> Deriver<'a> {
             let Payload::Advisory(a) = &o.obs.payload else {
                 continue;
             };
-            let urgent = normalize_cves(&a.cve_ids)
+            let urgent = normalize_cves(&a.cves)
                 .iter()
                 .any(|c| kev.members.contains_key(c));
             let consumer = self
@@ -125,7 +125,7 @@ impl<'a> Deriver<'a> {
         Some(AdvisoryItem {
             advisory_id,
             title,
-            cve_ids: normalize_cves(&a.cve_ids),
+            cve_ids: normalize_cves(&a.cves),
             published_unix: Self::dated_time(o),
             credit_ids: credited.ids,
             overflow_credit_ids: credited.overflow,

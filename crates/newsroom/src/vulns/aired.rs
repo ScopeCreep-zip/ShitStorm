@@ -7,6 +7,7 @@ use station_contracts::publication::{
     AttributedValue, PatchItem, VulnerabilityCard, WithheldField,
 };
 
+use super::fixes::fix_statement;
 use crate::derive::Deriver;
 use crate::resolver::{Candidate, Domain, credit_for_observation};
 use crate::rules;
@@ -91,15 +92,24 @@ pub(super) fn card_ledger_item(
     }
 }
 
-/// What an aired vendor patch item stated: the fixed version from one
-/// vendor record.
-pub(super) fn patch_ledger_item(o: &StoredObservation, item: &PatchItem) -> LedgerItem {
+/// What an aired patch item stated: the fixed version one record gave for
+/// one affected product (`index` into its affected list).
+pub(super) fn patch_ledger_item(
+    o: &StoredObservation,
+    index: usize,
+    item: &PatchItem,
+) -> LedgerItem {
+    let product = fix_statement(o)
+        .and_then(|f| f.affected.get(index))
+        .map(|a| a.product.clone());
     LedgerItem {
-        key: format!("patch:{}:{}", o.obs.source_id, o.obs.record_id),
+        key: format!("patch:{}:{}:{index}", o.obs.source_id, o.obs.record_id),
         kind: "patch".into(),
         source_id: o.obs.source_id.clone(),
         label: format!("{} {} ({})", item.vendor, item.product, item.advisory_id),
-        facts: json!({"record": o.obs.record_id, "fixed_version": item.fixed_version}).to_string(),
+        facts: json!({"record": o.obs.record_id, "product": product,
+                      "fixed_version": item.fixed_version})
+        .to_string(),
         active: true,
         last_revision: None,
         last_publication_id: None,

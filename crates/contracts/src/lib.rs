@@ -55,8 +55,11 @@ pub struct Product {
     pub duration_seconds: u32,
     pub fallback: Fallback,
     pub views: Vec<String>,
-    pub binding_fields_description: String,
     pub payload_type: String,
+    /// JSON pointer into `contracts/product-page.schema.json`.
+    pub payload_schema: String,
+    /// Recipe id in `production/layouts.json`.
+    pub layout_id: String,
     pub development_icon: String,
     pub provenance_contract: ProvenanceContract,
 }

@@ -204,29 +204,29 @@ fn catalog_validation_rejects_drift() {
             .unwrap_err()
             .join("; ")
     };
-    assert!(bad(r#"{"news":[{"id":"news.a","text":"{source} says {x}.","fields":["source"],"attribution":"source"}]}"#).contains("not declared"));
-    assert!(bad(r#"{"news":[{"id":"news.a","text":"{source} says.","fields":["source","x"],"attribution":"source"}]}"#).contains("not used"));
+    assert!(bad(r#"{"news":[{"id":"news.a","text":"{source} says {x}.","fields":["source"],"attribution":"source","authorization":"reviewed_local","dynamic_binding":"fixed text"}]}"#).contains("not declared"));
+    assert!(bad(r#"{"news":[{"id":"news.a","text":"{source} says.","fields":["source","x"],"attribution":"source","authorization":"reviewed_local","dynamic_binding":"fixed text"}]}"#).contains("not used"));
     assert!(
         bad(
-            r#"{"news":[{"id":"news.a","text":"It happened.","fields":[],"attribution":"source"}]}"#
+            r#"{"news":[{"id":"news.a","text":"It happened.","fields":[],"attribution":"source","authorization":"reviewed_local","dynamic_binding":"fixed text"}]}"#
         )
         .contains("attribution")
     );
-    assert!(bad(r#"{"news":[{"id":"news.a","text":"{source} says.","fields":["source"],"attribution":"none"}]}"#).contains("attribution"));
+    assert!(bad(r#"{"news":[{"id":"news.a","text":"{source} says.","fields":["source"],"attribution":"none","authorization":"reviewed_local","dynamic_binding":"fixed text"}]}"#).contains("attribution"));
     assert!(
-        bad(r#"{"news":[{"id":"other.a","text":"Hello.","fields":[],"attribution":"none"}]}"#)
+        bad(r#"{"news":[{"id":"other.a","text":"Hello.","fields":[],"attribution":"none","authorization":"reviewed_local","dynamic_binding":"fixed text"}]}"#)
             .contains("family")
     );
     assert!(
         bad(
-            r#"{"news":[{"id":"news.a","text":"Broken {slot.","fields":[],"attribution":"none"}]}"#
+            r#"{"news":[{"id":"news.a","text":"Broken {slot.","fields":[],"attribution":"none","authorization":"reviewed_local","dynamic_binding":"fixed text"}]}"#
         )
         .contains("unmatched")
     );
-    assert!(bad(r#"{"news":[{"id":"news.a","text":"Hi.","fields":[],"attribution":"none"},{"id":"news.a","text":"Hi.","fields":[],"attribution":"none"}]}"#).contains("duplicate"));
+    assert!(bad(r#"{"news":[{"id":"news.a","text":"Hi.","fields":[],"attribution":"none","authorization":"reviewed_local","dynamic_binding":"fixed text"},{"id":"news.a","text":"Hi.","fields":[],"attribution":"none","authorization":"reviewed_local","dynamic_binding":"fixed text"}]}"#).contains("duplicate"));
     assert!(
         bad(
-            r#"{"news":[{"id":"news.a","text":"Hi.","fields":[],"attribution":"none","extra":1}]}"#
+            r#"{"news":[{"id":"news.a","text":"Hi.","fields":[],"attribution":"none","authorization":"reviewed_local","dynamic_binding":"fixed text","extra":1}]}"#
         )
         .contains("unknown field")
     );

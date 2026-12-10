@@ -7,49 +7,29 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use station_contracts::observation::{IncidentImpact, IncidentStatus, Payload, ServiceStatus};
-use station_contracts::publication::{IncidentItem, IncidentPhase, IncidentSeverity, Scope};
+use station_contracts::observation::{IncidentState, Outage, Payload};
+use station_contracts::publication::{IncidentItem, IncidentPhase, Scope};
 
 use crate::derive::{Deriver, ts};
 use crate::resolver::{self, Candidate, Domain, Rejection};
-use crate::rules;
+use crate::rules::{self, SourceClass};
 use crate::store::{LedgerItem, StoredObservation};
 use crate::util::sanitize;
 
-/// Provider phase; `None` when the provider's status is not one we show.
-pub fn incident_phase(status: IncidentStatus) -> Option<IncidentPhase> {
-    match status {
-        IncidentStatus::Investigating | IncidentStatus::Identified => {
-            Some(IncidentPhase::Disruption)
-        }
-        IncidentStatus::Monitoring => Some(IncidentPhase::Recovering),
-        IncidentStatus::Resolved => Some(IncidentPhase::Resolved),
-        IncidentStatus::Unknown => None,
-    }
-}
-
-/// Provider severity; none/maintenance/unknown are not disruptions.
-pub fn incident_severity(impact: IncidentImpact) -> Option<IncidentSeverity> {
-    match impact {
-        IncidentImpact::Minor => Some(IncidentSeverity::Minor),
-        IncidentImpact::Major => Some(IncidentSeverity::Major),
-        IncidentImpact::Critical => Some(IncidentSeverity::Critical),
-        IncidentImpact::Unknown | IncidentImpact::None | IncidentImpact::Maintenance => None,
-    }
-}
-
-pub(crate) fn severity_str(s: Option<IncidentSeverity>) -> &'static str {
-    match s {
-        Some(IncidentSeverity::Minor) => "minor",
-        Some(IncidentSeverity::Major) => "major",
-        Some(IncidentSeverity::Critical) => "critical",
-        None => "none",
+/// Provider phase; `None` when the provider's state is not one we show
+/// (scheduled maintenance is not an incident).
+pub fn incident_phase(state: IncidentState) -> Option<IncidentPhase> {
+    match state {
+        IncidentState::Investigating | IncidentState::Identified => Some(IncidentPhase::Disruption),
+        IncidentState::Monitoring => Some(IncidentPhase::Recovering),
+        IncidentState::Resolved => Some(IncidentPhase::Resolved),
+        IncidentState::Unknown | IncidentState::Scheduled => None,
     }
 }
 
 pub(crate) struct Incident<'a> {
     pub obs: &'a StoredObservation,
-    pub status: &'a ServiceStatus,
+    pub status: &'a Outage,
     pub updated: Option<i64>,
     /// The latest revision passes the resolver's eligibility step.
     pub eligible: bool,
@@ -73,9 +53,18 @@ impl<'a> Deriver<'a> {
     pub(crate) fn incidents(&self) -> BTreeMap<(String, String), Incident<'a>> {
         let mut latest: BTreeMap<(String, String), Incident<'a>> = BTreeMap::new();
         for o in self.all {
-            let Payload::ServiceStatus(status) = &o.obs.payload else {
+            // Outage records from status pages; network and country outages
+            // from measurement sources are the outage view's.
+            let Payload::Outage(status) = &o.obs.payload else {
                 continue;
             };
+            if self
+                .cfg
+                .source(&o.obs.source_id)
+                .is_none_or(|s| rules::class_for_role(&s.role) != SourceClass::ServiceStatus)
+            {
+                continue;
+            }
             match resolver::check(self.cfg, o, self.as_of) {
                 Ok(()) => {}
                 Err(Rejection::Stale)
@@ -85,7 +74,7 @@ impl<'a> Deriver<'a> {
             let candidate = Incident {
                 obs: o,
                 status,
-                updated: ts(status.updated_at.as_deref()),
+                updated: ts(Some(status.update_at.as_str())),
                 eligible: false,
                 vanished: false,
             };
@@ -123,9 +112,7 @@ impl<'a> Deriver<'a> {
         let mut unconfirmed = Vec::new();
         for ((source_id, _), incident) in all {
             let s = incident.status;
-            let (Some(phase), Some(severity)) =
-                (incident_phase(s.status), incident_severity(s.impact))
-            else {
+            let Some(phase) = incident_phase(s.state) else {
                 continue;
             };
             let scopes = rules::status_provider_scopes(source_id).to_vec();
@@ -135,9 +122,7 @@ impl<'a> Deriver<'a> {
                 continue;
             }
             if phase == IncidentPhase::Resolved {
-                let resolved = ts(s.resolved_at.as_deref())
-                    .or(incident.updated)
-                    .unwrap_or(incident.obs.first_received);
+                let resolved = incident.updated.unwrap_or(incident.obs.first_received);
                 if self.as_of - resolved > rules::RESOLVED_INCIDENT_WINDOW {
                     continue;
                 }
@@ -159,9 +144,10 @@ impl<'a> Deriver<'a> {
             let item = IncidentItem {
                 incident_id: text(&s.incident_id),
                 provider,
-                title: text(&s.name),
+                title: text(&s.title),
                 phase,
-                provider_severity: severity,
+                // Observation schema version 2 carries no provider impact.
+                provider_severity: None,
                 components: s
                     .components
                     .iter()
@@ -169,7 +155,7 @@ impl<'a> Deriver<'a> {
                     .filter(|c| !c.is_empty())
                     .take(8)
                     .collect(),
-                started_unix: ts(s.started_at.as_deref()),
+                started_unix: ts(incident.obs.obs.event_at.as_deref()),
                 updated_unix: incident.updated,
                 credit_ids: credited.ids,
                 overflow_credit_ids: credited.overflow,
@@ -184,7 +170,6 @@ impl<'a> Deriver<'a> {
             };
             let key = (
                 phase_rank,
-                Reverse(severity),
                 Reverse(incident.updated),
                 source_id.clone(),
                 s.incident_id.clone(),
@@ -194,7 +179,7 @@ impl<'a> Deriver<'a> {
                 kind: "incident".into(),
                 source_id: source_id.clone(),
                 label: format!("{}: {}", item.provider, item.title),
-                facts: severity_str(Some(severity)).into(),
+                facts: String::new(),
                 active: true,
                 last_revision: None,
                 last_publication_id: None,

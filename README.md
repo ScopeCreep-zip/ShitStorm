@@ -2,7 +2,7 @@
 
 Watch the shitstorm: an unattended cyber weather station in the style of late-1980s and 1990s cable weather channels. It runs 24/7 with no human editor, no LLM and no monetization, on a small x86-64 PC (Dell OptiPlex, Qotom or similar).
 
-The design uses the working name PacketWeather; the on-air name is set in `config/station.json`. Start with [design/PacketWeather-v0.14/README.md](design/PacketWeather-v0.14/README.md), then [docs/08-runtime-layout.md](docs/08-runtime-layout.md) for how the code is laid out and [docs/09-deployment.md](docs/09-deployment.md) to install it.
+The design uses the working name PacketWeather; the on-air name is set in `config/station.json`. Start with [design/PacketWeather-v0.21/README.md](design/PacketWeather-v0.21/README.md), then [docs/08-runtime-layout.md](docs/08-runtime-layout.md) for how the code is laid out and [docs/09-deployment.md](docs/09-deployment.md) to install it.
 
 ## How it works
 
@@ -20,9 +20,10 @@ Each service is its own process with its own state directory; handoffs are files
 
 | Path | Contents |
 |---|---|
-| `design/PacketWeather-v0.14/` | The design baseline, verbatim from the v0.14 package (the spec) |
+| `design/PacketWeather-v0.21/` | The design baseline, verbatim from the v0.21 package (the spec) |
 | `docs/` | Implementation docs: runtime layout (08) and deployment (09) |
 | `config/`, `production/`, `intelligence/`, `assets/` | Contracts, source registry, product catalog, narration and music catalogs, fonts and icons |
+| `contracts/`, `sql/`, `qa/results/` | v0.21 package schemas, SQLite migrations and QA results, verbatim; read by the design checks (docs/08 "v0.21 conformance") |
 | `crates/contracts` | Shared types: design contracts, observations, publication, block plan, media traits |
 | `crates/playout` | The ten-minute programming clock |
 | `crates/acquisition` | `station-broker`: policy-bound HTTPS fetcher |

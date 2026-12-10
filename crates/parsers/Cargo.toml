@@ -24,5 +24,9 @@ roxmltree = "0.21"
 # CVE List delta archives: reader only, deflate only.
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
+[dev-dependencies]
+# Validates emitted observations against the design's JSON Schema in tests.
+boon = "0.6"
+
 [lints]
 workspace = true

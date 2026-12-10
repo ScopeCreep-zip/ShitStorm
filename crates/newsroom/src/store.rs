@@ -180,11 +180,12 @@ pub struct Store {
     conn: Connection,
 }
 
+/// The CVE a record is about: a GHSA record is about its first CVE alias.
 fn subject_of(payload: &Payload) -> Option<String> {
     match payload {
-        Payload::Kev(k) => Some(k.cve_id.to_uppercase()),
-        Payload::Epss(e) => Some(e.cve_id.to_uppercase()),
-        Payload::Vulnerability(v) => Some(v.cve_id.to_uppercase()),
+        Payload::Kev(k) => Some(k.cve.to_uppercase()),
+        Payload::Epss(e) => Some(e.cve.to_uppercase()),
+        Payload::Vulnerability(v) => crate::resolver::vulnerability_cves(v).into_iter().next(),
         _ => None,
     }
 }
@@ -307,15 +308,16 @@ impl Store {
             received_unix,
             body
         ])?;
-        // EPSS publishes a fresh score for every CVE daily. Keep the scores
-        // of the last seven days for CVEs a card can show (the 7-day change,
-        // 02 "Metrics and conditions"), only the newest for the rest, and
-        // anything a retained publication cites; otherwise the table grows
-        // by ~400k rows a day.
+        // EPSS publishes a fresh score for every CVE daily, one record per
+        // CVE and day. Keep the scores of the last seven days for CVEs a card
+        // can show (the 7-day change, 02 "Metrics and conditions"), only the
+        // newest for the rest, and anything a retained publication cites;
+        // otherwise the table grows by ~400k rows a day.
         if let Payload::Epss(e) = &obs.payload {
             tx.prepare_cached(
                 "DELETE FROM observations
-                 WHERE source_id = ?1 AND record_id = ?2 AND digest <> ?3
+                 WHERE source_id = ?1 AND kind = 'epss' AND subject = ?6
+                   AND NOT (record_id = ?2 AND digest = ?3)
                    AND last_received_unix <= ?4
                    AND id NOT IN (SELECT observation_id FROM publication_evidence)
                    AND (json_extract(body, '$.payload.score_date') < date(?5, '-7 days')
@@ -329,7 +331,7 @@ impl Store {
                 obs.digest,
                 received_unix,
                 e.score_date,
-                e.cve_id.to_uppercase()
+                e.cve.to_uppercase()
             ])?;
         }
         Ok(())
@@ -364,12 +366,16 @@ impl Store {
         let mut out = Vec::new();
         for row in rows {
             let (id, first_received, last_received, body) = row?;
+            // Rows stored before the v0.21 contract are read through the
+            // version 1 mapping; their body is left as stored.
+            let (obs, _) = crate::legacy::parse(&body)
+                .map_err(|e| Error::Invalid(format!("stored observation {id}: {e}")))?;
             out.push(StoredObservation {
                 id,
                 first_received,
                 last_received,
                 superseded: false,
-                obs: serde_json::from_str(&body)?,
+                obs,
             });
         }
         Ok(out)

@@ -32,6 +32,13 @@ struct RawTemplate {
     text: String,
     fields: Vec<String>,
     attribution: Attribution,
+    // The v0.21 authorization class and binding note are contract data for
+    // the design tools; speech never branches on them (docs/08 "v0.21
+    // conformance", C1 and C10).
+    #[serde(rename = "authorization")]
+    _authorization: String,
+    #[serde(rename = "dynamic_binding")]
+    _dynamic_binding: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

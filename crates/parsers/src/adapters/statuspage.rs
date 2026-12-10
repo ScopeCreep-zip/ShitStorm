@@ -1,29 +1,35 @@
 //! Atlassian Statuspage v2 (`statuspage`): `summary.json` and
 //! `incidents.json`, which share the `incidents` array shape.
 //!
-//! Emits unresolved incidents and incidents updated within the recent window.
-//! `scheduled_maintenances` is a separate array and is never read, so
-//! maintenance is never reported as an incident. Status and impact map one to
-//! one; anything outside the documented enumerations becomes `Unknown`.
+//! Emits unresolved incidents and incidents updated within the recent window
+//! as `outage` observations. `scheduled_maintenances` is a separate array and
+//! is never read, so maintenance is never reported as an incident. The
+//! provider's status maps one to one; anything outside the documented
+//! enumeration becomes `Unknown`. The provider-declared `impact` and the
+//! update history have no field in the observation contract and are not
+//! read: incident state alone does not establish impact (evidence-rules
+//! `outage`).
 
 use std::collections::HashSet;
 
 use serde::Deserialize;
-use station_contracts::observation::{
-    IncidentImpact, IncidentStatus, IncidentUpdate, Payload, ServiceStatus,
-};
+use station_contracts::observation::{IncidentState, Outage, Payload};
 use time::Duration;
 
-use super::{NAME_MAX, TITLE_MAX, json, provider_id};
+use super::{NAME_MAX, TITLE_MAX, https_url, json, provider_id};
 use crate::sanitize::{clean, clean_required};
 use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
 
 pub(crate) const COMPONENTS_MAX: usize = 64;
-/// Provider updates kept per incident, newest first before sorting.
-pub(crate) const UPDATES_MAX: usize = 64;
+
+#[derive(Deserialize)]
+struct Page {
+    name: String,
+}
 
 #[derive(Deserialize)]
 struct Document {
+    page: Page,
     incidents: Vec<Incident>,
 }
 
@@ -34,8 +40,6 @@ struct Incident {
     #[serde(default)]
     status: Option<String>,
     #[serde(default)]
-    impact: Option<String>,
-    #[serde(default)]
     created_at: Option<String>,
     #[serde(default)]
     started_at: Option<String>,
@@ -45,49 +49,25 @@ struct Incident {
     resolved_at: Option<String>,
     #[serde(default)]
     components: Option<Vec<Component>>,
-    #[serde(default, rename = "incident_updates")]
-    updates: Option<Vec<Update>>,
+    #[serde(default)]
+    shortlink: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct Component {
-    #[serde(default)]
-    id: Option<String>,
     name: String,
 }
 
-#[derive(Deserialize)]
-struct Update {
-    id: String,
-    #[serde(default)]
-    status: Option<String>,
-    #[serde(default)]
-    display_at: Option<String>,
-    #[serde(default)]
-    created_at: Option<String>,
-}
-
 #[must_use]
-pub fn map_status(s: Option<&str>) -> IncidentStatus {
+pub fn map_status(s: Option<&str>) -> IncidentState {
     match s {
-        Some("investigating") => IncidentStatus::Investigating,
-        Some("identified") => IncidentStatus::Identified,
-        Some("monitoring") => IncidentStatus::Monitoring,
+        Some("investigating") => IncidentState::Investigating,
+        Some("identified") => IncidentState::Identified,
+        Some("monitoring") => IncidentState::Monitoring,
         // Statuspage closes an incident as "resolved" or "postmortem".
-        Some("resolved" | "postmortem") => IncidentStatus::Resolved,
-        _ => IncidentStatus::Unknown,
-    }
-}
-
-#[must_use]
-pub fn map_impact(s: Option<&str>) -> IncidentImpact {
-    match s {
-        Some("none") => IncidentImpact::None,
-        Some("maintenance") => IncidentImpact::Maintenance,
-        Some("minor") => IncidentImpact::Minor,
-        Some("major") => IncidentImpact::Major,
-        Some("critical") => IncidentImpact::Critical,
-        _ => IncidentImpact::Unknown,
+        Some("resolved" | "postmortem") => IncidentState::Resolved,
+        Some("scheduled") => IncidentState::Scheduled,
+        _ => IncidentState::Unknown,
     }
 }
 
@@ -108,6 +88,7 @@ pub fn parse(
         .ok_or_else(|| ParseError::new("bad_receipt", "retrieved_at"))?;
     let cutoff = retrieved - Duration::days(limits.recent_days);
 
+    let provider = clean_required(&doc.page.name, NAME_MAX, "page name")?;
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for inc in &doc.incidents {
@@ -118,14 +99,14 @@ pub fn parse(
                 format!("incident {id} appears twice"),
             ));
         }
-        let status = map_status(inc.status.as_deref());
+        let state = map_status(inc.status.as_deref());
         let resolved_at = timefmt::normalize_opt(inc.resolved_at.as_deref());
         let updated_at = timefmt::normalize_opt(inc.updated_at.as_deref());
         let created_at = timefmt::normalize_opt(inc.created_at.as_deref());
         let started_at =
             timefmt::normalize_opt(inc.started_at.as_deref()).or_else(|| created_at.clone());
 
-        let closed = status == IncidentStatus::Resolved || resolved_at.is_some();
+        let closed = state == IncidentState::Resolved || resolved_at.is_some();
         let last_change = [&updated_at, &resolved_at, &created_at]
             .into_iter()
             .flatten()
@@ -134,76 +115,39 @@ pub fn parse(
         if closed && last_change.is_none_or(|t| t < cutoff) {
             continue;
         }
+        // The provider's latest statement about the incident; an incident
+        // with no time at all cannot be placed and is refused.
+        let update_at = last_change.map(timefmt::format_utc).ok_or_else(|| {
+            ParseError::new("invalid_field", format!("incident {id} has no timestamp"))
+        })?;
 
         let mut components = Vec::new();
-        let mut component_ids = Vec::new();
         for c in inc.components.iter().flatten().take(COMPONENTS_MAX) {
             let name = clean(&c.name, NAME_MAX)?;
             if !name.is_empty() && !components.contains(&name) {
                 components.push(name);
             }
-            if let Some(cid) = &c.id {
-                let cid = provider_id(cid, 64, "component id")?;
-                if !component_ids.contains(&cid) {
-                    component_ids.push(cid);
-                }
-            }
         }
-        let updates = updates(inc.updates.as_deref().unwrap_or(&[]))?;
-        let revision = updated_at
-            .clone()
-            .or_else(|| created_at.clone())
-            .unwrap_or_default();
-        let payload = ServiceStatus {
+        let payload = Outage {
             incident_id: id.clone(),
-            name: clean_required(&inc.name, TITLE_MAX, "incident name")?,
-            status,
-            impact: map_impact(inc.impact.as_deref()),
+            provider: provider.clone(),
+            title: clean_required(&inc.name, TITLE_MAX, "incident name")?,
+            state,
             components,
-            started_at: started_at.clone(),
-            updated_at: updated_at.clone(),
-            resolved_at,
-            component_ids,
-            updates,
+            region_ids: Vec::new(),
+            observed_impact: None,
+            cause: None,
+            url: inc.shortlink.as_deref().and_then(https_url),
+            update_at: update_at.clone(),
         };
-        let mut d = Draft::new(id, revision, Payload::ServiceStatus(payload));
+        let mut d = Draft::new(id, update_at.clone(), Payload::Outage(payload));
         d.event_at = started_at;
         d.published_at = created_at;
-        d.observed_at = updated_at;
+        d.observed_at = Some(update_at);
         out.push(d.finish(receipt)?);
     }
     for o in out {
         sink(o)?;
     }
     Ok(())
-}
-
-/// The provider's update history, oldest first. Updates may arrive in any
-/// order; ties on time keep the provider id order.
-fn updates(list: &[Update]) -> Result<Vec<IncidentUpdate>, ParseError> {
-    let mut out = Vec::new();
-    for u in list.iter().take(UPDATES_MAX) {
-        let update_id = provider_id(&u.id, 64, "incident update id")?;
-        if out
-            .iter()
-            .any(|x: &IncidentUpdate| x.update_id == update_id)
-        {
-            return Err(ParseError::new(
-                "duplicate_id",
-                format!("incident update {update_id} appears twice"),
-            ));
-        }
-        out.push(IncidentUpdate {
-            update_id,
-            status: map_status(u.status.as_deref()),
-            at: timefmt::normalize_opt(u.display_at.as_deref().or(u.created_at.as_deref())),
-        });
-    }
-    out.sort_by(|a, b| {
-        let key = |u: &IncidentUpdate| u.at.as_deref().and_then(timefmt::parse);
-        key(a)
-            .cmp(&key(b))
-            .then_with(|| a.update_id.cmp(&b.update_id))
-    });
-    Ok(out)
 }

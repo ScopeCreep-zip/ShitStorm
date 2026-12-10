@@ -267,7 +267,7 @@ fn reference_family_pages_render() {
                         title: "Synthetic: elevated error rates for object storage in one region"
                             .into(),
                         phase: IncidentPhase::Disruption,
-                        provider_severity: IncidentSeverity::Major,
+                        provider_severity: Some(IncidentSeverity::Major),
                         components: vec![],
                         started_unix: Some(NOW - 3600),
                         updated_unix: Some(NOW - 600),

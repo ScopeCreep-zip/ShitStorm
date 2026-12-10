@@ -1,26 +1,29 @@
 //! GitHub Advisory Database, global advisories REST list (`github_advisory`).
 //!
-//! Each reviewed advisory yields one `Advisory` and, per
-//! affected package entry, one `Vendor` record carrying the first patched
-//! version when the database states one. The `vendor` field holds the package
-//! ecosystem ("npm", "pip", ...): the database, not the package author, is the
-//! party making the statement, and the envelope's `source_id` says so.
-//! A withdrawn advisory is emitted with `withdrawn` set on every record, as a
-//! revision, so anything that aired from it can be corrected. Unreviewed and
-//! malware entries are not emitted.
+//! Each reviewed advisory yields one `vulnerability` observation (adapter
+//! contract): the GHSA id, its CVE aliases, every affected package with the
+//! database's vulnerable range as version text and the first patched
+//! version when stated, and the database's CVSS score attributed to GitHub.
+//! The database, not the package author, makes the statement, and the
+//! envelope's `source_id` says so. A withdrawn advisory is emitted with state
+//! `withdrawn`, as a revision, so anything that aired from it can be
+//! corrected. Unreviewed and malware entries are not emitted.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use serde::Deserialize;
-use station_contracts::observation::{Advisory, Payload, Remediation, VendorFix};
+use station_contracts::observation::{
+    Affected, AffectedStatus, Payload, RecordState, Severity, Vulnerability,
+};
 
-use super::{NAME_MAX, TITLE_MAX, json};
-use crate::canonical::sha256_hex;
-use crate::sanitize::{clean, clean_required, is_cve_id, safe_url};
-use crate::{Draft, Limits, ParseError, RECORD_ID_MAX, Receipt, Sink, timefmt};
+use super::{NAME_MAX, https_url, json};
+use crate::sanitize::{clean, clean_required, is_cve_id};
+use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
 
 const PACKAGES_MAX: usize = 64;
 const VERSION_MAX: usize = 64;
+/// Longest advisory summary kept as the description, in bytes.
+const DESCRIPTION_MAX: usize = 4096;
 
 #[derive(Deserialize)]
 struct Item {
@@ -39,13 +42,25 @@ struct Item {
     #[serde(default)]
     withdrawn_at: Option<String>,
     #[serde(default)]
-    vulnerabilities: Option<Vec<Vulnerable>>,
+    vulnerabilities: Option<Vec<AffectedPackage>>,
+    #[serde(default)]
+    cvss: Option<Cvss>,
 }
 
 #[derive(Deserialize)]
-struct Vulnerable {
+struct Cvss {
+    #[serde(default)]
+    score: Option<f64>,
+    #[serde(default)]
+    vector_string: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct AffectedPackage {
     #[serde(default)]
     package: Option<Package>,
+    #[serde(default)]
+    vulnerable_version_range: Option<String>,
     #[serde(default)]
     first_patched_version: Option<String>,
 }
@@ -95,7 +110,7 @@ pub fn parse(
                 format!("{} appears twice", item.ghsa_id),
             ));
         }
-        let cve_ids: Vec<String> = match item.cve_id.as_deref() {
+        let aliases: Vec<String> = match item.cve_id.as_deref() {
             None | Some("") => Vec::new(),
             Some(c) if is_cve_id(c) => vec![c.to_string()],
             Some(_) => {
@@ -121,75 +136,95 @@ pub fn parse(
         if withdrawn {
             revision = format!("withdrawn:{revision}");
         }
-
-        let advisory = Advisory {
-            advisory_id: item.ghsa_id.clone(),
-            title: clean_required(&item.summary, TITLE_MAX, "summary")?,
-            url: item.html_url.as_deref().and_then(safe_url),
-            cve_ids: cve_ids.clone(),
-            updated_at: updated.clone(),
-            // The GHSA summary is already the title.
-            summary: None,
-            withdrawn,
+        let record = Vulnerability {
+            id: item.ghsa_id.clone(),
+            aliases,
+            state: if withdrawn {
+                RecordState::Withdrawn
+            } else {
+                RecordState::Published
+            },
+            description: Some(clean_required(&item.summary, DESCRIPTION_MAX, "summary")?),
+            affected: affected(item.vulnerabilities.as_deref().unwrap_or(&[]))?,
+            severity: severity(item.cvss.as_ref())?,
+            references: item
+                .html_url
+                .as_deref()
+                .and_then(https_url)
+                .into_iter()
+                .collect(),
         };
         let mut d = Draft::new(
             item.ghsa_id.clone(),
-            revision.clone(),
-            Payload::Advisory(advisory),
+            revision,
+            Payload::Vulnerability(record),
         );
-        d.published_at.clone_from(&published);
+        d.published_at = published;
+        d.observed_at = updated;
         out.push(d.finish(receipt)?);
-
-        let mut occurrence: HashMap<(String, String), usize> = HashMap::new();
-        for v in item.vulnerabilities.iter().flatten().take(PACKAGES_MAX) {
-            let Some(pkg) = &v.package else { continue };
-            let ecosystem = clean(&pkg.ecosystem, 40)?;
-            let name = clean(&pkg.name, NAME_MAX)?;
-            if ecosystem.is_empty() || name.is_empty() {
-                continue;
-            }
-            let fixed_version = match v
-                .first_patched_version
-                .as_deref()
-                .map(|s| clean(s, VERSION_MAX))
-                .transpose()?
-            {
-                Some(s) if !s.is_empty() => Some(s),
-                _ => None,
-            };
-            let n = occurrence
-                .entry((ecosystem.clone(), name.clone()))
-                .or_insert(0);
-            let mut record_id = format!("{}/{}/{}/{}", item.ghsa_id, ecosystem, name, *n);
-            *n += 1;
-            if record_id.len() > RECORD_ID_MAX {
-                record_id = format!(
-                    "{}/sha256:{}",
-                    item.ghsa_id,
-                    sha256_hex(record_id.as_bytes())
-                );
-            }
-            let fix = VendorFix {
-                vendor: ecosystem,
-                product: name,
-                advisory_id: item.ghsa_id.clone(),
-                cve_ids: cve_ids.clone(),
-                // A missing patched version is unknown, not "no fix".
-                remediation: if fixed_version.is_some() {
-                    Remediation::VendorFix
-                } else {
-                    Remediation::Unknown
-                },
-                fixed_version,
-                withdrawn,
-            };
-            let mut d = Draft::new(record_id, revision.clone(), Payload::Vendor(fix));
-            d.published_at.clone_from(&published);
-            out.push(d.finish(receipt)?);
-        }
     }
     for o in out {
         sink(o)?;
     }
     Ok(())
+}
+
+/// Affected packages, each with the database's range and first fix.
+fn affected(list: &[AffectedPackage]) -> Result<Vec<Affected>, ParseError> {
+    let mut out = Vec::new();
+    for v in list.iter().take(PACKAGES_MAX) {
+        let Some(pkg) = &v.package else { continue };
+        let ecosystem = clean(&pkg.ecosystem, 40)?;
+        let name = clean(&pkg.name, NAME_MAX)?;
+        if ecosystem.is_empty() || name.is_empty() {
+            continue;
+        }
+        let text = |s: Option<&str>| -> Result<Option<String>, ParseError> {
+            Ok(s.map(|s| clean(s, VERSION_MAX))
+                .transpose()?
+                .filter(|s| !s.is_empty()))
+        };
+        out.push(Affected {
+            ecosystem: Some(ecosystem),
+            vendor: None,
+            product: name,
+            version_text: text(v.vulnerable_version_range.as_deref())?,
+            status: AffectedStatus::Affected,
+            // A missing patched version is unknown, not "no fix".
+            fixed_version: text(v.first_patched_version.as_deref())?,
+        });
+    }
+    Ok(out)
+}
+
+/// The database's CVSS score, attributed to GitHub, with the system read
+/// from the vector's own version prefix; no vector, no score.
+fn severity(cvss: Option<&Cvss>) -> Result<Vec<Severity>, ParseError> {
+    let Some(Cvss {
+        score: Some(score),
+        vector_string: Some(vector),
+    }) = cvss
+    else {
+        return Ok(Vec::new());
+    };
+    let vector = clean(vector, 512)?;
+    let Some(version) = vector
+        .strip_prefix("CVSS:")
+        .and_then(|v| v.split('/').next())
+        .filter(|v| !v.is_empty() && v.len() <= 8)
+    else {
+        return Ok(Vec::new());
+    };
+    if !(score.is_finite() && (0.0..=10.0).contains(score)) {
+        return Err(ParseError::new(
+            "invalid_field",
+            "cvss score is outside 0..=10",
+        ));
+    }
+    Ok(vec![Severity {
+        system: format!("CVSS {version}"),
+        score: *score,
+        vector: Some(vector.clone()),
+        assessor: "GitHub".to_string(),
+    }])
 }

@@ -1,7 +1,6 @@
-//! Corrections beyond KEV and incidents (02 "Corrections and as-aired
-//! evidence ledger"): a rejected CVE record, a revised CVSS or EPSS score on
-//! an aired card, a vendor record whose fixed version changed or that was
-//! withdrawn, and a withdrawn advisory.
+//! Corrections beyond KEV (02 "Corrections and as-aired evidence ledger"): a
+//! rejected CVE record, a revised CVSS or EPSS score on an aired card, a fix
+//! record whose fixed version changed or that was withdrawn.
 
 #[expect(
     dead_code,
@@ -56,35 +55,37 @@ fn rejected(cve: &str, at: i64) -> Observation {
             cve,
             at,
             Payload::Vulnerability(Vulnerability {
+                id: cve.into(),
+                aliases: Vec::new(),
                 state: RecordState::Rejected,
-                cve_id: cve.into(),
-                title: None,
-                cvss: None,
-                ssvc: None,
-                affected: vec![],
+                description: None,
+                affected: Vec::new(),
+                severity: Vec::new(),
+                references: Vec::new(),
             }),
         ),
         at,
     )
 }
 
-fn advisory(id: &str, withdrawn: bool, at: i64) -> Observation {
+/// A package advisory naming fixed version 1.2.3 for the CVE.
+fn ghsa(state: RecordState, at: i64) -> Observation {
     published(
         obs(
             "msrc",
-            id,
+            "GHSA-aaaa-bbbb-cccc",
             at,
-            Payload::Advisory(Advisory {
-                advisory_id: id.into(),
-                title: "Security update for Acme Thing".into(),
-                url: None,
-                cve_ids: vec!["CVE-2026-0001".into()],
-                updated_at: None,
-                summary: None,
-                withdrawn,
+            Payload::Vulnerability(Vulnerability {
+                id: "GHSA-aaaa-bbbb-cccc".into(),
+                aliases: vec!["CVE-2026-0001".into()],
+                state,
+                description: None,
+                affected: vec![affected(Some("1.2.3"))],
+                severity: Vec::new(),
+                references: Vec::new(),
             }),
         ),
-        at - MINUTE,
+        at,
     )
 }
 
@@ -123,6 +124,7 @@ fn a_revised_epss_score_for_the_same_date_is_corrected_but_a_new_day_is_not() {
     let first = epss("CVE-2026-0001", 0.30, t - 2 * HOUR);
     let mut revised = epss("CVE-2026-0001", 0.55, t - 2 * HOUR);
     revised.received_at = format_rfc3339(t + 10 * MINUTE);
+    let revised = seal(revised);
     let new = corrected(
         "epss-revised",
         &["kev", "epss"],
@@ -135,7 +137,7 @@ fn a_revised_epss_score_for_the_same_date_is_corrected_but_a_new_day_is_not() {
     // The next day's score is a new reading, not a correction.
     let mut next_day = epss("CVE-2026-0001", 0.55, t + DAY);
     next_day.received_at = format_rfc3339(t + 10 * MINUTE);
-    next_day.record_id = "CVE-2026-0001".into();
+    let next_day = seal(next_day);
     let new = corrected(
         "epss-next-day",
         &["kev", "epss"],
@@ -146,20 +148,14 @@ fn a_revised_epss_score_for_the_same_date_is_corrected_but_a_new_day_is_not() {
 }
 
 #[test]
-fn a_changed_fixed_version_and_a_withdrawn_vendor_record_are_corrected() {
+fn a_changed_fixed_version_and_a_withdrawn_fix_record_are_corrected() {
     let t = now();
-    let aired = fix("msrc", "CVE-2026-0001", Remediation::VendorFix, t - HOUR);
-    let mut changed = fix(
-        "msrc",
-        "CVE-2026-0001",
-        Remediation::VendorFix,
-        t + 5 * MINUTE,
-    );
+    let aired = fix("msrc", "CVE-2026-0001", Some("1.2.3"), t - HOUR);
+    let mut changed = fix("msrc", "CVE-2026-0001", Some("1.2.3"), t + 5 * MINUTE);
     if let Payload::Vendor(v) = &mut changed.payload {
-        v.fixed_version = Some("1.2.4".into());
+        v.affected[0].fixed_version = Some("1.2.4".into());
     }
-    changed.digest =
-        station_newsroom::util::sha256_hex(&serde_json::to_vec(&changed.payload).unwrap());
+    let changed = seal(changed);
     let new = corrected(
         "fixed-version",
         &["kev", "msrc"],
@@ -174,44 +170,12 @@ fn a_changed_fixed_version_and_a_withdrawn_vendor_record_are_corrected() {
     );
     assert!(new[0].replacement.as_deref().unwrap().contains("1.2.4"));
 
-    let mut withdrawn = fix(
-        "msrc",
-        "CVE-2026-0001",
-        Remediation::VendorFix,
-        t + 5 * MINUTE,
-    );
-    if let Payload::Vendor(v) = &mut withdrawn.payload {
-        v.withdrawn = true;
-    }
-    withdrawn.digest =
-        station_newsroom::util::sha256_hex(&serde_json::to_vec(&withdrawn.payload).unwrap());
+    let aired = ghsa(RecordState::Published, t - HOUR);
+    let withdrawn = ghsa(RecordState::Withdrawn, t + 5 * MINUTE);
     let new = corrected("vendor-withdrawn", &["kev", "msrc"], &[aired], &[withdrawn]);
     assert!(
         new.iter()
             .any(|c| c.replacement.as_deref().unwrap().contains("withdrawn")),
         "{new:?}"
     );
-}
-
-#[test]
-fn a_withdrawn_advisory_is_corrected_and_leaves_the_air() {
-    let t = now();
-    let cfg = config(&["msrc"]);
-    let mut p = Pipeline::new("advisory-withdrawn");
-    p.deliver(&[advisory("MS-26-001", false, t - HOUR)], t);
-    let first = p.publish(&cfg, t);
-    assert_eq!(first.views.advisories.len(), 1);
-    p.deliver(
-        &[advisory("MS-26-001", true, t + 10 * MINUTE)],
-        t + 10 * MINUTE,
-    );
-    let second = p.publish(&cfg, t + 11 * MINUTE);
-    assert!(
-        second.views.advisories.is_empty(),
-        "a withdrawn advisory is not aired"
-    );
-    assert_eq!(second.views.corrections.len(), 1);
-    let c = &second.views.corrections[0];
-    assert!(c.replacement.as_deref().unwrap().contains("withdrawn"));
-    assert_eq!(c.prior_revision, Some(first.revision));
 }

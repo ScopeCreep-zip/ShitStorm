@@ -44,8 +44,9 @@ fn json(p: &Pipeline, rel: &str) -> Value {
 fn inputs(t: i64) -> Vec<Observation> {
     let mut named = kev("CVE-2026-0001", t - DAY, t - MINUTE, None);
     if let Payload::Kev(k) = &mut named.payload {
-        k.vulnerability_name = "Acme <script>alert(1)</script> & \"flaw\"".into();
+        k.name = "Acme <script>alert(1)</script> & \"flaw\"".into();
     }
+    let named = seal(named);
     vec![
         named,
         record("cve", "CVE-2026-0001", 9.8, t - 2 * DAY),
@@ -53,7 +54,7 @@ fn inputs(t: i64) -> Vec<Observation> {
         incident(
             "github_status",
             "g1",
-            IncidentStatus::Investigating,
+            IncidentState::Investigating,
             t - MINUTE,
         ),
     ]

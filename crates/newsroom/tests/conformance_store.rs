@@ -115,12 +115,11 @@ fn a_304_keeps_monitoring_fresh_without_refreshing_evidence() {
     let mut store = open(&state);
     let t = now();
     let quiet = |source: &str| {
-        let mut o = incident(source, "old", IncidentStatus::Resolved, t - 3 * HOUR);
-        if let Payload::ServiceStatus(s) = &mut o.payload {
-            s.resolved_at = Some(format_rfc3339(t - 3 * DAY));
-            s.updated_at = s.resolved_at.clone();
+        let mut o = incident(source, "old", IncidentState::Resolved, t - 3 * HOUR);
+        if let Payload::Outage(s) = &mut o.payload {
+            s.update_at = format_rfc3339(t - 3 * DAY);
         }
-        o
+        seal(o)
     };
     spool(
         &state,
@@ -291,6 +290,7 @@ fn rejected_evidence_is_recorded_with_its_reason() {
     let t = now();
     let mut unknown = kev("CVE-2026-0002", t - DAY, t - MINUTE, None);
     unknown.source_id = "not_registered".into();
+    let unknown = seal(unknown);
     spool(
         &state,
         "a.jsonl",

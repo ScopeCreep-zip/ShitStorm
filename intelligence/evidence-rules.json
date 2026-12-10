@@ -1,0 +1,16 @@
+{
+  "version": "0.17-structured-evidence",
+  "principle": "No free-text phrase or NLP prediction may set a CICM predicate. Evidence must be typed, dated, scoped and claim-authorized.",
+  "structured_rules": {
+    "kev": {"sources":["kev"],"claim":"catalog membership on date_added","may_set":["credible_hazard"],"must_not_set":["confirmed_activity","observed_harm","coverage_complete","qualified_exposure","practical_feasibility"],"fresh_hours":24},
+    "epss": {"sources":["epss"],"claim":"dated 30-day exploitation probability and percentile","may_set":[],"fresh_hours":48},
+    "vulnerability": {"sources":["cve","nvd","osv","github_advisories"],"claim":"attributed affected-version and technical severity records","may_set":[],"fresh_hours":72},
+    "outage": {"sources":["cloudflare_status","github_status","atlassian_status","gcp","npm"],"claim":"provider-reported incident state","may_set":[],"fresh_hours":1,"note":"Incident state alone does not establish impact. Require separately structured measured consequences or reviewed evidence; monitoring/resolved do not imply all downstream recovery."},
+    "news": {"claim":"discovery candidate only; may identify entities, aliases, report time and topic","may_set":[],"fresh_hours":24},
+    "traffic": {"claim":"provider-measured series, units, region, baseline and time window","may_set":[],"note":"No telemetry adapter may activate until response schema and rights verified. A drop in traffic is not proof of malicious activity."},
+    "dependency": {"claim":"qualified potential relationship only","may_set":[]},
+    "media": {"claim":"coverage count and denominator","may_set":[]}
+  },
+  "reviewed_evidence": {"record_origin":"separate authorized editorial import, never publisher fields","allowed_effect_classes":"intelligence/impact-policy.json","require":"source URL, dated source record, claim ID, scope, consequence class, explicit known/valid interval, actual or potential phase, confidence and reviewer identity; missing fields remain unknown","conflicting_claim":"block affected axis until supersession or review","automatic_publication":"blocked for unstructured high-impact claims; low-risk attributed reports require approved rights and source qualification"},
+  "historical_replay":"Date-only source availability conservatively starts at next UTC day; later retrospective evidence never enters earlier predictions. No synthetic evidence is public-authorized."
+}

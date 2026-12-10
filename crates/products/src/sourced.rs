@@ -160,7 +160,7 @@ impl Sourced for IncidentItem {
         self.phase == IncidentPhase::Disruption
             && matches!(
                 self.provider_severity,
-                IncidentSeverity::Major | IncidentSeverity::Critical
+                Some(IncidentSeverity::Major | IncidentSeverity::Critical)
             )
     }
 }

@@ -3,7 +3,9 @@
   "allowed_licenses": [
     "CC0-1.0",
     "CC-BY-4.0",
-    "public-domain-verified"
+    "public-domain-verified",
+    "CC-BY-NC-4.0",
+    "CC-BY-3.0"
   ],
   "sample_rate": 48000,
   "channels": 2,
@@ -39,5 +41,11 @@
       "from_hour_utc": 22,
       "role": "overnight"
     }
-  ]
+  ],
+  "conditional_licenses": [
+    "CC-BY-SA-4.0",
+    "CC-BY-NC-SA-4.0"
+  ],
+  "rights_policy": "config/rights-policy.json",
+  "noncommercial_only": true
 }

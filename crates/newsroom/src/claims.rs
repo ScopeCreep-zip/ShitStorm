@@ -466,13 +466,16 @@ impl Builder<'_> {
     fn services(&mut self, views: &Views) {
         for i in &views.incidents {
             let key = format!("incident:{}:{}", i.provider, i.incident_id);
-            let text = format!(
-                "{} reports {} ({} by its own rating): {}",
-                i.provider,
-                label(&i.phase),
-                label(&i.provider_severity),
-                i.title
-            );
+            let text = match &i.provider_severity {
+                Some(severity) => format!(
+                    "{} reports {} ({} by its own rating): {}",
+                    i.provider,
+                    label(&i.phase),
+                    label(severity),
+                    i.title
+                ),
+                None => format!("{} reports {}: {}", i.provider, label(&i.phase), i.title),
+            };
             let value = json!({"phase": i.phase, "provider_severity": i.provider_severity,
                 "components": i.components, "started": i.started_unix.map(format_rfc3339),
                 "updated": i.updated_unix.map(format_rfc3339)});

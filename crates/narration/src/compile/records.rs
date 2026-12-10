@@ -11,11 +11,12 @@ use station_contracts::scene::{Page, SourceRow, SourceState, UpNextEntry};
 use super::{Class, Ctx, Fill, HEADLINE_CHARS, NAME_CHARS, STATEMENT_CHARS, scope_list};
 use crate::format::{self, Slot};
 
-fn severity_word(s: IncidentSeverity) -> Slot {
+fn severity_word(s: Option<IncidentSeverity>) -> Slot {
     let w = match s {
-        IncidentSeverity::Minor => "minor",
-        IncidentSeverity::Major => "major",
-        IncidentSeverity::Critical => "critical",
+        Some(IncidentSeverity::Minor) => "minor",
+        Some(IncidentSeverity::Major) => "major",
+        Some(IncidentSeverity::Critical) => "critical",
+        None => "",
     };
     Slot {
         display: w.into(),
@@ -33,6 +34,9 @@ pub(super) fn incidents_units(ctx: &mut Ctx<'_>, page: &Page, items: &[IncidentI
         };
         let direct = src.is_only(&provider.display);
         let (id, mut slots): (&str, Vec<(&str, Slot)>) = match (item.phase, direct) {
+            // The catalog's disruption wording states the provider's rating;
+            // with no rating there is no approved sentence, so none is said.
+            (IncidentPhase::Disruption, _) if item.provider_severity.is_none() => continue,
             (IncidentPhase::Disruption, false) => (
                 "radar.provider_incident",
                 vec![("severity", severity_word(item.provider_severity))],

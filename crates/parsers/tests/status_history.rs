@@ -1,14 +1,15 @@
-//! Statuspage component ids and update history; the receipt record's locator.
+//! Statuspage revisions carry the latest state only; the receipt record's
+//! locator.
 
 pub mod common;
 
 use common::{receipt_for, run};
 use serde_json::json;
-use station_contracts::observation::{IncidentStatus, Payload};
+use station_contracts::observation::{IncidentState, Payload};
 use station_parsers::record;
 
 fn doc(updates: &serde_json::Value) -> Vec<u8> {
-    serde_json::to_vec(&json!({"incidents": [{
+    serde_json::to_vec(&json!({"page": {"name": "Example"}, "incidents": [{
         "id": "inc1", "name": "API errors", "status": "monitoring", "impact": "major",
         "created_at": "2026-12-09T16:00:00Z", "updated_at": "2026-12-09T17:30:00Z",
         "components": [{"id": "cmp-a", "name": "API"}, {"id": "cmp-b", "name": "Web"},
@@ -19,48 +20,26 @@ fn doc(updates: &serde_json::Value) -> Vec<u8> {
 }
 
 #[test]
-fn component_ids_and_out_of_order_updates_are_preserved() {
+fn the_latest_explicit_state_and_time_are_the_record() {
     let out = run(
         "statuspage",
         "service impact",
         &doc(&json!([
             {"id": "u3", "status": "monitoring", "display_at": "2026-12-09T17:30:00Z"},
-            {"id": "u1", "status": "investigating", "created_at": "2026-12-09T16:00:00Z"},
-            {"id": "u2", "status": "identified", "display_at": "2026-12-09T16:40:00Z"}
+            {"id": "u1", "status": "investigating", "created_at": "2026-12-09T16:00:00Z"}
         ])),
     )
     .unwrap();
-    let Payload::ServiceStatus(s) = &out[0].payload else {
+    let Payload::Outage(s) = &out[0].payload else {
         panic!("kind")
     };
-    assert_eq!(s.component_ids, vec!["cmp-a", "cmp-b"]);
-    let history: Vec<(&str, IncidentStatus)> = s
-        .updates
-        .iter()
-        .map(|u| (u.update_id.as_str(), u.status))
-        .collect();
-    assert_eq!(
-        history,
-        vec![
-            ("u1", IncidentStatus::Investigating),
-            ("u2", IncidentStatus::Identified),
-            ("u3", IncidentStatus::Monitoring),
-        ]
-    );
-    assert_eq!(s.updates[0].at.as_deref(), Some("2026-12-09T16:00:00Z"));
-
-    let dup = doc(&json!([{"id": "u1"}, {"id": "u1"}]));
-    assert_eq!(
-        run("statuspage", "service impact", &dup).unwrap_err().code,
-        "duplicate_id"
-    );
-    let hostile = doc(&json!([{"id": "u1/../x"}]));
-    assert_eq!(
-        run("statuspage", "service impact", &hostile)
-            .unwrap_err()
-            .code,
-        "invalid_field"
-    );
+    // The outage contract has one state and one update time per revision;
+    // component names are kept once each, the update history is not read.
+    assert_eq!(s.state, IncidentState::Monitoring);
+    assert_eq!(s.update_at, "2026-12-09T17:30:00Z");
+    assert_eq!(s.components, vec!["API", "Web"]);
+    let without = run("statuspage", "service impact", &doc(&json!([]))).unwrap();
+    assert_eq!(without[0].digest, out[0].digest);
 }
 
 #[test]

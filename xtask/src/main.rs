@@ -29,7 +29,7 @@ usage: cargo xtask <command>
   check-ai-tells          no placeholder comments, stubs or tautological asserts
   check-secret-debug      secret-holding types never derive Debug
   check-spec-untouched    design/ matches the design zip byte for byte
-  check-design            the design package's verify-design.py and `stationctl check`
+  check-design            the design package's checks (tools/verify-design.sh) and `stationctl check`
   check-supply-chain      cargo deny check advisories bans sources
 ";
 

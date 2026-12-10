@@ -42,7 +42,7 @@ fn conditional_server(pki: &Pki) -> Server {
         {
             Reply::status(304)
         } else {
-            Reply::json("{\"incidents\":[]}")
+            Reply::json("{\"page\":{\"name\":\"Example\"},\"incidents\":[]}")
                 .header("ETag", "\"abc\"")
                 .header("Last-Modified", "Wed, 09 Dec 2026 10:00:00 GMT")
         }
@@ -250,8 +250,8 @@ fn a_statuspage_incidents_endpoint_is_fetched_with_its_source() {
     let pki = Pki::generate();
     let server = Server::start(&pki, |r| {
         match r.path() {
-        "/api/v2/summary.json" => Reply::json("{\"incidents\":[]}").header("ETag", "\"s1\""),
-        _ => Reply::json("{\"incidents\":[{\"id\":\"x\",\"name\":\"Errors\",\"status\":\"investigating\",\"impact\":\"minor\",\"updated_at\":\"2026-12-09T11:00:00Z\"}]}")
+        "/api/v2/summary.json" => Reply::json("{\"page\":{\"name\":\"Example\"},\"incidents\":[]}").header("ETag", "\"s1\""),
+        _ => Reply::json("{\"page\":{\"name\":\"Example\"},\"incidents\":[{\"id\":\"x\",\"name\":\"Errors\",\"status\":\"investigating\",\"impact\":\"minor\",\"updated_at\":\"2026-12-09T11:00:00Z\"}]}")
             .header("ETag", "\"i1\""),
     }
     });

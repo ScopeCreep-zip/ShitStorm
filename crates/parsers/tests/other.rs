@@ -4,7 +4,9 @@ pub mod common;
 
 use common::{code, fixture, run, run_with};
 use serde_json::{Value, json};
-use station_contracts::observation::{Payload, Remediation};
+use station_contracts::observation::{
+    AffectedStatus, IncidentState, Payload, RecordState, Severity, Vulnerability,
+};
 use station_parsers::Limits;
 
 fn value(name: &str) -> Value {
@@ -13,6 +15,13 @@ fn value(name: &str) -> Value {
 
 fn bytes(v: &Value) -> Vec<u8> {
     serde_json::to_vec(v).unwrap()
+}
+
+fn vuln(o: &station_contracts::observation::Observation) -> &Vulnerability {
+    match &o.payload {
+        Payload::Vulnerability(v) => v,
+        _ => panic!("kind"),
+    }
 }
 
 #[test]
@@ -24,61 +33,94 @@ fn github_happy_path() {
     )
     .unwrap();
     let ids: Vec<&str> = out.iter().map(|o| o.record_id.as_str()).collect();
+    // One vulnerability record per advisory; the withdrawn one is a revision.
     assert_eq!(
         ids,
         vec![
             "GHSA-abcd-1234-efgh",
-            "GHSA-abcd-1234-efgh/npm/example-package/0",
-            "GHSA-abcd-1234-efgh/npm/example-package/1",
-            "GHSA-abcd-1234-efgh/pip/example-bindings/0",
-            // the withdrawn advisory is a revision marked withdrawn
             "GHSA-wxyz-5678-mnop",
-            "GHSA-wxyz-5678-mnop/go/example.org/mod/0",
-            "GHSA-qrst-9012-uvwx",
-            "GHSA-qrst-9012-uvwx/rust/example-crate/0",
+            "GHSA-qrst-9012-uvwx"
         ]
     );
-    let Payload::Advisory(a) = &out[0].payload else {
-        panic!("kind")
-    };
-    assert_eq!(a.title, "example-package vulnerable to prototype pollution");
+    let a = vuln(&out[0]);
+    assert_eq!(a.id, "GHSA-abcd-1234-efgh");
+    assert_eq!(a.aliases, vec!["CVE-2026-30001"]);
+    assert_eq!(a.state, RecordState::Published);
     assert_eq!(
-        a.url.as_deref(),
-        Some("https://github.com/advisories/GHSA-abcd-1234-efgh")
+        a.description.as_deref(),
+        Some("example-package vulnerable to prototype pollution")
     );
-    assert_eq!(a.cve_ids, vec!["CVE-2026-30001"]);
+    assert_eq!(
+        a.references,
+        vec!["https://github.com/advisories/GHSA-abcd-1234-efgh"]
+    );
     assert_eq!(out[0].revision, "2026-12-09T11:30:00Z");
     assert_eq!(out[0].published_at.as_deref(), Some("2026-12-09T10:00:00Z"));
-
-    let Payload::Vendor(f) = &out[1].payload else {
-        panic!("kind")
-    };
+    assert_eq!(out[0].observed_at.as_deref(), Some("2026-12-09T11:30:00Z"));
+    // Each package with the database's range and first fix; a null CVSS is
+    // no score.
+    assert!(a.severity.is_empty());
+    let pkgs: Vec<(Option<&str>, &str, Option<&str>, Option<&str>)> = a
+        .affected
+        .iter()
+        .map(|x| {
+            (
+                x.ecosystem.as_deref(),
+                x.product.as_str(),
+                x.version_text.as_deref(),
+                x.fixed_version.as_deref(),
+            )
+        })
+        .collect();
     assert_eq!(
-        (f.vendor.as_str(), f.product.as_str()),
-        ("npm", "example-package")
+        pkgs,
+        vec![
+            (
+                Some("npm"),
+                "example-package",
+                Some(">= 2.0.0, < 2.4.1"),
+                Some("2.4.1")
+            ),
+            (
+                Some("npm"),
+                "example-package",
+                Some("< 1.9.9"),
+                Some("1.9.9")
+            ),
+            // No stated patched version is unknown, not "no fix".
+            (Some("pip"), "example-bindings", Some("<= 0.3.0"), None),
+        ]
     );
-    assert_eq!(f.fixed_version.as_deref(), Some("2.4.1"));
-    assert_eq!(f.remediation, Remediation::VendorFix);
-    assert_eq!(f.advisory_id, "GHSA-abcd-1234-efgh");
-    let Payload::Vendor(f) = &out[2].payload else {
-        panic!("kind")
-    };
-    assert_eq!(f.fixed_version.as_deref(), Some("1.9.9"));
-    // No stated patched version is unknown, not "no fix".
-    let Payload::Vendor(f) = &out[3].payload else {
-        panic!("kind")
-    };
-    assert_eq!(
-        (f.fixed_version.as_deref(), f.remediation),
-        (None, Remediation::Unknown)
+    assert!(
+        a.affected
+            .iter()
+            .all(|x| x.status == AffectedStatus::Affected && x.vendor.is_none())
     );
     assert!(!serde_json::to_string(&out).unwrap().contains("Never read"));
-    let (Payload::Advisory(w), Payload::Vendor(wf)) = (&out[4].payload, &out[5].payload) else {
-        panic!("kind")
-    };
-    assert!(w.withdrawn && wf.withdrawn);
-    assert!(!a.withdrawn && !f.withdrawn);
-    assert!(out[4].revision.starts_with("withdrawn:"));
+    assert_eq!(vuln(&out[1]).state, RecordState::Withdrawn);
+    assert!(out[1].revision.starts_with("withdrawn:"));
+}
+
+#[test]
+fn github_cvss_is_attributed_to_the_database() {
+    let mut v = value("github_advisories.json");
+    v[0]["cvss"] =
+        json!({"score": 7.5, "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"});
+    let out = run("github_advisory", "", &bytes(&v)).unwrap();
+    assert_eq!(
+        vuln(&out[0]).severity,
+        vec![Severity {
+            system: "CVSS 3.1".into(),
+            score: 7.5,
+            vector: Some("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N".into()),
+            assessor: "GitHub".into(),
+        }]
+    );
+    v[0]["cvss"]["score"] = json!(12.0);
+    assert_eq!(
+        code(run("github_advisory", "", &bytes(&v))),
+        "invalid_field"
+    );
 }
 
 #[test]
@@ -149,8 +191,8 @@ fn github_malformed_duplicate_oversized_and_unknown_types() {
             out.iter().all(|o| !o.record_id.starts_with("GHSA-abcd")),
             "{kind}"
         );
-        // The withdrawn advisory and the third one remain, two records each.
-        assert_eq!(out.len(), 4);
+        // The withdrawn advisory and the third one remain.
+        assert_eq!(out.len(), 2);
     }
 }
 
@@ -164,22 +206,18 @@ fn github_hostile_strings() {
         json!(format!("1.0.0\u{202e}\n{}", "9".repeat(200)));
     v[0]["vulnerabilities"][2]["package"]["name"] = json!("\u{200f}\t");
     let out = run("github_advisory", "", &bytes(&v)).unwrap();
-    let Payload::Advisory(a) = &out[0].payload else {
-        panic!("kind")
-    };
-    assert!(a.title.starts_with("summary sss") && a.title.len() <= 300);
-    assert_eq!(a.url, None);
-    let Payload::Vendor(f) = &out[1].payload else {
-        panic!("kind")
-    };
+    let a = vuln(&out[0]);
+    let description = a.description.as_deref().unwrap();
+    assert!(description.starts_with("summary sss") && description.len() <= 4096);
+    assert!(a.references.is_empty());
+    let f = &a.affected[0];
     assert_eq!(f.product.len(), 200);
     assert!(
         f.fixed_version.as_deref().unwrap().starts_with("1.0.0 999")
             && f.fixed_version.as_deref().unwrap().len() <= 64
     );
-    assert!(out[1].record_id.len() <= 256);
     // The package whose name is empty after cleaning is skipped.
-    assert!(out.iter().all(|o| !o.record_id.contains("/pip/")));
+    assert_eq!(a.affected.len(), 2);
 
     let mut v = value("github_advisories.json");
     v[0]["summary"] = json!("a\u{0}");
@@ -206,16 +244,18 @@ fn radar_happy_path_and_unknown_enums() {
     };
     assert_eq!(
         (
-            o.entity_type.as_str(),
-            o.entity_code.as_str(),
-            o.entity_name.as_str()
+            o.provider.as_str(),
+            o.incident_id.as_str(),
+            o.title.as_str()
         ),
-        ("country", "IQ", "Iraq")
+        ("Cloudflare Radar", "1201", "Iraq")
     );
-    assert_eq!(o.scope.as_deref(), Some("nationwide"));
+    assert_eq!(o.region_ids, vec!["IQ"]);
+    assert_eq!(o.observed_impact.as_deref(), Some("nationwide"));
     assert_eq!(o.cause.as_deref(), Some("government_directed"));
-    assert_eq!(o.started_at.as_deref(), Some("2026-12-09T04:00:00Z"));
-    assert_eq!(o.ended_at, None);
+    // No end date: the state is unknown, not ongoing or recovered.
+    assert_eq!(o.state, IncidentState::Unknown);
+    assert_eq!(o.update_at, "2026-12-09T04:00:00Z");
     assert_eq!(out[0].revision, "open");
     assert_eq!(out[0].event_at.as_deref(), Some("2026-12-09T04:00:00Z"));
 
@@ -223,19 +263,16 @@ fn radar_happy_path_and_unknown_enums() {
         panic!("kind")
     };
     assert_eq!(
-        (
-            n.entity_type.as_str(),
-            n.entity_code.as_str(),
-            n.entity_name.as_str()
-        ),
-        ("network", "AS64500", "EXAMPLE-NET")
+        (n.region_ids.as_slice(), n.title.as_str()),
+        (&["AS64500".to_string()][..], "EXAMPLE-NET")
     );
     assert_eq!(n.cause.as_deref(), Some("cable_cut"));
-    assert_eq!(n.ended_at.as_deref(), Some("2026-12-08T10:30:00Z"));
+    assert_eq!(n.state, IncidentState::Resolved);
+    assert_eq!(n.update_at, "2026-12-08T10:30:00Z");
     let Payload::Outage(n2) = &out[2].payload else {
         panic!("kind")
     };
-    assert_eq!(n2.entity_name, "AS64501"); // no provider name: the code stands in
+    assert_eq!(n2.title, "AS64501"); // no provider name: the code stands in
 
     // Unknown type and cause are None, never guessed.
     let Payload::Outage(u) = &out[3].payload else {
@@ -243,11 +280,11 @@ fn radar_happy_path_and_unknown_enums() {
     };
     assert_eq!(
         (
-            u.entity_type.as_str(),
-            u.scope.as_deref(),
+            u.region_ids.as_slice(),
+            u.observed_impact.as_deref(),
             u.cause.as_deref()
         ),
-        ("region", None, None)
+        (&["US".to_string()][..], None, None)
     );
     assert!(!serde_json::to_string(&out).unwrap().contains("Never read"));
 }
@@ -306,7 +343,7 @@ fn radar_malformed_duplicate_oversized_and_hostile() {
     let Payload::Outage(o) = &out[0].payload else {
         panic!("kind")
     };
-    assert!(o.entity_name.starts_with("qarI <b>x") && o.entity_name.len() <= 200);
+    assert!(o.title.starts_with("qarI <b>x") && o.title.len() <= 200);
     assert_eq!(out[0].record_id, "1201:IQ");
 
     let mut v = value("radar_outages.json");
@@ -328,11 +365,7 @@ fn gdelt_happy_path_skips_zero_denominator_and_open_bin() {
         .map(|o| match &o.payload {
             Payload::Media(m) => {
                 assert_eq!(m.query_id, "src");
-                (
-                    format!("{}..{}", m.interval_start, m.interval_end),
-                    m.matched,
-                    m.total,
-                )
+                (format!("{}..{}", m.start, m.end), m.matched, m.total)
             }
             _ => panic!("kind"),
         })

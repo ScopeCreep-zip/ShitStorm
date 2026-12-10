@@ -164,13 +164,18 @@ pub fn parse(
             ));
         }
         let epss = Epss {
-            cve_id: cve.to_string(),
+            cve: cve.to_string(),
             probability: score(p, "epss", cve)?,
             percentile: score(pct, "percentile", cve)?,
             score_date: score_day.clone(),
             model_version: model.clone(),
         };
-        let mut d = Draft::new(cve, revision.clone(), Payload::Epss(epss));
+        // One record per CVE and score date, as the design's reference keys it.
+        let mut d = Draft::new(
+            format!("{cve}:{score_day}"),
+            revision.clone(),
+            Payload::Epss(epss),
+        );
         d.published_at = Some(published.clone());
         d.effective_date = Some(score_day.clone());
         sink(d.finish(receipt)?)?;

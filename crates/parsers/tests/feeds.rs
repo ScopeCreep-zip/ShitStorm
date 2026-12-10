@@ -3,7 +3,7 @@
 pub mod common;
 
 use common::{code, fixture, fixture_text, run, run_with};
-use station_contracts::observation::{Advisory, News, Payload};
+use station_contracts::observation::{Advisory, ContentClass, News, Payload};
 use station_parsers::Limits;
 
 const ADVISORY: &str = "advisory discovery";
@@ -41,10 +41,14 @@ fn rss_happy_path_as_advisories() {
         a.url.as_deref(),
         Some("https://advisories.example.gov/news-events/alerts/2026/12/09/adds-one")
     );
-    assert_eq!(a.cve_ids, vec!["CVE-2026-142748"]);
+    assert_eq!(a.cves, vec!["CVE-2026-142748"]);
+    assert_eq!(a.guidance, None);
     // The permitted summary, reduced to text (tags become spaces): the
     // anchor's href is gone.
-    assert_eq!(a.summary.as_deref(), Some("Fixture body with a link . Patch now."));
+    assert_eq!(
+        a.excerpt.as_deref(),
+        Some("Fixture body with a link . Patch now.")
+    );
     assert_eq!(out[0].record_id, "/node/24001");
     assert_eq!(out[0].published_at.as_deref(), Some("2026-12-09T17:00:00Z"));
     assert_eq!(out[0].revision, "2026-12-09T17:00:00Z");
@@ -55,16 +59,22 @@ fn rss_happy_path_as_advisories() {
         "ICSA-26-343-01: Example PLC & HMI Vulnerabilities"
     );
     // A CVE named only in the summary is still an identifier of the item.
-    assert_eq!(advisory(&out[1]).cve_ids, vec!["CVE-2026-33001"]);
+    assert_eq!(advisory(&out[1]).cves, vec!["CVE-2026-33001"]);
 
-    // No guid: the link is the identity. No date: unknown, not invented.
+    // No guid: a hash of link, title and (absent) date is the identity. No
+    // date: unknown, not invented.
+    let key = "https://advisories.example.gov/news-events/alerts/undated\u{1f}Advisory without a guid or a date\u{1f}";
     assert_eq!(
         out[2].record_id,
-        "https://advisories.example.gov/news-events/alerts/undated"
+        format!(
+            "sha256:{}",
+            station_parsers::canonical::sha256_hex(key.as_bytes())
+        )
     );
     assert_eq!(out[2].published_at, None);
+    assert_eq!(out[2].observed_at, None);
     assert_eq!(out[2].revision, "");
-    assert_eq!(advisory(&out[2]).summary, None);
+    assert_eq!(advisory(&out[2]).excerpt, None);
 
     // No markup attribute, enclosure or channel metadata leaks through.
     let all = serde_json::to_string(&out).unwrap();
@@ -85,18 +95,19 @@ fn atom_happy_path() {
     ); // rel=alternate, not rel=replies
     assert_eq!(out[0].published_at.as_deref(), Some("2026-12-08T14:00:00Z"));
     assert_eq!(out[0].revision, "2026-12-09T16:04:11Z"); // updated
-    assert_eq!(a.updated_at.as_deref(), Some("2026-12-09T16:04:11Z"));
+    // The update time is the provider's latest observation of the entry.
+    assert_eq!(out[0].observed_at.as_deref(), Some("2026-12-09T16:04:11Z"));
     let b = advisory(&out[1]);
     assert_eq!(
         b.title,
         "VU#654321: Example library CVE-2026-20001 and CVE-2026-20002"
     );
-    assert_eq!(b.cve_ids, vec!["CVE-2026-20001", "CVE-2026-20002"]);
+    assert_eq!(b.cves, vec!["CVE-2026-20001", "CVE-2026-20002"]);
     // Only `updated` present: it is not passed off as the publication time.
     assert_eq!(out[1].published_at, None);
-    assert_eq!(b.updated_at.as_deref(), Some("2026-12-07T09:00:00Z"));
+    assert_eq!(out[1].observed_at.as_deref(), Some("2026-12-07T09:00:00Z"));
     // The Atom summary is kept as text; `content` is never read.
-    assert_eq!(a.summary.as_deref(), Some("Overview Heap overflow."));
+    assert_eq!(a.excerpt.as_deref(), Some("Overview Heap overflow."));
     assert!(!serde_json::to_string(&out).unwrap().contains("never read"));
 }
 
@@ -111,19 +122,22 @@ fn rdf_happy_path_and_international_text() {
     assert_eq!(out[0].published_at.as_deref(), Some("2026-12-09T06:00:00Z"));
     let b = advisory(&out[1]);
     assert!(b.title.ends_with("— 注意喚起"));
-    assert_eq!(b.cve_ids, vec!["CVE-2026-33333"]);
+    assert_eq!(b.cves, vec!["CVE-2026-33333"]);
 }
 
 #[test]
 fn role_selects_news_or_advisory_and_other_roles_are_refused() {
     let out = run("syndication", NEWS, &fixture("advisories.rss.xml")).unwrap();
     let n = news(&out[0]);
-    assert_eq!(n.guid, "/node/24001");
-    assert_eq!(n.cve_ids, vec!["CVE-2026-142748"]);
+    assert_eq!(n.native_id, "/node/24001");
+    assert_eq!(n.cves, vec!["CVE-2026-142748"]);
+    assert_eq!(n.content_class, ContentClass::Unknown);
+    assert_eq!(
+        n.excerpt.as_deref(),
+        Some("Fixture body with a link . Patch now.")
+    );
     assert_eq!(out[0].payload.kind(), "news");
-    // News keeps the CVE a summary names, never the summary text.
-    assert_eq!(news(&out[1]).cve_ids, vec!["CVE-2026-33001"]);
-    assert!(!serde_json::to_string(&out).unwrap().contains("Patch now"));
+    assert_eq!(news(&out[1]).cves, vec!["CVE-2026-33001"]);
     for role in ["service impact", "", "Advisory Discovery"] {
         assert_eq!(
             code(run("syndication", role, &fixture("advisories.rss.xml"))),
@@ -271,7 +285,7 @@ fn duplicate_entries_collapse_to_one_record() {
     let out = run("syndication", NEWS, &body).unwrap();
     assert_eq!(out.len(), 2);
     assert_eq!(news(&out[0]).title, "First");
-    assert_eq!(news(&out[1]).guid, "other");
+    assert_eq!(news(&out[1]).native_id, "other");
 }
 
 #[test]
@@ -295,7 +309,7 @@ fn hostile_strings_are_neutralised() {
 
     let b = news(&out[1]);
     assert_eq!(b.title, "Bold CVE-2026-0001");
-    assert_eq!(b.cve_ids, vec!["CVE-2026-0001"]);
+    assert_eq!(b.cves, vec!["CVE-2026-0001"]);
     assert_eq!(b.url, None); // whitespace inside a URL
 
     let c = news(&out[2]);
@@ -303,10 +317,10 @@ fn hostile_strings_are_neutralised() {
     assert_eq!(c.url.as_deref(), Some("https://news.example/ok?x=1&y=2"));
 
     let d = news(&out[3]);
-    assert!(d.guid.starts_with("sha256:") && d.guid.len() == 71);
-    assert_eq!(out[3].record_id, d.guid);
+    assert!(d.native_id.starts_with("sha256:") && d.native_id.len() == 71);
+    assert_eq!(out[3].record_id, d.native_id);
 
-    assert_eq!(news(&out[4]).cve_ids, vec!["CVE-2026-1111"]);
+    assert_eq!(news(&out[4]).cves, vec!["CVE-2026-1111"]);
 
     let all = serde_json::to_string(&out).unwrap();
     assert!(!all.contains('<') && !all.contains("onerror") && !all.contains("iframe"));

@@ -9,7 +9,6 @@ use station_newsroom::Config;
 use station_newsroom::derive::{Derived, Snapshot, derive};
 use station_newsroom::store::{Prior, StoredObservation};
 use station_newsroom::timeutil::{DAY, HOUR, MINUTE, format_day, format_rfc3339, parse_rfc3339};
-use station_newsroom::util::sha256_hex;
 
 pub fn now() -> i64 {
     parse_rfc3339("2026-12-09T12:00:00Z").unwrap()
@@ -60,8 +59,14 @@ pub fn config(live: &[&str]) -> Config {
     .unwrap()
 }
 
+/// Give an observation its content id; call again after changing it.
+pub fn seal(mut o: Observation) -> Observation {
+    o.digest = content_digest(&o).unwrap();
+    o
+}
+
 pub fn obs(source: &str, record: &str, received: i64, payload: Payload) -> Observation {
-    Observation {
+    seal(Observation {
         schema_version: OBSERVATION_SCHEMA_VERSION,
         source_id: source.into(),
         record_id: record.into(),
@@ -71,9 +76,9 @@ pub fn obs(source: &str, record: &str, received: i64, payload: Payload) -> Obser
         published_at: None,
         observed_at: None,
         effective_date: None,
-        digest: sha256_hex(&serde_json::to_vec(&payload).unwrap()),
+        digest: String::new(),
         payload,
-    }
+    })
 }
 
 pub fn kev(cve: &str, added: i64, received: i64, ransomware: Option<bool>) -> Observation {
@@ -82,45 +87,53 @@ pub fn kev(cve: &str, added: i64, received: i64, ransomware: Option<bool>) -> Ob
         cve,
         received,
         Payload::Kev(Kev {
-            cve_id: cve.into(),
-            vendor_project: "Acme".into(),
+            cve: cve.into(),
+            catalog_version: "2026.12.09".into(),
+            vendor: "Acme".into(),
             product: "Thing".into(),
-            vulnerability_name: "Acme flaw".into(),
+            name: "Acme flaw".into(),
             date_added: day(added),
             due_date: Some(day(added + 21 * DAY)),
             required_action: "Apply updates".into(),
-            known_ransomware_use: ransomware,
+            ransomware_use: if ransomware == Some(true) {
+                RansomwareUse::Known
+            } else {
+                RansomwareUse::Unknown
+            },
         }),
     )
 }
 
-pub fn incident(source: &str, id: &str, status: IncidentStatus, received: i64) -> Observation {
-    obs(
+pub fn incident(source: &str, id: &str, state: IncidentState, received: i64) -> Observation {
+    let mut o = obs(
         source,
         id,
         received,
-        Payload::ServiceStatus(ServiceStatus {
-            component_ids: Vec::new(),
-            updates: Vec::new(),
+        Payload::Outage(Outage {
             incident_id: id.into(),
-            name: "API errors".into(),
-            status,
-            impact: IncidentImpact::Major,
+            provider: source.into(),
+            title: "API errors".into(),
+            state,
             components: vec!["API".into()],
-            started_at: Some(format_rfc3339(received - HOUR)),
-            updated_at: Some(format_rfc3339(received - MINUTE)),
-            resolved_at: None,
+            region_ids: Vec::new(),
+            observed_impact: None,
+            cause: None,
+            url: None,
+            update_at: format_rfc3339(received - MINUTE),
         }),
-    )
+    );
+    o.event_at = Some(format_rfc3339(received - HOUR));
+    o.observed_at = Some(format_rfc3339(received - MINUTE));
+    seal(o)
 }
 
 pub fn epss(cve: &str, p: f64, date: i64) -> Observation {
     obs(
         "epss",
-        cve,
+        &format!("{cve}:{}", day(date)),
         date + HOUR,
         Payload::Epss(Epss {
-            cve_id: cve.into(),
+            cve: cve.into(),
             probability: p,
             percentile: 0.5,
             score_date: day(date),
@@ -131,7 +144,18 @@ pub fn epss(cve: &str, p: f64, date: i64) -> Observation {
 
 pub fn published(mut o: Observation, at: i64) -> Observation {
     o.published_at = Some(format_rfc3339(at));
-    o
+    seal(o)
+}
+
+pub fn affected(fixed_version: Option<&str>) -> Affected {
+    Affected {
+        ecosystem: None,
+        vendor: Some("Acme".into()),
+        product: "Thing".into(),
+        version_text: None,
+        status: AffectedStatus::Affected,
+        fixed_version: fixed_version.map(Into::into),
+    }
 }
 
 pub fn record(source: &str, cve: &str, score: f64, at: i64) -> Observation {
@@ -141,40 +165,38 @@ pub fn record(source: &str, cve: &str, score: f64, at: i64) -> Observation {
             cve,
             at + MINUTE,
             Payload::Vulnerability(Vulnerability {
+                id: cve.into(),
+                aliases: Vec::new(),
                 state: RecordState::Published,
-                cve_id: cve.into(),
-                title: Some("Example flaw".into()),
-                cvss: Some(Cvss {
-                    version: "3.1".into(),
-                    base_score: score,
-                    vector: "AV:N".into(),
-                    issuer: source.into(),
-                }),
-                ssvc: None,
-                affected: vec![AffectedProduct {
-                    vendor: "Acme".into(),
-                    product: "Thing".into(),
+                description: Some("Example flaw".into()),
+                affected: vec![affected(None)],
+                severity: vec![Severity {
+                    system: "CVSS 3.1".into(),
+                    score,
+                    vector: Some("AV:N".into()),
+                    assessor: source.into(),
                 }],
+                references: Vec::new(),
             }),
         ),
         at,
     )
 }
 
-pub fn fix(source: &str, cve: &str, remediation: Remediation, at: i64) -> Observation {
+/// A vendor record about `cve`; `fixed` is the stated fixed version.
+pub fn fix(source: &str, cve: &str, fixed: Option<&str>, at: i64) -> Observation {
     published(
         obs(
             source,
             &format!("{source}-ADV"),
             at,
-            Payload::Vendor(VendorFix {
-                withdrawn: false,
-                vendor: "Acme".into(),
-                product: "Thing".into(),
+            Payload::Vendor(Vendor {
                 advisory_id: format!("{source}-ADV"),
-                cve_ids: vec![cve.into()],
-                fixed_version: (remediation == Remediation::VendorFix).then(|| "1.2.3".into()),
-                remediation,
+                title: format!("{source}-ADV"),
+                affected: vec![affected(fixed)],
+                cves: vec![cve.into()],
+                guidance: None,
+                url: None,
             }),
         ),
         at,

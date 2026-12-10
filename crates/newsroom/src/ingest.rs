@@ -6,14 +6,13 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
-use station_contracts::observation::{
-    OBSERVATION_SCHEMA_VERSION, Observation, Payload, RECEIPT_RECORD_VERSION, ReceiptRecord,
-};
+use station_contracts::observation::{self, Observation, RECEIPT_RECORD_VERSION, ReceiptRecord};
 
 use crate::error::Result;
+use crate::legacy;
 use crate::store::Store;
-use crate::timeutil::{parse_date, parse_rfc3339};
-use crate::util::{hex, is_cve_id};
+use crate::timeutil::parse_rfc3339;
+use crate::util::hex;
 
 pub const SPOOL_DIR: &str = "spool/observations";
 pub const REJECTED_DIR: &str = "spool/rejected";
@@ -48,105 +47,21 @@ pub enum FileOutcome {
     Rejected(String),
 }
 
-fn ts(field: &str, value: Option<&str>) -> std::result::Result<(), String> {
-    match value {
-        Some(v) if parse_rfc3339(v).is_none() => Err(format!("{field} is not RFC 3339")),
-        _ => Ok(()),
-    }
-}
-
-fn date(field: &str, value: &str) -> std::result::Result<(), String> {
-    parse_date(value)
-        .map(|_| ())
-        .ok_or_else(|| format!("{field} is not YYYY-MM-DD"))
-}
-
-fn cve(value: &str) -> std::result::Result<(), String> {
-    if is_cve_id(&value.to_uppercase()) {
-        Ok(())
-    } else {
-        Err("malformed CVE id".into())
-    }
-}
-
-/// Semantic checks the JSON shape cannot express. Returns `received_at` as
-/// Unix seconds.
+/// The contract checks (02 "Evidence": every limit of the observation
+/// schema and the content id). Returns `received_at` as Unix seconds.
 pub fn validate(obs: &Observation) -> std::result::Result<i64, String> {
-    if obs.schema_version != OBSERVATION_SCHEMA_VERSION {
-        return Err(format!("unsupported schema_version {}", obs.schema_version));
+    observation::validate(obs).map_err(|e| e.0)?;
+    parse_rfc3339(&obs.received_at).ok_or_else(|| "received_at is not RFC 3339".to_string())
+}
+
+/// A spool line of either schema version; a version 1 line is mapped to
+/// version 2 and given its version 2 content id.
+fn read_line(text: &str) -> std::result::Result<Observation, String> {
+    let (mut obs, legacy) = legacy::parse(text)?;
+    if legacy {
+        obs.digest = observation::content_digest(&obs).map_err(|e| e.to_string())?;
     }
-    for (name, v) in [("source_id", &obs.source_id), ("record_id", &obs.record_id)] {
-        if v.is_empty() || v.len() > MAX_ID_BYTES || v.chars().any(char::is_control) {
-            return Err(format!(
-                "{name} is empty, oversized or has control characters"
-            ));
-        }
-    }
-    if obs.revision.len() > MAX_ID_BYTES {
-        return Err("revision is oversized".into());
-    }
-    if obs.digest.len() != 64
-        || !obs
-            .digest
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    {
-        return Err("digest is not lowercase hex SHA-256".into());
-    }
-    let received =
-        parse_rfc3339(&obs.received_at).ok_or_else(|| "received_at is not RFC 3339".to_string())?;
-    ts("event_at", obs.event_at.as_deref())?;
-    ts("published_at", obs.published_at.as_deref())?;
-    ts("observed_at", obs.observed_at.as_deref())?;
-    if let Some(d) = &obs.effective_date {
-        date("effective_date", d)?;
-    }
-    match &obs.payload {
-        Payload::Kev(k) => {
-            cve(&k.cve_id)?;
-            date("date_added", &k.date_added)?;
-            if let Some(d) = &k.due_date {
-                date("due_date", d)?;
-            }
-        }
-        Payload::Vulnerability(v) => {
-            cve(&v.cve_id)?;
-            if let Some(c) = &v.cvss
-                && !(0.0..=10.0).contains(&c.base_score)
-            {
-                return Err("cvss base_score out of range".into());
-            }
-        }
-        Payload::Epss(e) => {
-            cve(&e.cve_id)?;
-            date("score_date", &e.score_date)?;
-            if !(0.0..=1.0).contains(&e.probability) || !(0.0..=1.0).contains(&e.percentile) {
-                return Err("epss value out of range".into());
-            }
-        }
-        Payload::Vendor(_) | Payload::Advisory(_) | Payload::News(_) => {}
-        Payload::ServiceStatus(s) => {
-            ts("started_at", s.started_at.as_deref())?;
-            ts("updated_at", s.updated_at.as_deref())?;
-            ts("resolved_at", s.resolved_at.as_deref())?;
-        }
-        Payload::Outage(o) => {
-            ts("started_at", o.started_at.as_deref())?;
-            ts("ended_at", o.ended_at.as_deref())?;
-        }
-        Payload::Media(m) => {
-            let start = parse_rfc3339(&m.interval_start);
-            let end = parse_rfc3339(&m.interval_end);
-            match (start, end) {
-                (Some(s), Some(e)) if s < e => {}
-                _ => return Err("media interval is not a valid [start, end)".into()),
-            }
-            if m.matched > m.total {
-                return Err("media matched exceeds total".into());
-            }
-        }
-    }
-    Ok(received)
+    Ok(obs)
 }
 
 /// Apply one spool file inside a single transaction. Nothing is committed
@@ -183,7 +98,7 @@ pub fn apply_file(store: &mut Store, path: &Path, now_unix: i64) -> Result<FileO
         if text.is_empty() {
             continue;
         }
-        let obs: Observation = match serde_json::from_str(text) {
+        let obs = match read_line(text) {
             Ok(o) => o,
             Err(e) => return Ok(FileOutcome::Rejected(format!("line {line_no}: {e}"))),
         };

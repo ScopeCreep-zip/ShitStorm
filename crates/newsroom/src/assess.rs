@@ -12,7 +12,7 @@ use station_contracts::publication::{
 
 use crate::config::Config;
 use crate::derive::{Deriver, KevState, SourceState};
-use crate::resolver::{Candidate, Domain, credit_for_source, evidence_time};
+use crate::resolver::{self, Candidate, Domain, credit_for_source, evidence_time};
 use crate::rules::{self, SourceClass};
 use crate::store::StoredObservation;
 use crate::timeutil::{day_of, parse_date};
@@ -95,7 +95,7 @@ impl<'a> Deriver<'a> {
             {
                 inputs
                     .kev_watches
-                    .push((rules::vendor_scopes(&k.vendor_project), cve.clone(), o));
+                    .push((rules::vendor_scopes(&k.vendor), cve.clone(), o));
             }
         }
         for &o in &self.live {
@@ -109,24 +109,25 @@ impl<'a> Deriver<'a> {
                     }
                     let mut scopes = vec![Scope::Enterprise];
                     for a in &v.affected {
-                        for s in rules::vendor_scopes(&a.vendor) {
+                        for s in a
+                            .vendor
+                            .as_deref()
+                            .map(rules::vendor_scopes)
+                            .unwrap_or_default()
+                        {
                             if !scopes.contains(&s) {
                                 scopes.push(s);
                             }
                         }
                     }
-                    let entry = (scopes, v.cve_id.to_uppercase(), o);
-                    match &v.ssvc {
-                        Some(s) if s.exploitation == "active" => inputs.warnings.push(entry),
-                        Some(s)
-                            if s.exploitation == "poc"
-                                && s.automatable == "yes"
-                                && s.technical_impact == "total" =>
-                        {
-                            inputs.watches.push(entry);
-                        }
-                        _ => inputs.research.push(entry),
-                    }
+                    let subject = resolver::vulnerability_cves(v)
+                        .into_iter()
+                        .next()
+                        .unwrap_or_else(|| v.id.clone());
+                    // A record alone carries no exploitation evidence
+                    // (evidence-rules: vulnerability may set nothing; the
+                    // v2 contract has no SSVC field), so it is research.
+                    inputs.research.push((scopes, subject, o));
                 }
                 Payload::Advisory(a) => {
                     let Some(time) = Self::dated_time(o) else {

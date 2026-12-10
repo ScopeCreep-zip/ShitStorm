@@ -177,7 +177,7 @@ pub fn publication(n: usize) -> Publication {
             provider: format!("Example Cloud {i}"),
             title: "Synthetic elevated error rates".into(),
             phase: IncidentPhase::Disruption,
-            provider_severity: IncidentSeverity::Major,
+            provider_severity: Some(IncidentSeverity::Major),
             components: vec!["API".into()],
             started_unix: Some(NOW - 5000),
             updated_unix: Some(NOW - 1000),

@@ -2,22 +2,31 @@
 //! `GET /client/v4/radar/annotations/outages`.
 //!
 //! Written from the published API reference; no authenticated response was
-//! available to check against. One `Outage` per annotation and affected
-//! entity: each ASN for `NETWORK` outages, otherwise each location. Scope and
-//! cause are the provider's enumerations in lowercase; unknown values and the
-//! provider's own `UNKNOWN` become `None`. Nothing is inferred.
+//! available to check against. One `outage` observation per annotation and
+//! affected entity: each ASN for `NETWORK` outages, otherwise each location.
+//! The entity is the single `region_ids` entry (`AS<n>` or ISO alpha-2) and
+//! its provider name is the title. Scope (`observed_impact`) and cause are
+//! the provider's enumerations in lowercase; unknown values and the
+//! provider's own `UNKNOWN` become `None`. An annotation with an end date is
+//! `resolved`; without one its state is `unknown` (no recovery or
+//! continuation is inferred). Nothing is inferred.
+//!
+//! The adapter contract names `traffic` as the kind, but the traffic payload
+//! has no field for the contracted scope and reported cause; the outage
+//! payload has both (docs/08 "Parser notes").
 
 use std::collections::HashSet;
 
 use serde::Deserialize;
 use serde_json::Value;
-use station_contracts::observation::{Outage, Payload};
+use station_contracts::observation::{IncidentState, Outage, Payload};
 
 use super::{NAME_MAX, json, provider_id};
 use crate::sanitize::clean;
 use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
 
 const ENTITIES_MAX: usize = 32;
+const PROVIDER: &str = "Cloudflare Radar";
 
 const TYPES: &[&str] = &["NATIONWIDE", "REGIONAL", "NETWORK", "PLATFORM"];
 const CAUSES: &[&str] = &[
@@ -148,8 +157,8 @@ pub fn parse(
             ));
         }
 
-        // (entity_type, entity_code, entity_name)
-        let mut entities: Vec<(&str, String, String)> = Vec::new();
+        // (entity code, provider name)
+        let mut entities: Vec<(String, String)> = Vec::new();
         if kind == Some("NETWORK") {
             for asn in a.asns.iter().flatten().take(ENTITIES_MAX) {
                 if *asn == 0 || *asn > u64::from(u32::MAX) {
@@ -165,14 +174,9 @@ pub fn parse(
                     .find(|d| id_text(&d.asn).as_deref() == Some(asn.to_string().as_str()))
                     .and_then(|d| d.name.as_deref())
                     .unwrap_or("");
-                entities.push(("network", format!("AS{asn}"), clean(name, NAME_MAX)?));
+                entities.push((format!("AS{asn}"), clean(name, NAME_MAX)?));
             }
         } else {
-            let entity_type = if kind == Some("NATIONWIDE") {
-                "country"
-            } else {
-                "region"
-            };
             for code in a.locations.iter().flatten().take(ENTITIES_MAX) {
                 if code.len() != 2 || !code.bytes().all(|b| b.is_ascii_uppercase()) {
                     return Err(ParseError::new(
@@ -187,27 +191,37 @@ pub fn parse(
                     .find(|d| &d.code == code)
                     .and_then(|d| d.name.as_deref())
                     .unwrap_or("");
-                entities.push((entity_type, code.clone(), clean(name, NAME_MAX)?));
+                entities.push((code.clone(), clean(name, NAME_MAX)?));
             }
         }
         // An annotation naming no network or location cannot be expressed as
-        // an Outage and is left out.
+        // an outage observation and is left out.
         let mut codes = HashSet::new();
-        for (entity_type, code, name) in entities {
+        for (code, name) in entities {
             if !codes.insert(code.clone()) {
                 continue;
             }
+            let Some(update_at) = ended_at.clone().or_else(|| started_at.clone()) else {
+                return Err(ParseError::new(
+                    "invalid_field",
+                    format!("annotation {id} has no start or end date"),
+                ));
+            };
             let payload = Outage {
-                event_id: id.clone(),
-                entity_type: entity_type.to_string(),
-                entity_name: if name.is_empty() { code.clone() } else { name },
-                entity_code: code.clone(),
-                scope: scope.clone(),
+                incident_id: id.clone(),
+                provider: PROVIDER.to_string(),
+                title: if name.is_empty() { code.clone() } else { name },
+                state: if ended_at.is_some() {
+                    IncidentState::Resolved
+                } else {
+                    IncidentState::Unknown
+                },
+                components: Vec::new(),
+                region_ids: vec![code.clone()],
+                observed_impact: scope.clone(),
                 cause: cause.clone(),
-                started_at: started_at.clone(),
-                ended_at: ended_at.clone(),
-                coverage: None,
-                units: None,
+                url: None,
+                update_at,
             };
             let revision = ended_at
                 .clone()

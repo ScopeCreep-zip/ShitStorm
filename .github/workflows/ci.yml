@@ -69,6 +69,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked --version 0.19.6
+      # check-design runs the design package's Python checks (tools/verify-design.sh).
+      - name: Install the design checks' Python packages
+        run: |
+          python3 -m venv "$RUNNER_TEMP/design-python"
+          "$RUNNER_TEMP/design-python/bin/python" -m pip install --require-hashes --no-deps -r tools/requirements-design.txt
+          echo "$RUNNER_TEMP/design-python/bin" >> "$GITHUB_PATH"
       - run: cargo xtask check
 
   release-build:

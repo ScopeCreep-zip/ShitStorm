@@ -5,7 +5,9 @@ pub mod common;
 use std::io::{Cursor, Write};
 
 use common::{code, fixture, run, run_with};
-use station_contracts::observation::{Observation, Payload, RecordState, Vulnerability};
+use station_contracts::observation::{
+    Affected, AffectedStatus, Observation, Payload, RecordState, Severity, Vulnerability,
+};
 use station_parsers::Limits;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
@@ -72,7 +74,7 @@ fn parse(body: &[u8]) -> Result<Vec<Observation>, station_parsers::ParseError> {
 }
 
 #[test]
-fn happy_path_with_cisa_adp_ssvc() {
+fn happy_path_maps_the_cve_record() {
     let out = parse(&delta()).unwrap();
     // The REJECTED record is a revision with no facts, so a withdrawal can
     // reach anything published about it.
@@ -82,51 +84,69 @@ fn happy_path_with_cisa_adp_ssvc() {
     );
     let rejected = vuln(&out[2]);
     assert_eq!(rejected.state, RecordState::Rejected);
-    assert!(rejected.cvss.is_none() && rejected.affected.is_empty() && rejected.title.is_none());
+    assert!(
+        rejected.severity.is_empty()
+            && rejected.affected.is_empty()
+            && rejected.description.is_none()
+    );
     assert_eq!(vuln(&out[0]).state, RecordState::Published);
 
     let a = vuln(&out[0]);
-    assert_eq!(a.title, None);
-    assert_eq!(a.affected.len(), 1);
+    assert_eq!(a.id, "CVE-2024-4947");
+    assert_eq!(a.description.as_deref(), Some("Fixture description."));
+    // One entry per stated version, with the CNA's own range text.
     assert_eq!(
-        (
-            a.affected[0].vendor.as_str(),
-            a.affected[0].product.as_str()
-        ),
-        ("Google", "Chrome")
-    );
-    let ssvc = a.ssvc.as_ref().unwrap();
-    assert_eq!(
-        (
-            ssvc.exploitation.as_str(),
-            ssvc.automatable.as_str(),
-            ssvc.technical_impact.as_str()
-        ),
-        ("active", "no", "total")
+        a.affected,
+        vec![Affected {
+            ecosystem: None,
+            vendor: Some("Google".into()),
+            product: "Chrome".into(),
+            version_text: Some("125.0.6422.60 <125.0.6422.60".into()),
+            status: AffectedStatus::Affected,
+            fixed_version: None,
+        }]
     );
     // The CNA gave no score, so the ADP's is used and attributed to it.
-    let cvss = a.cvss.as_ref().unwrap();
     assert_eq!(
-        (cvss.version.as_str(), cvss.base_score, cvss.issuer.as_str()),
-        ("3.1", 9.6, "CISA-ADP")
+        a.severity,
+        vec![Severity {
+            system: "CVSS 3.1".into(),
+            score: 9.6,
+            vector: Some("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H".into()),
+            assessor: "CISA-ADP".into(),
+        }]
     );
-    assert_eq!(cvss.vector, "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H");
     assert_eq!(out[0].published_at.as_deref(), Some("2024-05-15T20:42:19Z"));
     assert_eq!(out[0].revision, "2025-10-21T23:05:23.471Z");
 
     let b = vuln(&out[1]);
+    assert_eq!(b.description, None);
+    // The library twice (a version range, then no versions) and the CLI.
     assert_eq!(
-        b.title.as_deref(),
-        Some("Example Library heap overflow in parser")
+        b.affected
+            .iter()
+            .map(|x| (x.product.as_str(), x.version_text.as_deref(), x.status))
+            .collect::<Vec<_>>(),
+        vec![
+            (
+                "Example Library",
+                Some("0 <3.2.1"),
+                AffectedStatus::Affected
+            ),
+            ("Example Library", None, AffectedStatus::Unknown),
+            ("Example CLI", None, AffectedStatus::Unknown),
+        ]
     );
-    assert_eq!(b.affected.len(), 2); // duplicate vendor/product pair collapsed
-    assert_eq!(b.ssvc, None);
-    let cvss = b.cvss.as_ref().unwrap();
     assert_eq!(
-        (cvss.version.as_str(), cvss.base_score, cvss.issuer.as_str()),
-        ("4.0", 8.7, "example")
+        (
+            b.severity[0].system.as_str(),
+            b.severity[0].score,
+            b.severity[0].assessor.as_str()
+        ),
+        ("CVSS 4.0", 8.7, "example")
     );
-    assert!(!serde_json::to_string(&out).unwrap().contains("Never read"));
+    // SSVC has no field in the v2 contract and is not carried.
+    assert!(!serde_json::to_string(&out).unwrap().contains("ssvc"));
 }
 
 fn record_with(edit: impl Fn(&mut serde_json::Value)) -> Vec<u8> {
@@ -139,42 +159,24 @@ fn record_with(edit: impl Fn(&mut serde_json::Value)) -> Vec<u8> {
 }
 
 #[test]
-fn unknown_or_incomplete_ssvc_is_absent_not_guessed() {
-    let options = |v: &mut serde_json::Value| {
-        v["containers"]["adp"][0]["metrics"][1]["other"]["content"]["options"].take()
-    };
-    let out = parse(&record_with(|v| {
-        let mut o = options(v);
-        o[0]["Exploitation"] = "rumoured".into();
-        v["containers"]["adp"][0]["metrics"][1]["other"]["content"]["options"] = o;
-    }))
-    .unwrap();
-    assert_eq!(vuln(&out[0]).ssvc, None);
-    let out = parse(&record_with(|v| {
-        let mut o = options(v);
-        o.as_array_mut().unwrap().pop();
-        v["containers"]["adp"][0]["metrics"][1]["other"]["content"]["options"] = o;
-    }))
-    .unwrap();
-    assert_eq!(vuln(&out[0]).ssvc, None);
-    // SSVC from a container that is not CISA's is ignored.
+fn scores_outside_the_record_rules_are_absent_not_guessed() {
+    // A score from a container that is not CISA's is ignored.
     let out = parse(&record_with(|v| {
         v["containers"]["adp"][0]["providerMetadata"]["shortName"] = "SOMEONE".into();
     }))
     .unwrap();
-    assert_eq!(vuln(&out[0]).ssvc, None);
-    assert_eq!(vuln(&out[0]).cvss, None);
+    assert!(vuln(&out[0]).severity.is_empty());
     // Out-of-range or malformed scores are dropped.
     let out = parse(&record_with(|v| {
         v["containers"]["adp"][0]["metrics"][0]["cvssV3_1"]["baseScore"] = 11.0.into();
     }))
     .unwrap();
-    assert_eq!(vuln(&out[0]).cvss, None);
+    assert!(vuln(&out[0]).severity.is_empty());
     let out = parse(&record_with(|v| {
         v["containers"]["adp"][0]["metrics"][0]["cvssV3_1"]["vectorString"] = "<script>".into();
     }))
     .unwrap();
-    assert_eq!(vuln(&out[0]).cvss, None);
+    assert!(vuln(&out[0]).severity.is_empty());
 }
 
 #[test]

@@ -13,18 +13,6 @@ use station_contracts::observation::*;
 use station_contracts::publication::*;
 use station_newsroom::timeutil::{DAY, HOUR, MINUTE, day_of};
 
-fn active(source: &str, cve: &str, at: i64) -> Observation {
-    let mut o = record(source, cve, 9.8, at);
-    if let Payload::Vulnerability(v) = &mut o.payload {
-        v.ssvc = Some(Ssvc {
-            exploitation: "active".into(),
-            automatable: "yes".into(),
-            technical_impact: "total".into(),
-        });
-    }
-    o
-}
-
 fn news(source: &str, title: &str, at: i64) -> Observation {
     published(
         obs(
@@ -32,11 +20,12 @@ fn news(source: &str, title: &str, at: i64) -> Observation {
             &format!("{source}-story"),
             at + MINUTE,
             Payload::News(News {
-                guid: format!("{source}-story"),
+                native_id: format!("{source}-story"),
                 title: title.into(),
+                excerpt: None,
                 url: None,
-                cve_ids: vec![],
-                updated_at: None,
+                cves: vec![],
+                content_class: ContentClass::Unknown,
             }),
         ),
         at,
@@ -44,22 +33,13 @@ fn news(source: &str, title: &str, at: i64) -> Observation {
 }
 
 #[test]
-fn a_stale_catalog_does_not_erase_warnings_resting_on_their_own_evidence() {
+fn a_stale_catalog_leaves_the_outlook_unknown_not_quiet() {
     let cfg = config(&["kev", "cve"]);
     let t = now();
     // The catalog was last retrieved a day ago: stale.
     let catalog = kev("CVE-2026-0009", t - 2 * DAY, t - DAY, None);
-    let d = derive_from(
-        &cfg,
-        &[catalog.clone(), active("cve", "CVE-2026-0001", t - HOUR)],
-        t,
-    );
-    assert_eq!(
-        assessment(&d, Scope::Enterprise).outlook,
-        ThreatOutlook::ScopedWarning,
-        "official active-exploitation evidence stands without a fresh catalog"
-    );
-    // Without it, nothing below a watch can be asserted: unknown, never quiet.
+    // A CVE record alone is research: nothing below a watch can be
+    // asserted, so unknown, never quiet.
     let research = record("cve", "CVE-2026-0002", 5.0, t - HOUR);
     let d = derive_from(&cfg, &[catalog, research], t);
     for a in &d.views.conditions {
@@ -82,11 +62,10 @@ fn overflow_credits_are_kept_for_news_advisories_and_conditions() {
                 Payload::Advisory(Advisory {
                     advisory_id: "ACME-2026-1".into(),
                     title: "Acme Thing security update".into(),
+                    cves: vec!["CVE-2026-0001".into()],
+                    excerpt: None,
                     url: None,
-                    cve_ids: vec!["CVE-2026-0001".into()],
-                    updated_at: None,
-                    summary: None,
-                    withdrawn: false,
+                    guidance: None,
                 }),
             ),
             t - HOUR,
@@ -101,9 +80,12 @@ fn overflow_credits_are_kept_for_news_advisories_and_conditions() {
             advisory("msrc"),
             advisory("vendor_b"),
             advisory("cve"),
-            active("cve", "CVE-2026-0001", t - HOUR),
-            active("nvd", "CVE-2026-0002", t - HOUR),
-            active("msrc", "CVE-2026-0003", t - HOUR),
+            // A fresh catalog with no recent addition: the records are the
+            // outlook's research evidence, from three origins.
+            kev("CVE-2025-0009", t - 60 * DAY, t - MINUTE, None),
+            record("cve", "CVE-2026-0001", 9.8, t - HOUR),
+            record("nvd", "CVE-2026-0002", 9.8, t - HOUR),
+            record("msrc", "CVE-2026-0003", 9.8, t - HOUR),
         ],
         t,
     );
@@ -152,12 +134,7 @@ fn recommendations_carry_the_end_of_their_validity() {
         &cfg,
         &[
             kev("CVE-2026-0001", t - DAY, t - MINUTE, None),
-            fix(
-                "vendor_b",
-                "CVE-2026-0009",
-                Remediation::VendorFix,
-                t - HOUR,
-            ),
+            fix("vendor_b", "CVE-2026-0009", Some("1.2.3"), t - HOUR),
         ],
         t,
     );

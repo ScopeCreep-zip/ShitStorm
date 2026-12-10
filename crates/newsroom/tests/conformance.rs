@@ -14,7 +14,7 @@ use station_newsroom::derive::derive;
 use station_newsroom::export;
 use station_newsroom::publish;
 use station_newsroom::store::{Prior, SourceChecks};
-use station_newsroom::timeutil::{DAY, HOUR, MINUTE, format_rfc3339};
+use station_newsroom::timeutil::{DAY, HOUR, MINUTE};
 
 // ---- outlook evidence --------------------------------------------------------
 
@@ -39,13 +39,12 @@ fn a_recent_kev_addition_is_a_watch_and_only_official_scoped_evidence_warns() {
             "ED-26-01",
             t - HOUR + MINUTE,
             Payload::Advisory(Advisory {
-                updated_at: None,
-                summary: None,
-                withdrawn: false,
+                guidance: None,
+                excerpt: None,
                 advisory_id: "ED-26-01".into(),
                 title: "Emergency Directive 26-01: Mitigate Acme flaw".into(),
                 url: None,
-                cve_ids: vec![],
+                cves: vec![],
             }),
         ),
         t - HOUR,
@@ -81,7 +80,7 @@ fn every_eligible_credit_is_kept_beyond_the_two_displayed() {
             kev("CVE-2026-0001", t - DAY, t - MINUTE, Some(true)),
             record("cve", "CVE-2026-0001", 9.8, t - 2 * DAY),
             epss("CVE-2026-0001", 0.4, t - DAY),
-            fix("msrc", "CVE-2026-0001", Remediation::VendorFix, t - HOUR),
+            fix("msrc", "CVE-2026-0001", Some("1.2.3"), t - HOUR),
         ],
         t,
     );
@@ -104,14 +103,14 @@ fn every_eligible_credit_is_kept_beyond_the_two_displayed() {
 }
 
 #[test]
-fn ransomware_use_keeps_unknown_distinct_from_no() {
+fn ransomware_use_unknown_is_never_reported_as_no() {
     let cfg = config(&["kev"]);
     let t = now();
     let d = derive_from(
         &cfg,
         &[
             kev("CVE-2026-0001", t - DAY, t - MINUTE, None),
-            kev("CVE-2026-0002", t - DAY, t - MINUTE, Some(false)),
+            kev("CVE-2026-0002", t - DAY, t - MINUTE, Some(true)),
         ],
         t,
     );
@@ -123,8 +122,9 @@ fn ransomware_use_keeps_unknown_distinct_from_no() {
             .unwrap()
             .known_ransomware_use
     };
+    // The catalog states "Known" or "Unknown"; unknown is not "no".
     assert_eq!(flag("CVE-2026-0001"), None);
-    assert_eq!(flag("CVE-2026-0002"), Some(false));
+    assert_eq!(flag("CVE-2026-0002"), Some(true));
     let p = publish::build(&cfg, &d, 1, t).unwrap();
     let export = publish::export_projection(&cfg, &p, &d.claims);
     let facts = |cve: &str| {
@@ -137,7 +137,7 @@ fn ransomware_use_keeps_unknown_distinct_from_no() {
             .clone()
     };
     assert_eq!(facts("CVE-2026-0001"), Value::Null);
-    assert_eq!(facts("CVE-2026-0002"), Value::Bool(false));
+    assert_eq!(facts("CVE-2026-0002"), Value::Bool(true));
 }
 
 #[test]
@@ -150,20 +150,17 @@ fn credited_sources_that_disagree_withhold_the_field_with_a_reason() {
             kev("CVE-2026-0001", t - DAY, t - MINUTE, None),
             record("cve", "CVE-2026-0001", 9.8, t - 2 * DAY),
             record("nvd", "CVE-2026-0001", 7.5, t - 2 * DAY),
-            fix("msrc", "CVE-2026-0001", Remediation::VendorFix, t - HOUR),
-            fix(
-                "vendor_b",
-                "CVE-2026-0001",
-                Remediation::NoneAvailable,
-                t - HOUR,
-            ),
+            // A record that states no fixed version does not contradict one
+            // that does: schema version 2 has no "no fix" statement.
+            fix("msrc", "CVE-2026-0001", Some("1.2.3"), t - HOUR),
+            fix("vendor_b", "CVE-2026-0001", None, t - HOUR),
         ],
         t,
     );
     let card = &d.views.vulnerabilities[0];
-    assert_eq!((card.cvss_score, card.fix_available), (None, None));
+    assert_eq!((card.cvss_score, card.fix_available), (None, Some(true)));
     let fields: Vec<&str> = card.withheld.iter().map(|w| w.field.as_str()).collect();
-    assert_eq!(fields, ["cvss_score", "fix_available"]);
+    assert_eq!(fields, ["cvss_score"]);
     let reason = &card.withheld[0].reason;
     assert!(reason.contains("cve") && reason.contains("nvd"), "{reason}");
     let p = publish::build(&cfg, &d, 1, t).unwrap();
@@ -207,12 +204,7 @@ fn patch_items_carry_their_recommendation_and_drive_action_urgency() {
         &cfg,
         &[
             kev("CVE-2026-0001", t - DAY, t - MINUTE, None),
-            fix(
-                "vendor_b",
-                "CVE-2026-0009",
-                Remediation::VendorFix,
-                t - HOUR,
-            ),
+            fix("vendor_b", "CVE-2026-0009", Some("1.2.3"), t - HOUR),
         ],
         t,
     );
@@ -265,7 +257,7 @@ fn an_incident_that_vanishes_without_a_resolution_holds_its_scope_at_unknown() {
     let open_incident = incident(
         "cloudflare_status",
         "inc-1",
-        IncidentStatus::Investigating,
+        IncidentState::Investigating,
         t - 10 * MINUTE,
     );
     let snap = snapshot(std::slice::from_ref(&open_incident), t);
@@ -298,15 +290,12 @@ fn an_incident_that_vanishes_without_a_resolution_holds_its_scope_at_unknown() {
         CurrentCondition::Unknown
     );
     // ...but an explicit resolution is.
-    let mut resolved = incident(
+    let resolved = incident(
         "cloudflare_status",
         "inc-1",
-        IncidentStatus::Resolved,
+        IncidentState::Resolved,
         t - MINUTE,
     );
-    if let Payload::ServiceStatus(s) = &mut resolved.payload {
-        s.resolved_at = Some(format_rfc3339(t - MINUTE));
-    }
     let d = derive_from(&cfg, &[open_incident, resolved], t);
     assert_ne!(
         assessment(&d, Scope::InternetInfrastructure).current,
@@ -351,7 +340,7 @@ fn export_validation_rejects_markup_links_paths_and_keys() {
     let t = now();
     let mut o = kev("CVE-2026-0001", t - DAY, t - MINUTE, None);
     if let Payload::Kev(k) = &mut o.payload {
-        k.vulnerability_name = "Flaw <b>bold</b> ftp://mirror".into();
+        k.name = "Flaw <b>bold</b> ftp://mirror".into();
     }
     let d = derive_from(&cfg, &[o], t);
     let p = publish::build(&cfg, &d, 1, t).unwrap();

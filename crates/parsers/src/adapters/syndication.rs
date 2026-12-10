@@ -1,11 +1,11 @@
 //! RSS 2.0, Atom 1.0 and RSS 1.0 (RDF) feeds (`syndication`).
 //!
 //! Item identity, title, link, dates and the permitted summary (RSS
-//! `description`, Atom `summary`) are read (02 "RSS/Atom"). The summary is
-//! reduced to plain text: markup is removed, never interpreted. Advisories
-//! keep a bounded copy; news only contributes the CVE ids it names, since
-//! a feed summary is discovery, not a broadcast text. Content bodies and
-//! enclosures are never touched. The XML parser refuses
+//! `description`, Atom `summary`) are read (02 "Acquisition contracts").
+//! The summary becomes a bounded plain-text `excerpt`: markup is removed,
+//! never interpreted. An excerpt is discovery evidence, not a broadcast
+//! text. Content bodies and enclosures are never touched; links are inert
+//! `https://` text and never fetched. The XML parser refuses
 //! documents that declare a DTD, so no internal or external entity is ever
 //! expanded; node count and nesting depth are capped.
 //!
@@ -14,11 +14,11 @@
 //! rather than guessed.
 
 use roxmltree::{Document, Node, ParsingOptions};
-use station_contracts::observation::{Advisory, News, Payload};
+use station_contracts::observation::{Advisory, ContentClass, News, Payload};
 
-use super::TITLE_MAX;
+use super::{CVES_MAX, EXCERPT_MAX, TITLE_MAX, https_url};
 use crate::canonical::sha256_hex;
-use crate::sanitize::{clean, extract_cve_ids, safe_url, strip_markup};
+use crate::sanitize::{clean, extract_cve_ids, strip_markup};
 use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
 
 const ATOM_NS: &str = "http://www.w3.org/2005/Atom";
@@ -28,9 +28,6 @@ const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
 
 const TEXT_READ_MAX: usize = 8 * 1024;
 const GUID_MAX: usize = 200;
-const CVE_IDS_MAX: usize = 32;
-/// Longest advisory summary kept, in bytes.
-const SUMMARY_MAX: usize = 600;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -201,16 +198,35 @@ pub fn parse(
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::with_capacity(items.len());
     for item in items {
-        let url = item.link.as_deref().and_then(safe_url);
-        // Identity: the publisher's GUID / Atom id, else the link.
+        let url = item.link.as_deref().and_then(https_url);
+        let title = clean(
+            &strip_markup(item.title.as_deref().unwrap_or("")),
+            TITLE_MAX,
+        )?;
+        if title.is_empty() {
+            return Err(ParseError::new("invalid_field", "item has no title"));
+        }
+        let published = timefmt::normalize_opt(item.published.as_deref());
+        let updated = timefmt::normalize_opt(item.updated.as_deref());
+        // Identity: the publisher's GUID / Atom id; without one, a hash of
+        // the link, title and publication time (adapter contract).
         let raw_id = match item.id.as_deref().map(|s| clean(s, 4096)).transpose()? {
             Some(id) if !id.is_empty() => id,
-            _ => url.clone().ok_or_else(|| {
-                ParseError::new(
-                    "invalid_field",
-                    "item has neither an identifier nor a usable link",
-                )
-            })?,
+            _ => {
+                let link = item.link.as_deref().map(|l| clean(l, 4096)).transpose()?;
+                if link.as_deref().unwrap_or("").is_empty() {
+                    return Err(ParseError::new(
+                        "invalid_field",
+                        "item has neither an identifier nor a link",
+                    ));
+                }
+                let key = format!(
+                    "{}\u{1f}{title}\u{1f}{}",
+                    link.unwrap_or_default(),
+                    published.as_deref().unwrap_or("")
+                );
+                format!("sha256:{}", sha256_hex(key.as_bytes()))
+            }
         };
         let id = if raw_id.len() <= GUID_MAX {
             raw_id
@@ -220,38 +236,29 @@ pub fn parse(
         if !seen.insert(id.clone()) {
             continue; // the same entry repeated in one document is one record
         }
-        let title = clean(
-            &strip_markup(item.title.as_deref().unwrap_or("")),
-            TITLE_MAX,
-        )?;
-        if title.is_empty() {
-            return Err(ParseError::new("invalid_field", "item has no title"));
-        }
         let plain = strip_markup(item.summary.as_deref().unwrap_or(""));
-        // Identifiers in the title first, then the whole summary read (not
-        // only the kept part), then the link: some CERTs name the page after
-        // the CVE.
-        let named = format!("{title}\n{plain}\n{}", url.as_deref().unwrap_or(""));
-        let cve_ids = extract_cve_ids(&named, CVE_IDS_MAX);
-        let summary = clean(&plain, SUMMARY_MAX)?;
-        let published = timefmt::normalize_opt(item.published.as_deref());
-        let updated = timefmt::normalize_opt(item.updated.as_deref());
+        // Exact CVE tokens in the title and the whole summary read, not only
+        // the part kept as the excerpt.
+        let cves = extract_cve_ids(&format!("{title}\n{plain}"), CVES_MAX);
+        let excerpt = Some(clean(&plain, EXCERPT_MAX)?).filter(|e| !e.is_empty());
         let payload = match kind {
             Kind::Advisory => Payload::Advisory(Advisory {
                 advisory_id: id.clone(),
                 title,
+                cves,
+                excerpt,
                 url,
-                cve_ids,
-                updated_at: updated.clone(),
-                summary: Some(summary).filter(|s| !s.is_empty()),
-                withdrawn: false,
+                // A feed has no structured guidance field.
+                guidance: None,
             }),
             Kind::News => Payload::News(News {
-                guid: id.clone(),
+                native_id: id.clone(),
                 title,
+                excerpt,
                 url,
-                cve_ids,
-                updated_at: updated.clone(),
+                cves,
+                // Neither the registry nor the feed states one.
+                content_class: ContentClass::Unknown,
             }),
         };
         let revision = updated
@@ -259,8 +266,10 @@ pub fn parse(
             .or_else(|| published.clone())
             .unwrap_or_default();
         let mut d = Draft::new(id, revision, payload);
-        // Publication and update times stay separate (02 "RSS/Atom").
+        // Publication and update times stay separate (02 "RSS/Atom"); the
+        // update time is the provider's latest observation of the item.
         d.published_at = published;
+        d.observed_at = updated;
         out.push(d.finish(receipt)?);
     }
     for o in out {

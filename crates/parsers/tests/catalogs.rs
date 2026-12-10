@@ -7,7 +7,7 @@ use std::io::Write;
 
 use common::{code, fixture, fixture_text, run, run_with};
 use serde_json::{Value, json};
-use station_contracts::observation::Payload;
+use station_contracts::observation::{Payload, RansomwareUse};
 use station_parsers::Limits;
 
 fn kev_value() -> Value {
@@ -33,28 +33,36 @@ fn kev_happy_path() {
     let Payload::Kev(k) = &first.payload else {
         panic!("kind")
     };
-    assert_eq!(k.vendor_project, "Example Vendor");
+    assert_eq!(k.vendor, "Example Vendor");
+    assert_eq!(k.catalog_version, "2026.12.09");
     assert_eq!(k.due_date.as_deref(), Some("2026-12-12"));
     assert!(k.required_action.contains("BOD 26-04"));
 
-    let ransomware: Vec<Option<bool>> = out
+    let ransomware: Vec<RansomwareUse> = out
         .iter()
         .map(|o| match &o.payload {
-            Payload::Kev(k) => k.known_ransomware_use,
+            Payload::Kev(k) => k.ransomware_use,
             _ => panic!("kind"),
         })
         .collect();
-    assert_eq!(ransomware, vec![None, Some(true), Some(true)]);
+    assert_eq!(
+        ransomware,
+        vec![
+            RansomwareUse::Unknown,
+            RansomwareUse::Known,
+            RansomwareUse::Known
+        ]
+    );
 }
 
 #[test]
-fn kev_ransomware_flag_is_true_only_for_known() {
+fn kev_ransomware_flag_is_known_only_for_known() {
     for (value, expected) in [
-        ("Known", Some(true)),
-        ("Unknown", None),
-        ("known", None),
-        ("Yes", None),
-        ("", None),
+        ("Known", RansomwareUse::Known),
+        ("Unknown", RansomwareUse::Unknown),
+        ("known", RansomwareUse::Unknown),
+        ("Yes", RansomwareUse::Unknown),
+        ("", RansomwareUse::Unknown),
     ] {
         let mut v = kev_value();
         v["vulnerabilities"][0]["knownRansomwareCampaignUse"] = json!(value);
@@ -62,7 +70,7 @@ fn kev_ransomware_flag_is_true_only_for_known() {
         let Payload::Kev(k) = &out[0].payload else {
             panic!("kind")
         };
-        assert_eq!(k.known_ransomware_use, expected, "{value:?}");
+        assert_eq!(k.ransomware_use, expected, "{value:?}");
     }
     let mut v = kev_value();
     v["vulnerabilities"][0]
@@ -73,7 +81,7 @@ fn kev_ransomware_flag_is_true_only_for_known() {
     let Payload::Kev(k) = &out[0].payload else {
         panic!("kind")
     };
-    assert_eq!(k.known_ransomware_use, None);
+    assert_eq!(k.ransomware_use, RansomwareUse::Unknown);
 }
 
 #[test]
@@ -161,10 +169,10 @@ fn kev_hostile_strings_are_neutralised() {
     let Payload::Kev(k) = &out[0].payload else {
         panic!("kind")
     };
-    assert_eq!(k.vendor_project, "EvildneV[2J Corp");
+    assert_eq!(k.vendor, "EvildneV[2J Corp");
     // JSON sources carry text, not markup: kept verbatim as inert data.
     assert_eq!(k.product, "<script>alert(1)</script>");
-    assert_eq!(k.vulnerability_name.len(), 300);
+    assert_eq!(k.name.len(), 300);
     assert!(k.required_action.len() <= 1000 && k.required_action.chars().all(|c| c == 'é'));
 
     let mut v = kev_value();
@@ -173,15 +181,21 @@ fn kev_hostile_strings_are_neutralised() {
 }
 
 #[test]
-fn kev_digest_ignores_catalog_version_but_tracks_content() {
+fn kev_digest_tracks_catalog_version_and_content() {
     let a = run("kev_json", "", &fixture("kev.json")).unwrap();
     let mut v = kev_value();
     v["catalogVersion"] = json!("2026.12.10");
     v["vulnerabilities"][1]["dueDate"] = json!("2024-06-11");
     let b = run("kev_json", "", &kev_bytes(&v)).unwrap();
-    assert_eq!(a[0].digest, b[0].digest);
+    // The catalog version is part of the v2 record, so a new catalog is new
+    // content even for an unchanged entry.
+    assert_ne!(a[0].digest, b[0].digest);
     assert_ne!(a[0].revision, b[0].revision);
-    assert_ne!(a[1].digest, b[1].digest);
+    let mut same = kev_value();
+    same["vulnerabilities"][1]["dueDate"] = json!("2024-06-11");
+    let c = run("kev_json", "", &kev_bytes(&same)).unwrap();
+    assert_eq!(a[0].digest, c[0].digest);
+    assert_ne!(a[1].digest, c[1].digest);
 }
 
 fn gzip(data: &[u8]) -> Vec<u8> {
@@ -201,7 +215,7 @@ fn epss_happy_path() {
     let out = epss(&fixture_text("epss.csv")).unwrap();
     assert_eq!(out.len(), 5);
     let o = &out[1];
-    assert_eq!(o.record_id, "CVE-2021-44228");
+    assert_eq!(o.record_id, "CVE-2021-44228:2026-12-09");
     assert_eq!(o.revision, "2026-12-09/v2026.06.15");
     assert_eq!(o.effective_date.as_deref(), Some("2026-12-09"));
     assert_eq!(o.published_at.as_deref(), Some("2026-12-09T12:00:20Z"));

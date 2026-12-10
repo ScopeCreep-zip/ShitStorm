@@ -7,7 +7,9 @@
         "station",
         "tagline"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "station-id.hour",
@@ -15,7 +17,9 @@
       "fields": [
         "station"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     }
   ],
   "conditions": [
@@ -23,7 +27,9 @@
       "id": "conditions.intro",
       "text": "And now, your current cyber conditions.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "conditions.no_harm",
@@ -33,7 +39,9 @@
         "sources",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "conditions.localized",
@@ -43,7 +51,9 @@
         "sources",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.severe",
@@ -53,7 +63,9 @@
         "sources",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_scoped_severe_fact",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.unknown",
@@ -61,7 +73,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.watch",
@@ -71,7 +85,9 @@
         "sources",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.migration",
@@ -79,7 +95,9 @@
       "fields": [
         "source"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.strategic",
@@ -87,7 +105,9 @@
       "fields": [
         "station"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "conditions.no_new_reports",
@@ -96,7 +116,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.no_harm_short",
@@ -105,7 +127,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.localized_short",
@@ -114,7 +138,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.severe_short",
@@ -123,7 +149,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_scoped_severe_fact",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.recovering",
@@ -133,7 +161,9 @@
         "sources",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.recovering_short",
@@ -142,7 +172,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.research_advisory",
@@ -152,7 +184,9 @@
         "sources",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.research_advisory_short",
@@ -161,7 +195,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.watch_short",
@@ -170,7 +206,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.scoped_warning",
@@ -180,7 +218,9 @@
         "sources",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.scoped_warning_short",
@@ -189,7 +229,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.severe_warning",
@@ -199,7 +241,9 @@
         "sources",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_scoped_severe_fact",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.severe_warning_short",
@@ -208,7 +252,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_scoped_severe_fact",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.severe_cont",
@@ -216,7 +262,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_scoped_severe_fact",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.localized_cont",
@@ -224,7 +272,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.localized_one",
@@ -234,7 +284,9 @@
         "sources",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.localized_one_short",
@@ -243,7 +295,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.localized_one_cont",
@@ -251,7 +305,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.recovering_cont",
@@ -259,7 +315,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.no_harm_cont",
@@ -267,7 +325,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.watch_cont",
@@ -275,7 +335,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.research_advisory_cont",
@@ -283,7 +345,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.scoped_warning_cont",
@@ -291,7 +355,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "conditions.severe_warning_cont",
@@ -299,7 +365,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_scoped_severe_fact",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "radar": [
@@ -307,7 +375,9 @@
       "id": "radar.intro",
       "text": "Now, a look at internet connectivity.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "radar.outage",
@@ -316,7 +386,9 @@
         "source",
         "region"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "radar.recovery",
@@ -325,7 +397,9 @@
         "source",
         "region"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "radar.unknown",
@@ -333,7 +407,9 @@
       "fields": [
         "region"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "radar.none",
@@ -341,7 +417,9 @@
       "fields": [
         "station"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "radar.provider_incident",
@@ -351,7 +429,9 @@
         "provider",
         "severity"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "radar.provider_recovering",
@@ -360,7 +440,9 @@
         "source",
         "provider"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "radar.provider_resolved",
@@ -369,7 +451,9 @@
         "source",
         "provider"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "radar.provider_incident_direct",
@@ -378,7 +462,9 @@
         "source",
         "severity"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "radar.provider_recovering_direct",
@@ -386,7 +472,9 @@
       "fields": [
         "source"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "radar.provider_resolved_direct",
@@ -394,7 +482,9 @@
       "fields": [
         "source"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "vulnerabilities": [
@@ -402,7 +492,9 @@
       "id": "vulnerabilities.intro",
       "text": "Here is the vulnerability board.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "vulnerabilities.kev",
@@ -412,7 +504,9 @@
         "cve",
         "date"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "vulnerabilities.severity",
@@ -421,7 +515,9 @@
         "source",
         "score"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "vulnerabilities.epss",
@@ -430,7 +526,9 @@
         "source",
         "percent"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "vulnerabilities.ransomware",
@@ -438,7 +536,9 @@
       "fields": [
         "source"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "vulnerabilities.deadline",
@@ -447,7 +547,9 @@
         "source",
         "date"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "vulnerabilities.fix_available",
@@ -455,7 +557,9 @@
       "fields": [
         "source"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "vulnerabilities.kev_product",
@@ -466,7 +570,9 @@
         "product",
         "date"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "vulnerabilities.affected",
@@ -476,7 +582,9 @@
         "cve",
         "product"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "vulnerabilities.epss_lead",
@@ -486,7 +594,9 @@
         "cve",
         "percent"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "vulnerabilities.severity_lead",
@@ -496,7 +606,9 @@
         "cve",
         "score"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "patch": [
@@ -504,7 +616,9 @@
       "id": "patch.intro",
       "text": "Now, your patch outlook.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "patch.deadline",
@@ -513,13 +627,17 @@
         "source",
         "date"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "patch.unknown",
       "text": "Patch availability has not been established. Consult the vendor advisory.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "patch.package_fixed",
@@ -530,7 +648,9 @@
         "ecosystem",
         "version"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "patch.package_advisory",
@@ -540,7 +660,9 @@
         "product",
         "ecosystem"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "patch.fixed",
@@ -550,7 +672,9 @@
         "product",
         "version"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "patch.advisory",
@@ -559,7 +683,9 @@
         "source",
         "product"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "patch.kev",
@@ -570,7 +696,9 @@
         "cve",
         "product"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "patch.kev_short",
@@ -580,7 +708,9 @@
         "date",
         "cve"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "consumer": [
@@ -588,19 +718,25 @@
       "id": "consumer.intro",
       "text": "Here is your consumer security advisory.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "consumer.phishing",
       "text": "Verify unexpected requests through a separate trusted channel.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_evergreen_tip",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "consumer.update",
       "text": "Install security updates from the official software provider.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_evergreen_tip",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "consumer.scope",
@@ -608,7 +744,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "consumer.advisory_cve",
@@ -617,7 +755,9 @@
         "source",
         "cve"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "news": [
@@ -625,7 +765,9 @@
       "id": "news.intro",
       "text": "And now, the cybersecurity news desk.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "news.report",
@@ -634,7 +776,9 @@
         "source",
         "organization"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "news.confirmed",
@@ -643,13 +787,17 @@
         "source",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "news.unverified",
       "text": "The reported extent of the incident has not been independently established.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "news.cve",
@@ -658,7 +806,9 @@
         "source",
         "cve"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "feature": [
@@ -666,19 +816,25 @@
       "id": "feature.intro",
       "text": "Next, a closer look at developments in cybersecurity.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "feature.strategic",
       "text": "Now, your strategic outlook.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "local_verified_schedule",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "feature.research",
       "text": "The findings may have long term implications. Practical compromise has not been established.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "feature.strategic_potential",
@@ -687,7 +843,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "feature.strategic_realized",
@@ -696,7 +854,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "up-next": [
@@ -704,13 +864,17 @@
       "id": "up-next.briefing",
       "text": "Stay tuned for Security on the 8s.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "local_verified_schedule",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "up-next.next",
       "text": "Coming up, your next security briefing.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "local_verified_schedule",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "up-next.intro",
@@ -718,7 +882,9 @@
       "fields": [
         "station"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "local_verified_schedule",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "up-next.first",
@@ -726,7 +892,9 @@
       "fields": [
         "title"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "local_verified_schedule",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "up-next.then",
@@ -734,7 +902,9 @@
       "fields": [
         "title"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "local_verified_schedule",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     }
   ],
   "briefing": [
@@ -742,7 +912,9 @@
       "id": "briefing.intro",
       "text": "This is Security on the 8s.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "briefing.scope",
@@ -750,7 +922,9 @@
       "fields": [
         "scope"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "briefing.no_harm",
@@ -758,31 +932,41 @@
       "fields": [
         "station"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "briefing.conditions",
       "text": "First, your current cyber conditions.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "briefing.vulnerabilities",
       "text": "Next, the vulnerability board.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "briefing.advisories",
       "text": "Next, the latest official advisories.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "briefing.recap",
       "text": "Once again, your current cyber conditions.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "briefing.action_cve",
@@ -792,7 +976,9 @@
         "date",
         "cve"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "briefing.action_product",
@@ -802,7 +988,9 @@
         "date",
         "product"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "continuity": [
@@ -812,13 +1000,17 @@
       "fields": [
         "station"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "continuity.return",
       "text": "Your next cybersecurity forecast is coming up.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     }
   ],
   "media": [
@@ -826,7 +1018,9 @@
       "id": "media.intro",
       "text": "Here is a look at cybersecurity coverage in the news.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "media.share",
@@ -836,13 +1030,17 @@
         "topic",
         "percent"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "media.caveat",
       "text": "News coverage is not a measure of technical severity.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "media.unavailable",
@@ -850,7 +1048,9 @@
       "fields": [
         "topic"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "trends": [
@@ -858,7 +1058,9 @@
       "id": "trends.intro",
       "text": "Now, a look at recent trends.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "trends.kev",
@@ -868,13 +1070,17 @@
         "count",
         "days"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "trends.caveat",
       "text": "Catalog additions do not represent the number of attacks.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "trends.previous",
@@ -884,7 +1090,9 @@
         "count",
         "days"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "regional": [
@@ -892,7 +1100,9 @@
       "id": "regional.intro",
       "text": "Here are your regional internet conditions.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "regional.observed",
@@ -901,7 +1111,9 @@
         "source",
         "region"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "regional.unknown",
@@ -909,7 +1121,9 @@
       "fields": [
         "region"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "education": [
@@ -917,19 +1131,25 @@
       "id": "education.intro",
       "text": "Here is your security tip.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "education.password",
       "text": "Use a unique password for each account and enable multifactor authentication where available.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_evergreen_tip",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "education.verify",
       "text": "Check the source of unexpected requests before responding.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_evergreen_tip",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "education.tip",
@@ -937,7 +1157,9 @@
       "fields": [
         "text"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "approved_evergreen_tip",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     }
   ],
   "bulletin": [
@@ -947,7 +1169,9 @@
       "fields": [
         "station"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_bulletin",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "bulletin.warning",
@@ -956,7 +1180,9 @@
         "source",
         "product"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "bulletin.action",
@@ -965,7 +1191,9 @@
         "source",
         "action"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "bulletin.disruption",
@@ -974,7 +1202,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_scoped_severe_fact",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "bulletin.issued",
@@ -983,7 +1213,9 @@
         "source",
         "scope"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "correction": [
@@ -993,7 +1225,9 @@
       "fields": [
         "station"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_correction",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "correction.withdraw",
@@ -1002,7 +1236,9 @@
         "station",
         "scope"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "correction.revised",
@@ -1010,7 +1246,9 @@
       "fields": [
         "source"
       ],
-      "attribution": "source"
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "correction.withdrawn_statement",
@@ -1019,7 +1257,9 @@
         "station",
         "withdrawn"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_correction",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "correction.replacement",
@@ -1028,7 +1268,9 @@
         "station",
         "replacement"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "approved_correction",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "fallback": [
@@ -1036,19 +1278,25 @@
       "id": "fallback.unavailable",
       "text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "local_runtime_state",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "fallback.stale",
       "text": "The latest observations are out of date. Current conditions cannot be established.",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "local_runtime_state",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "fallback.silent",
       "text": "",
       "fields": [],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "local_runtime_state",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "fallback.product_unavailable",
@@ -1056,7 +1304,9 @@
       "fields": [
         "product"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "local_runtime_state",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "fallback.sources",
@@ -1065,7 +1315,9 @@
         "count",
         "total"
       ],
-      "attribution": "none"
+      "attribution": "none",
+      "authorization": "local_runtime_state",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
       "id": "fallback.no_items",
@@ -1073,7 +1325,9 @@
       "fields": [
         "station"
       ],
-      "attribution": "station"
+      "attribution": "station",
+      "authorization": "local_runtime_state",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     }
   ]
 }

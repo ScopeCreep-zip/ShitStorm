@@ -18,11 +18,14 @@ fn incident_status(phase: IncidentPhase) -> (&'static str, Shape, Rgb) {
     }
 }
 
-fn severity_word(severity: IncidentSeverity) -> &'static str {
+/// Blank when the provider states no severity: unknown is not shown as a
+/// rating.
+fn severity_word(severity: Option<IncidentSeverity>) -> &'static str {
     match severity {
-        IncidentSeverity::Minor => "MINOR",
-        IncidentSeverity::Major => "MAJOR",
-        IncidentSeverity::Critical => "CRITICAL",
+        Some(IncidentSeverity::Minor) => "MINOR",
+        Some(IncidentSeverity::Major) => "MAJOR",
+        Some(IncidentSeverity::Critical) => "CRITICAL",
+        None => "",
     }
 }
 

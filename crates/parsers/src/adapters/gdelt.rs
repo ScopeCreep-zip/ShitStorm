@@ -13,6 +13,10 @@ use station_contracts::observation::{Media, Payload};
 use super::json;
 use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
 
+/// The coverage index the counts are drawn from: the DOC 2.0 API, the only
+/// endpoint this adapter reads.
+const INDEX: &str = "gdelt-doc-2.0";
+
 #[derive(Deserialize)]
 struct Document {
     timeline: Vec<Series>,
@@ -121,10 +125,11 @@ pub fn parse(
         let interval_start = timefmt::format_utc(*start);
         let payload = Media {
             query_id: receipt.source_id.clone(),
-            interval_end: timefmt::format_utc(end),
-            interval_start: interval_start.clone(),
+            start: interval_start.clone(),
+            end: timefmt::format_utc(end),
             matched,
             total,
+            index: INDEX.to_string(),
         };
         let mut d = Draft::new(
             format!("{}:{}", receipt.source_id, interval_start),

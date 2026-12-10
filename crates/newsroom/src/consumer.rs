@@ -148,11 +148,7 @@ mod tests {
         assert_eq!(windows.category, "Windows");
         assert!(windows.action.contains("Windows updates"));
         assert_eq!(
-            category(
-                "msrc",
-                "Chromium: CVE-2026-1531 Use after free in ANGLE"
-            )
-            .as_deref(),
+            category("msrc", "Chromium: CVE-2026-1531 Use after free in ANGLE").as_deref(),
             Some("Web browser")
         );
         assert_eq!(
@@ -168,14 +164,38 @@ mod tests {
     #[test]
     fn enterprise_and_developer_advisories_are_not_consumer() {
         for (issuer, title) in [
-            ("msrc", "CVE-2026-58648 Microsoft SQL Server Denial of Service Vulnerability"),
-            ("msrc", "CVE-2026-70061 Windows iSCSI Remote Code Execution Vulnerability"),
-            ("msrc", "CVE-2026-135333 Microsoft Office SharePoint Elevation of Privilege Vulnerability"),
-            ("cert_eu", "2026-024: Critical Vulnerabilities in Microsoft IIS, .NET Framework and HTTP.sys"),
-            ("cert_eu", "2026-015: Critical Vulnerability in Multiple Atlassian Products"),
-            ("ncsc", "Active exploitation of vulnerability affecting Microsoft .NET Framework ASP.NET"),
-            ("cert_cc", "VU#100001: Cisco IOS XE web UI privilege escalation"),
-            ("github_advisories", "protobufjs: Unbounded recursion in Any.fromObject conversion"),
+            (
+                "msrc",
+                "CVE-2026-58648 Microsoft SQL Server Denial of Service Vulnerability",
+            ),
+            (
+                "msrc",
+                "CVE-2026-70061 Windows iSCSI Remote Code Execution Vulnerability",
+            ),
+            (
+                "msrc",
+                "CVE-2026-135333 Microsoft Office SharePoint Elevation of Privilege Vulnerability",
+            ),
+            (
+                "cert_eu",
+                "2026-024: Critical Vulnerabilities in Microsoft IIS, .NET Framework and HTTP.sys",
+            ),
+            (
+                "cert_eu",
+                "2026-015: Critical Vulnerability in Multiple Atlassian Products",
+            ),
+            (
+                "ncsc",
+                "Active exploitation of vulnerability affecting Microsoft .NET Framework ASP.NET",
+            ),
+            (
+                "cert_cc",
+                "VU#100001: Cisco IOS XE web UI privilege escalation",
+            ),
+            (
+                "github_advisories",
+                "protobufjs: Unbounded recursion in Any.fromObject conversion",
+            ),
             // A consumer product named by an issuer the category does not list.
             ("ubuntu", "USN-9000-1: Firefox vulnerabilities"),
         ] {

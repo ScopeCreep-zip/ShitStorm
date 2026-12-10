@@ -4,15 +4,13 @@ pub mod common;
 
 use common::{code, fixture, run, run_with};
 use serde_json::{Value, json};
-use station_contracts::observation::{
-    IncidentImpact as Impact, IncidentStatus as Status, Payload, ServiceStatus,
-};
+use station_contracts::observation::{IncidentState as State, Outage, Payload};
 use station_parsers::Limits;
 use station_parsers::adapters::{gcp, statuspage};
 
-fn status_of(o: &station_contracts::observation::Observation) -> &ServiceStatus {
+fn outage(o: &station_contracts::observation::Observation) -> &Outage {
     match &o.payload {
-        Payload::ServiceStatus(s) => s,
+        Payload::Outage(s) => s,
         _ => panic!("kind"),
     }
 }
@@ -33,16 +31,24 @@ fn statuspage_summary_happy_path() {
     assert_eq!(o.event_at.as_deref(), Some("2026-12-09T17:25:00Z"));
     assert_eq!(o.published_at.as_deref(), Some("2026-12-09T17:31:10Z"));
     assert_eq!(o.observed_at.as_deref(), Some("2026-12-09T17:52:44Z"));
-    let s = status_of(o);
-    assert_eq!(s.name, "Elevated API error rates");
-    assert_eq!((s.status, s.impact), (Status::Identified, Impact::Major));
+    let s = outage(o);
+    assert_eq!(s.title, "Elevated API error rates");
+    assert_eq!(s.provider, "Example");
+    assert_eq!(s.state, State::Identified);
+    assert_eq!(s.update_at, "2026-12-09T17:52:44Z");
     assert_eq!(s.components, vec!["API Requests", "Webhooks"]);
-    assert_eq!(s.resolved_at, None);
+    assert_eq!(s.url.as_deref(), Some("https://stspg.io/abc123"));
+    // The provider's impact label is not carried: state alone is not impact.
+    assert_eq!(
+        (s.observed_impact.as_deref(), s.cause.as_deref()),
+        (None, None)
+    );
+    assert!(s.region_ids.is_empty());
 
-    let s = status_of(&out[1]);
-    assert_eq!((s.status, s.impact), (Status::Monitoring, Impact::Minor));
+    let s = outage(&out[1]);
+    assert_eq!(s.state, State::Monitoring);
     // Offsets are normalised to UTC.
-    assert_eq!(s.started_at.as_deref(), Some("2026-12-09T17:00:00Z"));
+    assert_eq!(out[1].event_at.as_deref(), Some("2026-12-09T17:00:00Z"));
     assert!(out.iter().all(|o| o.record_id != "m4int3nanc3x"));
 }
 
@@ -65,58 +71,32 @@ fn statuspage_incidents_shape_recent_window_and_unknown_enums() {
             "iiii5555jjjj"
         ]
     );
-    assert_eq!(
-        (status_of(&out[0]).status, status_of(&out[0]).impact),
-        (Status::Investigating, Impact::Critical)
-    );
-    assert_eq!(
-        (status_of(&out[1]).status, status_of(&out[1]).impact),
-        (Status::Resolved, Impact::None)
-    );
-    assert_eq!(
-        status_of(&out[1]).resolved_at.as_deref(),
-        Some("2026-12-07T12:00:00Z")
-    );
-    assert_eq!(status_of(&out[2]).status, Status::Resolved); // postmortem
-    // Values outside the documented enumerations are Unknown, never guessed.
-    assert_eq!(
-        (status_of(&out[3]).status, status_of(&out[3]).impact),
-        (Status::Unknown, Impact::Unknown)
-    );
-    assert_eq!(
-        status_of(&out[3]).started_at.as_deref(),
-        Some("2026-12-09T16:00:00Z")
-    ); // falls back to created_at
+    assert_eq!(outage(&out[0]).state, State::Investigating);
+    assert_eq!(outage(&out[1]).state, State::Resolved);
+    assert_eq!(outage(&out[1]).update_at, "2026-12-07T12:00:00Z");
+    assert_eq!(outage(&out[2]).state, State::Resolved); // postmortem
+    // Values outside the documented enumeration are Unknown, never guessed.
+    assert_eq!(outage(&out[3]).state, State::Unknown);
+    // The start falls back to created_at.
+    assert_eq!(out[3].event_at.as_deref(), Some("2026-12-09T16:00:00Z"));
 }
 
 #[test]
 fn statuspage_enum_mapping_is_exact() {
     for (s, expected) in [
-        ("investigating", Status::Investigating),
-        ("identified", Status::Identified),
-        ("monitoring", Status::Monitoring),
-        ("resolved", Status::Resolved),
-        ("postmortem", Status::Resolved),
-        ("scheduled", Status::Unknown),
-        ("in_progress", Status::Unknown),
-        ("Investigating", Status::Unknown),
-        ("", Status::Unknown),
+        ("investigating", State::Investigating),
+        ("identified", State::Identified),
+        ("monitoring", State::Monitoring),
+        ("resolved", State::Resolved),
+        ("postmortem", State::Resolved),
+        ("scheduled", State::Scheduled),
+        ("in_progress", State::Unknown),
+        ("Investigating", State::Unknown),
+        ("", State::Unknown),
     ] {
         assert_eq!(statuspage::map_status(Some(s)), expected, "{s}");
     }
-    assert_eq!(statuspage::map_status(None), Status::Unknown);
-    for (s, expected) in [
-        ("none", Impact::None),
-        ("maintenance", Impact::Maintenance),
-        ("minor", Impact::Minor),
-        ("major", Impact::Major),
-        ("critical", Impact::Critical),
-        ("MAJOR", Impact::Unknown),
-        ("catastrophic", Impact::Unknown),
-    ] {
-        assert_eq!(statuspage::map_impact(Some(s)), expected, "{s}");
-    }
-    assert_eq!(statuspage::map_impact(None), Impact::Unknown);
+    assert_eq!(statuspage::map_status(None), State::Unknown);
 }
 
 fn summary() -> Value {
@@ -126,9 +106,20 @@ fn summary() -> Value {
 #[test]
 fn statuspage_malformed_duplicate_and_oversized() {
     assert_eq!(code(run("statuspage", "", b"[]")), "malformed");
-    assert_eq!(code(run("statuspage", "", b"{\"page\":{}}")), "malformed"); // no incidents array
     assert_eq!(
-        code(run("statuspage", "", b"{\"incidents\":[{\"id\":\"x\"}]}")),
+        code(run("statuspage", "", b"{\"page\":{\"name\":\"P\"}}")),
+        "malformed"
+    ); // no incidents array
+    assert_eq!(
+        code(run("statuspage", "", b"{\"incidents\":[]}")),
+        "malformed"
+    ); // no page name
+    assert_eq!(
+        code(run(
+            "statuspage",
+            "",
+            b"{\"page\":{\"name\":\"P\"},\"incidents\":[{\"id\":\"x\"}]}"
+        )),
         "malformed"
     ); // no name
     assert_eq!(
@@ -179,18 +170,27 @@ fn statuspage_hostile_strings_and_bounds() {
     let many: Vec<Value> = (0..500).map(|i| json!({"id": format!("c{i}"), "name": format!("Component\u{2067} {i}\t{}", "x".repeat(500))})).collect();
     v["incidents"][0]["components"] = json!(many);
     let out = run("statuspage", "", &serde_json::to_vec(&v).unwrap()).unwrap();
-    let s = status_of(&out[0]);
-    assert!(s.name.starts_with("Outage <img src=x"));
-    assert_eq!(s.name.len(), 300);
+    let s = outage(&out[0]);
+    assert!(s.title.starts_with("Outage <img src=x"));
+    assert_eq!(s.title.len(), 300);
     assert_eq!(s.components.len(), 64);
     assert!(
         s.components
             .iter()
             .all(|c| c.len() <= 200 && c.starts_with("Component "))
     );
-    // An unreadable timestamp is unknown, not invented.
-    assert_eq!(s.updated_at, None);
-    assert_eq!(out[0].observed_at, None);
+    // An unreadable update time is not used: the latest readable provider
+    // time (creation) stands in its place, never a guess.
+    assert_eq!(s.update_at, "2026-12-09T17:31:10Z");
+    // An incident with no readable time at all cannot be placed.
+    let mut v = summary();
+    for key in ["updated_at", "created_at", "started_at"] {
+        v["incidents"][0][key] = json!("not a time");
+    }
+    assert_eq!(
+        code(run("statuspage", "", &serde_json::to_vec(&v).unwrap())),
+        "invalid_field"
+    );
 
     let mut v = summary();
     v["incidents"][0]["name"] = json!("a\u{0}b");
@@ -221,78 +221,44 @@ fn gcp_happy_path_and_recent_window() {
         vec!["Zx9Qk3LmT2", "Ab1Cd2Ef3G", "Info000001", "Odd0000001"]
     );
 
-    let open = status_of(&out[0]);
+    let open = outage(&out[0]);
+    assert_eq!(open.state, State::Identified);
+    assert_eq!(open.provider, "Google Cloud");
     assert_eq!(
-        (open.status, open.impact),
-        (Status::Identified, Impact::Critical)
-    );
-    assert_eq!(
-        open.name,
+        open.title,
         "Elevated error rates for Example Compute in us-central1"
     );
     assert_eq!(
         open.components,
         vec!["Example Compute", "Example Networking"]
     );
-    assert_eq!(open.started_at.as_deref(), Some("2026-12-09T15:10:00Z"));
-    assert_eq!(open.updated_at.as_deref(), Some("2026-12-09T17:45:02Z"));
-    assert_eq!(open.resolved_at, None);
+    assert_eq!(out[0].event_at.as_deref(), Some("2026-12-09T15:10:00Z"));
+    assert_eq!(open.update_at, "2026-12-09T17:45:02Z");
     assert_eq!(out[0].revision, "2026-12-09T17:45:02Z");
 
-    let closed = status_of(&out[1]);
-    assert_eq!(
-        (closed.status, closed.impact),
-        (Status::Resolved, Impact::Minor)
-    );
-    assert_eq!(closed.resolved_at.as_deref(), Some("2026-12-08T03:30:00Z"));
-
-    // SERVICE_INFORMATION is never a disruption.
-    assert_eq!(status_of(&out[2]).impact, Impact::None);
+    let closed = outage(&out[1]);
+    assert_eq!(closed.state, State::Resolved);
+    assert_eq!(closed.update_at, "2026-12-08T03:40:00Z");
     // Unobserved enum values map to Unknown.
-    assert_eq!(
-        (status_of(&out[3]).status, status_of(&out[3]).impact),
-        (Status::Unknown, Impact::Unknown)
-    );
+    assert_eq!(outage(&out[3]).state, State::Unknown);
 }
 
 #[test]
-fn gcp_mapping_table() {
-    use Impact::*;
-    for (si, sev, expected) in [
-        ("SERVICE_INFORMATION", "low", None),
-        ("SERVICE_INFORMATION", "high", None),
-        ("SERVICE_DISRUPTION", "low", Minor),
-        ("SERVICE_DISRUPTION", "medium", Minor),
-        ("SERVICE_DISRUPTION", "high", Major),
-        ("SERVICE_OUTAGE", "low", Major),
-        ("SERVICE_OUTAGE", "medium", Major),
-        ("SERVICE_OUTAGE", "high", Critical),
-        ("SERVICE_OUTAGE", "HIGH", Unknown),
-        ("AVAILABLE", "high", Unknown),
-        ("service_outage", "high", Unknown),
-    ] {
-        assert_eq!(gcp::map_impact(Some(si), Some(sev)), expected, "{si}/{sev}");
-    }
-    assert_eq!(gcp::map_impact(Option::None, Some("high")), Unknown);
-    assert_eq!(
-        gcp::map_impact(Some("SERVICE_OUTAGE"), Option::None),
-        Unknown
-    );
-
+fn gcp_state_mapping() {
     assert_eq!(
         gcp::map_status(true, Some("SERVICE_OUTAGE")),
-        Status::Resolved
+        State::Resolved
     );
-    assert_eq!(gcp::map_status(false, Some("AVAILABLE")), Status::Resolved);
+    assert_eq!(gcp::map_status(false, Some("AVAILABLE")), State::Resolved);
     assert_eq!(
         gcp::map_status(false, Some("SERVICE_DISRUPTION")),
-        Status::Identified
+        State::Identified
     );
     assert_eq!(
         gcp::map_status(false, Some("SOMETHING_ELSE")),
-        Status::Unknown
+        State::Unknown
     );
-    assert_eq!(gcp::map_status(false, Option::None), Status::Unknown);
+    assert_eq!(gcp::map_status(false, Option::None), State::Unknown);
 }
 
 #[test]
@@ -340,9 +306,9 @@ fn gcp_malformed_duplicate_oversized_and_hostile() {
     v[0]["affected_products"] =
         json!([{"title": "Prod\u{1b}]0;title\u{7}uct"}, {"title": "\u{202e}"}]);
     let out = run("gcp_incidents", "", &serde_json::to_vec(&v).unwrap()).unwrap();
-    let s = status_of(&out[0]);
-    assert!(s.name.starts_with("desrever <a href="));
-    assert!(s.name.len() <= 300 && s.name.ends_with('汉'));
+    let s = outage(&out[0]);
+    assert!(s.title.starts_with("desrever <a href="));
+    assert!(s.title.len() <= 300 && s.title.ends_with('汉'));
     assert_eq!(s.components, vec!["Prod]0;titleuct"]);
 
     let mut v = base;

@@ -26,7 +26,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-use station_contracts::observation::{OBSERVATION_SCHEMA_VERSION, Observation, Payload};
+use station_contracts::observation::{self, OBSERVATION_SCHEMA_VERSION, Observation, Payload};
 
 pub use error::ParseError;
 pub use limits::Limits;
@@ -84,7 +84,8 @@ impl Draft {
         }
     }
 
-    /// Seal the draft: bound the identifiers and compute the payload digest.
+    /// Seal the draft: compute the content id, then check the observation
+    /// against the contract, so nothing outside it leaves the parser.
     pub fn finish(self, receipt: &Receipt) -> Result<Observation, ParseError> {
         if self.record_id.is_empty() || self.record_id.len() > RECORD_ID_MAX {
             return Err(ParseError::new(
@@ -98,8 +99,7 @@ impl Draft {
                 "revision longer than 128 bytes",
             ));
         }
-        let digest = canonical::payload_digest(&self.payload)?;
-        Ok(Observation {
+        let mut obs = Observation {
             schema_version: OBSERVATION_SCHEMA_VERSION,
             source_id: receipt.source_id.clone(),
             record_id: self.record_id,
@@ -109,9 +109,14 @@ impl Draft {
             published_at: self.published_at,
             observed_at: self.observed_at,
             effective_date: self.effective_date,
-            digest,
+            digest: String::new(),
             payload: self.payload,
-        })
+        };
+        obs.digest = canonical::content_digest(&obs).map_err(|e| {
+            ParseError::new("invalid_field", format!("record not serialisable: {e}"))
+        })?;
+        observation::validate(&obs).map_err(|e| ParseError::new("invalid_field", e.0))?;
+        Ok(obs)
     }
 }
 

@@ -390,7 +390,8 @@ pub enum IncidentSeverity {
 }
 
 /// A provider-reported service incident. The provider's severity is its own
-/// label, not the station's assessment.
+/// label, not the station's assessment; `None` when the provider's record
+/// states none (outage observations of schema version 2 carry no impact).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IncidentItem {
@@ -398,7 +399,7 @@ pub struct IncidentItem {
     pub provider: String,
     pub title: String,
     pub phase: IncidentPhase,
-    pub provider_severity: IncidentSeverity,
+    pub provider_severity: Option<IncidentSeverity>,
     pub components: Vec<String>,
     pub started_unix: Option<i64>,
     pub updated_unix: Option<i64>,

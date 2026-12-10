@@ -1,0 +1,716 @@
+{
+  "status": "Exact direct versions and 17 external lockfile checksum observations; not a Cargo.lock, primary registry verification, audited closure or locally verified package bytes.",
+  "checked_date": "2026-12-09",
+  "nixpkgs": {
+    "release": "26.11",
+    "bootstrap_ref": "github:NixOS/nixpkgs/3fa8acbc070dd90e4fca0ddf94ed5d7a891c889b",
+    "rev": "3fa8acbc070dd90e4fca0ddf94ed5d7a891c889b",
+    "narHash": null,
+    "documentation": "https://nixos.org/blog/announcements/2026/nixos-2611/",
+    "release_id": "26.11.743.3fa8acbc070d",
+    "release_page": "https://releases.nixos.org/nixos/26.11/nixos-26.11.743.3fa8acbc070d",
+    "hydra_evaluation": 1832198,
+    "artifacts": [
+      {
+        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.743.3fa8acbc070d/nixexprs.tar.zst",
+        "bytes": 43965950,
+        "sha256": "27aaf1b8a7d303c22fbf4d316389bdbc7b51923b2cb6fc9b4ed67314f7bd560e"
+      },
+      {
+        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.743.3fa8acbc070d/nixexprs.tar.xz",
+        "bytes": 43671392,
+        "sha256": "e76af05c9478866a81bcaf025b5923d0d90ef1ebf69ace651d82fd7d2773c816"
+      },
+      {
+        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.743.3fa8acbc070d/nixos-minimal-26.11.743.3fa8acbc070d-x86_64-linux.iso",
+        "bytes": 1766227968,
+        "sha256": "cc5a5ba36adb970a4bfb38f700db9303bfad6e1e0406824e0f42112a7db9e85a"
+      }
+    ]
+  },
+  "rust": {
+    "edition": "2024",
+    "minimum_rustc": "1.96.1",
+    "toolchain_source": "locked nixpkgs; record actual rustc -Vv",
+    "resolved_version": "rustc 1.94.1 (e408947bf 2026-03-25), rust-toolchain.toml; behind minimum_rustc 1.96.1 and latest stable 1.100.1 (2026-11-27)"
+  },
+  "crates": [
+    {
+      "name": "tokio",
+      "version": "1.48.0",
+      "features": [
+        "rt-multi-thread",
+        "macros",
+        "net",
+        "io-util",
+        "sync",
+        "time",
+        "signal",
+        "fs"
+      ],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/tokio/1.48.0",
+      "version_seen_in_upstream": true,
+      "checksum": "ff360e02eab121e0bc37a2d3b4d4dc622e6eda3a8e5253d5435ecf5bd4c68408",
+      "download_url": "https://static.crates.io/crates/tokio/tokio-1.48.0.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://labs.phundrak.com/phundrak/sta/src/commit/0ec7fdf11bc2dc7c41267253770c49c622568f41/Cargo.lock",
+      "station": {
+        "selected_crate": null,
+        "note": "not used: no async runtime; blocking ureq calls on one broker thread (docs/08 C7)"
+      }
+    },
+    {
+      "name": "serde",
+      "version": "1.0.228",
+      "features": [
+        "derive"
+      ],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/serde/1.0.228",
+      "version_seen_in_upstream": true,
+      "checksum": "9a8e94ea7f378bd32cbbd37198a4a91436180c5bb472411e48b5ec2e2124ae9e",
+      "download_url": "https://static.crates.io/crates/serde/serde-1.0.228.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://chromium.googlesource.com/external/github.com/rust-lang/rust/+/854fdba980ac10e675a48953ac214eea0fddeca0/Cargo.lock",
+      "station": {
+        "selected_crate": "serde",
+        "locked_version": "1.0.230",
+        "locked_checksum": "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9",
+        "latest_stable": "1.0.230",
+        "behind_latest": false,
+        "used_by": [
+          "station-acquisition",
+          "station-audio",
+          "station-contracts",
+          "station-media",
+          "station-narration",
+          "station-newsroom",
+          "station-parsers",
+          "station-playout",
+          "station-products",
+          "station-renderer",
+          "station-transmitter"
+        ]
+      }
+    },
+    {
+      "name": "serde_json",
+      "version": "1.0.145",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/serde_json/1.0.145",
+      "version_seen_in_upstream": true,
+      "checksum": "402a6f66d8c709116cf22f558eab210f5a50187f702eb4d7e5ef38d9a7f1c79c",
+      "download_url": "https://static.crates.io/crates/serde_json/serde_json-1.0.145.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://rust.googlesource.com/rust/+/11ad63a942c380b83a1fbfe5f0ecb1caaad4c7c1/Cargo.lock",
+      "station": {
+        "selected_crate": "serde_json",
+        "locked_version": "1.0.157",
+        "locked_checksum": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
+        "latest_stable": "1.0.157",
+        "behind_latest": false,
+        "used_by": [
+          "station-acquisition",
+          "station-audio",
+          "station-contracts",
+          "station-media",
+          "station-narration",
+          "station-newsroom",
+          "station-parsers",
+          "station-products",
+          "station-renderer",
+          "station-transmitter",
+          "stationctl"
+        ]
+      }
+    },
+    {
+      "name": "reqwest",
+      "version": "0.12.24",
+      "features": [
+        "rustls-tls",
+        "stream",
+        "json"
+      ],
+      "default_features": false,
+      "docs": "https://docs.rs/crate/reqwest/0.12.24",
+      "version_seen_in_upstream": true,
+      "checksum": "9d0946410b9f7b082a427e4ef5c8ff541a88b357bc6c637c40db3a68ac70a36f",
+      "download_url": "https://static.crates.io/crates/reqwest/reqwest-0.12.24.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://docs.rs/crate/ruchy/3.99.2/source/Cargo.lock",
+      "station": {
+        "selected_crate": "ureq",
+        "locked_version": "3.6.0",
+        "locked_checksum": "d14ef2a0a9a4a8ae4425f87bf7e33a29dcbb7ccfa382d5becaae62dca7e588a4",
+        "latest_stable": "3.6.0",
+        "behind_latest": false,
+        "used_by": [
+          "station-acquisition"
+        ],
+        "note": "ureq + rustls instead (docs/08 C7)"
+      }
+    },
+    {
+      "name": "feed-rs",
+      "version": "2.4.0",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/feed-rs/2.4.0",
+      "version_seen_in_upstream": true,
+      "checksum": "369995dae0733f1fe5ab0e3f345f6503a5f384179df5d8da333702031a131cf9",
+      "download_url": "https://static.crates.io/crates/feed-rs/feed-rs-2.4.0.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://fossies.org/linux/rversions/Cargo.lock",
+      "station": {
+        "selected_crate": "roxmltree",
+        "locked_version": "0.21.2",
+        "locked_checksum": "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907",
+        "latest_stable": "0.21.2",
+        "behind_latest": false,
+        "used_by": [
+          "station-parsers"
+        ],
+        "note": "roxmltree with per-adapter RSS/Atom mapping instead (docs/08 C7)"
+      }
+    },
+    {
+      "name": "csv",
+      "version": "1.4.0",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/csv/1.4.0",
+      "version_seen_in_upstream": true,
+      "checksum": "52cd9d68cf7efc6ddfaaee42e7288d3a99d613d4b50f76ce9827ae0c6e14f938",
+      "download_url": "https://static.crates.io/crates/csv/csv-1.4.0.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://forge.metabarcoding.org/obi/obiskim/src/commit/d78a6b4501173e7ec68450c5243036969b913c19/src/Cargo.lock",
+      "station": {
+        "selected_crate": null,
+        "note": "not used: the EPSS CSV is parsed by the epss adapter in station-parsers"
+      }
+    },
+    {
+      "name": "flate2",
+      "version": "1.1.5",
+      "features": [
+        "rust_backend"
+      ],
+      "default_features": false,
+      "docs": "https://docs.rs/crate/flate2/1.1.5",
+      "version_seen_in_upstream": true,
+      "checksum": "bfe33edd8e85a12a67454e37f8c75e730830d83e313556ab9ebf9ee7fbeb3bfb",
+      "download_url": "https://static.crates.io/crates/flate2/flate2-1.1.5.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://code.thetadev.de/ThetaDev/artifactview/src/branch/main/Cargo.lock",
+      "station": {
+        "selected_crate": "flate2",
+        "locked_version": "1.1.11",
+        "locked_checksum": "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4",
+        "latest_stable": "1.1.11",
+        "behind_latest": false,
+        "used_by": [
+          "station-acquisition",
+          "station-parsers"
+        ]
+      }
+    },
+    {
+      "name": "zip",
+      "version": "4.6.1",
+      "features": [
+        "deflate"
+      ],
+      "default_features": false,
+      "docs": "https://docs.rs/crate/zip/4.6.1",
+      "version_seen_in_upstream": true,
+      "checksum": "caa8cd6af31c3b31c6631b8f483848b91589021b28fffe50adada48d4f4d2ed1",
+      "download_url": "https://static.crates.io/crates/zip/zip-4.6.1.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://rust.googlesource.com/rust/+/ffc86e7eff50b35d1651e33d93882ebd2a268ba0/src/tools/rust-analyzer/Cargo.lock",
+      "station": {
+        "selected_crate": "zip",
+        "locked_version": "9.9.0",
+        "locked_checksum": "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9",
+        "latest_stable": "9.9.0",
+        "behind_latest": false,
+        "used_by": [
+          "station-parsers"
+        ]
+      }
+    },
+    {
+      "name": "rusqlite",
+      "version": "0.37.0",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/rusqlite/0.37.0",
+      "version_seen_in_upstream": true,
+      "checksum": "165ca6e57b20e1351573e3729b958bc62f0e48025386970b6e4d29e7a7e71f3f",
+      "download_url": "https://static.crates.io/crates/rusqlite/rusqlite-0.37.0.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://docs.rs/crate/arti/1.8.0/source/Cargo.lock",
+      "station": {
+        "selected_crate": "rusqlite",
+        "locked_version": "0.43.0",
+        "locked_checksum": "f172c4812a19b26d1c23cdb0070e69db335503dfa378b910eb857386e5b8beba",
+        "latest_stable": "0.43.0",
+        "behind_latest": false,
+        "used_by": [
+          "station-newsroom"
+        ]
+      }
+    },
+    {
+      "name": "sha2",
+      "version": "0.10.9",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/sha2/0.10.9",
+      "version_seen_in_upstream": true,
+      "checksum": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283",
+      "download_url": "https://static.crates.io/crates/sha2/sha2-0.10.9.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://github.com/rust-bitcoin/rust-bitcoin-maintainer-tools/blob/master/Cargo.lock",
+      "station": {
+        "selected_crate": "sha2",
+        "locked_version": "0.10.9",
+        "locked_checksum": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283",
+        "latest_stable": "0.11.3",
+        "behind_latest": true,
+        "used_by": [
+          "station-acquisition",
+          "station-audio",
+          "station-narration",
+          "station-newsroom",
+          "station-parsers",
+          "station-renderer",
+          "station-transmitter",
+          "xtask"
+        ]
+      }
+    },
+    {
+      "name": "tiny-skia",
+      "version": "0.11.4",
+      "features": [
+        "std",
+        "png-format"
+      ],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/tiny-skia/0.11.4",
+      "version_seen_in_upstream": true,
+      "checksum": "83d13394d44dae3207b52a326c0c85a8bf87f1541f23b0d143811088497b09ab",
+      "download_url": "https://static.crates.io/crates/tiny-skia/tiny-skia-0.11.4.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://android.googlesource.com/platform/packages/services/display_safety/+/refs/heads/android17-release/Cargo.lock",
+      "station": {
+        "selected_crate": "tiny-skia",
+        "locked_version": "0.11.4",
+        "locked_checksum": "83d13394d44dae3207b52a326c0c85a8bf87f1541f23b0d143811088497b09ab",
+        "latest_stable": "0.12.0",
+        "behind_latest": true,
+        "used_by": [
+          "station-renderer"
+        ]
+      }
+    },
+    {
+      "name": "fontdue",
+      "version": "0.9.3",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/fontdue/0.9.3",
+      "version_seen_in_upstream": true,
+      "checksum": "2e57e16b3fe8ff4364c0661fdaac543fb38b29ea9bc9c2f45612d90adf931d2b",
+      "download_url": "https://static.crates.io/crates/fontdue/fontdue-0.9.3.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://opencode.terrychan.org/lapce/lapce/blob/master/Cargo.lock",
+      "station": {
+        "selected_crate": "fontdue",
+        "locked_version": "0.9.5",
+        "locked_checksum": "e796cb6894e6418daacea84b28dd4f98d3b32c74d5bb452ba1ecfbf5ad8e84ca",
+        "latest_stable": "0.9.5",
+        "behind_latest": false,
+        "used_by": [
+          "station-renderer"
+        ]
+      }
+    },
+    {
+      "name": "gstreamer",
+      "version": "0.24.2",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/gstreamer/0.24.2",
+      "version_seen_in_upstream": true,
+      "checksum": "3e7ba7a2584e31927b7fec6a32737b57dc991b55253c9bb7c2c8eddb5a4cb345",
+      "download_url": "https://static.crates.io/crates/gstreamer/gstreamer-0.24.2.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://docs.rs/crate/gstreamer-analytics/0.24.2/source/Cargo.lock",
+      "station": {
+        "selected_crate": null,
+        "note": "not used: ffmpeg child in station-playout; egress through SpiritStream (docs/08 C4)"
+      }
+    },
+    {
+      "name": "gstreamer-app",
+      "version": "0.24.2",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/gstreamer-app/0.24.2",
+      "version_seen_in_upstream": true,
+      "checksum": "0af5d403738faf03494dfd502d223444b4b44feb997ba28ab3f118ee6d40a0b2",
+      "download_url": "https://static.crates.io/crates/gstreamer-app/gstreamer-app-0.24.2.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://lists.gnu.org/archive/html/qemu-devel/2025-12/msg00045.html",
+      "station": {
+        "selected_crate": null,
+        "note": "not used: see gstreamer"
+      }
+    },
+    {
+      "name": "tracing",
+      "version": "0.1.41",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/tracing/0.1.41",
+      "version_seen_in_upstream": true,
+      "checksum": "784e0ac535deb450455cbfa28a6f0df145ea1bb7ae51b821cf5e7927fdcfbdd0",
+      "download_url": "https://static.crates.io/crates/tracing/tracing-0.1.41.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://git.avii.nl/p2000/p2000-api/src/branch/main/Cargo.lock",
+      "station": {
+        "selected_crate": null,
+        "note": "not used: services log to the journal through stderr"
+      }
+    },
+    {
+      "name": "time",
+      "version": "0.3.44",
+      "features": [
+        "formatting",
+        "parsing",
+        "serde"
+      ],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/time/0.3.44",
+      "version_seen_in_upstream": true,
+      "checksum": "91e7d9e3bb61134e77bde20dd4825b97c010155709965fedf0f49bb138e52a9d",
+      "download_url": "https://static.crates.io/crates/time/time-0.3.44.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://chromium.googlesource.com/external/github.com/unicode-org/icu4x/+/c2047509d66165eccbadcb91c07cabe597521f7a/Cargo.lock",
+      "station": {
+        "selected_crate": "time",
+        "locked_version": "0.3.55",
+        "locked_checksum": "cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134",
+        "latest_stable": "0.3.55",
+        "behind_latest": false,
+        "used_by": [
+          "station-acquisition",
+          "station-newsroom",
+          "station-parsers"
+        ]
+      }
+    },
+    {
+      "name": "quick-xml",
+      "version": "0.40.0",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/quick-xml/0.40.0",
+      "version_seen_in_upstream": true,
+      "checksum": null,
+      "download_url": "https://static.crates.io/crates/quick-xml/quick-xml-0.40.0.crate",
+      "checksum_evidence_type": "unresolved",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": null,
+      "station": {
+        "selected_crate": "roxmltree",
+        "locked_version": "0.21.2",
+        "locked_checksum": "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907",
+        "latest_stable": "0.21.2",
+        "behind_latest": false,
+        "used_by": [
+          "station-parsers"
+        ],
+        "note": "roxmltree instead (docs/08 C7)"
+      }
+    },
+    {
+      "name": "url",
+      "version": "2.5.7",
+      "features": [],
+      "default_features": true,
+      "docs": "https://docs.rs/crate/url/2.5.7",
+      "version_seen_in_upstream": true,
+      "checksum": "08bc136a29a3d1758e07a9cca267be308aeebf5cfd5a10f3f67ab2097683ef5b",
+      "download_url": "https://static.crates.io/crates/url/url-2.5.7.crate",
+      "checksum_evidence_type": "external Cargo.lock corroboration",
+      "checksum_verified_locally": false,
+      "checksum_evidence_url": "https://fuchsia.googlesource.com/third_party/github.com/astral-sh/ruff/+/refs/heads/upstream/charlie/diff/Cargo.lock",
+      "station": {
+        "selected_crate": null,
+        "note": "not used: station-contracts locator module parses the https locators it accepts"
+      }
+    }
+  ],
+  "piper": {
+    "version": "1.9.0",
+    "tag": "v1.9.0",
+    "commit_prefix": "6383ff2",
+    "full_commit": "6383ff2c30fcae15d2a6a32aab6e9ebb5cd82d84",
+    "artifact_sha256": null,
+    "docs": "https://github.com/OHF-Voice/piper1-gpl/releases/tag/v1.9.0"
+  },
+  "standards": {
+    "ASVS": {
+      "version": "5.0.0",
+      "tag": "v5.0.0_release",
+      "commit_prefix": "5cf9b03",
+      "url": "https://github.com/OWASP/ASVS/releases/tag/v5.0.0_release",
+      "commit": "5cf9b032440be53ce345ab3c130fda46ba1ce7a2"
+    },
+    "TCASVS": {
+      "version": "5.0.2",
+      "commit": "9c05d7ae8d7a5934688f8e396444c9e0b25a2074",
+      "url": "https://github.com/OWASP/TCASVS/tree/9c05d7ae8d7a5934688f8e396444c9e0b25a2074"
+    },
+    "SCVS": {
+      "version": "1.0.0 baseline; inventory not downloaded",
+      "url": "https://scvs.owasp.org/"
+    }
+  },
+  "release_blockers": [
+    "flake.lock missing",
+    "Cargo.lock missing",
+    "resolved artifact checksums missing",
+    "security and licenses not verified",
+    "native plugin inventory not measured"
+  ],
+  "station": {
+    "note": "What this repository actually resolves (docs/08 \"v0.21 conformance\" C7). The station tracks the newest stable release of every dependency and resource; the pins above are minimums. Versions and checksums come from Cargo.lock and flake.lock; latest_stable from crates.io and GitHub on checked_date. No checksum here was verified against downloaded bytes beyond what Cargo and Nix verify on fetch.",
+    "checked_date": "2026-12-09",
+    "cargo_lock": "Cargo.lock",
+    "rustc": {
+      "locked": "1.94.1",
+      "source": "rust-toolchain.toml",
+      "latest_stable": "1.100.1",
+      "behind_latest": true,
+      "nix_build": "the Nix package builds with the locked nixpkgs rustc (pkgs/development/compilers/rust 1_100.nix and 1_99.nix present at the locked rev)"
+    },
+    "nixpkgs": {
+      "flake_lock_rev": "4d32be5ef474bfdd57d7074c70e61e1f029b62af",
+      "narHash": "sha256-VOpY2+ZkjM73wWLzA8h/wH6K6oCNd0xkPz/pTEQ4uPE=",
+      "branch": "nixos-26.11",
+      "branch_head_on_checked_date": "4d32be5ef474bfdd57d7074c70e61e1f029b62af",
+      "behind_latest": false,
+      "note": "newer than the package bootstrap_ref 3fa8acbc070d on the same release branch"
+    },
+    "piper": {
+      "locked": "1.8.0 (nixpkgs piper-tts at the locked rev)",
+      "latest_stable": "1.9.0 (v1.9.0, 2026-12-03)",
+      "behind_latest": true
+    },
+    "additional_direct_crates": [
+      {
+        "name": "bytes",
+        "locked_version": "1.12.2",
+        "locked_checksum": "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c",
+        "latest_stable": "1.12.2",
+        "behind_latest": false,
+        "used_by": [
+          "station-transmitter"
+        ]
+      },
+      {
+        "name": "claxon",
+        "locked_version": "0.4.3",
+        "locked_checksum": "4bfbf56724aa9eca8afa4fcfadeb479e722935bb2a0900c2d37e0cc477af0688",
+        "latest_stable": "0.4.3",
+        "behind_latest": false,
+        "used_by": [
+          "station-audio"
+        ]
+      },
+      {
+        "name": "fastrand",
+        "locked_version": "2.5.0",
+        "locked_checksum": "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223",
+        "latest_stable": "2.5.0",
+        "behind_latest": false,
+        "used_by": [
+          "station-acquisition"
+        ]
+      },
+      {
+        "name": "hound",
+        "locked_version": "3.5.1",
+        "locked_checksum": "62adaabb884c94955b19907d60019f4e145d091c75345379e70d1ee696f7854f",
+        "latest_stable": "3.5.1",
+        "behind_latest": false,
+        "used_by": [
+          "station-audio"
+        ]
+      },
+      {
+        "name": "jiff",
+        "locked_version": "0.2.24",
+        "locked_checksum": "f00b5dbd620d61dfdcb6007c9c1f6054ebd75319f163d886a9055cec1155073d",
+        "latest_stable": "1.1.1",
+        "behind_latest": true,
+        "used_by": [
+          "station-products"
+        ]
+      },
+      {
+        "name": "libc",
+        "locked_version": "0.2.191",
+        "locked_checksum": "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a",
+        "latest_stable": "0.2.191",
+        "behind_latest": false,
+        "used_by": [
+          "station-media",
+          "station-transmitter",
+          "stationctl"
+        ]
+      },
+      {
+        "name": "proc-macro2",
+        "locked_version": "1.0.107",
+        "locked_checksum": "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9",
+        "latest_stable": "1.0.107",
+        "behind_latest": false,
+        "used_by": [
+          "xtask"
+        ]
+      },
+      {
+        "name": "quote",
+        "locked_version": "1.0.47",
+        "locked_checksum": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+        "latest_stable": "1.0.47",
+        "behind_latest": false,
+        "used_by": [
+          "xtask"
+        ]
+      },
+      {
+        "name": "rcgen",
+        "locked_version": "0.14.12",
+        "locked_checksum": "583c44c2a24fa99b42f798a62fb22a13ec819d1d381d58a424453ebfda8e724e",
+        "latest_stable": "0.14.12",
+        "behind_latest": false,
+        "used_by": [
+          "station-acquisition",
+          "station-transmitter"
+        ]
+      },
+      {
+        "name": "rml_rtmp",
+        "locked_version": "0.8.0",
+        "locked_checksum": "a354e80eb7aa2a6fed09b3bd25c19bcfd32cf51f81f1219f4ec04f34519989da",
+        "latest_stable": "0.8.0",
+        "behind_latest": false,
+        "used_by": [
+          "station-transmitter"
+        ]
+      },
+      {
+        "name": "rustls",
+        "locked_version": "0.23.48",
+        "locked_checksum": "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8",
+        "latest_stable": "0.23.48",
+        "behind_latest": false,
+        "used_by": [
+          "station-acquisition",
+          "station-transmitter"
+        ]
+      },
+      {
+        "name": "symphonia",
+        "locked_version": "0.5.5",
+        "locked_checksum": "5773a4c030a19d9bfaa090f49746ff35c75dfddfa700df7a5939d5e076a57039",
+        "latest_stable": "0.6.1",
+        "behind_latest": true,
+        "used_by": [
+          "station-audio"
+        ]
+      },
+      {
+        "name": "syn",
+        "locked_version": "2.0.119",
+        "locked_checksum": "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297",
+        "latest_stable": "3.0.10",
+        "behind_latest": true,
+        "used_by": [
+          "xtask"
+        ]
+      },
+      {
+        "name": "toml",
+        "locked_version": "0.8.23",
+        "locked_checksum": "dc1beb996b9d83529a9e75c17a1686767d148d70663143c7854d8b4a09ced362",
+        "latest_stable": "1.2.3+spec-1.1.0",
+        "behind_latest": true,
+        "used_by": [
+          "xtask"
+        ]
+      },
+      {
+        "name": "webpki-roots",
+        "locked_version": "1.0.12",
+        "locked_checksum": "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297",
+        "latest_stable": "1.0.12",
+        "behind_latest": false,
+        "used_by": [
+          "station-transmitter"
+        ]
+      },
+      {
+        "name": "zeroize",
+        "locked_version": "1.9.2",
+        "locked_checksum": "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa",
+        "latest_stable": "1.9.2",
+        "behind_latest": false,
+        "used_by": [
+          "station-transmitter"
+        ]
+      }
+    ],
+    "resources": [
+      {
+        "id": "natural-earth",
+        "locked": "natural-earth-vector commit 9380cca83db5 (assets/maps/manifest.json)",
+        "latest_stable": "v5.1.2 (2022-05-13)",
+        "behind_latest": true,
+        "note": "the pinned commit is 4 commits behind the v5.1.2 tag"
+      },
+      {
+        "id": "spleen",
+        "locked": null,
+        "latest_stable": "2.3.0 (2026-11-17)",
+        "behind_latest": null,
+        "note": "not carried: the station uses Barlow Semi Condensed, IBM Plex Sans Condensed and VT323 (docs/08 Renderer notes); assets/selection.json names Spleen 2.0.0"
+      }
+    ]
+  }
+}

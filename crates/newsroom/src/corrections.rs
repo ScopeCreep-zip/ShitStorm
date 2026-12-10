@@ -4,27 +4,28 @@
 //! statement no longer holds. History is never rewritten: the correction
 //! names the last publication that carried the statement.
 //!
-//! What can be corrected: a KEV entry gone from a complete fresh catalog; a
-//! provider's revised incident severity; on an aired vulnerability card, a
-//! rejected CVE record, a revised CVSS score or vector from the same issuer,
-//! a revised EPSS score for the same date, or a vendor statement that now
-//! says the opposite about fix availability; a vendor record whose fixed
-//! version changed or that was withdrawn; a withdrawn advisory.
+//! What can be corrected: a KEV entry gone from a complete fresh catalog; on
+//! an aired vulnerability card, a rejected or withdrawn vulnerability
+//! record, a revised CVSS score or vector from the same issuer, a revised
+//! EPSS score for the same date, or fix statements that no longer state a
+//! fix; a fix record whose fixed version changed or that was withdrawn.
+//! Observation schema version 2 carries no incident impact and no advisory
+//! withdrawal, so those statements are no longer corrected (docs/08).
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use station_contracts::observation::{Payload, RecordState, Remediation};
+use station_contracts::observation::{Payload, RecordState};
 use station_contracts::publication::CorrectionItem;
 
 use crate::derive::{Deriver, KevState};
-use crate::resolver::{credit_for_source, evidence_time};
+use crate::resolver::{credit_for_source, evidence_time, vulnerability_cves, withdrawn};
 use crate::rules;
-use crate::status::{Incident, incident_severity, severity_str};
 use crate::store::{LedgerItem, Prior, StoredCorrection, StoredObservation};
 use crate::timeutil::format_rfc3339;
 use crate::util::sha256_hex;
+use crate::vulns::{cvss_version, fix_statement};
 
 /// What changed: the statement withdrawn, its replacement, the evidence
 /// time and the ledger row to keep unless the item is still on air (then
@@ -72,51 +73,14 @@ impl<'a> Deriver<'a> {
         ))
     }
 
-    fn incident_change(
-        &mut self,
-        item: &LedgerItem,
-        incidents: &BTreeMap<(String, String), Incident<'a>>,
-    ) -> Option<Change> {
-        // Silence is not a retraction.
-        let incident = incidents
-            .iter()
-            .find_map(|((s, id), i)| (format!("incident:{s}:{id}") == item.key).then_some(i))?;
-        let now = severity_str(incident_severity(incident.status.impact));
-        if now == item.facts {
-            return None;
-        }
-        self.evidence.insert(incident.obs.id);
-        Some((
-            format!("{}: provider severity {}", item.label, item.facts),
-            Some(format!("{}: provider impact revised to {now}", item.label)),
-            incident.updated,
-            LedgerItem {
-                active: now != "none",
-                facts: now.into(),
-                ..item.clone()
-            },
-        ))
-    }
-
-    /// The fix status the live vendor statements establish now.
+    /// The fix status the live fix statements establish now: a stated fix,
+    /// or nothing known.
     fn fix_now(&self, cve: &str) -> Option<bool> {
-        let (mut fixed, mut none) = (false, false);
-        for o in &self.live {
-            if let Payload::Vendor(v) = &o.obs.payload
-                && v.cve_ids.iter().any(|c| c.eq_ignore_ascii_case(cve))
-            {
-                fixed |= v.remediation == Remediation::VendorFix || v.fixed_version.is_some();
-                none |= matches!(
-                    v.remediation,
-                    Remediation::NoneAvailable | Remediation::NoFixPlanned
-                ) && v.fixed_version.is_none();
-            }
-        }
-        match (fixed, none) {
-            (true, false) => Some(true),
-            (false, true) => Some(false),
-            _ => None,
-        }
+        self.live
+            .iter()
+            .filter_map(|o| fix_statement(o))
+            .any(|f| f.states_fix() && f.cves.iter().any(|c| c.eq_ignore_ascii_case(cve)))
+            .then_some(true)
     }
 
     fn card_change(&mut self, item: &LedgerItem) -> Option<Change> {
@@ -126,7 +90,7 @@ impl<'a> Deriver<'a> {
         let rejected = self.all.iter().find(|o| {
             !o.superseded
                 && matches!(&o.obs.payload, Payload::Vulnerability(v)
-                    if v.state == RecordState::Rejected && v.cve_id.eq_ignore_ascii_case(&cve))
+                    if v.state == RecordState::Rejected && vulnerability_cves(v).contains(&cve))
         });
         if let Some(o) = rejected {
             self.evidence.insert(o.id);
@@ -144,16 +108,23 @@ impl<'a> Deriver<'a> {
             let record = cvss["record"].as_str().unwrap_or_default();
             if let Some(o) = self.current(source, record)
                 && let Payload::Vulnerability(v) = &o.obs.payload
-                && let Some(c) = &v.cvss
-                && Some(c.version.as_str()) == cvss["version"].as_str()
-                && (Some(c.base_score) != cvss["score"].as_f64()
-                    || Some(c.vector.as_str()) != cvss["vector"].as_str())
+                && let Some((c, version)) = v.severity.iter().find_map(|c| {
+                    cvss_version(c)
+                        .filter(|version| Some(*version) == cvss["version"].as_str())
+                        .map(|version| (c, version))
+                })
+                && (Some(c.score) != cvss["score"].as_f64()
+                    || c.vector.as_deref() != cvss["vector"].as_str())
             {
                 self.evidence.insert(o.id);
                 evidence = evidence.max(evidence_time(o));
                 changes.push((
-                    format!("CVSS {} {} ({})", c.version, cvss["score"], cvss["vector"]),
-                    format!("CVSS {} {} ({})", c.version, c.base_score, c.vector),
+                    format!("CVSS {version} {} ({})", cvss["score"], cvss["vector"]),
+                    format!(
+                        "CVSS {version} {} ({})",
+                        c.score,
+                        c.vector.as_deref().unwrap_or("no vector")
+                    ),
                 ));
             }
         }
@@ -173,6 +144,8 @@ impl<'a> Deriver<'a> {
                 ));
             }
         }
+        // Only a stated fix can be contradicted: nothing in schema version 2
+        // states that none exists.
         if let (Some(was), Some(now)) = (facts["fix_available"].as_bool(), self.fix_now(&cve))
             && was != now
         {
@@ -201,19 +174,26 @@ impl<'a> Deriver<'a> {
     fn patch_change(&mut self, item: &LedgerItem) -> Option<Change> {
         let facts: Value = serde_json::from_str(&item.facts).ok()?;
         let o = self.current(&item.source_id, facts["record"].as_str()?)?;
-        let Payload::Vendor(v) = &o.obs.payload else {
-            return None;
-        };
         let was = facts["fixed_version"].as_str();
-        let replacement = if v.withdrawn {
+        let replacement = if withdrawn(&o.obs.payload) {
             "withdrawn by the issuer".to_string()
-        } else if v.fixed_version.as_deref() != was {
-            match &v.fixed_version {
+        } else {
+            // The fixed versions the record now gives for the same product.
+            let product = facts["product"].as_str()?;
+            let fix = fix_statement(o)?;
+            let now: Vec<&str> = fix
+                .affected
+                .iter()
+                .filter(|a| a.product == product)
+                .filter_map(|a| a.fixed_version.as_deref())
+                .collect();
+            if was.is_some_and(|w| now.contains(&w)) {
+                return None;
+            }
+            match now.first() {
                 Some(f) => format!("fixed version revised to {f}"),
                 None => "fixed version no longer stated".to_string(),
             }
-        } else {
-            return None;
         };
         self.evidence.insert(o.id);
         let stated = was.map_or_else(
@@ -228,25 +208,10 @@ impl<'a> Deriver<'a> {
         ))
     }
 
-    fn advisory_change(&mut self, item: &LedgerItem) -> Option<Change> {
-        let o = self.current(&item.source_id, &item.facts)?;
-        if !matches!(&o.obs.payload, Payload::Advisory(a) if a.withdrawn) {
-            return None;
-        }
-        self.evidence.insert(o.id);
-        Some((
-            format!("{}: published advisory", item.label),
-            Some(format!("{}: withdrawn by the issuer", item.label)),
-            evidence_time(o),
-            retired(item),
-        ))
-    }
-
     pub(crate) fn corrections(
         &mut self,
         prior: &Prior,
         kev: &KevState<'a>,
-        incidents: &BTreeMap<(String, String), Incident<'a>>,
         ledger: &mut BTreeMap<String, LedgerItem>,
     ) -> (Vec<CorrectionItem>, Vec<StoredCorrection>) {
         let mut new = Vec::new();
@@ -257,10 +222,8 @@ impl<'a> Deriver<'a> {
             let name = source.attribution.display_name.clone();
             let change = match item.kind.as_str() {
                 "kev" => self.kev_change(item, kev, &name),
-                "incident" => self.incident_change(item, incidents),
                 "card" => self.card_change(item),
                 "patch" => self.patch_change(item),
-                "advisory" => self.advisory_change(item),
                 _ => None,
             };
             let Some((withdrawn, replacement, evidence_unix, update)) = change else {

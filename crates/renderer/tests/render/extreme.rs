@@ -82,7 +82,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                         IncidentPhase::Recovering,
                         IncidentPhase::Resolved,
                     ][i % 3],
-                    provider_severity: IncidentSeverity::Critical,
+                    provider_severity: Some(IncidentSeverity::Critical),
                     components: vec![s(); i],
                     started_unix: None,
                     updated_unix: Some(i64::MAX),

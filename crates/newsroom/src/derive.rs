@@ -5,10 +5,10 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
-use station_contracts::observation::Payload;
+use station_contracts::observation::{IncidentState, Payload};
 use station_contracts::publication::{
-    BulletinItem, Credit, Freshness, KevDay, KevTrend, MediaItem, OutageItem, Scope,
-    SourceHealth, Views,
+    BulletinItem, Credit, Freshness, KevDay, KevTrend, MediaItem, OutageItem, Scope, SourceHealth,
+    Views,
 };
 
 pub use crate::assess::{gate_current, gate_outlook};
@@ -138,6 +138,20 @@ pub(crate) struct Story<'a> {
     pub time: i64,
 }
 
+/// What an outage record's region id names: an autonomous system, or a
+/// country when the provider calls the outage nationwide, else a region of
+/// it.
+fn entity_type(code: &str, observed_impact: Option<&str>) -> &'static str {
+    let asn = code
+        .strip_prefix("AS")
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    match (asn, observed_impact) {
+        (true, _) => "network",
+        (false, Some("nationwide")) => "country",
+        (false, _) => "region",
+    }
+}
+
 pub(crate) fn ts(s: Option<&str>) -> Option<i64> {
     s.and_then(parse_rfc3339)
 }
@@ -199,7 +213,7 @@ impl<'a> Deriver<'a> {
             if let Payload::News(n) = &o.obs.payload
                 && cfg
                     .relevance
-                    .admit(&o.obs.source_id, &n.title, &n.cve_ids)
+                    .admit(&o.obs.source_id, &n.title, &n.cves)
                     .is_none()
             {
                 rejected.insert((o.evidence_id(), relevance::NOT_RELEVANT.to_string()));
@@ -239,16 +253,12 @@ impl<'a> Deriver<'a> {
         Self::dated_time(o).unwrap_or(o.first_received)
     }
 
-    /// The provider's own publication time, else its update time; `None`
-    /// when the provider states neither. An undated advisory or headline is
-    /// never current: its receipt time says nothing about its age.
+    /// The provider's own publication time, else its update time (the
+    /// envelope's `observed_at`); `None` when the provider states neither.
+    /// An undated advisory or headline is never current: its receipt time
+    /// says nothing about its age.
     pub(crate) fn dated_time(o: &StoredObservation) -> Option<i64> {
-        let updated = match &o.obs.payload {
-            Payload::News(n) => n.updated_at.as_deref(),
-            Payload::Advisory(a) => a.updated_at.as_deref(),
-            _ => None,
-        };
-        ts(o.obs.published_at.as_deref()).or_else(|| ts(updated))
+        ts(o.obs.published_at.as_deref()).or_else(|| ts(o.obs.observed_at.as_deref()))
     }
 
     // ---- KEV ---------------------------------------------------------------
@@ -290,7 +300,7 @@ impl<'a> Deriver<'a> {
         let mut members = BTreeMap::new();
         for &o in chosen {
             if let Payload::Kev(k) = &o.obs.payload {
-                members.insert(k.cve_id.to_uppercase(), o);
+                members.insert(k.cve.to_uppercase(), o);
             }
         }
         KevState {
@@ -382,7 +392,7 @@ impl<'a> Deriver<'a> {
             Vec::new();
         for &o in &self.live {
             let (native, title) = match (&o.obs.payload, news) {
-                (Payload::News(n), true) => (&n.guid, &n.title),
+                (Payload::News(n), true) => (&n.native_id, &n.title),
                 (Payload::Advisory(a), false) => (&a.advisory_id, &a.title),
                 _ => continue,
             };
@@ -436,7 +446,11 @@ impl<'a> Deriver<'a> {
         stories
     }
 
-    pub(crate) fn story_credit(&mut self, key: &str, story: &Story<'a>) -> Option<crate::lineage::Credited> {
+    pub(crate) fn story_credit(
+        &mut self,
+        key: &str,
+        story: &Story<'a>,
+    ) -> Option<crate::lineage::Credited> {
         let candidates: Vec<_> = story
             .all
             .iter()
@@ -517,8 +531,21 @@ impl<'a> Deriver<'a> {
             let Payload::Outage(x) = &o.obs.payload else {
                 continue;
             };
-            let started = ts(x.started_at.as_deref());
-            let ended = ts(x.ended_at.as_deref());
+            // Status-page incidents are the incident view's.
+            if self
+                .cfg
+                .source(&o.obs.source_id)
+                .is_none_or(|s| rules::class_for_role(&s.role) == rules::SourceClass::ServiceStatus)
+            {
+                continue;
+            }
+            let Some(code) = x.region_ids.first() else {
+                continue;
+            };
+            let started = ts(o.obs.event_at.as_deref());
+            let ended = (x.state == IncidentState::Resolved)
+                .then(|| ts(Some(x.update_at.as_str())))
+                .flatten();
             if started.is_some_and(|s| s > self.as_of + rules::CLOCK_SKEW) {
                 continue;
             }
@@ -537,25 +564,29 @@ impl<'a> Deriver<'a> {
                 obs: o,
             }];
             let text = |s: &str| sanitize(s, rules::MAX_TEXT_CHARS);
-            let key = format!("outage:{}", text(&x.event_id));
+            let key = format!("outage:{}", text(&x.incident_id));
             let Some(credited) = self.credit(&key, &candidates, usize::MAX) else {
                 continue;
             };
             out.push((
                 OutageItem {
-                    event_id: text(&x.event_id),
-                    entity_type: text(&x.entity_type),
-                    entity_code: text(&x.entity_code),
-                    entity_name: text(&x.entity_name),
-                    scope: x.scope.as_deref().map(text).filter(|s| !s.is_empty()),
+                    event_id: text(&x.incident_id),
+                    entity_type: entity_type(code, x.observed_impact.as_deref()).into(),
+                    entity_code: text(code),
+                    entity_name: text(&x.title),
+                    scope: x
+                        .observed_impact
+                        .as_deref()
+                        .map(text)
+                        .filter(|s| !s.is_empty()),
                     cause: x.cause.as_deref().map(text).filter(|s| !s.is_empty()),
                     ongoing,
                     started_unix: started,
                     ended_unix: ended,
                     credit_ids: credited.ids,
                     overflow_credit_ids: credited.overflow,
-                    coverage: x.coverage.as_deref().map(text).filter(|s| !s.is_empty()),
-                    units: x.units.as_deref().map(text).filter(|s| !s.is_empty()),
+                    coverage: None,
+                    units: None,
                 },
                 o,
             ));
@@ -589,10 +620,7 @@ impl<'a> Deriver<'a> {
             if !self.fresh(&o.obs.source_id) {
                 continue;
             }
-            let (Some(start), Some(end)) = (
-                parse_rfc3339(&m.interval_start),
-                parse_rfc3339(&m.interval_end),
-            ) else {
+            let (Some(start), Some(end)) = (parse_rfc3339(&m.start), parse_rfc3339(&m.end)) else {
                 continue;
             };
             if end > self.as_of || end <= self.as_of - rules::MEDIA_WINDOW {
@@ -621,7 +649,7 @@ impl<'a> Deriver<'a> {
                 matched = matched.saturating_add(m.matched);
                 total = total.saturating_add(m.total);
                 first = first.min(*start);
-                last = last.max(parse_rfc3339(&m.interval_end).unwrap_or(*start));
+                last = last.max(parse_rfc3339(&m.end).unwrap_or(*start));
                 candidates.push(Candidate {
                     priority: 0,
                     domain: Domain::MediaAttention,
@@ -721,7 +749,7 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
     let conditions = d.assess(&inputs);
     let media = d.media();
 
-    let (corrections, new_corrections) = d.corrections(prior, &kev, &all_incidents, &mut ledger);
+    let (corrections, new_corrections) = d.corrections(prior, &kev, &mut ledger);
     let mut incidents = Vec::new();
     for (item, ledger_item) in rows.items {
         // What is on air now replaces any older ledger entry for the item.

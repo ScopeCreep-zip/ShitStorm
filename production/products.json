@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "status": "canonical design catalog; typed Rust payloads and runtime templates not implemented",
+  "status": "typed page contracts and concrete layout bindings; renderer and art not approved",
   "products": [
     {
       "id": "station-id",
@@ -13,14 +13,15 @@
       "views": [
         "local.brand"
       ],
-      "binding_fields_description": "station identity",
       "payload_type": "identity",
       "development_icon": "mosaic.world",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/identity",
+      "layout_id": "station-id"
     },
     {
       "id": "conditions",
@@ -34,14 +35,15 @@
         "impact.scope_conditions",
         "source.health"
       ],
-      "binding_fields_description": "scope, condition, potential intensity, observed harm/reach, evidence time, coverage, assessment revision, semantic icon; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
       "payload_type": "assessment",
       "development_icon": "mosaic.computer",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/assessment",
+      "layout_id": "conditions"
     },
     {
       "id": "radar",
@@ -55,14 +57,15 @@
         "outage.series",
         "outage.status"
       ],
-      "binding_fields_description": "region ID, interval, metric, coverage",
       "payload_type": "regional_series",
       "development_icon": "mosaic.world",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/regional_series",
+      "layout_id": "radar"
     },
     {
       "id": "vulnerabilities",
@@ -76,14 +79,15 @@
         "vulnerability.cards",
         "impact.event_assessments"
       ],
-      "binding_fields_description": "CVE, KEV, attributed severity, dated EPSS; scoped impact, evidence revision and potential/observed distinction where applicable; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
       "payload_type": "vulnerability",
       "development_icon": "mosaic.protected_file",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/vulnerability",
+      "layout_id": "vulnerabilities"
     },
     {
       "id": "patch",
@@ -97,14 +101,15 @@
         "vendor.patches",
         "impact.preparedness"
       ],
-      "binding_fields_description": "vendor, product, fixed version, release date; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
       "payload_type": "patch",
       "development_icon": "mosaic.update",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/patch",
+      "layout_id": "patch"
     },
     {
       "id": "consumer",
@@ -118,14 +123,15 @@
         "advisory.public",
         "impact.event_assessments"
       ],
-      "binding_fields_description": "category, reviewed action, attribution; scoped impact, evidence revision and potential/observed distinction where applicable; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
       "payload_type": "advisory",
       "development_icon": "mosaic.notice",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/advisory",
+      "layout_id": "consumer"
     },
     {
       "id": "news",
@@ -139,14 +145,15 @@
         "news.approved",
         "impact.event_assessments"
       ],
-      "binding_fields_description": "original factual brief, publisher, time; scoped impact, evidence revision and potential/observed distinction where applicable; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
       "payload_type": "brief",
       "development_icon": "mosaic.document",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/brief",
+      "layout_id": "news"
     },
     {
       "id": "feature",
@@ -159,14 +166,15 @@
       "views": [
         "feature.eligible"
       ],
-      "binding_fields_description": "selected approved feature; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
       "payload_type": "feature",
       "development_icon": "mosaic.index",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/feature",
+      "layout_id": "feature"
     },
     {
       "id": "up-next",
@@ -179,35 +187,39 @@
       "views": [
         "rundown.next"
       ],
-      "binding_fields_description": "next product title, start time",
       "payload_type": "schedule",
       "development_icon": "mosaic.index",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/schedule",
+      "layout_id": "up-next"
     },
     {
       "id": "briefing",
       "title": "Security on the 8s",
-      "input": "approved briefing snapshot",
+      "input": "approved assessment, advisory and recap claim IDs; fixed five-phase briefing",
       "template": "briefing.sequence",
       "asset_group": "briefing panels",
       "duration_seconds": 90,
       "fallback": "source-status",
       "views": [
-        "briefing.approved",
-        "impact.event_assessments"
+        "impact.scope_conditions",
+        "vulnerability.cards",
+        "advisory.current",
+        "impact.action_urgency"
       ],
-      "binding_fields_description": "eligible cards, explicit uncertainty; scoped impact, evidence revision and potential/observed distinction where applicable; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
-      "payload_type": "assessment",
+      "payload_type": "briefing",
       "development_icon": "mosaic.computer",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/briefing",
+      "layout_id": "briefing"
     },
     {
       "id": "continuity",
@@ -220,14 +232,15 @@
       "views": [
         "local.evergreen"
       ],
-      "binding_fields_description": "reviewed continuity text",
       "payload_type": "identity",
       "development_icon": "mosaic.world",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/identity",
+      "layout_id": "continuity"
     },
     {
       "id": "media",
@@ -241,14 +254,15 @@
         "media.attention",
         "impact.scope_conditions"
       ],
-      "binding_fields_description": "query label, matched, total, percentage; separately labeled conditions, no combined score; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
       "payload_type": "coverage",
       "development_icon": "mosaic.document",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/coverage",
+      "layout_id": "media"
     },
     {
       "id": "trends",
@@ -261,14 +275,15 @@
       "views": [
         "kev.weekly"
       ],
-      "binding_fields_description": "dated counts, completeness",
       "payload_type": "trend",
       "development_icon": "mosaic.index",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/trend",
+      "layout_id": "trends"
     },
     {
       "id": "regional",
@@ -281,14 +296,15 @@
       "views": [
         "outage.regional"
       ],
-      "binding_fields_description": "region ID, status, observed time",
       "payload_type": "regional_series",
       "development_icon": "mosaic.world",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/regional_series",
+      "layout_id": "regional"
     },
     {
       "id": "education",
@@ -301,14 +317,15 @@
       "views": [
         "local.education"
       ],
-      "binding_fields_description": "reviewed tip",
       "payload_type": "advisory",
       "development_icon": "mosaic.document",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/advisory",
+      "layout_id": "education"
     },
     {
       "id": "bulletin",
@@ -322,14 +339,15 @@
         "advisory.urgent",
         "impact.event_assessments"
       ],
-      "binding_fields_description": "official source, action, expiry; scoped impact, evidence revision and potential/observed distinction where applicable; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
       "payload_type": "bulletin",
       "development_icon": "mosaic.advisory",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/bulletin",
+      "layout_id": "bulletin"
     },
     {
       "id": "correction",
@@ -342,14 +360,15 @@
       "views": [
         "publication.corrections"
       ],
-      "binding_fields_description": "previous claim, corrected claim, source",
       "payload_type": "correction",
       "development_icon": "mosaic.notice",
       "provenance_contract": {
         "required_for_external_or_derived_claims": true,
         "publication_revision_shared_with_narration": true,
         "fallback": "withhold unsupported claim; source status or local continuity"
-      }
+      },
+      "payload_schema": "contracts/product-page.schema.json#/$defs/correction",
+      "layout_id": "correction"
     }
   ]
 }

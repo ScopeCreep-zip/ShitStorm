@@ -3,17 +3,18 @@
 //! `Publication`. No network, no editor, no model: every rule is a pure
 //! function of stored observations and an explicit `as_of`.
 
+mod advisory;
 pub mod assess;
 pub mod claims;
 pub mod config;
 pub mod consumer;
-mod advisory;
 mod corrections;
 pub mod derive;
 mod desk;
 pub mod error;
 pub mod export;
 pub mod ingest;
+pub mod legacy;
 pub mod lineage;
 pub mod publish;
 pub mod relevance;

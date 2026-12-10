@@ -86,9 +86,13 @@ fn config(live: &[&str]) -> Config {
     .unwrap()
 }
 
+fn seal(mut o: Observation) -> Observation {
+    o.digest = content_digest(&o).unwrap();
+    o
+}
+
 fn obs(source: &str, record: &str, received: i64, payload: Payload) -> Observation {
-    let digest = sha256_hex(&serde_json::to_vec(&payload).unwrap());
-    Observation {
+    seal(Observation {
         schema_version: OBSERVATION_SCHEMA_VERSION,
         source_id: source.into(),
         record_id: record.into(),
@@ -98,14 +102,14 @@ fn obs(source: &str, record: &str, received: i64, payload: Payload) -> Observati
         published_at: None,
         observed_at: None,
         effective_date: None,
-        digest,
+        digest: String::new(),
         payload,
-    }
+    })
 }
 
 fn published(mut o: Observation, at: i64) -> Observation {
     o.published_at = Some(rfc(at));
-    o
+    seal(o)
 }
 
 fn day(unix: i64) -> String {
@@ -118,14 +122,15 @@ fn kev(cve: &str, vendor: &str, added: i64, received: i64) -> Observation {
         cve,
         received,
         Payload::Kev(Kev {
-            cve_id: cve.into(),
-            vendor_project: vendor.into(),
+            cve: cve.into(),
+            catalog_version: "2026.12.09".into(),
+            vendor: vendor.into(),
             product: "Product".into(),
-            vulnerability_name: format!("{vendor} flaw"),
+            name: format!("{vendor} flaw"),
             date_added: day(added),
             due_date: Some(day(added + 21 * DAY)),
             required_action: "Apply updates".into(),
-            known_ransomware_use: None,
+            ransomware_use: RansomwareUse::Unknown,
         }),
     )
 }
@@ -133,28 +138,30 @@ fn kev(cve: &str, vendor: &str, added: i64, received: i64) -> Observation {
 fn incident(
     source: &str,
     id: &str,
-    status: IncidentStatus,
-    impact: IncidentImpact,
+    state: IncidentState,
     updated: i64,
     received: i64,
 ) -> Observation {
-    obs(
+    let mut o = obs(
         source,
         id,
         received,
-        Payload::ServiceStatus(ServiceStatus {
-            component_ids: Vec::new(),
-            updates: Vec::new(),
+        Payload::Outage(Outage {
             incident_id: id.into(),
-            name: "API errors".into(),
-            status,
-            impact,
+            provider: source.into(),
+            title: "API errors".into(),
+            state,
             components: vec!["API".into()],
-            started_at: Some(rfc(updated - HOUR)),
-            updated_at: Some(rfc(updated)),
-            resolved_at: (status == IncidentStatus::Resolved).then(|| rfc(updated)),
+            region_ids: Vec::new(),
+            observed_impact: None,
+            cause: None,
+            url: None,
+            update_at: rfc(updated),
         }),
-    )
+    );
+    o.event_at = Some(rfc(updated - HOUR));
+    o.observed_at = Some(rfc(updated));
+    seal(o)
 }
 
 fn news(source: &str, guid: &str, title: &str, at: i64) -> Observation {
@@ -164,11 +171,12 @@ fn news(source: &str, guid: &str, title: &str, at: i64) -> Observation {
             guid,
             at + MINUTE,
             Payload::News(News {
-                updated_at: None,
-                guid: guid.into(),
+                excerpt: None,
+                content_class: ContentClass::Unknown,
+                native_id: guid.into(),
                 title: title.into(),
                 url: None,
-                cve_ids: vec![],
+                cves: vec![],
             }),
         ),
         at,
@@ -182,10 +190,11 @@ fn media(matched: u64, total: u64, end: i64, received: i64) -> Observation {
         received,
         Payload::Media(Media {
             query_id: "cyber".into(),
-            interval_start: rfc(end - HOUR),
-            interval_end: rfc(end),
+            start: rfc(end - HOUR),
+            end: rfc(end),
             matched,
             total,
+            index: "gdelt-doc-2.0".into(),
         }),
     )
 }
@@ -373,16 +382,14 @@ fn a_new_digest_supersedes_and_history_is_kept() {
     let first = incident(
         "cloudflare_status",
         "inc1",
-        IncidentStatus::Investigating,
-        IncidentImpact::Major,
+        IncidentState::Investigating,
         t - 30 * MINUTE,
         t - 20 * MINUTE,
     );
     let second = incident(
         "cloudflare_status",
         "inc1",
-        IncidentStatus::Monitoring,
-        IncidentImpact::Major,
+        IncidentState::Monitoring,
         t - 5 * MINUTE,
         t - 2 * MINUTE,
     );
@@ -431,8 +438,7 @@ fn quiet_status(source: &str, received: i64) -> Observation {
     incident(
         source,
         "old",
-        IncidentStatus::Resolved,
-        IncidentImpact::Minor,
+        IncidentState::Resolved,
         received - 3 * DAY,
         received,
     )
@@ -516,23 +522,25 @@ fn stale_monitoring_is_unknown_and_fresh_empty_is_no_new_reports() {
 fn incidents_and_outages_map_to_scopes() {
     let cfg = config(&["cloudflare_status", "github_status", "ioda"]);
     let t = now();
-    let outage = obs(
+    let mut outage = obs(
         "ioda",
         "ev1",
         t - MINUTE,
         Payload::Outage(Outage {
-            coverage: None,
-            units: None,
-            event_id: "ev1".into(),
-            entity_type: "country".into(),
-            entity_code: "XX".into(),
-            entity_name: "Exampleland".into(),
-            scope: Some("nationwide".into()),
+            incident_id: "ev1".into(),
+            provider: "IODA".into(),
+            title: "Exampleland".into(),
+            state: IncidentState::Unknown,
+            components: Vec::new(),
+            region_ids: vec!["XX".into()],
+            observed_impact: Some("nationwide".into()),
             cause: None,
-            started_at: Some(rfc(t - HOUR)),
-            ended_at: None,
+            url: None,
+            update_at: rfc(t - HOUR),
         }),
     );
+    outage.event_at = Some(rfc(t - HOUR));
+    let outage = seal(outage);
     let d = derive_from(
         &cfg,
         &[
@@ -540,16 +548,14 @@ fn incidents_and_outages_map_to_scopes() {
             incident(
                 "github_status",
                 "g1",
-                IncidentStatus::Identified,
-                IncidentImpact::Critical,
+                IncidentState::Identified,
                 t - 5 * MINUTE,
                 t - MINUTE,
             ),
             incident(
                 "github_status",
                 "g2",
-                IncidentStatus::Investigating,
-                IncidentImpact::Maintenance,
+                IncidentState::Scheduled,
                 t - 5 * MINUTE,
                 t - MINUTE,
             ),
@@ -562,10 +568,8 @@ fn incidents_and_outages_map_to_scopes() {
         1,
         "maintenance is not a disruption"
     );
-    assert_eq!(
-        d.views.incidents[0].provider_severity,
-        IncidentSeverity::Critical
-    );
+    // Outage observations carry no provider impact: unrated, not guessed.
+    assert_eq!(d.views.incidents[0].provider_severity, None);
     assert_eq!(d.views.outages.len(), 1);
     assert!(d.views.outages[0].ongoing);
     let dev = assessment(&d, Scope::Developer);
@@ -602,55 +606,53 @@ fn incidents_and_outages_map_to_scopes() {
 }
 
 fn d_outage_only(t: i64) -> Observation {
-    obs(
+    let mut o = obs(
         "ioda",
         "ev1",
         t - MINUTE,
         Payload::Outage(Outage {
-            coverage: None,
-            units: None,
-            event_id: "ev1".into(),
-            entity_type: "country".into(),
-            entity_code: "XX".into(),
-            entity_name: "Exampleland".into(),
-            scope: None,
+            incident_id: "ev1".into(),
+            provider: "IODA".into(),
+            title: "Exampleland".into(),
+            state: IncidentState::Unknown,
+            components: Vec::new(),
+            region_ids: vec!["XX".into()],
+            observed_impact: None,
             cause: None,
-            started_at: Some(rfc(t - HOUR)),
-            ended_at: None,
+            url: None,
+            update_at: rfc(t - HOUR),
         }),
-    )
+    );
+    o.event_at = Some(rfc(t - HOUR));
+    seal(o)
 }
 
-fn vulnerability(
-    cve: &str,
-    vendor: &str,
-    ssvc: Option<(&str, &str, &str)>,
-    at: i64,
-) -> Observation {
+fn vulnerability(cve: &str, vendor: &str, at: i64) -> Observation {
     published(
         obs(
             "cve",
             cve,
             at + MINUTE,
             Payload::Vulnerability(Vulnerability {
+                id: cve.into(),
+                aliases: Vec::new(),
                 state: RecordState::Published,
-                cve_id: cve.into(),
-                title: Some("Example flaw".into()),
-                cvss: Some(Cvss {
-                    version: "3.1".into(),
-                    base_score: 9.8,
-                    vector: "AV:N".into(),
-                    issuer: "Acme CNA".into(),
-                }),
-                ssvc: ssvc.map(|(e, a, t)| Ssvc {
-                    exploitation: e.into(),
-                    automatable: a.into(),
-                    technical_impact: t.into(),
-                }),
-                affected: vec![AffectedProduct {
-                    vendor: vendor.into(),
+                description: Some("Example flaw".into()),
+                affected: vec![Affected {
+                    ecosystem: None,
+                    vendor: Some(vendor.into()),
                     product: "Thing".into(),
+                    version_text: None,
+                    status: AffectedStatus::Affected,
+                    fixed_version: None,
                 }],
+                severity: vec![Severity {
+                    system: "CVSS 3.1".into(),
+                    score: 9.8,
+                    vector: Some("AV:N".into()),
+                    assessor: "Acme CNA".into(),
+                }],
+                references: Vec::new(),
             }),
         ),
         at,
@@ -711,32 +713,21 @@ fn threat_outlook_levels() {
     );
     assert!(stale.views.kev_trend.is_none());
 
-    // SSVC levels from CVE records, with the catalog fresh.
-    let levels = |ssvc| {
-        let d = derive_from(
-            &cfg,
-            &[
-                old.clone(),
-                vulnerability("CVE-2026-3000", "Siemens", ssvc, t - HOUR),
-            ],
-            t,
-        );
-        let a = assessment(&d, Scope::CriticalInfrastructure);
-        (a.outlook, a.outlook_event_count)
-    };
-    assert_eq!(
-        levels(Some(("active", "no", "partial"))),
-        (ThreatOutlook::ScopedWarning, 1)
+    // A CVE record with the catalog fresh is research: observation schema
+    // version 2 carries no exploitation decision points.
+    let d = derive_from(
+        &cfg,
+        &[
+            old.clone(),
+            vulnerability("CVE-2026-3000", "Siemens", t - HOUR),
+        ],
+        t,
     );
+    let a = assessment(&d, Scope::CriticalInfrastructure);
     assert_eq!(
-        levels(Some(("poc", "yes", "total"))),
-        (ThreatOutlook::Watch, 1)
-    );
-    assert_eq!(
-        levels(Some(("poc", "no", "total"))),
+        (a.outlook, a.outlook_event_count),
         (ThreatOutlook::ResearchAdvisory, 1)
     );
-    assert_eq!(levels(None), (ThreatOutlook::ResearchAdvisory, 1));
 }
 
 #[test]
@@ -745,17 +736,11 @@ fn media_volume_never_changes_an_assessment() {
     let t = now();
     let base = vec![
         kev("CVE-2026-2000", "Cisco", t - 2 * DAY, t - 10 * MINUTE),
-        vulnerability(
-            "CVE-2026-3000",
-            "Siemens",
-            Some(("poc", "yes", "total")),
-            t - HOUR,
-        ),
+        vulnerability("CVE-2026-3000", "Siemens", t - HOUR),
         incident(
             "github_status",
             "g1",
-            IncidentStatus::Identified,
-            IncidentImpact::Major,
+            IncidentState::Identified,
             t - 5 * MINUTE,
             t - MINUTE,
         ),
@@ -829,21 +814,19 @@ fn severe_labels_are_never_emitted() {
             t - MINUTE,
         );
         if let Payload::Kev(p) = &mut k.payload {
-            p.known_ransomware_use = Some(true);
+            p.ransomware_use = RansomwareUse::Known;
         }
-        all.push(k);
+        all.push(seal(k));
         all.push(vulnerability(
             &format!("CVE-2026-{:04}", 5000 + i),
             "Siemens",
-            Some(("active", "yes", "total")),
             t - HOUR,
         ));
         for source in ["cloudflare_status", "github_status"] {
             all.push(incident(
                 source,
                 &format!("i{i}"),
-                IncidentStatus::Investigating,
-                IncidentImpact::Critical,
+                IncidentState::Investigating,
                 t - 5 * MINUTE,
                 t - MINUTE,
             ));
@@ -887,7 +870,7 @@ fn vulnerability_cards_join_by_cve_and_rank() {
             &format!("{cve}:{}", day(date)),
             date + HOUR,
             Payload::Epss(Epss {
-                cve_id: cve.into(),
+                cve: cve.into(),
                 probability: p,
                 percentile: 0.5,
                 score_date: day(date),
@@ -899,14 +882,20 @@ fn vulnerability_cards_join_by_cve_and_rank() {
         "msrc",
         "ADV-1",
         t - HOUR,
-        Payload::Vendor(VendorFix {
-            withdrawn: false,
-            vendor: "Acme".into(),
-            product: "Thing".into(),
+        Payload::Vendor(Vendor {
             advisory_id: "ADV-1".into(),
-            cve_ids: vec!["CVE-2026-0001".into()],
-            fixed_version: Some("1.2.3".into()),
-            remediation: Remediation::VendorFix,
+            title: "ADV-1".into(),
+            affected: vec![Affected {
+                ecosystem: None,
+                vendor: Some("Acme".into()),
+                product: "Thing".into(),
+                version_text: None,
+                status: AffectedStatus::Affected,
+                fixed_version: Some("1.2.3".into()),
+            }],
+            cves: vec!["CVE-2026-0001".into()],
+            guidance: None,
+            url: None,
         }),
     );
     let d = derive_from(
@@ -914,9 +903,9 @@ fn vulnerability_cards_join_by_cve_and_rank() {
         &[
             kev("CVE-2026-0001", "Acme", t - 5 * DAY, t - MINUTE),
             kev("CVE-2026-0002", "Acme", t - DAY, t - MINUTE),
-            vulnerability("CVE-2026-0001", "Acme", None, t - 6 * DAY),
-            vulnerability("CVE-2026-0003", "Acme", None, t - DAY),
-            vulnerability("CVE-2026-0004", "Acme", None, t - DAY),
+            vulnerability("CVE-2026-0001", "Acme", t - 6 * DAY),
+            vulnerability("CVE-2026-0003", "Acme", t - DAY),
+            vulnerability("CVE-2026-0004", "Acme", t - DAY),
             epss("CVE-2026-0001", 0.10, t - 3 * DAY),
             epss("CVE-2026-0001", 0.42, t - 2 * DAY),
             epss("CVE-2026-0004", 0.90, t - 2 * DAY),
@@ -1009,13 +998,12 @@ fn news_and_advisories_expire_dedupe_and_admit_bulletins() {
                 id,
                 at + MINUTE,
                 Payload::Advisory(Advisory {
-                    updated_at: None,
-                    summary: None,
-                    withdrawn: false,
+                    guidance: None,
+                    excerpt: None,
                     advisory_id: id.into(),
                     title: title.into(),
                     url: Some("https://example.invalid/a".into()),
-                    cve_ids: vec!["cve-2026-0001".into()],
+                    cves: vec!["cve-2026-0001".into()],
                 }),
             ),
             at,
@@ -1151,8 +1139,7 @@ fn an_item_without_an_eligible_credit_is_withheld() {
             incident(
                 "cloudflare_status",
                 "i1",
-                IncidentStatus::Investigating,
-                IncidentImpact::Major,
+                IncidentState::Investigating,
                 t - 5 * HOUR,
                 t - 5 * HOUR,
             ),
@@ -1192,8 +1179,7 @@ fn an_item_without_an_eligible_credit_is_withheld() {
         obs: incident(
             "cloudflare_status",
             "i1",
-            IncidentStatus::Investigating,
-            IncidentImpact::Major,
+            IncidentState::Investigating,
             t,
             t,
         ),
@@ -1323,7 +1309,7 @@ fn a_published_kev_entry_that_disappears_is_corrected() {
 }
 
 #[test]
-fn an_incident_whose_severity_is_revised_is_corrected() {
+fn an_incident_phase_change_is_an_update_not_a_correction() {
     let state = state_dir("correction-incident");
     let cfg = config(&["cloudflare_status"]);
     let mut store = open(&state);
@@ -1334,18 +1320,14 @@ fn an_incident_whose_severity_is_revised_is_corrected() {
         &[incident(
             "cloudflare_status",
             "i1",
-            IncidentStatus::Investigating,
-            IncidentImpact::Critical,
+            IncidentState::Investigating,
             t - 5 * MINUTE,
             t,
         )],
     );
     ingest::ingest_spool(&mut store, &state, t).unwrap();
     let first = publish_at(&cfg, &state, &mut store, t + MINUTE);
-    assert_eq!(
-        first.views.incidents[0].provider_severity,
-        IncidentSeverity::Critical
-    );
+    assert_eq!(first.views.incidents.len(), 1);
 
     // An ordinary phase change is an update, not a correction.
     spool(
@@ -1354,8 +1336,7 @@ fn an_incident_whose_severity_is_revised_is_corrected() {
         &[incident(
             "cloudflare_status",
             "i1",
-            IncidentStatus::Identified,
-            IncidentImpact::Critical,
+            IncidentState::Identified,
             t + 2 * MINUTE,
             t + 3 * MINUTE,
         )],
@@ -1367,57 +1348,17 @@ fn an_incident_whose_severity_is_revised_is_corrected() {
             .corrections
             .is_empty()
     );
-
-    spool(
-        &state,
-        "s3.jsonl",
-        &[incident(
-            "cloudflare_status",
-            "i1",
-            IncidentStatus::Identified,
-            IncidentImpact::Minor,
-            t + 5 * MINUTE,
-            t + 6 * MINUTE,
-        )],
-    );
-    ingest::ingest_spool(&mut store, &state, t).unwrap();
-    let revised = publish_at(&cfg, &state, &mut store, t + 7 * MINUTE);
-    check_invariants(&revised);
-    assert_eq!(
-        revised.views.incidents[0].provider_severity,
-        IncidentSeverity::Minor
-    );
-    assert_eq!(revised.views.corrections.len(), 1);
-    assert_eq!(
-        revised.views.corrections[0].withdrawn,
-        "Cloudflare: API errors: provider severity critical"
-    );
-    assert_eq!(
-        revised.views.corrections[0].replacement.as_deref(),
-        Some("Cloudflare: API errors: provider impact revised to minor")
-    );
-    let again = publish_at(&cfg, &state, &mut store, t + 8 * MINUTE);
-    assert_eq!(
-        again.views.corrections, revised.views.corrections,
-        "issued once"
-    );
 }
 
 fn rich_inputs(t: i64) -> Vec<Vec<Observation>> {
     vec![
         kev_snapshot(&["CVE-2026-0001", "CVE-2026-0002"], t - 10 * MINUTE),
         vec![
-            vulnerability(
-                "CVE-2026-0001",
-                "Cisco",
-                Some(("active", "yes", "total")),
-                t - 2 * DAY,
-            ),
+            vulnerability("CVE-2026-0001", "Cisco", t - 2 * DAY),
             incident(
                 "github_status",
                 "g1",
-                IncidentStatus::Monitoring,
-                IncidentImpact::Major,
+                IncidentState::Monitoring,
                 t - 5 * MINUTE,
                 t - MINUTE,
             ),
@@ -1661,10 +1602,10 @@ fn a_newer_epss_score_replaces_the_old_one_instead_of_accumulating() {
     let score = |cve: &str, p: f64, date: i64, received: i64| {
         obs(
             "epss",
-            cve,
+            &format!("{cve}:{}", day(date)),
             received,
             Payload::Epss(Epss {
-                cve_id: cve.into(),
+                cve: cve.into(),
                 probability: p,
                 percentile: 0.5,
                 score_date: day(date),

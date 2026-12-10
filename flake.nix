@@ -147,6 +147,14 @@
               pkg-config
               ffmpeg
               sqlite
+              # tools/verify-design.sh: the design package's Python checks.
+              (python3.withPackages (
+                ps: with ps; [
+                  jsonschema
+                  rfc3339-validator
+                  pillow
+                ]
+              ))
             ];
           };
         }
