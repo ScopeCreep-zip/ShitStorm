@@ -15,12 +15,16 @@ mod design;
 mod extreme;
 #[path = "render/golden.rs"]
 mod golden;
+#[path = "render/information.rs"]
+mod information;
 #[path = "render/kev_action.rs"]
 mod kev_action;
 #[path = "render/layout_plan.rs"]
 mod layout_plan;
 #[path = "render/live_briefing.rs"]
 mod live_briefing;
+#[path = "render/live_information.rs"]
+mod live_information;
 #[path = "render/overlays.rs"]
 mod overlays;
 #[path = "render/up_next.rs"]

@@ -111,12 +111,59 @@ fn the_defensive_action_page_reads_as_action_and_obligations() {
         );
         text_lines(&frame(&mut renderer, &plan, 150, None, NOW))
     };
-    // Identifier and deadline, product, and the two obligations.
+    // Product, identifier with its status, and the two obligations.
     assert_eq!(lines(&item), 4);
     if let Some(r) = &mut item.recommendation {
-        r.display_action = Some("Apply vendor mitigations".into());
+        r.display_action = Some("APPLY VENDOR MITIGATIONS".into());
     }
     assert_eq!(lines(&item), 5, "the action line is drawn");
+    if let Some(r) = &mut item.recommendation {
+        r.display_action = Some("APPLY VENDOR MITIGATIONS OR STOP USING THE PRODUCT".into());
+    }
+    assert_eq!(
+        lines(&item),
+        6,
+        "the catalog's alternative takes its own line"
+    );
+}
+
+/// The defensive action leads with the product, and no bare due date
+/// stands at the top right: every deadline names whom it binds.
+#[test]
+fn the_defensive_action_leads_with_the_product_and_no_bare_deadline() {
+    let text = fs::read_to_string(root().join("crates/products/tests/fixtures/live-rev2034.json"))
+        .unwrap();
+    let publication: Publication = serde_json::from_str(&text).unwrap();
+    let item = publication
+        .views
+        .patches
+        .iter()
+        .find(|p| p.advisory_id == CVE)
+        .unwrap()
+        .clone();
+    let plan = single_page_plan(
+        "Defensive action",
+        PageBody::Patches { items: vec![item] },
+        &["CISA"],
+        None,
+    );
+    let drawn = frame(&mut renderer(), &plan, 150, None, NOW);
+    // The first line is the product, white, and the right of it is empty:
+    // "MICROSOFT EXCHANGE SERVER" ends near 1253 px.
+    let top = PANEL_TOP + 8;
+    let first_line = (top..PANEL_BOTTOM)
+        .find(|&y| ink(&drawn, LEFT, SAFE_RIGHT - 16, y, y + 1) > 12)
+        .unwrap();
+    let band = (first_line, first_line + 50);
+    let row_ink = super::information::row_ink;
+    assert!(
+        row_ink(&drawn, LEFT, 700, band.0, band.1) > 100,
+        "the product leads"
+    );
+    assert!(
+        row_ink(&drawn, 1320, SAFE_RIGHT - 16, band.0, band.1) < 12,
+        "a bare due date at the top right"
+    );
 }
 
 /// Board rows carry the card's CVSS score, right-aligned under the KEV

@@ -154,6 +154,28 @@ pub fn upper(text: &str) -> String {
     out
 }
 
+/// The one date form of every page (docs/08 "One date form"): "10 DEC",
+/// with the year ("10 MAR 2025") only for a date more than half a year
+/// from `today_unix`, which day and month alone leave ambiguous. A month of
+/// chart days across New Year, or a deadline early next year, reads
+/// without one.
+pub(super) fn date_of(unix: i64, today_unix: i64) -> String {
+    const HALF_YEAR: i64 = 183 * 86_400;
+    let full = station_products::time::day_month_year(unix).to_uppercase();
+    if unix.abs_diff(today_unix) <= HALF_YEAR.unsigned_abs() {
+        full.rsplit_once(' ')
+            .map_or(full.clone(), |(head, _)| head.to_string())
+    } else {
+        full
+    }
+}
+
+/// An ISO date (`2026-12-10`) in the one date form; `None` for anything
+/// else, which callers show as published.
+pub(super) fn date(iso: &str, today_unix: i64) -> Option<String> {
+    station_products::time::iso_day(iso).map(|day| date_of(day * 86_400, today_unix))
+}
+
 fn keeps_case(token: &str) -> bool {
     if token.contains('`') {
         return true;
@@ -266,7 +288,7 @@ pub(super) fn draw_lines(p: &mut Painter, lines: &[Line], x: f32) {
 
 #[cfg(test)]
 mod tests {
-    use super::upper;
+    use super::{date, date_of, upper};
 
     #[test]
     fn upper_case_leaves_identifiers_versions_and_packages_unchanged() {
@@ -284,5 +306,18 @@ mod tests {
         );
         assert_eq!(upper("No new reports"), "NO NEW REPORTS");
         assert_eq!(upper(""), "");
+    }
+
+    #[test]
+    fn a_date_reads_day_and_month_with_the_year_only_when_it_is_far() {
+        // 10 December 2026, 19:40 UTC.
+        let today = 1_796_931_600;
+        assert_eq!(date("2026-12-13", today).as_deref(), Some("13 DEC"));
+        assert_eq!(date("2027-01-02", today).as_deref(), Some("2 JAN"));
+        assert_eq!(date("2026-07-01", today).as_deref(), Some("1 JUL"));
+        assert_eq!(date("2025-03-01", today).as_deref(), Some("1 MAR 2025"));
+        assert_eq!(date("2027-07-02", today).as_deref(), Some("2 JUL 2027"));
+        assert_eq!(date("13/12/2026", today), None);
+        assert_eq!(date_of(today, today), "10 DEC");
     }
 }

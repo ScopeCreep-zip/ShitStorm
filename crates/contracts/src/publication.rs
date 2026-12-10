@@ -365,6 +365,15 @@ pub struct VulnerabilityCard {
     /// guidance"); `None` when no entry applies.
     #[serde(default)]
     pub action_claim_id: Option<String>,
+    /// The weakness class of `name` in a reviewed short form
+    /// ("AUTHORIZATION BYPASS"); `None` for a class the table lacks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub impact: Option<String>,
+    /// CISA's required action as one screen line ("APPLY VENDOR
+    /// MITIGATIONS"), from the reviewed table; `None` when it is none of
+    /// its phrasings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kev_action: Option<String>,
     /// At most `max_display_credits` credits for the screen.
     pub credit_ids: Vec<String>,
     /// Further eligible sources behind the card's fields, for the source
@@ -497,6 +506,12 @@ pub struct OutageItem {
     #[serde(default)]
     pub units: Option<String>,
     pub measured_by: Option<String>,
+    /// The window a measured source's summary covers (IODA's `from` and
+    /// `until`): when the drop was seen, not when it began.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_start_unix: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_end_unix: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -509,6 +524,23 @@ pub struct MediaItem {
     pub window_start_unix: i64,
     pub window_end_unix: i64,
     pub credit_ids: Vec<String>,
+    /// The provider's bins that make up the window, oldest first: the
+    /// design's `points[]` (layouts.json `media`). A bin the provider did
+    /// not report is absent, never a zero. Empty in publications from
+    /// before the bins were published.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub points: Vec<MediaPoint>,
+}
+
+/// One provider bin of a media query: matched and monitored articles over
+/// `start_unix..end_unix`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MediaPoint {
+    pub start_unix: i64,
+    pub end_unix: i64,
+    pub matched: u64,
+    pub total: u64,
 }
 
 /// An urgent bulletin admitted by policy from an allow-listed official issuer.

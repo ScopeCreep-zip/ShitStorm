@@ -2,6 +2,7 @@
 //! from the flavor contract) and station continuity (corrections first).
 
 use station_contracts::Fallback;
+use station_contracts::publication::{CurrentCondition, ScopeAssessment, ThreatOutlook};
 use station_contracts::scene::{Page, PageBody, Scene};
 use station_playout::Cue;
 
@@ -14,6 +15,38 @@ const PART_CHOICES: usize = 2;
 
 fn first(drafts: Vec<Draft>) -> Option<Draft> {
     drafts.into_iter().next()
+}
+
+/// The audience whose known statement is strongest: an observed event
+/// first, then the strongest outlook, then a known condition. An unknown
+/// is not a finding to recap: with every audience unknown, `None`, and the
+/// recap leaves conditions out rather than restate "unknown".
+pub(crate) fn strongest_known(rows: &[ScopeAssessment]) -> Option<ScopeAssessment> {
+    let event = |c: CurrentCondition| match c {
+        CurrentCondition::SevereObserved => 3,
+        CurrentCondition::LocalizedIncident => 2,
+        CurrentCondition::Recovering => 1,
+        _ => 0,
+    };
+    let outlook = |o: ThreatOutlook| match o {
+        ThreatOutlook::SevereThreatWarning => 4,
+        ThreatOutlook::ScopedWarning => 3,
+        ThreatOutlook::Watch => 2,
+        ThreatOutlook::ResearchAdvisory => 1,
+        ThreatOutlook::Unknown => 0,
+    };
+    rows.iter()
+        .filter(|r| r.current != CurrentCondition::Unknown || r.outlook != ThreatOutlook::Unknown)
+        // The first of equals: the board's own order.
+        .rev()
+        .max_by_key(|r| {
+            (
+                event(r.current),
+                outlook(r.outlook),
+                r.current != CurrentCondition::Unknown,
+            )
+        })
+        .cloned()
 }
 
 impl Compiler<'_> {
@@ -112,24 +145,29 @@ impl Compiler<'_> {
         for page in aired {
             match &page.body {
                 // The forecast restates the conditions board; the recap
-                // repeats the board's lead audience, as after a board page.
+                // repeats the board's strongest known statement, as after
+                // a board page (docs/08 "Recap").
                 PageBody::LocalForecast { .. } if conditions.is_empty() => {
-                    let lead = self.conditions("").and_then(first);
-                    // The lead audience is first on the board's first page,
-                    // whether alone or beside others.
-                    if let Some(PageBody::Conditions { mut rows }) = lead.map(|d| d.body) {
-                        rows.truncate(1);
-                        for row in &rows {
-                            credits.add(publication, row);
-                        }
-                        conditions = rows;
+                    let board: Vec<ScopeAssessment> = self
+                        .conditions("")
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter_map(|d| match d.body {
+                            PageBody::Conditions { rows } => Some(rows),
+                            _ => None,
+                        })
+                        .flatten()
+                        .collect();
+                    if let Some(row) = strongest_known(&board) {
+                        credits.add(publication, &row);
+                        conditions = vec![row];
                     }
                 }
                 PageBody::Conditions { rows } if conditions.is_empty() => {
-                    for row in rows {
-                        credits.add(publication, row);
+                    if let Some(row) = strongest_known(rows) {
+                        credits.add(publication, &row);
+                        conditions = vec![row];
                     }
-                    conditions.clone_from(rows);
                 }
                 PageBody::Vulnerabilities { cards } if vulnerability.is_none() => {
                     vulnerability = cards.first().cloned().map(Box::new);

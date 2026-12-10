@@ -137,6 +137,7 @@ fn text_items(views: &mut Views, i: usize) {
     });
     views.news.push(NewsItem {
         display: None,
+        kicker: None,
         story_id: format!("story-{i:03}"),
         title: format!("Synthetic headline {i}: example vendor ships a fix for an example flaw"),
         cve_ids: vec![],
@@ -251,6 +252,8 @@ pub fn publication(n: usize) -> Publication {
             coverage: None,
             units: None,
             measured_by: None,
+            window_start_unix: None,
+            window_end_unix: None,
         });
         views.media.push(MediaItem {
             query_id: format!("q-{i}"),
@@ -260,6 +263,7 @@ pub fn publication(n: usize) -> Publication {
             window_start_unix: NOW - 86_400,
             window_end_unix: NOW - 3600,
             credit_ids: ids("media"),
+            points: Vec::new(),
         });
     }
     views.source_health.push(SourceHealth {

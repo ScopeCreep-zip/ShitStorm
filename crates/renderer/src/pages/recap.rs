@@ -5,11 +5,13 @@
 //! rows; a cell too long for its column is cut and refused, never set in
 //! smaller type.
 
-use super::cg::{CELL, PERIOD, TABLE_ROWS, big_row, cell};
+use super::cg::{BIG_FIRST, CELL, PERIOD, TABLE_ROWS, body_bottom, cell, date};
 use super::chrome::{LEFT, RIGHT, column_header};
-use super::conditions::current_status;
-use crate::canvas::{GOLD, Painter, Rgb, Shape, WHITE};
-use station_contracts::publication::{AdvisoryItem, PatchItem, ScopeAssessment, VulnerabilityCard};
+use super::conditions::{current_status, outlook_status};
+use crate::canvas::{GOLD, PANEL_FRAME, Painter, Rgb, Shape, WHITE};
+use station_contracts::publication::{
+    AdvisoryItem, CurrentCondition, PatchItem, ScopeAssessment, ThreatOutlook, VulnerabilityCard,
+};
 
 /// What a recap page restates, as the contract carries it.
 pub(super) struct Recap<'a> {
@@ -30,17 +32,34 @@ struct Row {
 /// The value column starts one cell and a gap from the left.
 // One character cell of gutter after the label column.
 const VALUE_X: f32 = LEFT + CELL + super::item::PITCH;
+/// Space between one entry's last row and the next entry's first.
+const ENTRY_GAP: f32 = PERIOD.leading / 4.0;
 /// Room a status shape takes before its value.
 const MARK: f32 = 48.0;
 
-fn rows(recap: &Recap<'_>) -> Vec<Row> {
+fn rows(recap: &Recap<'_>, today_unix: i64) -> Vec<Row> {
     let mut out = Vec::new();
     for condition in recap.conditions {
-        let (now, shape, color) = current_status(condition.current);
+        // What the briefing established: an observed event, else the
+        // outlook, else the observed condition; never a bare unknown
+        // (products `recap` leaves an all-unknown board out).
+        let observed = matches!(
+            condition.current,
+            CurrentCondition::LocalizedIncident
+                | CurrentCondition::SevereObserved
+                | CurrentCondition::Recovering
+        );
+        let (value, shape, color) = if !observed && condition.outlook != ThreatOutlook::Unknown {
+            let (outlook, shape, color) = outlook_status(condition.outlook);
+            (format!("Outlook {outlook}"), shape, color)
+        } else {
+            let (now, shape, color) = current_status(condition.current);
+            (now.to_string(), shape, color)
+        };
         out.push(Row {
             label: condition.scope.label().to_string(),
             status: Some((shape, color)),
-            value: now.to_string(),
+            value,
         });
     }
     if let Some(card) = recap.vulnerability {
@@ -63,13 +82,14 @@ fn rows(recap: &Recap<'_>) -> Vec<Row> {
             value: format!("{} {}", patch.vendor, patch.product),
         });
         // Every published deadline is a KEV due date, binding US federal
-        // civilian agencies alone (BOD 26-04): labelled as the catalog's
-        // date, never an instruction to the viewer.
+        // civilian agencies alone (BOD 26-04): labelled with whom it binds,
+        // never an instruction to the viewer, in the one date form.
         if let Some(deadline) = &patch.deadline {
+            let shown = date(deadline, today_unix).unwrap_or_else(|| deadline.clone());
             out.push(Row {
                 label: String::new(),
                 status: None,
-                value: format!("KEV due {deadline}"),
+                value: format!("US due {shown}"),
             });
         }
     } else if let Some(heading) = recap.guidance {
@@ -84,32 +104,71 @@ fn rows(recap: &Recap<'_>) -> Vec<Row> {
 
 /// Every cell whole and every row shown, or the page fails validation: a
 /// label or value wraps onto the rows below it, up to `TABLE_ROWS` rows.
+/// Each label and its value start on the same row, and a quarter line
+/// sets one entry off from the next, so a wrapped label never reads as
+/// the label of the value beside its second row.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "row counts are below TABLE_ROWS and the rule lies inside the 1920x1080 frame"
+)]
 pub(super) fn recap(p: &mut Painter, recap: &Recap<'_>) {
     let px = PERIOD.px;
     column_header(p, &[("RECAP", LEFT), ("NOW", VALUE_X)]);
-    let mut index = 0;
-    let mut hidden = 0;
-    for line in rows(recap) {
+    let mut entries = Vec::new();
+    for line in rows(recap, p.today_unix) {
         let value_room = RIGHT - VALUE_X - if line.status.is_some() { MARK } else { 0.0 };
         let labels = cell(p.fonts, &line.label, CELL, TABLE_ROWS);
         let values = cell(p.fonts, &line.value, value_room, TABLE_ROWS);
+        entries.push((line, labels, values));
+    }
+    // A row with no label continues the entry above it; every other entry
+    // after the first is set off by a quarter line, or by a rule between
+    // the rows when the table has no room for the space (under the strip).
+    let starts = |(line, ..): &(Row, Vec<String>, Vec<String>)| !line.label.is_empty();
+    let rows_needed: usize = entries
+        .iter()
+        .map(|(_, l, v)| l.len().max(v.len()).max(1))
+        .sum();
+    let gaps = entries.iter().skip(1).filter(|e| starts(e)).count();
+    let last = BIG_FIRST + rows_needed.saturating_sub(1) as f32 * PERIOD.leading;
+    let gap = if last + gaps as f32 * ENTRY_GAP <= body_bottom(p) {
+        ENTRY_GAP
+    } else {
+        0.0
+    };
+    let mut index = 0;
+    let mut y = BIG_FIRST;
+    let mut hidden = 0;
+    for entry in &entries {
+        let (line, labels, values) = entry;
         let height = labels.len().max(values.len()).max(1);
-        if index + height > TABLE_ROWS {
+        let separated = index > 0 && starts(entry);
+        let top = if separated { y + gap } else { y };
+        if index + height > TABLE_ROWS
+            || top + (height - 1) as f32 * PERIOD.leading > body_bottom(p)
+        {
             hidden += 1;
             continue;
         }
+        if separated && gap == 0.0 {
+            let rule_y = (top - PERIOD.leading + RULE_BELOW) as i32;
+            p.rect(LEFT as i32, rule_y, (RIGHT - LEFT) as i32, 2, PANEL_FRAME);
+        }
+        let row_y = |n: usize| top + n as f32 * PERIOD.leading;
         for (n, label) in labels.iter().enumerate() {
-            p.text(label, LEFT, big_row(index + n), px, GOLD);
+            p.text(label, LEFT, row_y(n), px, GOLD);
         }
         let mut x = VALUE_X;
         if let Some((shape, color)) = line.status {
-            p.shape(shape, x + 18.0, big_row(index) - 22.0, 18.0, color);
+            p.shape(shape, x + 18.0, row_y(0) - 22.0, 18.0, color);
             x += MARK;
         }
         for (n, value) in values.iter().enumerate() {
-            p.text(value, x, big_row(index + n), px, WHITE);
+            p.text(value, x, row_y(n), px, WHITE);
         }
         index += height;
+        y = row_y(height);
     }
     if hidden > 0 {
         p.fonts.record.push(crate::validate::Issue::Hidden {
@@ -118,6 +177,10 @@ pub(super) fn recap(p: &mut Painter, recap: &Recap<'_>) {
         });
     }
 }
+
+/// The separating rule's offset below the last baseline of the entry
+/// above: clear of that row's shadow and of the next row's capitals.
+const RULE_BELOW: f32 = 13.0;
 
 #[cfg(test)]
 mod tests {
@@ -138,8 +201,29 @@ mod tests {
             action: Some(&patch),
             guidance: None,
         };
-        let rows = rows(&recap);
+        // On 10 December 2026.
+        let rows = rows(&recap, 1_796_931_600);
         assert_eq!(rows[0].value, "Microsoft Exchange Server");
-        assert_eq!(rows[1].value, "KEV due 2026-12-10");
+        assert_eq!(rows[1].value, "US due 10 DEC");
+    }
+
+    #[test]
+    fn an_unknown_condition_recaps_its_outlook_never_a_bare_unknown() {
+        let row = ScopeAssessment {
+            outlook: ThreatOutlook::Watch,
+            ..ScopeAssessment::unknown(station_contracts::publication::Scope::Enterprise)
+        };
+        let recap = Recap {
+            conditions: std::slice::from_ref(&row),
+            vulnerability: None,
+            advisory: None,
+            action: None,
+            guidance: None,
+        };
+        let rows = rows(&recap, 0);
+        assert_eq!(
+            (rows[0].label.as_str(), rows[0].value.as_str()),
+            ("Enterprise", "Outlook Watch")
+        );
     }
 }

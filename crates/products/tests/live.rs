@@ -6,7 +6,7 @@
 pub mod common;
 
 use common::*;
-use station_contracts::scene::RejectedPage;
+use station_contracts::scene::{ConsumerItem, RejectedPage};
 
 fn live() -> Publication {
     serde_json::from_str(include_str!("fixtures/live-rev2034.json")).unwrap()
@@ -74,19 +74,38 @@ fn headlines(plan: &BlockPlan) -> Vec<(String, String, Vec<String>)> {
         .collect()
 }
 
+/// The news desk names up to two outlets in the kicker with the date and
+/// never counts them; the body is the card's facts, product and status
+/// first, every due date naming whom it binds (design report "News desk").
 #[test]
 fn a_structured_story_shows_its_cves_facts_and_names_its_outlets() {
     let plan = live_plan(&live(), 0);
     let aired = headlines(&plan);
-    let (_, shown, credits) = aired
+    let item = |story: &str| -> NewsItem {
+        scene(&plan, "news")
+            .pages
+            .iter()
+            .find_map(|page| match &page.body {
+                PageBody::News { items } => items.iter().find(|i| i.story_id == story).cloned(),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{story} airs"))
+    };
+    let net = item("story-ef7bddbc9efc51ff");
+    assert_eq!(
+        net.kicker.as_deref(),
+        Some("SANS INTERNET STORM CENTER AND\nTHE HACKER NEWS · 10 DEC")
+    );
+    assert_eq!(
+        net.display.as_deref(),
+        Some(
+            "MICROSOFT .NET FRAMEWORK:\nKNOWN EXPLOITED\nCVE-2026-142748 · CVSS 9.8\nLISTED 9 DEC · US DUE 12 DEC"
+        )
+    );
+    let (_, _, credits) = aired
         .iter()
         .find(|(id, ..)| id == "story-ef7bddbc9efc51ff")
-        .expect("the .NET Framework story airs");
-    assert_eq!(
-        shown,
-        "MICROSOFT .NET FRAMEWORK\nCVE-2026-142748 · CVSS 9.8\nEXPLOITED 9 DEC · DUE 12 DEC\n\
-         REPORTED BY SANS INTERNET STORM\nCENTER AND THE HACKER NEWS"
-    );
+        .unwrap();
     // The card's facts are credited beside the outlets.
     for name in [
         "SANS Internet Storm Center",
@@ -96,17 +115,31 @@ fn a_structured_story_shows_its_cves_facts_and_names_its_outlets() {
     ] {
         assert!(credits.contains(&name.to_string()), "{name}: {credits:?}");
     }
-    // Two outlets that do not fit by name beside a two-line product: the
-    // first is named, the other counted.
-    let (_, fortinet, _) = aired
-        .iter()
-        .find(|(id, ..)| id == "story-3c3532fedf54ae06")
-        .expect("the Fortinet story airs");
-    assert!(
-        fortinet.ends_with("BY THE HACKER NEWS AND 1 MORE"),
-        "{fortinet}"
+    let fortinet = item("story-3c3532fedf54ae06");
+    assert_eq!(
+        fortinet.kicker.as_deref(),
+        Some("THE HACKER NEWS AND\nBLEEPINGCOMPUTER · 10 DEC")
     );
-    assert!(fortinet.contains("CVSS 9.6"), "{fortinet}");
+    assert_eq!(
+        fortinet.display.as_deref(),
+        Some(
+            "FORTINET FORTIANALYZER AND\nFORTIMANAGER: KNOWN EXPLOITED\nCVE-2026-147577 · CVSS 9.6\nLISTED 10 DEC · US DUE 13 DEC"
+        )
+    );
+    // No outlet is counted on any news page, and a story without a card
+    // keeps its headline whole.
+    for (_, shown, _) in &aired {
+        assert_eq!(station_contracts::on_air::refusal(shown), None);
+    }
+    let record = aired
+        .iter()
+        .find(|(_, shown, _)| shown.starts_with("PATCH NEWS FOR MICROSOFT"))
+        .expect("the non-CVE story airs");
+    assert!(
+        record.1.replace('\n', " ").contains("NEW SECURITY UPDATES"),
+        "{}",
+        record.1
+    );
 }
 
 #[test]
@@ -155,7 +188,8 @@ fn the_measured_tunisia_outage_airs_beside_the_provider_incidents() {
         })
         .flatten()
         .collect();
-    assert_eq!(mapped, ["TN"], "{:?}", radar.pages);
+    // The wide view, then the same page framed on Tunisia (docs/08 "Radar").
+    assert_eq!(mapped, ["TN", "TN"], "{:?}", radar.pages);
     assert!(
         radar
             .pages
@@ -192,5 +226,80 @@ fn the_stored_vector_only_correction_never_airs() {
             .flat_map(|s| &s.pages)
             .any(|p| matches!(p.body, PageBody::Correction { .. })),
         "nothing the station said changed"
+    );
+}
+
+/// The live consumer advisories name what is affected as the advisory
+/// does, who says so and when, and the whole reviewed action, never the
+/// category's stock words; what does not fit one page under a correction
+/// strip continues on a second, each page crediting what it draws.
+#[test]
+fn the_live_consumer_advisories_name_the_product_and_the_whole_action() {
+    let plan = live_plan(&live(), 0);
+    let pages: Vec<(ConsumerItem, Vec<String>)> = scene(&plan, "consumer")
+        .pages
+        .iter()
+        .filter_map(|page| match &page.body {
+            PageBody::ConsumerAdvisories { items } => Some(
+                items
+                    .iter()
+                    .map(|i| (i.clone(), page.credits.clone()))
+                    .collect::<Vec<_>>(),
+            ),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    let flat = |t: &Option<String>| t.as_deref().map(|t| t.replace('\n', " "));
+    let adobe: Vec<_> = pages
+        .iter()
+        .filter(|(i, _)| i.advisory_id.contains("jpcert"))
+        .collect();
+    let [(adobe, _)] = adobe.as_slice() else {
+        panic!("one Adobe page: {adobe:?}")
+    };
+    let shown = adobe.display.as_ref().unwrap();
+    assert_eq!(shown.kicker, "JPCERT/CC · 9 DEC");
+    assert_eq!(
+        flat(&shown.title).as_deref(),
+        Some(
+            "SECURITY ALERT: ALERT REGARDING VULNERABILITIES IN ADOBE ACROBAT AND READER (APSB26-204)"
+        )
+    );
+    assert_eq!(
+        flat(&shown.action).as_deref(),
+        Some("UPDATE ADOBE ACROBAT READER FROM ITS HELP MENU.")
+    );
+    let router: Vec<_> = pages
+        .iter()
+        .filter(|(i, _)| i.advisory_id.contains("cert.pl"))
+        .collect();
+    let [(first_item, _), (second_item, _)] = router.as_slice() else {
+        panic!("the router advisory takes two pages: {router:?}")
+    };
+    let (first, second) = (
+        first_item.display.as_ref().unwrap(),
+        second_item.display.as_ref().unwrap(),
+    );
+    assert_eq!(first.kicker, "CERT POLSKA · 8 DEC");
+    assert_eq!(
+        flat(&first.title).as_deref(),
+        Some("VULNERABILITIES IN SDMC NME5410_MESH ROUTER SOFTWARE")
+    );
+    assert_eq!((first.action.as_ref(), second.title.as_ref()), (None, None));
+    assert_eq!(
+        flat(&second.action).as_deref(),
+        Some(
+            "CHECK THE MAKER'S WEBSITE OR APP FOR A FIRMWARE UPDATE FOR THE SDMC NME5410_MESH ROUTER AND INSTALL IT."
+        )
+    );
+    // The first page credits its issuer; the action's page the library too.
+    assert_eq!(first_item.credit_ids, first_item.issuer_credit_ids);
+    assert!(
+        second_item.credit_ids.len() == 2
+            && second_item.credit_ids[0] == second_item.issuer_credit_ids[0]
+            && second_item.credit_ids[1].starts_with("consumer_actions:"),
+        "{:?}",
+        second_item.credit_ids
     );
 }

@@ -44,7 +44,7 @@ fn item(
     let shown = std::iter::once(title)
         .chain(body.iter().copied())
         .chain(actions.iter().copied());
-    let mut item = ConsumerItem {
+    let item = ConsumerItem {
         advisory_id: advisory.advisory_id.clone(),
         title: title.text.clone(),
         body: body.iter().map(|c| c.text.clone()).collect(),
@@ -55,8 +55,49 @@ fn item(
         issuer_credit_ids: title.credit_ids.clone(),
         display: None,
     };
-    item.display = crate::display::consumer(publication, advisory, &item);
     Some(item)
+}
+
+/// `item` once per screen page: one with each of its display pages, in
+/// order, or once with none when no display form fits.
+fn paged(
+    publication: &Publication,
+    advisories: &[AdvisoryItem],
+    item: ConsumerItem,
+) -> Vec<ConsumerItem> {
+    let Some(advisory) = advisories
+        .iter()
+        .find(|a| a.advisory_id == item.advisory_id)
+    else {
+        return vec![item];
+    };
+    let pages = crate::display::consumer(publication, advisory, &item);
+    if pages.is_empty() {
+        return vec![item];
+    }
+    // Each page credits only what it draws: the issuer with the title,
+    // the library too with the action.
+    let action_ids = credit_ids(item.actions.iter());
+    pages
+        .into_iter()
+        .map(|display| {
+            let mut credits = item.issuer_credit_ids.clone();
+            if display.action.is_some() {
+                credits.extend(
+                    action_ids
+                        .iter()
+                        .filter(|id| !credits.contains(id))
+                        .cloned()
+                        .collect::<Vec<_>>(),
+                );
+            }
+            ConsumerItem {
+                credit_ids: credits,
+                display: Some(display),
+                ..item.clone()
+            }
+        })
+        .collect()
 }
 
 impl Compiler<'_> {
@@ -81,7 +122,19 @@ impl Compiler<'_> {
     }
 
     pub(crate) fn consumer_advisories(&self, title: &str) -> Option<Vec<Draft>> {
-        let items = self.rotated(self.consumer_items());
+        // Paged after rotation, so a continuation always follows its first
+        // page in the same block.
+        let items: Vec<ConsumerItem> = match self.live {
+            Some(publication) => {
+                let advisories: Vec<_> =
+                    self.advisory_items().into_iter().map(|(a, _)| a).collect();
+                self.rotated(self.consumer_items())
+                    .into_iter()
+                    .flat_map(|item| paged(publication, &advisories, item))
+                    .collect()
+            }
+            None => Vec::new(),
+        };
         self.list(title, &items, LIMITS.advisories, |items| {
             PageBody::ConsumerAdvisories { items }
         })

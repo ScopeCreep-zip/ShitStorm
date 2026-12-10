@@ -1,7 +1,7 @@
 {
   "version": "3",
   "library_id": "consumer-actions-3",
-  "note": "Reviewed consumer advisory categories and the action the station gives for each (products.json consumer: 'approved consumer advisory', binding 'category, reviewed action, attribution; scoped impact'). An advisory is tagged with the first category whose issuer list names its registry source, one of whose terms appears in its title on whole-word boundaries (case-insensitive, punctuation as word breaks), and none of whose exclusions does. Titles only: summaries mention neighbouring products too often to scope a consumer action. Advisories that match nothing stay in the general advisory view and the ledger. Version 2: `subject` is how the station names the category's devices or software on air (\"On the radar for home routers: a security advisory from CERT Polska.\"); the issuer's own title is never shown. `name_model` (Home router): when the title names a model (the words before the category term, back to \"in\", \"for\", \"of\" or punctuation, one of them with a digit), the page names that model instead of the whole category (\"On the radar for the SDMC NME5410_MESH router: a security advisory from CERT Polska.\"), so owners of other routers are not told to act; the model is an identifier taken from the title, not its wording. Version 3: `model_action` (Home router) is the action for the model a title names, with `{model}` for it, so the page tells that product's owners what to do rather than giving every router owner the category's action. `display_action` is the action's one-line screen form (upper case, at most 32 characters; docs/08 \"Display forms\"); the spoken action stays whole.",
+  "note": "Reviewed consumer advisory categories and the action the station gives for each (products.json consumer: 'approved consumer advisory', binding 'category, reviewed action, attribution; scoped impact'). An advisory is tagged with the first category whose issuer list names its registry source, one of whose terms appears in its title on whole-word boundaries (case-insensitive, punctuation as word breaks), and none of whose exclusions does. Titles only: summaries mention neighbouring products too often to scope a consumer action. Advisories that match nothing stay in the general advisory view and the ledger. Version 2: `subject` is how the station names the category's devices or software on air (\"On the radar for home routers: a security advisory from CERT Polska.\"); the issuer's own title is never shown. `name_model` (Home router): when the title names a model (the words before the category term, back to \"in\", \"for\", \"of\" or punctuation, one of them with a digit), the page names that model instead of the whole category (\"On the radar for the SDMC NME5410_MESH router: a security advisory from CERT Polska.\"), so owners of other routers are not told to act; the model is an identifier taken from the title, not its wording. Version 3: `model_action` (Home router) is the action for the model a title names, with `{model}` for it, so the page tells that product's owners what to do rather than giving every router owner the category's action. `display_action` is the action's one-line screen form (upper case, at most 32 characters; docs/08 \"Display forms\"); the spoken action stays whole. `subject_is_product` (Microsoft Office, PDF reader): the subject is one product, so the consumer page names it in place of the category; a model the title names wins over it.",
   "categories": [
     {
       "category": "Windows",
@@ -57,7 +57,8 @@
       ],
       "exclusions": ["sharepoint", "office online server", "exchange", "server"],
       "action": "Update Microsoft Office from any Office app: File, Account, Update Options.",
-      "display_action": "UPDATE MICROSOFT OFFICE"
+      "display_action": "UPDATE MICROSOFT OFFICE",
+      "subject_is_product": true
     },
     {
       "category": "PDF reader",
@@ -66,7 +67,8 @@
       "terms": ["adobe acrobat", "acrobat reader", "adobe reader"],
       "exclusions": [],
       "action": "Update Adobe Acrobat Reader from its Help menu.",
-      "display_action": "UPDATE ACROBAT READER"
+      "display_action": "UPDATE ACROBAT READER",
+      "subject_is_product": true
     },
     {
       "category": "Phone or tablet",

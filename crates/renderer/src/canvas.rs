@@ -115,6 +115,9 @@ pub struct Painter<'a> {
     pub raise: f32,
     /// Icon loops drawn on this surface, played per frame (`animate`).
     pub loops: Vec<Loop>,
+    /// The page's block start, so a date in another year carries its year
+    /// (`pages::cg::date`); set by `pages::render`.
+    pub today_unix: i64,
 }
 
 impl<'a> Painter<'a> {
@@ -133,6 +136,7 @@ impl<'a> Painter<'a> {
             clip: [0, 0, width as i32, height as i32],
             raise: 0.0,
             loops: Vec::new(),
+            today_unix: 0,
         }
     }
 

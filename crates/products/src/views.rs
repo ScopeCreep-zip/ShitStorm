@@ -45,6 +45,9 @@ pub(crate) fn forecast_credits(
     forecast: &LocalForecast,
 ) -> Credits {
     let mut credits = Credits::default();
+    if let Some(alert) = &forecast.alert {
+        credits.add_ids(publication, &alert.credit_ids, &alert.evidence_ids);
+    }
     for line in forecast.periods.iter().flat_map(|p| &p.lines) {
         credits.add_ids(publication, &line.credit_ids, &line.evidence_ids);
     }
@@ -68,7 +71,7 @@ pub(crate) fn forecast_part(
     forecast: &LocalForecast,
 ) -> LocalForecast {
     let mut part = LocalForecast {
-        alert: forecast.alert,
+        alert: forecast.alert.clone(),
         ..LocalForecast::default()
     };
     for (period, line) in lines {
@@ -286,9 +289,16 @@ impl Compiler<'_> {
         cards
     }
 
-    /// Board pages, then one detail page per card on them.
+    /// Board pages, then one detail page per card on them. The board
+    /// rotates through every card, new listings first (user review: a
+    /// board whose urgent cards led every block looked frozen and held a
+    /// 14-day listing off the air); due dates show on the rows instead.
     pub(crate) fn vulnerabilities(&self, title: &str) -> Option<Vec<Draft>> {
-        let cards = self.rotated(self.vulnerability_cards());
+        let cards = crate::rotation::rotate_all(
+            self.vulnerability_cards(),
+            Sourced::evidence_id,
+            self.history,
+        );
         let body = |cards| PageBody::Vulnerabilities { cards };
         let mut drafts = self.list(title, &cards, LIMITS.vulnerability_cards, body)?;
         if cards.len() > 1 {
@@ -376,6 +386,9 @@ impl Compiler<'_> {
             let mut drafts = self
                 .list(title, &mapped, LIMITS.outages, body)
                 .unwrap_or_default();
+            if !by_region {
+                drafts = with_zooms(drafts);
+            }
             drafts.extend(
                 self.list(title, &networks, LIMITS.network_outages, body)
                     .unwrap_or_default(),
@@ -394,7 +407,7 @@ impl Compiler<'_> {
         // Regional conditions air the calm map as the radar does; only
         // with nothing known do they fall back (docs/08 "Radar").
         if incidents.is_empty() {
-            return self.calm_radar(title, outages);
+            return self.calm_radar(title, outages).map(with_zooms);
         }
         let mut drafts = self.list(title, &incidents, LIMITS.incidents, |items| {
             PageBody::Incidents { items }
@@ -407,12 +420,12 @@ impl Compiler<'_> {
             .into_iter()
             .filter(|o| geographic(&o.entity_type))
             .collect();
-        drafts.extend(
+        drafts.extend(with_zooms(
             self.list(title, &measured, LIMITS.outages, |items| {
                 PageBody::Outages { items }
             })
             .unwrap_or_default(),
-        );
+        ));
         Some(drafts)
     }
 
@@ -487,7 +500,11 @@ impl Compiler<'_> {
         if part.is_empty() {
             return Vec::new();
         }
-        let part = forecast_part(part, &forecast);
+        let mut part = forecast_part(part, &forecast);
+        // The banner heads the outlook it states, not what holds now.
+        if matches!(horizon, Horizon::Now) {
+            part.alert = None;
+        }
         let credits = forecast_credits(publication, &part);
         vec![Draft::sourced(
             LOCAL_FORECAST_TITLE,
@@ -536,4 +553,21 @@ impl Compiler<'_> {
         items.truncate(LIMITS.corrections_per_block);
         items
     }
+}
+
+/// The radar's wide view, then its local one (the WeatherSTAR's national
+/// radar before the local radar): each outage page with a place on the map
+/// is followed by the same page, which the renderer frames on its places
+/// (docs/08 "Radar"). A page of networks alone has nothing to zoom to.
+fn with_zooms(drafts: Vec<Draft>) -> Vec<Draft> {
+    let mut out = Vec::with_capacity(drafts.len() * 2);
+    for draft in drafts {
+        let placed = matches!(&draft.body, PageBody::Outages { items }
+            if items.iter().any(|o| geographic(&o.entity_type)));
+        if placed {
+            out.push(draft.clone());
+        }
+        out.push(draft);
+    }
+    out
 }

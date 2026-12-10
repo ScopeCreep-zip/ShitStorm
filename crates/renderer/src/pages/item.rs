@@ -79,7 +79,8 @@ fn layout(p: &mut Painter, item: &Item, width: f32) -> Vec<Line> {
         rows.extend(lines.into_iter().map(|l| (l, TITLE_YELLOW)));
     }
     let mut title = Vec::new();
-    for piece in item.title.split('\n') {
+    // A continuation page has no title: its kicker and detail only.
+    for piece in item.title.split('\n').filter(|p| !p.is_empty()) {
         let room = left.saturating_sub(title.len()).max(1);
         title.extend(p.fonts.wrap(&upper(piece), px, &[width], room).0);
     }

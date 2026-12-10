@@ -167,6 +167,9 @@ pub(crate) struct PageContext<'a> {
     /// The z80 strip is on screen during this page; body content ends
     /// above it.
     pub correction_strip: bool,
+    /// The block's start: a date in another year carries its year
+    /// (`cg::date`).
+    pub today_unix: i64,
 }
 
 /// Hashes a `Debug` rendering without building the string.
@@ -293,6 +296,22 @@ impl Renderer {
         Some(view.frame(map.units(lon, lat)))
     }
 
+    /// Where a radar page that lists `band_rows` reports below its map
+    /// (a measured drop, an incident) and a headline of `headline_rows`
+    /// above it (the calm and unknown statements) draws a point, without a
+    /// strip.
+    pub fn banded_map_pixel(
+        &self,
+        lon: f32,
+        lat: f32,
+        band_rows: usize,
+        headline_rows: usize,
+    ) -> Option<(f32, f32)> {
+        let map = self.world_map.as_ref()?;
+        let view = pages::world_view_above_band(map, band_rows, headline_rows);
+        Some(view.frame(map.units(lon, lat)))
+    }
+
     /// How many of `page`'s items its template draws at the minimum type
     /// sizes of 04 "Graphics composition" (body 42 px, nothing below
     /// 30 px). Items beyond this are not drawn; the page footer shows a
@@ -350,10 +369,10 @@ impl Renderer {
             .wrapping_add(frame_in_block);
         let routine = located
             .is_some_and(|(scene, page)| strip_allowed(&plan.scenes[scene].pages[page].body));
-        let correction = active_correction(plan).filter(|_| routine);
+        let correction = strip::correction_with_sources(plan).filter(|_| routine);
         let alert = active_alert(plan, frame_in_block, now_unix).filter(|_| routine);
         match located {
-            None => self.slate(out),
+            None => self.slate(out, now_unix),
             Some((scene_index, page_index)) => {
                 // A cut: the page's first frame is the whole new page, so
                 // old and new facts are never on screen together.
@@ -437,6 +456,7 @@ impl Renderer {
                 map: self.world_map.as_ref(),
                 fps: self.fps,
                 correction_strip,
+                today_unix: plan.block_start_unix.cast_signed(),
             };
             let mut painter = Painter::new(&mut data, WIDTH, HEIGHT, &mut self.fonts);
             pages::render(&mut painter, &context, plan, scene_index, page_index);
@@ -448,7 +468,7 @@ impl Renderer {
     }
 
     /// A plan with nothing to show: station name on the standard chrome.
-    fn slate(&mut self, out: &mut [u8]) {
+    fn slate(&mut self, out: &mut [u8], now_unix: i64) {
         out.copy_from_slice(&self.background);
         let context = PageContext {
             identity: &self.identity,
@@ -457,6 +477,7 @@ impl Renderer {
             map: self.world_map.as_ref(),
             fps: self.fps,
             correction_strip: false,
+            today_unix: now_unix,
         };
         let mut painter = Painter::new(out, WIDTH, HEIGHT, &mut self.fonts);
         pages::chrome(&mut painter, &context, None, &self.identity.name);

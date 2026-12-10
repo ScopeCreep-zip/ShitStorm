@@ -214,7 +214,16 @@ mod tests {
     #[test]
     fn every_registry_source_feeds_some_product_and_lists_with_its_state() {
         let directory = SourceDirectory::load(&root()).unwrap();
-        assert_eq!(directory.sources.len(), 48);
+        // The design's 48 sources, plus each marked station addition
+        // (docs/08 "Unmonitored audiences").
+        let registry: serde_json::Value = read_json(&root(), SOURCE_REGISTRY_PATH).unwrap();
+        let additions = registry["sources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| s.get("station_addition").is_some())
+            .count();
+        assert_eq!(directory.sources.len(), 48 + additions);
         // RIPEstat alone is kept off every status page (docs/08).
         let unlisted: Vec<&str> = directory
             .sources

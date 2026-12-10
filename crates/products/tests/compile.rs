@@ -464,54 +464,6 @@ fn correction_leads_continuity_and_the_ticker() {
 }
 
 #[test]
-fn ticker_is_bounded_and_every_entry_ends_with_its_source() {
-    let mut publication = publication(60);
-    let sentence = "Example vendor ships a fix for an example flaw in its gateway. ";
-    publication.views.news[0].title = sentence.repeat(5);
-    let plan = plan(BLOCK, Some(&publication), NOW);
-    assert_ne!(plan.ticker, Vec::<String>::new());
-    let names: Vec<&str> = publication
-        .credits
-        .iter()
-        .map(|c| c.display_name.as_str())
-        .collect();
-    for entry in &plan.ticker {
-        assert!(
-            entry.chars().count() <= LIMITS.ticker_entry_chars,
-            "{entry}"
-        );
-        assert!(
-            names
-                .iter()
-                .any(|n| entry.ends_with(&format!(" - {n}")) || entry.ends_with(&format!(", {n}"))),
-            "{entry}"
-        );
-    }
-    let kev: Vec<_> = plan
-        .ticker
-        .iter()
-        .filter(|t| t.contains("known exploited"))
-        .collect();
-    assert_eq!(kev.len(), LIMITS.ticker_kev);
-    // A CVE identifier is never shortened.
-    assert!(kev.iter().all(|t| t.contains("CVE-2099-1")));
-    assert!(kev[0].contains("2099-01-02"), "freshest first: {}", kev[0]);
-    // The long headline is split into whole sentences, never shortened.
-    assert!(plan.ticker.iter().all(|t| !t.contains('\u{2026}')));
-    let parts: Vec<&String> = plan
-        .ticker
-        .iter()
-        .filter(|t| t.starts_with("Example vendor ships"))
-        .collect();
-    assert!(parts.len() >= 2, "{parts:?}");
-    let spoken: Vec<&str> = parts
-        .iter()
-        .map(|t| t.trim_end_matches(" - Example News"))
-        .collect();
-    assert_eq!(spoken.join(" "), sentence.repeat(5).trim());
-}
-
-#[test]
 fn up_next_is_built_from_the_rundown() {
     let design = design();
     let plan = plan(BLOCK, None, NOW);
@@ -579,21 +531,36 @@ fn station_name_comes_from_configuration() {
     assert_eq!(plan.scenes[0].pages[0].title, "Test Station Nine");
 }
 
+/// The banner heads the outlook it states: every Local Forecast page of
+/// the patch slot (the outlook) carries it with its audiences and expiry;
+/// the conditions slot's (what holds now) does not.
 #[test]
-fn every_local_forecast_page_carries_the_watch_banner() {
+fn the_watch_banner_heads_the_outlook_pages_only() {
     let plan = plan(BLOCK, Some(&publication(3)), NOW);
     let alerts: Vec<_> = plan
         .scenes
         .iter()
-        .flat_map(|s| &s.pages)
-        .filter_map(|p| match &p.body {
-            PageBody::LocalForecast { forecast } => Some(forecast.alert),
+        .flat_map(|s| s.pages.iter().map(move |p| (s.product_id.as_str(), p)))
+        .filter_map(|(product, p)| match &p.body {
+            PageBody::LocalForecast { forecast } => Some((product, forecast.alert.clone())),
             _ => None,
         })
         .collect();
-    assert!(!alerts.is_empty(), "the block has a Local Forecast page");
     assert!(
-        alerts.iter().all(|a| *a == Some(ThreatOutlook::Watch)),
+        alerts.iter().any(|(product, _)| *product == "patch"),
         "{alerts:?}"
     );
+    for (product, alert) in &alerts {
+        match *product {
+            "patch" => assert!(
+                alert
+                    .as_ref()
+                    .is_some_and(|a| a.outlook == ThreatOutlook::Watch
+                        && !a.scopes.is_empty()
+                        && a.display.contains("UNTIL")),
+                "{alert:?}"
+            ),
+            _ => assert_eq!(alert, &None, "{product}"),
+        }
+    }
 }

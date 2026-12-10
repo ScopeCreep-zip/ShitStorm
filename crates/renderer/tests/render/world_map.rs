@@ -26,6 +26,8 @@ fn outage(code: &str, kind: &str, name: &str, ongoing: bool) -> OutageItem {
         coverage: None,
         units: None,
         measured_by: None,
+        window_start_unix: None,
+        window_end_unix: None,
     }
 }
 
@@ -41,13 +43,27 @@ fn map_plan(items: Vec<OutageItem>, template: &str) -> BlockPlan {
     plan
 }
 
+fn projected_pixel(renderer: &Renderer, lon: f32, lat: f32) -> (usize, usize) {
+    banded_pixel(renderer, lon, lat, (0, 0))
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "the test points project inside the 1180x466 map panel and round to the nearest frame pixel"
+    reason = "the test points project inside the map panel and round to the nearest frame pixel"
 )]
-fn projected_pixel(renderer: &Renderer, lon: f32, lat: f32) -> (usize, usize) {
-    let (x, y) = renderer.world_map_pixel(lon, lat).unwrap();
+fn banded_pixel(
+    renderer: &Renderer,
+    lon: f32,
+    lat: f32,
+    (rows, headline): (usize, usize),
+) -> (usize, usize) {
+    let (x, y) = if rows == 0 && headline == 0 {
+        renderer.world_map_pixel(lon, lat)
+    } else {
+        renderer.banded_map_pixel(lon, lat, rows, headline)
+    }
+    .unwrap();
     (x.round() as usize, y.round() as usize)
 }
 
@@ -315,12 +331,13 @@ fn a_tampered_or_missing_map_falls_back_to_the_text_table() {
 fn color_between(
     renderer: &Renderer,
     frame: &[u8],
+    rows: (usize, usize),
     (west, south): (f32, f32),
     (east, north): (f32, f32),
     color: [u8; 3],
 ) -> usize {
-    let (x0, y1) = projected_pixel(renderer, west, south);
-    let (x1, y0) = projected_pixel(renderer, east, north);
+    let (x0, y1) = banded_pixel(renderer, west, south, rows);
+    let (x1, y0) = banded_pixel(renderer, east, north, rows);
     (y0..=y1)
         .flat_map(|y| (x0..=x1).map(move |x| (x, y)))
         .filter(|&(x, y)| pixel(frame, x, y) == color)
@@ -349,9 +366,14 @@ fn a_measured_country_outage_is_marked_on_the_map() {
     );
     dump("map-measured-tn", &marked);
     let (sw, ne) = ((7.5, 30.0), (11.6, 37.6));
-    assert_eq!(color_between(&renderer, &calm, sw, ne, ONGOING_FILL), 0);
+    assert_eq!(
+        color_between(&renderer, &calm, (0, 1), sw, ne, ONGOING_FILL),
+        0
+    );
+    // The measured page lists Tunisia in a one-row band below the map,
+    // under its one-row headline.
     assert!(
-        color_between(&renderer, &marked, sw, ne, ONGOING_FILL) > 40,
+        color_between(&renderer, &marked, (1, 1), sw, ne, ONGOING_FILL) > 40,
         "Tunisia carries no mark"
     );
 }

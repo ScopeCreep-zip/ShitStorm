@@ -78,19 +78,19 @@ fn advisory_item(item: &AdvisoryItem) -> Item {
     }
 }
 
-/// A consumer advisory: the station's title claim as the big lines, then
-/// the reviewed action and the body as the short lines: the action is
-/// what a viewer can do, so it is shown first.
+/// A consumer advisory: the issuer and date in gold, what is affected as
+/// the advisory names it as the big lines, then the reviewed action whole;
+/// a continuation page carries the kicker and the action. Without a
+/// display form, the station's title claim, the action and the body.
 fn consumer_item(item: &ConsumerItem) -> Item {
     if let Some(display) = &item.display {
         return Item {
-            kicker: None,
-            title: display.title.clone(),
+            kicker: Some(display.kicker.clone()),
+            title: display.title.clone().unwrap_or_default(),
             detail: display
-                .body
+                .action
                 .iter()
-                .chain(std::iter::once(&display.action))
-                .cloned()
+                .map(|a| a.replace('\n', " "))
                 .collect(),
         };
     }
@@ -109,11 +109,11 @@ fn consumer_item(item: &ConsumerItem) -> Item {
 
 fn news_item(item: &NewsItem, page: &Page) -> Item {
     Item {
-        kicker: Some(heading(
-            None,
-            single_source(page).as_deref(),
-            item.published_unix,
-        )),
+        kicker: Some(
+            item.kicker.clone().unwrap_or_else(|| {
+                heading(None, single_source(page).as_deref(), item.published_unix)
+            }),
+        ),
         title: item
             .display
             .clone()

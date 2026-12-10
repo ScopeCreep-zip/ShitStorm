@@ -4,13 +4,16 @@
 //! held as unconfirmed, which keeps its scopes' current conditions at
 //! unknown until the provider states a resolution or the hold lapses.
 //!
-//! An open incident is current only while the provider's latest statement
-//! is fresh (evidence-rules `outage`, one hour). A still-listed incident
-//! whose last statement is older keeps its scopes unknown ("provider
-//! incident open, no recent update"), never "no new reports"; after 72
-//! hours without a statement it leaves current conditions and is recorded
-//! as a stale open incident the provider never resolved. Silence is not a
-//! recovery either way.
+//! A status page lists an incident while its provider holds it open, so a
+//! freshly fetched document that still lists it is a current statement:
+//! the incident is current while the provider's last listing is inside the
+//! evidence-rules `outage` window (one hour), however long since the
+//! provider last edited it. One no longer listed by a current document
+//! keeps its scopes unknown ("provider incident open, no recent update"),
+//! never "no new reports". After 72 hours without a provider statement an
+//! open incident leaves current conditions and is recorded as a stale open
+//! incident the provider never resolved. Silence is not a recovery either
+//! way.
 //!
 //! An open incident is observed harm only when the provider states a
 //! partial or major outage of an affected component (Atlassian: "completely
@@ -153,16 +156,17 @@ impl<'a> Deriver<'a> {
             let scopes = rules::status_provider_scopes(source_id).to_vec();
             let statement = incident.updated.unwrap_or(incident.obs.first_received);
             if phase != IncidentPhase::Resolved {
+                if self.as_of - statement > rules::STALE_OPEN_INCIDENT {
+                    self.rejected
+                        .insert((incident.obs.evidence_id(), rules::STALE_OPEN.into()));
+                    continue;
+                }
+                // Dated from the last document that listed it.
                 let fresh = self
                     .cfg
                     .evidence
                     .qualifies(&incident.obs.obs, incident.obs.last_received, self.as_of)
                     .is_some();
-                if !fresh && self.as_of - statement > rules::STALE_OPEN_INCIDENT {
-                    self.rejected
-                        .insert((incident.obs.evidence_id(), rules::STALE_OPEN.into()));
-                    continue;
-                }
                 if !fresh || !incident.eligible || incident.vanished {
                     if !fresh {
                         self.rejected.insert((

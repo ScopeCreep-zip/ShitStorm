@@ -73,6 +73,7 @@ fn the_news_verb_agrees_with_the_number_of_outlets() {
     let story = |credits: &[&str]| PageBody::News {
         items: vec![NewsItem {
             display: None,
+            kicker: None,
             story_id: "s".into(),
             title: "Example headline".into(),
             cve_ids: vec!["CVE-2026-131530".into()],

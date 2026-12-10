@@ -148,7 +148,7 @@ pub(super) const CALM_ROWS: usize = 2;
 /// are the monitors that report nothing; with measured signals it names
 /// the measurement and how many places it marks, and says calm only when
 /// monitors beside the measurement credit the page.
-fn calm_line(credits: &[String], measured: &[OutageItem]) -> String {
+pub(super) fn calm_line(credits: &[String], measured: &[OutageItem]) -> String {
     if measured.is_empty() {
         return upper(&format!(
             "Calm: no outages reported by {}.",
@@ -168,18 +168,22 @@ fn calm_line(credits: &[String], measured: &[OutageItem]) -> String {
     };
     let n = measured.len();
     let countries = measured.iter().all(|i| i.entity_type == "country");
-    let place = match (countries, n) {
-        (true, 1) => "country",
-        (true, _) => "countries",
-        (false, 1) => "area",
-        (false, _) => "areas",
+    // Places by name, up to two (docs/08 "Names, not counts"); more are
+    // counted here and named in the rows below the map.
+    let places: Vec<String> = measured.iter().map(|i| i.entity_name.clone()).collect();
+    let where_ = match (countries, n) {
+        (_, 1 | 2) => joined(&places),
+        (true, _) => format!("{n} countries"),
+        (false, _) => format!("{n} areas"),
+    };
+    let drops = if n == 1 {
+        "a connectivity drop"
+    } else {
+        "connectivity drops"
     };
     // Calm is the monitors' statement: a page credited to the measurement
     // alone (beside provider incidents on their own page) states only it.
-    let measurement = format!(
-        "{} {verb} connectivity drops in {n} {place}.",
-        joined(&names)
-    );
+    let measurement = format!("{} {verb} {drops} in {where_}.", joined(&names));
     if credits.iter().all(|c| names.contains(c)) {
         return upper(&measurement);
     }
@@ -261,4 +265,50 @@ pub(super) fn outages(p: &mut Painter, items: &[OutageItem], credits: &[String])
         outage_row(p, item, row(index));
     }
     "Measured connectivity outages by region or network."
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn measured(name: &str) -> OutageItem {
+        OutageItem {
+            event_id: format!("country:{name}"),
+            entity_type: "country".into(),
+            entity_code: "TN".into(),
+            entity_name: name.into(),
+            scope: None,
+            cause: None,
+            ongoing: true,
+            started_unix: None,
+            ended_unix: None,
+            credit_ids: Vec::new(),
+            overflow_credit_ids: Vec::new(),
+            coverage: None,
+            units: None,
+            measured_by: Some("IODA".into()),
+            window_start_unix: None,
+            window_end_unix: None,
+        }
+    }
+
+    #[test]
+    fn measured_places_are_named_up_to_two_and_counted_only_beyond() {
+        let ioda = ["IODA".to_string()];
+        assert_eq!(
+            calm_line(&ioda, &[measured("Tunisia")]),
+            "IODA MEASURES A CONNECTIVITY DROP IN TUNISIA."
+        );
+        assert_eq!(
+            calm_line(&ioda, &[measured("Tunisia"), measured("Libya")]),
+            "IODA MEASURES CONNECTIVITY DROPS IN TUNISIA AND LIBYA."
+        );
+        assert_eq!(
+            calm_line(
+                &ioda,
+                &[measured("Tunisia"), measured("Libya"), measured("Chad")]
+            ),
+            "IODA MEASURES CONNECTIVITY DROPS IN 3 COUNTRIES."
+        );
+    }
 }

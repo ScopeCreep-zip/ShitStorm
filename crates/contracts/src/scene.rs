@@ -210,9 +210,29 @@ pub enum PageBody {
 pub struct LocalForecast {
     pub periods: Vec<ForecastPeriod>,
     /// The strongest published outlook when it is a watch or a warning,
-    /// for the R08 `* WATCH *` banner; `None` below a watch or unknown.
+    /// for the R08 banner; `None` below a watch, unknown, or without the
+    /// audiences and expiry a banner must state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub alert: Option<crate::publication::ThreatOutlook>,
+    pub alert: Option<ForecastAlert>,
+}
+
+/// The R08 banner of a Local Forecast: the event, who it covers and until
+/// when (CAP `event`, `areaDesc`, `expires`). Its line leaves the body, so
+/// the banner is said once and never repeated under itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForecastAlert {
+    pub outlook: crate::publication::ThreatOutlook,
+    /// The audiences under the outlook, in scope order.
+    pub scopes: Vec<crate::publication::Scope>,
+    /// The latest `outlook_valid_until_unix` of those audiences.
+    pub valid_until_unix: i64,
+    /// The sentence as said, without its sources.
+    pub text: String,
+    /// The banner's lines, upper case, `\n` between lines of at most 28
+    /// characters, at most three ("CYBER WATCH FOR ENTERPRISE,").
+    pub display: String,
+    pub credit_ids: Vec<String>,
+    pub evidence_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -320,17 +340,19 @@ pub struct ConsumerItem {
 }
 
 /// A consumer advisory on screen: upper case, `\n` between lines of at
-/// most 32 characters.
+/// most 32 characters. A page that cannot hold what is affected and the
+/// whole action under a correction strip airs as two: the first without
+/// the action, a continuation without the title.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConsumerDisplay {
-    /// The category and issuer, at most four lines ("WEB BROWSER
-    /// ADVISORY\nFROM MICROSOFT MSRC").
-    pub title: String,
-    /// What the advisory covers, one line ("COVERS 2 CVES"); `None` when
-    /// it names no CVE.
-    pub body: Option<String>,
-    /// The library's reviewed action, one line ("UPDATE YOUR BROWSER").
-    pub action: String,
+    /// Who says so and when, one line ("CERT POLSKA · 8 DEC").
+    pub kicker: String,
+    /// What is affected, as the advisory's own title names it ("VULNERABILITIES
+    /// IN SDMC NME5410_MESH ROUTER SOFTWARE"), at most four lines; `None`
+    /// on a continuation page.
+    pub title: Option<String>,
+    /// The reviewed action whole; `None` when it continues on the next page.
+    pub action: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

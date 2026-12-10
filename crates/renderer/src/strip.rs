@@ -5,9 +5,10 @@
 //! display line, while a correction is active or an urgent notice is in
 //! force.
 //!
-//! A correction names the earlier, withdrawn claim and the corrected one in
-//! words; an alert names its scope, headline and issuer. Each part is one
-//! whole statement ("WAS: ...", "NOW: ...", the alert), shown for at least
+//! A correction is one sentence holding the earlier claim and the corrected
+//! one, ending with its sources ("CVE-1: CVSS 3.1 base score corrected from
+//! 9.8 to 7.2 (CVE Program)"), held still; an alert names its scope,
+//! headline and issuer. Each part is one whole statement, shown for at least
 //! the minimum page time; a statement is never broken into line-sized
 //! fragments shown seconds apart (docs/08 C12 "Correction strip"). A
 //! statement wider than the strip is held at its start, moved left at a
@@ -80,6 +81,18 @@ pub fn active_correction(plan: &BlockPlan) -> Option<&CorrectionItem> {
         })
 }
 
+/// The block's correction with the display names of its sources (the
+/// correction page's credits), which the strip's sentence ends with.
+pub(crate) fn correction_with_sources(plan: &BlockPlan) -> Option<(&CorrectionItem, &[String])> {
+    plan.scenes
+        .iter()
+        .flat_map(|scene| &scene.pages)
+        .find_map(|page| match &page.body {
+            PageBody::Correction { item } => Some((item, page.credits.as_slice())),
+            _ => None,
+        })
+}
+
 /// The block's urgent notice, from its first frame until it expires.
 pub fn active_alert(plan: &BlockPlan, frame_in_block: u64, now_unix: i64) -> Option<&AlertNotice> {
     plan.alert
@@ -103,19 +116,20 @@ impl Renderer {
     )]
     pub(super) fn draw_strip(
         &mut self,
-        correction: Option<&CorrectionItem>,
+        correction: Option<(&CorrectionItem, &[String])>,
         alert: Option<&AlertNotice>,
         absolute_frame: u64,
         out: &mut [u8],
     ) {
         let mut hasher = DefaultHasher::new();
         correction
-            .map(|c| {
+            .map(|(c, sources)| {
                 (
                     &c.correction_id,
                     &c.withdrawn,
                     &c.replacement,
                     c.issued_unix,
+                    sources,
                 )
             })
             .hash(&mut hasher);
@@ -206,21 +220,19 @@ impl Renderer {
     )]
     fn build_strip(
         &mut self,
-        correction: Option<&CorrectionItem>,
+        correction: Option<(&CorrectionItem, &[String])>,
         alert: Option<&AlertNotice>,
         key: u64,
     ) -> CorrectionStrip {
         let mut corrections = Vec::new();
-        if let Some(item) = correction {
-            let replacement = item
-                .replacement
-                .as_deref()
-                .unwrap_or("No replacement statement has been issued.");
-            let statements = [
-                format!("Was: {}", item.withdrawn),
-                format!("Now: {replacement}"),
-            ];
-            corrections = self.strip_lines(CORRECTION_TAG, (GOLD, INK), &statements);
+        if let Some((item, sources)) = correction {
+            // One sentence holding old and new, held still; it moves only
+            // when wider than the strip (docs/08 C12 "Correction strip").
+            let mut statement = item.sentence();
+            if !sources.is_empty() {
+                statement = format!("{statement} ({})", sources.join(", "));
+            }
+            corrections = self.strip_lines(CORRECTION_TAG, (GOLD, INK), &[statement]);
         }
         let mut alerts = Vec::new();
         if let Some(notice) = alert {

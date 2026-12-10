@@ -3,113 +3,158 @@ use super::chrome::{
     BODY_PX, BODY_WIDTH, HEADING_INK, LEFT, META_PX, RIGHT, SECONDARY_PX, SMALL_PX, TOP, thousands,
 };
 use crate::canvas::{
-    BEVEL_DARK, BEVEL_LIGHT, BLACK, CREAM, GRAY, HEADING_HI, PALE_BLUE, PANEL_FRAME, PANEL_LO,
-    Painter, TITLE_YELLOW, WHITE,
+    BLACK, CREAM, GOLD, GRAY, HEADING_HI, PALE_BLUE, PANEL_FRAME, Painter, TITLE_YELLOW, WHITE,
 };
-use station_contracts::publication::{KevDay, KevTrend, MediaItem};
+use station_contracts::publication::{KevDay, KevTrend, MediaItem, MediaPoint};
 use station_products::time;
 
-/// Labelled horizontal bars (R04 rows adapted to bars, R03 repetition), at
-/// most five: each topic and its share in the period lettering, the bar
-/// under them. The shares' base (the indexed articles) and the window are
-/// the returned footer note; matched counts are spoken, not drawn.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    reason = "five rows fit the 1920x1080 frame, bars round within their 1680px track, and u64 counts use the existing f64 share precision"
-)]
+/// The design's required caveat (catalog `media.caveat`), the media
+/// page's last lines.
+pub(super) const MEDIA_CAVEAT: &str = "News coverage is not a measure of technical severity.";
+
+/// The media outlook (layouts.json `media`: one fixed query a page) as R08
+/// text rows: the topic, its share with the count it is made of, the
+/// window in words, the change against the window's earlier half when the
+/// published bins measure it, then the caveat. No bar: one topic scaled to
+/// itself always fills its track (docs/08 "Media outlook"). Returns the
+/// footer note: the share's base and window, or the caveat when the
+/// correction strip leaves the body no room for it.
 pub(super) fn media(p: &mut Painter, items: &[MediaItem]) -> String {
+    let Some(item) = items.first() else {
+        return "No media measurement.".to_string();
+    };
     let px = PERIOD.px;
-    let items = &items[..items.len().min(MEDIA_BARS)];
-    let share = |item: &MediaItem| {
-        if item.total == 0 {
-            0.0
-        } else {
-            (item.matched as f64 / item.total as f64).clamp(0.0, 1.0)
-        }
-    };
-    let largest = items.iter().map(share).fold(0.0f64, f64::max);
-    for (index, item) in items.iter().enumerate() {
-        let top = TOP + 4.0 + index as f32 * MEDIA_PITCH;
-        let baseline = top + 62.0;
-        let figure = if item.total == 0 {
-            "NONE".to_string()
-        } else {
-            format!("{:.1}%", share(item) * 100.0)
-        };
-        let figure_left = p.text_right(&figure, RIGHT, baseline, px, CREAM);
-        // One character cell of gutter before the figure.
-        p.text_whole(
-            &upper(&item.label),
-            LEFT,
-            baseline,
-            px,
-            figure_left - LEFT - super::item::PITCH,
+    let width = super::item::COLUMN;
+    let rows = media_rows(item, p.today_unix);
+    let mut lines: Vec<(String, crate::canvas::Rgb)> = Vec::new();
+    for (text, color) in &rows {
+        let (wrapped, _) = p.fonts.wrap(&upper(text), px, &[width], usize::MAX / 4);
+        lines.extend(wrapped.into_iter().map(|l| (l, *color)));
+    }
+    let (caveat, _) = p
+        .fonts
+        .wrap(&upper(MEDIA_CAVEAT), px, &[width], usize::MAX / 4);
+    let room = super::cg::period_lines(p);
+    let caveat_drawn = lines.len() + caveat.len() <= room;
+    if caveat_drawn {
+        lines.extend(caveat.into_iter().map(|l| (l, GOLD)));
+    }
+    if lines.len() > room {
+        p.fonts.record.push(crate::validate::Issue::Hidden {
+            what: "media lines",
+            count: lines.len() - room,
+        });
+    }
+    for (index, (text, color)) in lines.iter().take(room).enumerate() {
+        p.text(text, LEFT, super::cg::period_line(index), px, *color);
+    }
+    if !caveat_drawn {
+        return MEDIA_CAVEAT.to_string();
+    }
+    format!(
+        "Share of {} monitored articles, {} h to {}.",
+        thousands(item.total),
+        item.window_end_unix
+            .saturating_sub(item.window_start_unix)
+            .max(0)
+            / 3600,
+        time::stamp(item.window_end_unix)
+    )
+}
+
+/// `15:15 10 DEC`, UTC: a time and the one date form.
+fn clock_date(unix: i64, today_unix: i64) -> String {
+    format!(
+        "{} {}",
+        &time::clock_hms(unix)[..5],
+        super::cg::date_of(unix, today_unix)
+    )
+}
+
+/// `share` of the monitored articles at one decimal ("0.6%").
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "article counts are far below 2^52, the f64 mantissa"
+)]
+fn percent(matched: u64, total: u64) -> String {
+    format!("{:.1}%", matched as f64 / total as f64 * 100.0)
+}
+
+/// The page's statements before the caveat, each whole: never a share
+/// without its denominator, never a change the bins do not measure.
+fn media_rows(item: &MediaItem, today_unix: i64) -> Vec<(String, crate::canvas::Rgb)> {
+    let mut rows = vec![(format!("{} in the news", item.label), TITLE_YELLOW)];
+    if item.total == 0 {
+        rows.push(("No articles monitored".to_string(), WHITE));
+    } else {
+        rows.push((
+            format!(
+                "{} of monitored articles",
+                percent(item.matched, item.total)
+            ),
             WHITE,
-        );
-        // Recessed track; the bar is scaled to the largest share on the
-        // page and stepped in whole blocks.
-        let (track_x, track_y, track_w, track_h) =
-            (LEFT as i32, top as i32 + 70, BODY_WIDTH as i32, 24);
-        p.rect(track_x, track_y, track_w, track_h, PANEL_LO);
-        p.rect(track_x, track_y, track_w, 3, BEVEL_DARK);
-        p.rect(track_x, track_y, 3, track_h, BEVEL_DARK);
-        p.rect(track_x, track_y + track_h - 2, track_w, 2, BEVEL_LIGHT);
-        if largest > 0.0 && item.total > 0 {
-            let full = track_w - 12;
-            let width = (f64::from(full) * share(item) / largest).round() as i32;
-            stepped_bar(p, track_x + 6, track_y + 5, width, track_h - 10);
-        }
+        ));
+        rows.push((
+            format!(
+                "{} of {} articles",
+                thousands(item.matched),
+                thousands(item.total)
+            ),
+            CREAM,
+        ));
     }
-    let totals: Vec<u64> = items.iter().map(|i| i.total).collect();
-    let base = match totals.first() {
-        Some(&total) if totals.iter().all(|&t| t == total) => {
-            format!("Share of {} articles", thousands(total))
-        }
-        _ => "Share of indexed articles".to_string(),
-    };
-    let start = items.iter().map(|i| i.window_start_unix).min();
-    let end = items.iter().map(|i| i.window_end_unix).max();
-    match (start, end) {
-        (Some(start), Some(end)) => format!(
-            "{base}, {} h to {}.",
-            end.saturating_sub(start).max(0) / 3600,
-            time::stamp(end)
+    rows.push((
+        format!(
+            "{} to {} UTC",
+            clock_date(item.window_start_unix, today_unix),
+            clock_date(item.window_end_unix, today_unix)
         ),
-        _ => format!("{base}; no measurement window."),
-    }
+        CREAM,
+    ));
+    rows.push((
+        earlier(item).map_or_else(
+            || "Change: not measured".to_string(),
+            |(matched, total, from, to)| {
+                format!(
+                    "Earlier: {} ({}-{})",
+                    percent(matched, total),
+                    &time::clock_hms(from)[..5],
+                    &time::clock_hms(to)[..5]
+                )
+            },
+        ),
+        WHITE,
+    ));
+    rows
 }
 
-/// Bars on a media page, and their pitch: five rows clear the correction
-/// strip's raised foot.
-pub(super) const MEDIA_BARS: usize = 5;
-const MEDIA_PITCH: f32 = 100.0;
-
-/// A horizontal bar built from whole blocks with gaps, with a hard shadow.
-fn stepped_bar(p: &mut Painter, x: i32, y: i32, width: i32, height: i32) {
-    const BLOCK: i32 = 22;
-    const GAP: i32 = 4;
-    let mut at = 0;
-    while at < width {
-        let w = BLOCK.min(width - at);
-        p.rect(x + at + 3, y + 3, w, height, BLACK);
-        p.bands(
-            x + at,
-            y,
-            w,
-            height,
-            TITLE_YELLOW,
-            HEADING_HI,
-            (height / 3).max(1),
-        );
-        at += BLOCK + GAP;
+/// The window's earlier half as its bins measure it: matched and
+/// monitored articles in the bins ending by the window's midpoint, and
+/// their span. `None` unless both halves hold a reported bin and the
+/// earlier half monitored some articles: a missing bin is unreported,
+/// never zero (02 "Evidence").
+fn earlier(item: &MediaItem) -> Option<(u64, u64, i64, i64)> {
+    let middle = item.window_start_unix / 2 + item.window_end_unix / 2;
+    let (early, late): (Vec<&MediaPoint>, Vec<&MediaPoint>) =
+        item.points.iter().partition(|b| b.end_unix <= middle);
+    if late.is_empty() {
+        return None;
     }
+    let matched = early.iter().fold(0u64, |n, b| n.saturating_add(b.matched));
+    let total = early.iter().fold(0u64, |n, b| n.saturating_add(b.total));
+    let from = early.iter().map(|b| b.start_unix).min()?;
+    let to = early.iter().map(|b| b.end_unix).max()?;
+    (total > 0).then_some((matched, total, from, to))
 }
+
+/// Media items on a page: the design's single fixed query.
+pub(super) const MEDIA_ITEMS: usize = 1;
 
 /// The chart's calendar: every UTC day of the last 14 up to the newest
 /// listed day, with its count when the publication has a complete one.
-/// A day missing from the list, or listed incomplete, has no count. Month
-/// and day label the slot; the year is in the footer's as-of line.
+/// A day missing from the list, or listed incomplete, has no count. Day
+/// and month label the slot ("26 NOV"); the year is in the footer's as-of
+/// line.
 fn calendar(trend: &KevTrend) -> Vec<(String, Option<u32>)> {
     let dated: Vec<(i64, &KevDay)> = trend
         .days
@@ -196,11 +241,7 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
         let bar_width = (slot - 10.0).clamp(4.0, 110.0);
         for (index, (date, additions)) in days.iter().enumerate() {
             let center = axis_left + slot * (index as f32 + 0.5);
-            let label = if date.len() == 10 && date.is_ascii() {
-                date[5..].to_string()
-            } else {
-                date.clone()
-            };
+            let label = super::cg::date(date, p.today_unix).unwrap_or_else(|| date.clone());
             p.fits_whole(&label, META_PX, slot - 4.0);
             p.text_center(&label, center, chart_bottom + 38.0, META_PX, GRAY);
             let Some(additions) = *additions else {
@@ -259,5 +300,67 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
             SECONDARY_PX,
             WHITE,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The live query of revision 2034: 48 of 8,031 articles, 23:45 UTC
+    /// 9 December to 15:15 UTC 10 December 2026.
+    fn live() -> MediaItem {
+        MediaItem {
+            query_id: "gdelt".into(),
+            label: "cybersecurity".into(),
+            matched: 48,
+            total: 8_031,
+            window_start_unix: 1_796_859_900,
+            window_end_unix: 1_796_915_700,
+            credit_ids: vec!["gdelt@1796915700".into()],
+            points: Vec::new(),
+        }
+    }
+
+    fn texts(item: &MediaItem) -> Vec<String> {
+        media_rows(item, 1_796_931_600)
+            .into_iter()
+            .map(|(text, _)| upper(&text))
+            .collect()
+    }
+
+    #[test]
+    fn the_share_carries_its_count_and_window_and_an_unmeasured_change_says_so() {
+        assert_eq!(
+            texts(&live()),
+            [
+                "CYBERSECURITY IN THE NEWS",
+                "0.6% OF MONITORED ARTICLES",
+                "48 OF 8,031 ARTICLES",
+                "23:45 9 DEC TO 15:15 10 DEC UTC",
+                "CHANGE: NOT MEASURED",
+            ]
+        );
+    }
+
+    #[test]
+    fn the_earlier_half_is_compared_only_when_both_halves_have_a_bin() {
+        let bin = |start: i64, matched, total| MediaPoint {
+            start_unix: start,
+            end_unix: start + 900,
+            matched,
+            total,
+        };
+        let mut item = live();
+        // Two early bins and one late one.
+        item.points = vec![
+            bin(1_796_859_900, 10, 2_000),
+            bin(1_796_860_800, 6, 2_000),
+            bin(1_796_914_800, 32, 4_031),
+        ];
+        assert_eq!(texts(&item)[4], "EARLIER: 0.4% (23:45-00:15)");
+        // Only late bins: nothing earlier to compare, never a zero.
+        item.points.drain(..2);
+        assert_eq!(texts(&item)[4], "CHANGE: NOT MEASURED");
     }
 }

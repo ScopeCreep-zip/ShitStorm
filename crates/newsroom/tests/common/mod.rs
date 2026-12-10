@@ -38,6 +38,7 @@ pub const SOURCES: &[(&str, &str, &str, &str)] = &[
     ("github_status", "service impact", "GitHub", "github"),
     ("ioda", "connectivity impact", "IODA", "ioda"),
     ("radar", "aggregate telemetry", "Cloudflare Radar", "radar"),
+    ("gdelt", "media attention", "GDELT", "gdelt"),
 ];
 
 pub fn config(live: &[&str]) -> Config {

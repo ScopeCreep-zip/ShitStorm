@@ -35,6 +35,12 @@ pub struct ConsumerAdvice {
     /// 32 characters ("UPDATE YOUR BROWSER").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_action: Option<String>,
+    /// The product the advisory names, as the station says it: the model
+    /// its title gives ("SDMC NME5410_MESH router") or the one product the
+    /// category covers ("Adobe Acrobat Reader"); `None` when the advisory
+    /// names neither, and the page names the category.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product: Option<String>,
 }
 
 /// A news desk headline in the legacy page shape: the brief's headline
@@ -54,7 +60,12 @@ pub struct NewsItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unconfirmed: Option<String>,
     /// The screen form of the headline, as for `AdvisoryItem::display`:
-    /// outlets and identifiers.
+    /// the headline whole, or the facts of its CVE's card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display: Option<String>,
+    /// The screen kicker over it: up to two outlets by name and the date,
+    /// at most two lines ("THE HACKER NEWS AND\nBLEEPINGCOMPUTER · 10
+    /// DEC"). Set with `display`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kicker: Option<String>,
 }

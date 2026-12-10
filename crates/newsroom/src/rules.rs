@@ -75,12 +75,13 @@ pub const CORRECTION_LIFETIME: i64 = 24 * HOUR;
 /// cover a provider's ordinary update gaps; the provider's own resolution
 /// ends it sooner.
 pub const UNCONFIRMED_INCIDENT_HOLD: i64 = 24 * HOUR;
-/// A still-listed, unresolved incident whose provider has said nothing for
-/// longer than this leaves current conditions and is recorded as a stale
-/// open incident; until then its scopes stay unknown.
+/// An unresolved incident whose provider has said nothing for longer than
+/// this leaves current conditions and is recorded as a stale open
+/// incident, even while the provider still lists it.
 pub const STALE_OPEN_INCIDENT: i64 = 72 * HOUR;
-/// Why a scope is held unknown by a quiet open incident, and why one older
-/// than `STALE_OPEN_INCIDENT` left current conditions (publication ledger).
+/// Why a scope is held unknown by an open incident no current provider
+/// document lists, and why one silent longer than `STALE_OPEN_INCIDENT`
+/// left current conditions (publication ledger).
 pub const OPEN_NO_RECENT_UPDATE: &str = "provider_incident_open_no_recent_update";
 pub const STALE_OPEN: &str = "stale_open_incident_provider_never_resolved";
 /// Short on purpose: playout falls back if the newsroom stops publishing.
@@ -189,6 +190,11 @@ const STATUS_PROVIDER_SCOPES: &[(&str, &[Scope])] = &[
     // Payments: businesses integrate it, shoppers meet it at checkout, so it
     // is the one consumer-facing provider in the current registry.
     ("stripe", &[Enterprise, Consumer]),
+    // AI model provider (Claude apps and API), a station addition: the one
+    // emerging-technology status page whose incidents state component
+    // status (docs/08 "Unmonitored audiences"). Emerging technology only:
+    // to enterprises and developers it is one vendor among many.
+    ("anthropic_status", &[EmergingTechnology]),
 ];
 
 /// Any other status provider: the baseline mapping.
@@ -404,22 +410,54 @@ const KEV_ACTION_SCREEN: [(&str, &str); 7] = [
     ),
 ];
 
-/// The screen line of a KEV required action (`KEV_ACTION_SCREEN`); `None`
-/// for a phrasing the table does not hold, which is then not shown in
-/// short.
-pub fn kev_action_screen(action: &str) -> Option<String> {
-    let words = action
+fn normalized(action: &str) -> String {
+    action
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
-        .to_lowercase();
+        .to_lowercase()
+}
+
+/// The screen line of the opening of `words` (normalized).
+fn opening(words: &str) -> Option<&'static str> {
     KEV_ACTION_SCREEN.iter().find_map(|(opening, screen)| {
         let rest = words.strip_prefix(opening)?;
         rest.chars()
             .next()
             .is_none_or(|c| !c.is_alphanumeric())
-            .then(|| (*screen).to_string())
+            .then_some(*screen)
     })
+}
+
+/// The one-line screen form of a KEV required action's opening alone
+/// ("APPLY VENDOR MITIGATIONS"), for a page with one line to spare.
+pub fn kev_action_opening(action: &str) -> Option<String> {
+    opening(&normalized(action)).map(str::to_string)
+}
+
+/// The catalog's alternative to its action, wherever the action states it
+/// ("... or discontinue use of the product if mitigations are
+/// unavailable"), and its screen form, which follows the opening's.
+const KEV_ACTION_ALTERNATIVE: (&str, &str) = (
+    "or discontinue use of the product",
+    "OR STOP USING THE PRODUCT",
+);
+
+/// The screen form of a KEV required action (`KEV_ACTION_SCREEN`), with
+/// the catalog's "or discontinue use" alternative when the action states
+/// it: at most two screen lines. `None` for a phrasing the table does not
+/// hold, which is then not shown in short.
+pub fn kev_action_screen(action: &str) -> Option<String> {
+    let words = normalized(action);
+    let screen = opening(&words)?;
+    let (alternative, shown) = KEV_ACTION_ALTERNATIVE;
+    Some(
+        if words.contains(alternative) && !screen.starts_with("DISCONTINUE") {
+            format!("{screen} {shown}")
+        } else {
+            screen.to_string()
+        },
+    )
 }
 
 /// The station's grade of a KEV due date from CISA's own timeline (docs/08
@@ -472,7 +510,19 @@ mod tests {
                     guidance for cloud services or discontinue use of the product.";
         assert_eq!(
             kev_action_screen(live).as_deref(),
-            Some("APPLY VENDOR MITIGATIONS")
+            Some("APPLY VENDOR MITIGATIONS OR STOP USING THE PRODUCT")
+        );
+        assert_eq!(
+            kev_action_screen("Apply mitigations per vendor instructions.").as_deref(),
+            Some("APPLY VENDOR MITIGATIONS"),
+            "no alternative stated, none shown"
+        );
+        assert_eq!(
+            kev_action_screen(
+                "The impacted product is end-of-life and should be disconnected or discontinue use of the product."
+            )
+            .as_deref(),
+            Some("DISCONTINUE USE OF THE PRODUCT")
         );
         assert_eq!(
             kev_action_screen("Apply  updates per vendor\ninstructions.").as_deref(),

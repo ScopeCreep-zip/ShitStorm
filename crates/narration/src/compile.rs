@@ -261,9 +261,12 @@ impl Ctx<'_> {
         // The preferred form airs whenever it fits the page, even when its
         // caption needs two parts: a shorter form would drop attribution or
         // detail.
+        // A sentence the on-air guard refuses (a raw vector, a count where
+        // names fit) is not said.
         let variants: Vec<Sentence> = alternatives
             .iter()
             .filter_map(|(id, slots)| self.render(id, slots))
+            .filter(|s| station_contracts::on_air::refusal(&s.caption).is_none())
             .collect();
         let Some(first) = variants.first() else {
             return false;
@@ -475,9 +478,17 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
         // lines are said as shown; the first leads, so dropping for time
         // removes later lines first.
         PageBody::LocalForecast { forecast } => {
+            // The banner is said on the first page that shows it, before
+            // the lines under it.
+            let banner = forecast.alert.as_ref().filter(|_| {
+                !scene.pages[..index].iter().any(|p| {
+                    matches!(&p.body, PageBody::LocalForecast { forecast } if forecast.alert.is_some())
+                })
+            });
             let lines: Vec<_> = forecast.periods.iter().flat_map(|p| &p.lines).collect();
             let mut ids: Vec<String> = Vec::new();
-            for id in lines.iter().flat_map(|l| &l.credit_ids) {
+            let banner_ids = banner.iter().flat_map(|a| &a.credit_ids);
+            for id in banner_ids.chain(lines.iter().flat_map(|l| &l.credit_ids)) {
                 if !ids.contains(id) {
                     ids.push(id.clone());
                 }
@@ -488,8 +499,9 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
                 let slots = vec![("sources", sources.slot())];
                 ctx.say_one(Class::Opener, "conditions.forecast_sources", slots);
             }
-            for (n, line) in lines.iter().enumerate() {
-                if let Some(t) = ctx.text(&line.text, MAX_SENTENCE_CHARS) {
+            let texts = banner.map(|a| &a.text).into_iter();
+            for (n, text) in texts.chain(lines.iter().map(|l| &l.text)).enumerate() {
+                if let Some(t) = ctx.text(text, MAX_SENTENCE_CHARS) {
                     let class = if n == 0 {
                         Class::Lead
                     } else {

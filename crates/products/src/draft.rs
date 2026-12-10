@@ -90,13 +90,17 @@ pub(crate) fn body_words(body: &PageBody) -> u64 {
         PageBody::SourceStatus { sources, .. } => 12 + 4 * sources.len() as u64,
         PageBody::Bulletin { item } => item.words(),
         PageBody::Correction { item } => item.words(),
-        PageBody::LocalForecast { forecast } => forecast
-            .periods
-            .iter()
-            .map(|p| {
-                word_count(&p.label) + p.lines.iter().map(|l| word_count(&l.text)).sum::<u64>()
-            })
-            .sum(),
+        PageBody::LocalForecast { forecast } => {
+            forecast.alert.as_ref().map_or(0, |a| word_count(&a.text))
+                + forecast
+                    .periods
+                    .iter()
+                    .map(|p| {
+                        word_count(&p.label)
+                            + p.lines.iter().map(|l| word_count(&l.text)).sum::<u64>()
+                    })
+                    .sum::<u64>()
+        }
         PageBody::ExtendedForecast { forecast } => forecast
             .panels
             .iter()

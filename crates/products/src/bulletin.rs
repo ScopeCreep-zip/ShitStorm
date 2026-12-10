@@ -14,7 +14,7 @@
 //!   `BULLETIN_COOLDOWN_SECONDS`; the strip carries it in between.
 
 use station_contracts::publication::BulletinItem;
-use station_contracts::scene::{AlertNotice, PageBody, Scene};
+use station_contracts::scene::{AlertNotice, Page, PageBody, Scene};
 
 use crate::sourced::{Credits, Sourced, has_credit};
 use crate::tile::SceneInfo;
@@ -123,22 +123,9 @@ impl Compiler<'_> {
         item: &BulletinItem,
         credits: &Credits,
     ) -> bool {
-        let page = Draft::sourced(
-            self.title("bulletin"),
-            PageBody::Bulletin {
-                item: bulletin_page_item(item),
-            },
-            credits.clone(),
-        )
-        .into_page(start, end);
-        let bulletin_info = SceneInfo {
-            product_id: "bulletin",
-            template: "bulletin.full",
-            fallback: None,
-        };
-        if !self.admits(bulletin_info, std::slice::from_ref(&page), 0) {
+        let Some(bulletin_pages) = self.bulletin_pages(start, end, item, credits) else {
             return false;
-        }
+        };
         let (before, after): (Vec<_>, Vec<_>) = scene
             .pages
             .iter()
@@ -163,10 +150,109 @@ impl Compiler<'_> {
         if let Some(last) = pages.last_mut() {
             last.end_frame = start;
         }
-        pages.push(page);
+        pages.extend(bulletin_pages);
         pages.extend(rest);
         scene.pages = pages;
         true
+    }
+
+    /// The bulletin in frames `start..end` as one page, or, when its
+    /// headline and action are longer than one screen, as consecutive
+    /// pages of at least the minimum page time, each holding the next
+    /// words that fit (04 "paginates at word boundaries"; docs/08 "Urgent
+    /// bulletin"). `None`, with the refusal logged, when even that cannot
+    /// show it whole.
+    fn bulletin_pages(
+        &mut self,
+        start: u64,
+        end: u64,
+        item: &BulletinItem,
+        credits: &Credits,
+    ) -> Option<Vec<Page>> {
+        let info = SceneInfo {
+            product_id: "bulletin",
+            template: "bulletin.full",
+            fallback: None,
+        };
+        let page = |c: &Self, shown: BulletinItem, (from, to): (u64, u64)| {
+            Draft::sourced(
+                c.title("bulletin"),
+                PageBody::Bulletin {
+                    item: bulletin_page_item(&shown),
+                },
+                credits.clone(),
+            )
+            .into_page(from, to)
+        };
+        let whole = page(self, item.clone(), (start, end));
+        let check = self.page_check(info, std::slice::from_ref(&whole), 0);
+        if self.presenter.check(&check).is_ok() {
+            return Some(vec![whole]);
+        }
+        let words = words_of(item);
+        let most = ((end - start) / self.min_frames("bulletin").max(1)).max(1);
+        for count in 2..=most {
+            let span = (end - start) / count;
+            let frames = |k: u64| {
+                let from = start + k * span;
+                (from, if k + 1 == count { end } else { from + span })
+            };
+            let mut pages = Vec::new();
+            let mut from = 0;
+            while from < words.len() && (pages.len() as u64) < count {
+                let k = pages.len() as u64;
+                let rest = &words[from..];
+                let taken = self.longest_fit(rest.len(), |c, n| {
+                    let trial = page(c, part(item, &rest[..n]), frames(k));
+                    let check = c.page_check(info, std::slice::from_ref(&trial), 0);
+                    c.presenter.check(&check).is_ok()
+                });
+                if taken == 0 {
+                    break;
+                }
+                pages.push(page(self, part(item, &rest[..taken]), frames(k)));
+                from += taken;
+            }
+            if from == words.len() && pages.len() as u64 == count {
+                return Some(pages);
+            }
+        }
+        // Logged with the renderer's reasons.
+        self.admits(info, std::slice::from_ref(&whole), 0);
+        None
+    }
+}
+
+/// The bulletin's headline words, then its action's, each marked with
+/// where it belongs.
+fn words_of(item: &BulletinItem) -> Vec<(bool, &str)> {
+    item.headline
+        .split_whitespace()
+        .map(|w| (false, w))
+        .chain(
+            item.action
+                .iter()
+                .flat_map(|a| a.split_whitespace().map(|w| (true, w))),
+        )
+        .collect()
+}
+
+/// The bulletin as one page of it shows it: `words` of its headline and
+/// action, everything else as issued.
+fn part(item: &BulletinItem, words: &[(bool, &str)]) -> BulletinItem {
+    let join = |action: bool| {
+        words
+            .iter()
+            .filter(|(a, _)| *a == action)
+            .map(|(_, w)| *w)
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let action = join(true);
+    BulletinItem {
+        headline: join(false),
+        action: (!action.is_empty()).then_some(action),
+        ..item.clone()
     }
 }
 

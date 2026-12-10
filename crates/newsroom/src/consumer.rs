@@ -42,6 +42,10 @@ struct CategoryFile {
     /// category's action speaks to every owner, this one to the product's.
     #[serde(default)]
     model_action: Option<String>,
+    /// The subject is one product ("Adobe Acrobat Reader"), so the page
+    /// names it rather than the category.
+    #[serde(default)]
+    subject_is_product: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -63,6 +67,7 @@ struct Category {
     exclusions: Vec<Vec<String>>,
     name_model: bool,
     model_action: Option<String>,
+    subject_is_product: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -138,12 +143,14 @@ impl ConsumerActions {
                 terms,
                 name_model: c.name_model,
                 model_action: c.model_action,
+                subject_is_product: c.subject_is_product,
                 issuers: c.issuers,
                 subject: c.subject,
                 advice: ConsumerAdvice {
                     category: c.category,
                     action: c.action,
                     display_action: Some(c.display_action),
+                    product: None,
                 },
             });
         }
@@ -250,11 +257,13 @@ impl ConsumerActions {
                 && !c.exclusions.iter().any(has)
         })?;
         let mut advice = c.advice.clone();
+        let model = self.model(&advice.category, title);
         if let Some(action) = &c.model_action
-            && let Some(model) = self.model(&advice.category, title)
+            && let Some(model) = &model
         {
-            advice.action = action.replace("{model}", &model);
+            advice.action = action.replace("{model}", model);
         }
+        advice.product = model.or_else(|| c.subject_is_product.then(|| c.subject.clone()));
         Some(advice)
     }
 }
@@ -383,6 +392,36 @@ mod tests {
                 "Windows",
                 "CVE-2026-122215 Windows Cryptographic Services Remote Code Execution Vulnerability"
             ),
+            None
+        );
+    }
+
+    /// The page names the product: the model a router title gives, the
+    /// one product a single-product category covers, and nothing for a
+    /// category of many products or a router title without a model.
+    #[test]
+    fn the_advice_names_the_product_the_advisory_covers() {
+        let lib = library();
+        let product = |issuer: &str, title: &str| lib.categorize(issuer, title).unwrap().product;
+        assert_eq!(
+            product(
+                "cert_pl",
+                "Vulnerabilities in SDMC NME5410_MESH router software"
+            )
+            .as_deref(),
+            Some("SDMC NME5410_MESH router")
+        );
+        assert_eq!(
+            product(
+                "jpcert",
+                "Security Alert: Alert Regarding Vulnerabilities in Adobe Acrobat and Reader (APSB26-204)"
+            )
+            .as_deref(),
+            Some("Adobe Acrobat Reader")
+        );
+        assert_eq!(product("cert_pl", "Vulnerability in home routers"), None);
+        assert_eq!(
+            product("msrc", "Chromium: CVE-2026-1531 Use after free in ANGLE"),
             None
         );
     }

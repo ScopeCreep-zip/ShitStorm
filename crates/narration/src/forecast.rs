@@ -225,7 +225,9 @@ impl Evidence {
         match self {
             Evidence::Epss => &["percent", "subject"],
             Evidence::ProviderReported => &["statement", "subject"],
-            Evidence::TrendRising | Evidence::TrendEasing | Evidence::TrendSteady => &["count"],
+            // A comparison carries both counts (02 "report counts").
+            Evidence::TrendRising | Evidence::TrendEasing => &["count", "previous"],
+            Evidence::TrendSteady => &["count"],
             _ => &["subject"],
         }
     }

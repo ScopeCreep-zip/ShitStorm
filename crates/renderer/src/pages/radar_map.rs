@@ -12,15 +12,17 @@ use super::chrome::{
 };
 use super::patches::source_state;
 use super::radar::{
-    CALM_NOTE, INCIDENT_SEVERITY_X, INCIDENT_STATUS_X, calm, calm_page, incident_status,
+    CALM_NOTE, INCIDENT_SEVERITY_X, INCIDENT_STATUS_X, calm_line, calm_page, incident_status,
     outage_interval, outage_status, severity_word, short_time,
 };
+use super::radar_headline::{headline, headline_height, headline_rows};
+use super::radar_labels::{labels, neighbours, zoomed};
 use crate::canvas::{CREAM, PALE_BLUE, PANEL_LO, Painter, Rgb, Shape, TITLE_YELLOW, WHITE};
 use crate::map;
 use crate::map::{Mark, View, WorldMap};
 use crate::{PageContext, TITLE_BOTTOM, TITLE_TOP};
 use station_contracts::publication::OutageItem;
-use station_contracts::scene::{Page, PageBody, SourceRow, SourceState};
+use station_contracts::scene::{Page, PageBody, Scene, SourceRow, SourceState};
 
 /// The map fills the body region inside its bevel; credits are below it
 /// in their own region.
@@ -30,7 +32,7 @@ const LEGEND_LEFT: f32 = 860.0;
 const WORLD_NORTH: f32 = 75.0;
 const WORLD_SOUTH: f32 = -57.0;
 
-fn mark_shape(mark: Mark) -> (Shape, Rgb) {
+pub(super) fn mark_shape(mark: Mark) -> (Shape, Rgb) {
     match mark {
         Mark::Ongoing => (Shape::Diamond, map::ONGOING_FILL),
         Mark::Regional => (Shape::TriangleOutline, map::ONGOING_FILL),
@@ -85,6 +87,19 @@ pub(super) fn draws(world: &WorldMap, template: &str, body: &PageBody) -> bool {
     }
 }
 
+/// Whether a map page is framed on its places: every regional page, and
+/// a radar outage page that repeats the page before it, the local view
+/// after the wide one (products `with_zooms`, docs/08 "Radar").
+pub(super) fn zooms(scene: &Scene, page_index: usize) -> bool {
+    if scene.template == "map.regional" {
+        return true;
+    }
+    let page = &scene.pages[page_index];
+    page_index > 0
+        && matches!(page.body, PageBody::Outages { .. })
+        && scene.pages[page_index - 1].body == page.body
+}
+
 /// Rows of the band of reports without a location.
 pub(super) const BAND_ROWS: usize = 3;
 const BAND_PITCH: f32 = 56.0;
@@ -94,7 +109,12 @@ const BAND_PITCH: f32 = 56.0;
 pub(super) fn fitted(world: &WorldMap, body: &PageBody) -> usize {
     match body {
         PageBody::Outages { items } if calm_page(items) || on_map(world, items) > 0 => {
-            on_map(world, items)
+            let listed = items.iter().filter(|i| i.measured_by.is_some()).count();
+            if listed > 0 {
+                on_map(world, items).min(BAND_ROWS)
+            } else {
+                on_map(world, items)
+            }
         }
         _ => BAND_ROWS,
     }
@@ -126,13 +146,28 @@ pub(super) fn map_page(
     }
     let (note, more, area) = match &page.body {
         PageBody::Outages { items } if calm_page(items) || on_map(world, items) > 0 => {
-            let area = map_area(p, 0);
-            let (note, more) = outages_on_map(p, world, area, items, &page.credits, regional);
+            // Measured drops are listed under the map as well as marked on
+            // it: a country too small to see still reads by name.
+            let measured: Vec<BandRow> = items
+                .iter()
+                .filter(|i| i.measured_by.is_some())
+                .map(outage_row)
+                .collect();
+            let statement = calm_page(items).then(|| calm_line(&page.credits, items));
+            let rows = statement.as_ref().map_or(0, |t| headline_rows(p, t));
+            let area = map_area(p.raise, measured.len(), rows);
+            if let Some(text) = &statement {
+                headline(p, text);
+            }
+            let (note, more) = outages_on_map(p, world, area, items, regional);
+            if !measured.is_empty() {
+                band(p, ["MEASURED", "", "WINDOW UTC"], &measured);
+            }
             (note, more, area)
         }
         PageBody::Outages { items } => {
             let rows: Vec<BandRow> = items.iter().map(outage_row).collect();
-            let area = map_area(p, rows.len());
+            let area = map_area(p.raise, rows.len(), 0);
             map::draw(p, world, &world_view_in(world, area), &[]);
             band(p, ["NETWORK OUTAGES (NO LOCATION)", "CODE", "UTC"], &rows);
             ("Network outages: no place to mark on the map.", None, area)
@@ -143,7 +178,7 @@ pub(super) fn map_page(
                 .map(|item| {
                     let (label, shape, color) = incident_status(item.phase);
                     BandRow {
-                        name: item.provider.clone(),
+                        name: incident_name(p, item, items),
                         middle: label,
                         shape,
                         color,
@@ -152,7 +187,7 @@ pub(super) fn map_page(
                     }
                 })
                 .collect();
-            let area = map_area(p, rows.len());
+            let area = map_area(p.raise, rows.len(), 0);
             map::draw(p, world, &world_view_in(world, area), &[]);
             band(
                 p,
@@ -170,9 +205,12 @@ pub(super) fn map_page(
             sources,
         } => {
             // With no source registered the band is one line of text.
-            let area = map_area(p, sources.len().max(1));
+            let statement = unknown_statement(product_title, sources);
+            let rows = headline_rows(p, &statement);
+            let area = map_area(p.raise, sources.len().max(1), rows);
             map::draw(p, world, &world_view_in(world, area), &[]);
-            unknown(p, product_title, sources);
+            headline(p, &statement);
+            unknown(p, sources);
             ("Unknown is not the same as safe.", None, area)
         }
         _ => return,
@@ -199,7 +237,6 @@ fn outages_on_map(
     world: &WorldMap,
     area: [i32; 4],
     items: &[OutageItem],
-    credits: &[String],
     regional: bool,
 ) -> (&'static str, Option<String>) {
     let placed: Vec<(&OutageItem, usize, Mark)> = items
@@ -220,23 +257,11 @@ fn outages_on_map(
         world_view_in(world, area)
     };
     map::draw(p, world, &view, &marks);
-    labels(p, world, &view, area, &placed);
-    let [mx, my, mw, _] = MAP_RECT;
-    let calm_map = calm_page(items);
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "frame coordinates below 1920 are exact in f32"
-    )]
-    if calm_map {
-        calm(
-            p,
-            credits,
-            items,
-            (mx + 24) as f32,
-            (my + 56) as f32,
-            (mw - 48) as f32,
-        );
+    if regional && !marks.is_empty() {
+        neighbours(p, world, &view, area, &marks);
     }
+    labels(p, world, &view, area, &placed);
+    let calm_map = calm_page(items);
     if marks.iter().any(|(_, m)| *m == Mark::Measured) {
         measured_key(p, area);
     }
@@ -267,20 +292,58 @@ struct BandRow {
     right: String,
 }
 
+/// A measured drop names its country, "DROP", whether it continues and
+/// the window the measurement covers; never the measurer's figures.
 fn outage_row(item: &OutageItem) -> BandRow {
     let (label, shape, color) = outage_status(item);
+    if item.measured_by.is_some() {
+        return BandRow {
+            name: upper(&item.entity_name),
+            middle: "DROP",
+            shape,
+            color,
+            third: if item.ongoing { "ONGOING" } else { "ENDED" }.to_string(),
+            right: match (item.window_start_unix, item.window_end_unix) {
+                (Some(from), Some(until)) => {
+                    format!("{}-{}", short_time(Some(from)), short_time(Some(until)))
+                }
+                _ => "NOT STATED".to_string(),
+            },
+        };
+    }
     BandRow {
         name: upper(&item.entity_name),
         middle: label,
         shape,
         color,
         third: item.entity_code.clone(),
-        right: if item.measured_by.is_none() {
-            outage_interval(item)
-        } else {
-            String::new()
-        },
+        right: outage_interval(item),
     }
+}
+
+/// The provider, with the components it names when another incident on
+/// the page has the same provider ("GitHub Copilot"), so two rows can be
+/// told apart: every component when they fit the name column, else the
+/// first, which the incident's title and the narration complete.
+fn incident_name(
+    p: &mut Painter,
+    item: &station_contracts::publication::IncidentItem,
+    items: &[station_contracts::publication::IncidentItem],
+) -> String {
+    let shared = items
+        .iter()
+        .filter(|other| other.provider == item.provider)
+        .count()
+        > 1;
+    if !shared || item.components.is_empty() {
+        return item.provider.clone();
+    }
+    let room = INCIDENT_STATUS_X - LEFT - 24.0;
+    let all = format!("{} {}", item.provider, item.components.join(", "));
+    if p.measure(&all, BODY_PX) <= room {
+        return all;
+    }
+    format!("{} {}", item.provider, item.components[0])
 }
 
 /// Space between the map and the band, and under the band.
@@ -288,13 +351,18 @@ const BAND_MARGIN: i32 = 8;
 
 /// Top of the band: a heading line and `rows` rows at the foot of the
 /// panel, above a correction strip when one is up.
+fn band_top(p: &Painter, rows: usize) -> f32 {
+    band_top_raised(p.raise, rows)
+}
+
+/// `band_top` with the strip's raise given.
 #[expect(
     clippy::cast_precision_loss,
     reason = "coordinates below 1080 are exact in f32"
 )]
-fn band_top(p: &Painter, rows: usize) -> f32 {
+fn band_top_raised(raise: f32, rows: usize) -> f32 {
     let [_, my, _, mh] = MAP_RECT;
-    (my + mh - BAND_MARGIN) as f32 - p.raise - band_height(rows.min(BAND_ROWS))
+    (my + mh - BAND_MARGIN) as f32 - raise - band_height(rows.min(BAND_ROWS))
 }
 
 #[expect(
@@ -313,14 +381,15 @@ fn band_height(rows: usize) -> f32 {
     clippy::cast_precision_loss,
     reason = "the raise and band top are whole pixels inside the panel"
 )]
-fn map_area(p: &Painter, band_rows: usize) -> [i32; 4] {
+fn map_area(raise: f32, band_rows: usize, headline_rows: usize) -> [i32; 4] {
     let [mx, my, mw, mh] = MAP_RECT;
     let bottom = if band_rows == 0 {
-        (my + mh) as f32 - p.raise
+        (my + mh) as f32 - raise
     } else {
-        band_top(p, band_rows) - BAND_MARGIN as f32
+        band_top_raised(raise, band_rows) - BAND_MARGIN as f32
     };
-    [mx, my, mw, bottom as i32 - my]
+    let top = my + headline_height(headline_rows);
+    [mx, top, mw, bottom as i32 - top]
 }
 
 /// The band of reports without a location along the bottom of the map:
@@ -379,28 +448,18 @@ fn band(p: &mut Painter, [heading, third, right]: [&str; 3], rows: &[BandRow]) {
 
 /// An unknown radar: the bare map under the visibility-poor statement, and
 /// the sources' state in the band. It never says all clear.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "frame coordinates below 1920 are exact in f32"
-)]
-fn unknown(p: &mut Painter, product_title: &str, sources: &[SourceRow]) {
-    let [mx, my, mw, _] = MAP_RECT;
+fn unknown_statement(product_title: &str, sources: &[SourceRow]) -> String {
     let all_current = !sources.is_empty() && sources.iter().all(|s| s.state == SourceState::Ok);
     let statement = if all_current {
         format!("No new reports: {product_title}. Not an all-clear.")
     } else {
         "Visibility poor: no current data. Conditions are unknown until sources report.".to_string()
     };
-    p.paragraph(
-        &upper(&statement),
-        (mx + 24) as f32,
-        (my + 56) as f32,
-        BODY_PX,
-        super::cg::LEADING,
-        (mw - 48) as f32,
-        2,
-        TITLE_YELLOW,
-    );
+    upper(&statement)
+}
+
+/// The sources' state in the band of the unknown map.
+fn unknown(p: &mut Painter, sources: &[SourceRow]) {
     let rows: Vec<BandRow> = sources
         .iter()
         .map(|source| {
@@ -492,6 +551,16 @@ pub(crate) fn world_view(world: &WorldMap) -> View {
     world_view_in(world, MAP_RECT)
 }
 
+/// The world view of a map page with `band_rows` rows listed below it
+/// and no correction strip.
+pub(crate) fn world_view_above_band(
+    world: &WorldMap,
+    band_rows: usize,
+    headline_rows: usize,
+) -> View {
+    world_view_in(world, map_area(0.0, band_rows, headline_rows))
+}
+
 /// The whole world without the high Arctic, fitted whole into `rect`:
 /// the window keeps the map's aspect, so the world is scaled to the
 /// rectangle's height when it is the tighter side and centred in water.
@@ -503,98 +572,4 @@ fn world_view_in(world: &WorldMap, rect: [i32; 4]) -> View {
         rect,
         [0.0, top, world.width, bottom.min(world.height)],
     )
-}
-
-/// The regional feature zooms to the marked countries (R07).
-fn zoomed(world: &WorldMap, rect: [i32; 4], marks: &[(usize, Mark)]) -> View {
-    // Each country counts only near its label point, so overseas
-    // territories (French Guiana for France) do not pull the view away.
-    let reach = (25.0 * world.units_per_degree, 15.0 * world.units_per_degree);
-    let mut window = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-    for (index, _) in marks {
-        let country = &world.countries[*index];
-        let (lx, ly) = country.label;
-        let b = country.bounds;
-        window = [
-            window[0].min(b[0].max(lx - reach.0)),
-            window[1].min(b[1].max(ly - reach.1)),
-            window[2].max(b[2].min(lx + reach.0)),
-            window[3].max(b[3].min(ly + reach.1)),
-        ];
-    }
-    let pad = 0.2 * (window[2] - window[0]).max(window[3] - window[1]);
-    let (cx, cy) = (window[0].midpoint(window[2]), window[1].midpoint(window[3]));
-    let half_w = ((window[2] - window[0]) / 2.0 + pad).max(20.0 * world.units_per_degree);
-    let half_h = ((window[3] - window[1]) / 2.0 + pad).max(10.0 * world.units_per_degree);
-    View::window(
-        world,
-        rect,
-        [cx - half_w, cy - half_h, cx + half_w, cy + half_h],
-    )
-}
-
-/// Names placed directly on the geography (R07): mark, name and observed
-/// interval with hard shadows, moved around their label point when they
-/// would overlap.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "labels are positioned within the map rectangle on the 1920x1080 frame"
-)]
-fn labels(
-    p: &mut Painter,
-    world: &WorldMap,
-    view: &View,
-    area: [i32; 4],
-    placed: &[(&OutageItem, usize, Mark)],
-) {
-    const NAME_PX: f32 = 36.0;
-    let [mx, my, mw, mh] = area;
-    let (left, top, right, bottom) = (
-        mx as f32 + 8.0,
-        my as f32 + 40.0,
-        (mx + mw) as f32 - 8.0,
-        (my + mh) as f32 - 44.0,
-    );
-    let mut taken: Vec<[f32; 4]> = Vec::new();
-    for (item, index, mark) in placed {
-        let name = upper(&item.entity_name);
-        if !p.fits_whole(&name, NAME_PX, 480.0) {
-            continue;
-        }
-        let interval = if item.measured_by.is_some() {
-            "MEASURED DROP".to_string()
-        } else {
-            format!("{} UTC", outage_interval(item))
-        };
-        let width = p.measure(&name, NAME_PX).max(p.measure(&interval, META_PX)) + 40.0;
-        let (lx, ly) = view.frame(world.countries[*index].label);
-        // Beside the label point first, then above or below it, then to
-        // its left: the first place that overlaps no other label.
-        let candidates = [
-            (lx - 16.0, ly),
-            (lx - 16.0, ly - 80.0),
-            (lx - 16.0, ly + 80.0),
-            (lx - width + 16.0, ly),
-            (lx - width + 16.0, ly - 80.0),
-            (lx - width + 16.0, ly + 80.0),
-        ];
-        let fit = |(x, y): (f32, f32)| (x.clamp(left, right - width), y.clamp(top, bottom));
-        let free = |(x, y): (f32, f32)| {
-            let rect = [x, y - 32.0, x + width, y + 44.0];
-            taken
-                .iter()
-                .all(|r| rect[2] < r[0] || rect[0] > r[2] || rect[3] < r[1] || rect[1] > r[3])
-        };
-        let (x, y) = candidates
-            .into_iter()
-            .map(fit)
-            .find(|at| free(*at))
-            .unwrap_or_else(|| fit(candidates[0]));
-        taken.push([x, y - 32.0, x + width, y + 44.0]);
-        let (shape, color) = mark_shape(*mark);
-        p.shape(shape, x + 14.0, y - 13.0, 17.0, crate::canvas::BLACK);
-        p.shape(shape, x + 12.0, y - 15.0, 14.0, color);
-        p.text(&name, x + 36.0, y, NAME_PX, WHITE);
-        p.text(&interval, x + 36.0, y + 38.0, META_PX, CREAM);
-    }
 }

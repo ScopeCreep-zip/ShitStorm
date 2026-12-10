@@ -76,6 +76,24 @@ impl Compiler<'_> {
         if statements.is_empty() {
             statements = self.no_report_statements();
         }
+        // The on-air guard: a statement that would air a raw vector or a
+        // count where names fit is refused by name.
+        let rejected = &mut self.rejected;
+        statements.retain(|group| {
+            let Some(reason) = group
+                .iter()
+                .find_map(|e| station_contracts::on_air::refusal(e))
+            else {
+                return true;
+            };
+            rejected.push(station_contracts::scene::RejectedPage {
+                product_id: "ticker".into(),
+                title: group.join(" "),
+                evidence_ids: Vec::new(),
+                reasons: vec![reason],
+            });
+            false
+        });
         statements.truncate(LIMITS.ticker_entries);
         statements.into_iter().flatten().collect()
     }

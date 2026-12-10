@@ -5,16 +5,17 @@
 //! still a map, under the visibility-poor statement.
 
 use super::common::{
-    assert_only_forecast_lines_wait, count_color, fixture, frame, ink, pixel, renderer, root,
+    assert_only_forecast_waits_and_rotations, count_color, fixture, frame, ink, pixel, renderer,
+    root,
 };
 use station_contracts::publication::{Credit, CurrentCondition, OutageItem, Publication, Scope};
 use station_contracts::scene::{BlockPlan, PageBody, Scene};
 use station_contracts::{Design, Fallback};
 use station_playout::compile_block;
 use station_products::{Station, compile};
-use station_renderer::canvas::MAP_WATER;
+use station_renderer::canvas::{MAP_WATER, TITLE_YELLOW};
 use station_renderer::map::ONGOING_FILL;
-use station_renderer::{Layout, PANEL_TOP, SAFE_LEFT, SAFE_RIGHT};
+use station_renderer::{Layout, PANEL_BOTTOM, PANEL_TOP, SAFE_LEFT, SAFE_RIGHT};
 
 fn monitor(source_id: &str, name: &str, at: i64) -> Credit {
     Credit {
@@ -77,6 +78,8 @@ fn measured(mut p: Publication) -> Publication {
         coverage: None,
         units: None,
         measured_by: Some("IODA".into()),
+        window_start_unix: None,
+        window_end_unix: None,
     });
     p
 }
@@ -99,7 +102,7 @@ fn radar_plan(publication: &Publication) -> (BlockPlan, Scene) {
             &mut layout,
         );
         if let Some(scene) = plan.scenes.iter().find(|s| s.product_id == "radar") {
-            assert_only_forecast_lines_wait(&plan);
+            assert_only_forecast_waits_and_rotations(&plan);
             let scene = scene.clone();
             return (plan, scene);
         }
@@ -179,16 +182,35 @@ fn a_measured_drop_is_marked_on_the_calm_map() {
     );
     super::common::dump("radar-calm-measured", &out);
     // Brazil is dotted: some of its land is the mark's colour, much is not.
-    let (x, y) = renderer.world_map_pixel(-55.0, -8.0).unwrap();
+    // The measured drop is listed in a one-row band below the map, and
+    // the statement takes one row above it.
+    let (x, y) = renderer.banded_map_pixel(-55.0, -8.0, 1, 1).unwrap();
     #[expect(
         clippy::cast_possible_truncation,
         reason = "the projected point lies inside the 1920x1080 frame"
     )]
     let (x, y) = (x.round() as i32, y.round() as i32);
     let dotted = count_color(&out, x - 40, x + 40, y - 40, y + 40, ONGOING_FILL);
-    assert!(dotted > 800 && dotted < 4800, "{dotted}");
+    // The map under its headline row draws Brazil smaller than the
+    // full-height map did, so its dotted land is fewer pixels.
+    assert!(dotted > 600 && dotted < 4800, "{dotted}");
     let top = PANEL_TOP + 20;
     assert!(ink(&out, SAFE_LEFT + 8, SAFE_RIGHT - 8, top, top + 50) > 3000);
+    // The headline has its own rows above the map: no statement pixel
+    // lies on the map's rectangle (its first row of water down).
+    let map_top = (PANEL_TOP..PANEL_BOTTOM)
+        .find(|&y| count_color(&out, SAFE_LEFT, SAFE_RIGHT, y, y + 1, MAP_WATER) > 200)
+        .unwrap();
+    let map_bottom = (map_top..PANEL_BOTTOM)
+        .rev()
+        .find(|&y| count_color(&out, SAFE_LEFT, SAFE_RIGHT, y, y + 1, MAP_WATER) > 200)
+        .unwrap();
+    let headline = |y0, y1| count_color(&out, SAFE_LEFT, SAFE_RIGHT, y0, y1, TITLE_YELLOW);
+    assert!(
+        headline(PANEL_TOP, map_top) > 1000,
+        "no headline above the map"
+    );
+    assert_eq!(headline(map_top, map_bottom), 0, "headline over the map");
 }
 
 #[test]

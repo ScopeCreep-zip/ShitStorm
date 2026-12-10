@@ -24,6 +24,8 @@ fn outage(name: &str, measured: bool) -> OutageItem {
         coverage: None,
         units: None,
         measured_by: measured.then(|| "IODA".to_string()),
+        window_start_unix: None,
+        window_end_unix: None,
     }
 }
 

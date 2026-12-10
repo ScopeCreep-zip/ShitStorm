@@ -19,7 +19,11 @@ pub(crate) fn ticker_statements(publication: &Publication) -> Vec<(String, Credi
     let lexicon = ForecastLexicon::builtin();
     let mut out: Vec<Statement> = current_statements(publication, lexicon)
         .into_iter()
-        .chain(outlook_statements(publication, lexicon))
+        .chain(
+            outlook_statements(publication, lexicon)
+                .into_iter()
+                .map(|(_, s)| s),
+        )
         .filter(|s| s.attributed)
         .collect();
     // An audience is unknown on the ticker only with a stated reason.

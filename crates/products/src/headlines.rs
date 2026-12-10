@@ -105,7 +105,12 @@ impl Compiler<'_> {
                     .then(|| crate::display::card_for(publication, &item.cve_ids))
                     .flatten()
                     .cloned();
-                item.display = crate::display::news(publication, &item, card.as_ref());
+                if let Some((kicker, display)) =
+                    crate::display::news(publication, &item, card.as_ref())
+                {
+                    item.kicker = Some(kicker);
+                    item.display = Some(display);
+                }
                 (item, card)
             })
             .collect()

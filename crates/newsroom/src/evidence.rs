@@ -67,9 +67,14 @@ impl EvidenceRules {
     /// Whether `o` is current evidence at `as_of`, and its interval.
     ///
     /// An outage's dated time is the provider's latest statement
-    /// (`update_at`), not the incident's opening: the reference's
+    /// (`update_at`), not the incident's opening. Its window runs from the
+    /// later of that statement and `received_unix`, the last provider
+    /// document that still listed it: a status page lists an incident
+    /// while the provider holds it open, so each fetch that lists it is a
+    /// current statement, and providers often leave an open incident
+    /// unedited for hours (docs/08 "Provider incidents"). The reference's
     /// `published_at or observed_at` would expire every incident an hour
-    /// after it opened however often the provider updated it (docs/08).
+    /// after it opened.
     pub fn qualifies(&self, o: &Observation, received_unix: i64, as_of: i64) -> Option<Qualified> {
         let kind = o.payload.kind();
         let rule = self.rules.get(kind);
@@ -86,8 +91,11 @@ impl EvidenceRules {
         if received_unix > as_of || t > as_of {
             return None;
         }
-        let valid_until = t + self.fresh_for(kind);
         let known_at = t.max(received_unix);
+        let valid_until = match &o.payload {
+            Payload::Outage(_) => known_at,
+            _ => t,
+        } + self.fresh_for(kind);
         (known_at <= as_of && as_of < valid_until).then_some(Qualified {
             dated_at: t,
             known_at,
@@ -143,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn outage_evidence_lasts_one_hour_from_the_providers_statement() {
+    fn outage_evidence_lasts_one_hour_from_the_last_listing() {
         let r = rules();
         let at = |s: &str| parse_rfc3339(s).unwrap();
         let o: Observation = serde_json::from_value(json!({
@@ -157,17 +165,27 @@ mod tests {
                         "update_at": "2026-11-11T05:05:06Z"}
         }))
         .unwrap();
-        // Still listed a month later, but the statement is a month old.
+        // Listed an hour ago or less: current, however old the statement
+        // (the newsroom retires a still-listed incident silent for 72
+        // hours, rules::STALE_OPEN_INCIDENT).
+        let listed = at("2026-11-11T05:10:00Z");
         assert!(
-            r.qualifies(&o, at("2026-12-10T04:00:00Z"), at("2026-12-10T04:52:54Z"))
-                .is_none()
-        );
-        assert!(
-            r.qualifies(&o, at("2026-11-11T05:10:00Z"), at("2026-11-11T05:30:00Z"))
+            r.qualifies(&o, listed, at("2026-11-11T06:09:59Z"))
                 .is_some()
         );
         assert!(
-            r.qualifies(&o, at("2026-11-11T05:10:00Z"), at("2026-11-11T06:05:06Z"))
+            r.qualifies(&o, listed, at("2026-11-11T06:10:00Z"))
+                .is_none()
+        );
+        let month_later = at("2026-12-10T04:00:00Z");
+        assert_eq!(
+            r.qualifies(&o, month_later, at("2026-12-10T04:52:54Z"))
+                .map(|q| q.dated_at),
+            Some(at("2026-11-11T05:05:06Z"))
+        );
+        // Not yet listed when the statement was made: inadmissible.
+        assert!(
+            r.qualifies(&o, listed, at("2026-11-11T05:00:00Z"))
                 .is_none()
         );
     }
@@ -192,7 +210,14 @@ mod tests {
             .unwrap()
         };
         let (received, now) = (at("2026-12-10T05:01:00Z"), at("2026-12-10T05:30:00Z"));
-        for source in ["cloudflare_status", "azure", "okta", "stripe", "fastly"] {
+        for source in [
+            "cloudflare_status",
+            "azure",
+            "okta",
+            "stripe",
+            "fastly",
+            "anthropic_status",
+        ] {
             assert!(
                 r.qualifies(&from(source), received, now).is_some(),
                 "{source}"

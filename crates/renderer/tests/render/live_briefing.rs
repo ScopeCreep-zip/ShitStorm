@@ -5,7 +5,7 @@
 //! patch page draws the fix and its deadline and leaves the action to the
 //! narration (docs/08 C12 "Page budgets").
 
-use super::common::{assert_only_forecast_lines_wait, root};
+use super::common::{assert_only_forecast_waits_and_rotations, root};
 use station_contracts::Design;
 use station_contracts::publication::{Publication, Scope, ScopeAssessment};
 use station_contracts::scene::{BlockPlan, PageBody};
@@ -143,7 +143,7 @@ fn the_conditions_slot_airs_the_whole_board_and_forecast_lines_in_the_time_left(
             .iter()
             .all(|p| matches!(p.body, PageBody::LocalForecast { .. }))
     );
-    assert_only_forecast_lines_wait(&plan);
+    assert_only_forecast_waits_and_rotations(&plan);
 }
 
 #[test]

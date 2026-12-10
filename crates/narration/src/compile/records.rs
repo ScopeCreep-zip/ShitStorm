@@ -151,14 +151,25 @@ pub(super) fn advisories_units(ctx: &mut Ctx<'_>, page: &Page, items: &[Advisory
 /// unsaid, is not spoken.
 pub(super) fn consumer_units(ctx: &mut Ctx<'_>, page: &Page, items: &[ConsumerItem]) {
     for item in items {
-        let (Some(src), Some(cve)) = (
-            ctx.item_sources(page, &item.issuer_credit_ids),
-            item.cve_ids.iter().find_map(|c| format::cve(c)),
-        ) else {
-            continue;
-        };
-        let slots = vec![("source", src.slot()), ("cve", cve)];
-        if !ctx.say_one(Class::Lead, "consumer.advisory_cve", slots) {
+        // A screen page split in two says each part on its own page: the
+        // advisory with its title, the action with its action.
+        let (titled, acted) = item
+            .display
+            .as_ref()
+            .map_or((true, true), |d| (d.title.is_some(), d.action.is_some()));
+        if titled {
+            let (Some(src), Some(cve)) = (
+                ctx.item_sources(page, &item.issuer_credit_ids),
+                item.cve_ids.iter().find_map(|c| format::cve(c)),
+            ) else {
+                continue;
+            };
+            let slots = vec![("source", src.slot()), ("cve", cve)];
+            if !ctx.say_one(Class::Lead, "consumer.advisory_cve", slots) {
+                continue;
+            }
+        }
+        if !acted {
             continue;
         }
         for claim in &item.actions {

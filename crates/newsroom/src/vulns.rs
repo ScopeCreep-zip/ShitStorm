@@ -21,6 +21,7 @@ use crate::util::sanitize;
 
 mod aired;
 mod fixes;
+mod impact;
 mod score;
 
 use aired::{card_ledger_item, patch_ledger_item};
@@ -184,6 +185,8 @@ impl<'a> Deriver<'a> {
                 card.vendor = text(&k.vendor);
                 card.product = text(&k.product);
                 card.name = text(&k.name);
+                card.impact = impact::kev_impact_screen(&k.name);
+                card.kev_action = rules::kev_action_opening(&k.required_action);
                 card.kev_date_added = Some(k.date_added.clone());
                 card.kev_due_date.clone_from(&k.due_date);
                 card.known_ransomware_use =

@@ -70,11 +70,13 @@ fn alert_strip_shows_from_its_frame_with_its_scope_and_never_over_captions() {
     };
     let before = frame(&mut renderer, &plan, 299, Some("A caption."), NOW);
     assert!(!red_at(&before), "the alert showed before its frame");
-    let shown = (300..300 + 12 * 30)
+    // The fixture's correction is one sentence wider than the strip, so
+    // its part lasts until it has moved past (docs/08 "Correction strip").
+    let shown = (300..300 + 40 * 30)
         .step_by(30)
         .map(|f| (f, frame(&mut renderer, &plan, f, Some("A caption."), NOW)))
         .find(|(_, out)| red_at(out))
-        .expect("an alert part appears within two strip cycles");
+        .expect("an alert part follows the correction's");
     let bare = frame(&mut renderer, &without, shown.0, Some("A caption."), NOW);
     assert!(strip(&shown.1) != strip(&bare));
     assert!(
@@ -202,6 +204,7 @@ fn news(title: &str) -> PageBody {
     PageBody::News {
         items: vec![NewsItem {
             display: None,
+            kicker: None,
             story_id: "s".into(),
             title: title.into(),
             cve_ids: vec![],

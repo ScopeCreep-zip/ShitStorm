@@ -1,12 +1,13 @@
 {
   "version": "0.18+station",
-  "status": "48 candidate sources; no live activation; per-source adapter contract and onboarding gate",
+  "status": "48 candidate sources plus station additions (station_addition); no live activation; per-source adapter contract and onboarding gate",
   "fields": {
     "method": "HTTP method; the broker polls GET sources only",
     "adapter": "parser that handles the body; 'unresolved' means no parser exists and the broker will not fetch. integration.contract names the v0.21 adapter contract: radar_outages is the parser for the radar contract's outages route; status_feed reads provider status feeds (RSS or Atom) whose contract is unresolved; deps stays unresolved until its parser exists",
     "discovery": "optional two-step fetch: the url is a discovery document and the body is an asset it names",
     "time_window": "optional query window ending at each poll: <start_param>=<now - seconds>&<end_param>=<now>, Unix seconds, appended to url",
     "lookup": "optional per-record endpoint the newsroom asks for by id (spool/lookups/cve-records.json): url holds {id}; fetched without credential or redirect from its own allowed_origin, spooled under this source with its adapter",
+    "station_addition": "marks a source the station adds to the design's 48 candidates and names the docs/08 entry that records why; tools/verify-design.sh removes these entries from the copy the package verifier reads",
     "incidents_url": "statuspage sources only: the provider's recent-incidents document on allowed_origin, fetched after url in the same poll; it carries explicit resolutions that summary.json drops",
     "credential": "optional request header carrying a token read from <credentials dir>/<id>; sent to allowed_origin only",
     "allowed_origin": "origin of url; the only origin that ever receives the credential",
@@ -1190,6 +1191,51 @@
         "publication_mode": "held_pending_onboarding",
         "fixture": null,
         "blocked_reason": "HOLD. No fetch, no HTML extraction, no guessed API suffix. Register an exact public documented endpoint and capture a fixture before implementing."
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "anthropic_status",
+      "station_addition": "docs/08 Unmonitored audiences",
+      "url": "https://status.claude.com/api/v2/summary.json",
+      "incidents_url": "https://status.claude.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.claude.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "Atlassian Statuspage (page tymt9n04zgry, \"Claude\"); summary.json and incidents.json answered 200 application/json to a generic client on 2026-12-10, every incident embeds its components with their status; status.anthropic.com redirects here",
+      "attribution": {
+        "display_name": "Anthropic",
+        "spoken_name": "Anthropic",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "anthropic",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "statuspage",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://status.claude.com/api",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "statuspage.json"
       },
       "rights_profile": "noncommercial-public",
       "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."

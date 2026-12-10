@@ -110,6 +110,31 @@ pub(crate) fn rotate<T>(
     keyed.into_iter().map(|(_, _, _, item)| item).collect()
 }
 
+/// Reorder freshness-ranked `items` so every one airs in turn: records
+/// never aired (new since the last block) first, in rank order, then the
+/// rest least recently aired first, with no urgency held ahead. A board
+/// that airs `k` records a block thereby shows all `n` within
+/// `ceil(n / k)` blocks; repeated ids are dropped.
+pub(crate) fn rotate_all<T>(
+    items: Vec<T>,
+    key: impl Fn(&T) -> String,
+    history: &AiredHistory,
+) -> Vec<T> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut keyed: Vec<(Option<i64>, T)> = Vec::with_capacity(items.len());
+    for item in items {
+        let id = key(&item);
+        if seen.contains(&id) {
+            continue;
+        }
+        keyed.push((history.last_aired(&id), item));
+        seen.push(id);
+    }
+    // Stable: `None` (never aired) sorts first, ranking order inside.
+    keyed.sort_by_key(|(last, _)| *last);
+    keyed.into_iter().map(|(_, item)| item).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,6 +168,19 @@ mod tests {
         // u aired a minute ago but is urgent: first. r is routine and
         // cooling: last, behind routine x and y in rank order.
         assert_eq!(rotated, ids(&["u", "x", "y", "r"]));
+    }
+
+    #[test]
+    fn a_full_rotation_leads_with_the_new_and_then_the_longest_unaired() {
+        let mut history = AiredHistory::default();
+        history.record("a", 300);
+        history.record("b", 100);
+        history.record("c", 200);
+        let ranked = ids(&["a", "b", "new", "c", "b"]);
+        assert_eq!(
+            rotate_all(ranked, Clone::clone, &history),
+            ids(&["new", "b", "c", "a"])
+        );
     }
 
     #[test]

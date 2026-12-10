@@ -1,9 +1,9 @@
 use super::cg::{
-    CELL, HEADER, PERIOD, TABLE_ROWS, big_row, cell, cell_rows, period_line, period_lines,
+    HEADER, PERIOD, TABLE_ROWS, big_row, cell, cell_rows, date, period_line, period_lines,
     period_pair, upper,
 };
 use super::chrome::{
-    BODY_PX, HEADING_INK, LEFT, META_PX, RIGHT, SECONDARY_PX, TOP, column_header, stamp,
+    BODY_PX, DOT, HEADING_INK, LEFT, META_PX, RIGHT, SECONDARY_PX, TOP, column_header, stamp,
 };
 use crate::canvas::{
     CREAM, GOLD, GRAY, PALE_BLUE, Painter, Rgb, Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE,
@@ -20,18 +20,35 @@ const PRODUCT_ROWS: usize = 2;
 pub(super) fn patches(p: &mut Painter, items: &[PatchItem]) {
     match items {
         // A fix whose detail does not fit the page is a one-row board.
-        [item] if detail_lines(p.fonts, item) <= period_lines(p) => detail(p, item),
+        [item] if detail_lines(p.fonts, item, p.today_unix) <= period_lines(p) => detail(p, item),
         _ => board(p, items),
     }
 }
 
-/// The product cell: one character narrower than a full cell, so a
-/// "NOT STATED" version and a "NONE STATED" deadline share its row.
-const PRODUCT_CELL: f32 = CELL - super::item::PITCH;
+/// The product cell: the row less the date column ("10 DEC") and a blank
+/// cell.
+const PRODUCT_CELL: f32 = RIGHT - LEFT - 8.0 * super::item::PITCH;
 
 /// Vendor and product, exactly as published.
 fn what(item: &PatchItem) -> String {
     format!("{} {}", item.vendor, item.product)
+}
+
+/// What is known of the remedy, under the product: the fixed version when
+/// stated, else the issuer's action; no row at all when neither is known
+/// (an empty "FIXED NOT STATED" cell says nothing).
+fn board_remedy(fonts: &mut Fonts, item: &PatchItem) -> Vec<String> {
+    let text = match remedy(item) {
+        Some(Remedy::Fixed(version)) => format!("FIXED IN {}", upper(version)),
+        Some(Remedy::Action(_, action)) => upper(action),
+        None => return Vec::new(),
+    };
+    action_rows(fonts, &text)
+}
+
+/// Rows an item takes on the board.
+fn board_rows(fonts: &mut Fonts, item: &PatchItem) -> usize {
+    cell_rows(fonts, &what(item), PRODUCT_CELL).min(PRODUCT_ROWS) + board_remedy(fonts, item).len()
 }
 
 /// Items of a board page whose rows fit the table; one item is its detail
@@ -43,7 +60,7 @@ pub(super) fn fitted(fonts: &mut Fonts, items: &[PatchItem]) -> usize {
     let mut rows = 0;
     let mut fitted = 0;
     for item in items {
-        rows += cell_rows(fonts, &what(item), PRODUCT_CELL).min(PRODUCT_ROWS);
+        rows += board_rows(fonts, item);
         if rows > TABLE_ROWS {
             break;
         }
@@ -52,35 +69,29 @@ pub(super) fn fitted(fonts: &mut Fonts, items: &[PatchItem]) -> usize {
     fitted.max(1)
 }
 
-/// The board in the period lettering (R04 at R08's size): product, fixed
-/// version and deadline, the product wrapping onto a second row.
+/// The board in the period lettering (R04 at R08's size): the product,
+/// wrapping onto a second row, with its deadline at the right; under it
+/// the fixed version or the issuer's action, whichever is known.
 fn board(p: &mut Painter, items: &[PatchItem]) {
     let px = PERIOD.px;
-    // One blank cell between the product and the version.
-    let fixed_x = LEFT + PRODUCT_CELL + super::item::PITCH;
-    column_header(
-        p,
-        &[
-            ("VENDOR AND PRODUCT", LEFT),
-            ("FIXED", fixed_x),
-            ("DEADLINE", -RIGHT),
-        ],
-    );
+    // Catalog due dates bind US federal agencies alone; the heading says so
+    // when every dated row is one.
+    let federal = items.iter().filter(|i| i.deadline.is_some()).all(exploited);
+    let due = if federal { "US DUE" } else { "DEADLINE" };
+    column_header(p, &[("VENDOR AND PRODUCT", LEFT), (due, -RIGHT)]);
     let mut index = 0;
     for item in items {
         let y = big_row(index);
-        let (deadline, color) = match &item.deadline {
-            Some(date) => (date.as_str(), WARNING_ORANGE),
-            None => ("NONE STATED", GRAY),
-        };
-        let deadline_left = p.text_right(deadline, RIGHT, y, px, color);
-        let (fix, color) = match &item.fixed_version {
-            Some(version) => (version.as_str(), CREAM),
-            None => ("NOT STATED", GRAY),
-        };
-        p.text_whole(fix, fixed_x, y, px, deadline_left - fixed_x - 16.0, color);
+        if let Some(iso) = &item.deadline {
+            let deadline = date(iso, p.today_unix).unwrap_or_else(|| iso.clone());
+            p.text_right(&deadline, RIGHT, y, px, WARNING_ORANGE);
+        }
         for line in cell(p.fonts, &what(item), PRODUCT_CELL, PRODUCT_ROWS) {
             p.text(&line, LEFT, big_row(index), px, WHITE);
+            index += 1;
+        }
+        for line in board_remedy(p.fonts, item) {
+            p.text(&line, LEFT, big_row(index), px, CREAM);
             index += 1;
         }
     }
@@ -91,9 +102,6 @@ fn board(p: &mut Painter, items: &[PatchItem]) {
 const CVES_PER_ROW: usize = 3;
 
 fn cve_rows(fonts: &mut Fonts, item: &PatchItem) -> Vec<String> {
-    if item.cve_ids.is_empty() {
-        return vec!["NO CVES LISTED".to_string()];
-    }
     // The advisory identifier heads the page; a CVE that is the same
     // identifier is not said twice.
     let ids = item.cve_ids.iter().filter(|id| **id != item.advisory_id);
@@ -115,11 +123,55 @@ fn cve_rows(fonts: &mut Fonts, item: &PatchItem) -> Vec<String> {
 /// two lines), the fix or action, the recommendations and the CVE rows.
 const PRODUCT_LINES: usize = 2;
 
-fn detail_lines(fonts: &mut Fonts, item: &PatchItem) -> usize {
+fn detail_lines(fonts: &mut Fonts, item: &PatchItem, today_unix: i64) -> usize {
     1 + cell_rows(fonts, &what(item), RIGHT - LEFT).min(PRODUCT_LINES)
-        + usize::from(remedy(item).is_some())
-        + guidance(item).len()
+        + remedy_rows(fonts, item).len()
+        + guidance(item, today_unix).len()
         + cve_rows(fonts, item).len()
+}
+
+/// Lines the issuer's action may take ("CISA: APPLY VENDOR MITIGATIONS /
+/// OR STOP USING THE PRODUCT").
+const ACTION_LINES: usize = 2;
+
+/// The fix line, or the action led by its issuer on up to two lines; an
+/// action longer than that is not drawn and the page is a one-row board.
+fn remedy_rows(fonts: &mut Fonts, item: &PatchItem) -> Vec<String> {
+    match remedy(item) {
+        Some(Remedy::Fixed(version)) => vec![version.to_string()],
+        Some(Remedy::Action(issuer, action)) => action_rows(
+            fonts,
+            &upper(&format!("{}: {action}", crate::text::clean(issuer))),
+        ),
+        None => Vec::new(),
+    }
+}
+
+/// An action on up to two lines, the catalog's alternative ("OR STOP
+/// USING THE PRODUCT") on its own line when both fit; none when it needs
+/// more.
+fn action_rows(fonts: &mut Fonts, text: &str) -> Vec<String> {
+    let width = RIGHT - LEFT;
+    if let Some((first, alternative)) = text.split_once(" OR ") {
+        let alternative = format!("OR {alternative}");
+        if fonts.width(first, PERIOD.px) <= width && fonts.width(&alternative, PERIOD.px) <= width {
+            return vec![first.to_string(), alternative];
+        }
+    }
+    let (rows, cut) = fonts.wrap(text, PERIOD.px, &[width], ACTION_LINES);
+    if cut { Vec::new() } else { rows }
+}
+
+/// Whether CISA's catalog lists the fix's flaw: its due date binds US
+/// federal agencies (BOD 26-04), which only a catalog listing, observed
+/// exploitation, sets.
+fn exploited(item: &PatchItem) -> bool {
+    item.recommendation.as_ref().is_some_and(|r| {
+        r.obligation == Obligation::Requirement
+            && r.affected_population
+                .as_deref()
+                .is_some_and(|p| p.to_ascii_lowercase().starts_with("u.s. federal"))
+    })
 }
 
 /// The fix line: the fixed version when one is published, otherwise what
@@ -127,7 +179,8 @@ fn detail_lines(fonts: &mut Fonts, item: &PatchItem) -> usize {
 /// a "NOT STATED" version.
 enum Remedy<'a> {
     Fixed(&'a str),
-    Action(&'a str),
+    /// The issuer and its action's screen form.
+    Action(&'a str, &'a str),
 }
 
 fn remedy(item: &PatchItem) -> Option<Remedy<'_>> {
@@ -137,19 +190,7 @@ fn remedy(item: &PatchItem) -> Option<Remedy<'_>> {
     item.recommendation
         .iter()
         .chain(&item.organization_recommendation)
-        .find_map(|r| r.display_action.as_deref())
-        .map(Remedy::Action)
-}
-
-/// `2026-12-10` as "10 DEC"; `None` for anything else.
-fn day_month(date: &str) -> Option<String> {
-    const MONTHS: [&str; 12] = [
-        "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
-    ];
-    let mut parts = date.split('-');
-    let (_, month, day) = (parts.next()?, parts.next()?, parts.next()?);
-    let month = MONTHS.get(month.parse::<usize>().ok()?.checked_sub(1)?)?;
-    Some(format!("{} {month}", day.parse::<u8>().ok()?))
+        .find_map(|r| Some(Remedy::Action(&r.issuer, r.display_action.as_deref()?)))
 }
 
 /// Who a recommendation addresses, short enough to share its line: the
@@ -171,7 +212,7 @@ fn addressee(r: &Recommendation, everyone: bool) -> Option<String> {
 /// and by when ("US AGENCIES: REQUIRED BY 10 DEC", "ALL ORGANIZATIONS:
 /// RECOMMENDED"), dropping the date, then naming the issuer instead of
 /// the population, when a longer form exceeds the period line.
-fn guidance(item: &PatchItem) -> Vec<String> {
+fn guidance(item: &PatchItem, today_unix: i64) -> Vec<String> {
     let line = |r: &Recommendation, everyone: bool| {
         let word = match r.obligation {
             Obligation::Requirement => "REQUIRED",
@@ -179,7 +220,7 @@ fn guidance(item: &PatchItem) -> Vec<String> {
             Obligation::Recommendation => "RECOMMENDED",
             Obligation::Unknown => "GUIDANCE",
         };
-        let by = r.deadline.as_deref().and_then(day_month);
+        let by = r.deadline.as_deref().and_then(|d| date(d, today_unix));
         let who = addressee(r, everyone);
         let candidates = [
             who.as_ref()
@@ -204,39 +245,36 @@ fn guidance(item: &PatchItem) -> Vec<String> {
         .collect()
 }
 
-/// One fix in the period lettering (R02 at R08's size): the advisory
-/// identifier with its deadline, the product as published, the fixed
-/// version or the issuer's action, who the recommendations bind and by
-/// when, and any further CVEs. Publication time is spoken, not drawn
-/// (docs/08 C12 "Page budgets").
+/// One fix in the period lettering, in the agency order (product, status,
+/// action): the product as published, the advisory identifier with
+/// "EXPLOITED" for a catalog listing, the fixed version or the issuer's
+/// action led by its name, who the recommendations bind and by when, and
+/// any further CVEs. No bare due date: every deadline names whom it binds.
 fn detail(p: &mut Painter, item: &PatchItem) {
     let px = PERIOD.px;
     let room = RIGHT - LEFT;
-    let (deadline, color) = match &item.deadline {
-        Some(date) => (format!("DUE {date}"), WARNING_ORANGE),
-        None => ("NO DEADLINE".to_string(), GRAY),
-    };
-    if p.fits_whole(&format!("{} {deadline}", item.advisory_id), px, room) {
-        p.text(&item.advisory_id, LEFT, period_line(0), px, TITLE_YELLOW);
-        p.text_right(&deadline, RIGHT, period_line(0), px, color);
-    }
-    let mut line = 1;
+    let mut line = 0;
     for text in cell(p.fonts, &what(item), room, PRODUCT_LINES) {
         p.text(&text, LEFT, period_line(line), px, WHITE);
         line += 1;
     }
-    match remedy(item) {
-        Some(Remedy::Fixed(version)) => {
-            period_pair(p, "Fixed", version, period_line(line));
-            line += 1;
+    let id = if exploited(item) {
+        format!("{}{DOT}EXPLOITED", item.advisory_id)
+    } else {
+        item.advisory_id.clone()
+    };
+    p.text_whole(&id, LEFT, period_line(line), px, room, TITLE_YELLOW);
+    line += 1;
+    let fixed = matches!(remedy(item), Some(Remedy::Fixed(_)));
+    for text in remedy_rows(p.fonts, item) {
+        if fixed {
+            period_pair(p, "Fixed", &text, period_line(line));
+        } else {
+            p.text_whole(&text, LEFT, period_line(line), px, room, CREAM);
         }
-        Some(Remedy::Action(action)) => {
-            p.text_whole(&upper(action), LEFT, period_line(line), px, room, CREAM);
-            line += 1;
-        }
-        None => {}
+        line += 1;
     }
-    for text in guidance(item) {
+    for text in guidance(item, p.today_unix) {
         p.text_whole(&text, LEFT, period_line(line), px, room, GOLD);
         line += 1;
     }

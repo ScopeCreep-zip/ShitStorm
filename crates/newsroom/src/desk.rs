@@ -287,6 +287,7 @@ impl<'a> Deriver<'a> {
                 unconfirmed: (c.brief.basis == BriefBasis::AttributedReport)
                     .then(|| self.cfg.hedges.unconfirmed_clause.clone()),
                 display: None,
+                kicker: None,
             });
             briefs.push(c.brief);
             keys.push(brief_keys);

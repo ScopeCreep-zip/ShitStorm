@@ -113,6 +113,8 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                     coverage: None,
                     units: None,
                     measured_by: None,
+                    window_start_unix: None,
+                    window_end_unix: None,
                 })
                 .collect(),
         },
@@ -143,6 +145,8 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                     ssvc: None,
                     kev_forensic_triage: None,
                     action_claim_id: None,
+                    impact: None,
+                    kev_action: None,
                 })
                 .collect(),
         },
@@ -180,6 +184,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
             items: (0..count)
                 .map(|i| NewsItem {
                     display: None,
+                    kicker: None,
                     story_id: s(),
                     title: s(),
                     cve_ids: ids(i),
@@ -200,6 +205,20 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                     window_start_unix: i64::MIN,
                     window_end_unix: i64::MAX,
                     credit_ids: c(),
+                    points: vec![
+                        station_contracts::publication::MediaPoint {
+                            start_unix: i64::MIN,
+                            end_unix: i64::MIN / 2,
+                            matched: u64::MAX,
+                            total: u64::MAX,
+                        },
+                        station_contracts::publication::MediaPoint {
+                            start_unix: 0,
+                            end_unix: i64::MAX,
+                            matched: 0,
+                            total: u64::MAX,
+                        },
+                    ],
                 })
                 .collect(),
         },

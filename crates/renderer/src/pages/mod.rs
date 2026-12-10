@@ -39,6 +39,8 @@ mod item;
 mod news;
 mod patches;
 mod radar;
+mod radar_headline;
+mod radar_labels;
 mod radar_map;
 mod recap;
 mod schedule;
@@ -66,7 +68,7 @@ use station_contracts::scene::{BlockPlan, Page, PageBody};
 pub(crate) use self::chrome::{BUG_RIGHT, background, chrome};
 pub use self::conditions::{current_status, outlook_status};
 pub use self::patches::source_state;
-pub(crate) use self::radar_map::world_view;
+pub(crate) use self::radar_map::{world_view, world_view_above_band};
 
 /// The template that routes the conditions view to the strategic outlook.
 const FEATURE_TEMPLATE: &str = "feature.router";
@@ -98,7 +100,7 @@ pub(crate) fn capacity(
         },
         PageBody::Vulnerabilities { cards } => vulnerabilities::fitted(fonts, cards),
         PageBody::Patches { items } => patches::fitted(fonts, items),
-        PageBody::Media { .. } => trends::MEDIA_BARS,
+        PageBody::Media { .. } => trends::MEDIA_ITEMS,
         PageBody::UpNext { .. } => UP_NEXT_ROWS,
         PageBody::SourceStatus { .. } => SOURCE_ROWS,
         PageBody::LocalForecast { forecast } => forecast::local_fitted(fonts, forecast),
@@ -170,6 +172,7 @@ pub(crate) fn render(
     let scene = &plan.scenes[scene_index];
     let page = &scene.pages[page_index];
     let numbering = (page_index, scene.pages.len());
+    p.today_unix = context.today_unix;
     if let PageBody::Bulletin { item } = &page.body {
         bulletin(p, context, page, item, numbering);
         return;
@@ -178,7 +181,7 @@ pub(crate) fn render(
     if let Some(world) = context.map
         && radar_map::draws(world, &scene.template, &page.body)
     {
-        let regional = scene.template == "map.regional";
+        let regional = radar_map::zooms(scene, page_index);
         // Before the page, whose footer leaves the clip on the credits band.
         blend::heading_icon(p, context, scene, page);
         radar_map::map_page(p, context, world, page, numbering, regional);
@@ -244,7 +247,9 @@ pub(crate) fn render(
         PageBody::Media { items } => Some(media(p, &items[..shown])),
         PageBody::Trend { trend } => {
             trend_chart(p, trend);
-            Some("Additions are not a count of attacks.".into())
+            // The design's required caveat (catalog `trends.caveat`) in the
+            // footer note's 43 characters.
+            Some("Catalog additions are not attacks.".into())
         }
         PageBody::Tip {
             heading,

@@ -42,9 +42,10 @@ pub struct Recommendation {
     /// shown on screen in its place; built from the record's fields.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
-    /// What `action` asks, as one screen line of at most 32 characters
-    /// ("APPLY VENDOR MITIGATIONS"), from the reviewed table of the
-    /// issuer's own phrasings; `None` when the action is none of them.
+    /// What `action` asks, upper case, at most two screen lines of 32
+    /// characters once its issuer leads it ("APPLY VENDOR MITIGATIONS OR
+    /// STOP USING THE PRODUCT"), from the reviewed table of the issuer's
+    /// own phrasings; `None` when the action is none of them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_action: Option<String>,
     /// `YYYY-MM-DD`.

@@ -245,6 +245,7 @@ pub fn card(cve: &str) -> VulnerabilityCard {
 pub fn news(title: &str, cves: &[&str], c: &[&str]) -> NewsItem {
     NewsItem {
         display: None,
+        kicker: None,
         story_id: "s".into(),
         title: title.into(),
         cve_ids: ids(cves),
@@ -264,6 +265,7 @@ pub fn media(label: &str, matched: u64, total: u64) -> MediaItem {
         window_start_unix: 0,
         window_end_unix: 86_400,
         credit_ids: ids(&["gdelt"]),
+        points: Vec::new(),
     }
 }
 

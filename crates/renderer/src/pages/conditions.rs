@@ -80,6 +80,19 @@ fn art<'a>(
     }
 }
 
+/// Why an unknown audience is unknown, as the lexicon's short figure
+/// ("NO COVERAGE", "INCIDENT UNCONFIRMED"); `None` for a known condition.
+/// An unknown row without a reason says so, never a count of events: "0"
+/// beside unknown reads as nothing happening (04 "Missing values are
+/// explicit").
+pub(super) fn unknown_figure(row: &ScopeAssessment) -> Option<String> {
+    (row.current == CurrentCondition::Unknown).then(|| {
+        ForecastLexicon::builtin()
+            .unknown_reason(row.unknown_reason)
+            .map_or_else(|| "NO REASON STATED".to_string(), |r| upper(&r.figure))
+    })
+}
+
 fn strategic_label(significance: StrategicSignificance) -> &'static str {
     match significance {
         StrategicSignificance::Unknown => "Unknown",
@@ -150,9 +163,10 @@ fn value_room(p: &mut Painter, label: &str) -> f32 {
 }
 
 /// The providers reporting while no widespread harm is established
-/// ("CLOUDFLARE", "CLOUDFLARE, GITHUB"), or how many when their names do
-/// not share the row; their statements are spoken.
-fn reported_by(p: &mut Painter, row: &ScopeAssessment) -> Option<String> {
+/// ("CLOUDFLARE", "CLOUDFLARE, GITHUB"), by name: when they do not share
+/// the label's row they take the row below, never a count (docs/08 "Names,
+/// not counts"); their statements are spoken.
+fn reported_by(row: &ScopeAssessment) -> Option<String> {
     if row.current != CurrentCondition::NoWidespreadHarmEstablished
         || row.provider_reports.is_empty()
     {
@@ -165,12 +179,7 @@ fn reported_by(p: &mut Painter, row: &ScopeAssessment) -> Option<String> {
             names.push(name);
         }
     }
-    let joined = names.join(", ");
-    if p.fonts.width(&joined, PERIOD.px) <= value_room(p, "Reports") {
-        Some(joined)
-    } else {
-        Some(format!("{} PROVIDERS", names.len()))
-    }
+    Some(names.join(", "))
 }
 
 /// The action row: the urgency, with the station's grade of the issuer's
@@ -253,13 +262,26 @@ fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
     );
 
     let (outlook, outlook_shape, outlook_color) = outlook_status(row.outlook);
-    let mut rows: Vec<(&str, String)> =
-        vec![("Events now", thousands(u64::from(row.current_event_count)))];
+    // An unknown audience gives its reason where the count would be.
+    let events =
+        unknown_figure(row).unwrap_or_else(|| thousands(u64::from(row.current_event_count)));
+    let mut rows: Vec<(&str, String)> = Vec::new();
+    if p.fonts.width(&events, px) <= value_room(p, "Events now") {
+        rows.push(("Events now", events));
+    } else {
+        rows.push(("Events now", String::new()));
+        rows.push(("", events));
+    }
     // With no widespread harm established, who reports what is there; the
     // strategic row gives way to it, keeping R02's six rows.
-    let reports = reported_by(p, row);
+    let reports = reported_by(row);
     if let Some(reports) = &reports {
-        rows.push(("Reports", reports.clone()));
+        if p.fonts.width(reports, px) <= value_room(p, "Reports") {
+            rows.push(("Reports", reports.clone()));
+        } else {
+            rows.push(("Reports", String::new()));
+            rows.push(("", reports.clone()));
+        }
     }
     // The outlook and its 48 px blend share the label's row when they fit
     // beside it (R02 sets label and value on one row); a long outlook
@@ -398,6 +420,13 @@ fn panel(p: &mut Painter, context: &PageContext, row: &ScopeAssessment, index: u
     for (n, line) in lines.iter().enumerate() {
         p.text_center(line, center, y + n as f32 * PANEL_LEADING, BODY_PX, WHITE);
     }
+    // Under "UNKNOWN", its reason, as the forecast's unknown sky says it.
+    if let Some(figure) = unknown_figure(row)
+        && p.fits_whole(&figure, SMALL_PX, room)
+    {
+        let baseline = y + lines.len() as f32 * PANEL_LEADING - 4.0;
+        p.text_center(&figure, center, baseline, SMALL_PX, CREAM);
+    }
 
     let mut y = PANEL_TOP + 350.0;
     p.text_center("OUTLOOK", center, y, META_PX, HEADING_INK);
@@ -421,4 +450,21 @@ fn panel(p: &mut Painter, context: &PageContext, row: &ScopeAssessment, index: u
         return;
     }
     p.text_center(&evidence, center, body_bottom(p) - 22.0, META_PX, PALE_BLUE);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use station_contracts::publication::UnknownReason;
+
+    #[test]
+    fn an_unknown_audience_gives_its_reason_and_a_known_one_none() {
+        let mut row = ScopeAssessment::unknown(station_contracts::publication::Scope::Enterprise);
+        assert_eq!(row.unknown_reason, Some(UnknownReason::NoCoverage));
+        assert_eq!(unknown_figure(&row).as_deref(), Some("NO COVERAGE"));
+        row.unknown_reason = None;
+        assert_eq!(unknown_figure(&row).as_deref(), Some("NO REASON STATED"));
+        row.current = CurrentCondition::NoNewReports;
+        assert_eq!(unknown_figure(&row), None);
+    }
 }

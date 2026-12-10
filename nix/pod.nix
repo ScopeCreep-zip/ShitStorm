@@ -50,6 +50,7 @@
       "stripe"
       "fastly"
       "npm"
+      "anthropic_status"
       "ioda"
       "bleeping"
       "krebs"

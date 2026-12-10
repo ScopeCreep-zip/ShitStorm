@@ -65,12 +65,21 @@ fn the_local_forecast_runs_now_tonight_tomorrow_and_credits_every_fact() {
         .iter()
         .map(|l| l.text.as_str())
         .collect();
+    // The watch is the banner's, not a body line.
     assert!(
-        now.contains(&"Looking ahead, a cyber watch for consumers and critical infrastructure."),
-        "{now:?}"
+        forecast.alert.as_ref().is_some_and(|a| a.text.starts_with(
+            "Looking ahead, a cyber watch for consumers and critical infrastructure, until "
+        )),
+        "{:?}",
+        forecast.alert
     );
+    assert!(!now.iter().any(|l| l.contains("cyber watch")), "{now:?}");
+    // A comparison carries both counts (02 "report counts").
     assert!(
-        now.contains(&"A front of 28 new exploited-catalog listings this week, up from last week.")
+        now.contains(
+            &"A front of 28 new exploited-catalog listings this week, up from 12 last week."
+        ),
+        "{now:?}"
     );
 }
 
@@ -156,7 +165,9 @@ fn the_extended_forecast_shows_scheduled_days_and_unknown_skies_otherwise() {
             ("SUN", "VISIBILITY POOR")
         ]
     );
-    assert_eq!(forecast.panels[1].figures, ["2 US federal deadlines"]);
+    // Deadlines by product, never a bare count (user review, docs/08
+    // "Names, not counts").
+    assert_eq!(forecast.panels[1].figures, ["US due: Router 1, Router 2"]);
     assert_eq!(forecast.panels[1].credit_ids, ids("kev"));
     assert_eq!(forecast.panels[1].sky_icon, "sky.watch");
     assert_eq!(forecast.panels[2].figures, ["No deadlines set"]);
@@ -165,7 +176,13 @@ fn the_extended_forecast_shows_scheduled_days_and_unknown_skies_otherwise() {
         forecast.panels[2].credit_ids,
         [] as [std::string::String; 0]
     );
-    assert_eq!(forecast.panels[0].figures, ["1 US federal deadline"]);
+    assert_eq!(forecast.panels[0].figures.len(), 1);
+    assert!(forecast.panels[0].figures[0].starts_with("US due: "));
+    for panel in &forecast.panels {
+        for line in panel.figures.iter().chain(&panel.audience) {
+            assert_eq!(station_contracts::on_air::refusal(line), None, "{line}");
+        }
+    }
 }
 
 #[test]
@@ -440,27 +457,63 @@ fn one_incident_under_two_audiences_is_isolated_on_the_forecast_and_the_ticker()
 fn the_forecast_pages_carry_their_typed_screen_forms() {
     let mut p = publication(3);
     let forecast = local_forecast(&p, NOW, &utc());
+    // The banner states the event, who and until when, in R08's inner
+    // field, and its line leaves the body.
+    let alert = forecast.alert.clone().expect("a dated watch has a banner");
     assert_eq!(
-        forecast.alert,
-        Some(station_contracts::publication::ThreatOutlook::Watch)
+        alert.outlook,
+        station_contracts::publication::ThreatOutlook::Watch
     );
-    let watch = lines(&forecast)
-        .into_iter()
-        .find(|l| l.text.starts_with("Looking ahead, a cyber watch"))
-        .unwrap();
+    assert_eq!(
+        alert.scopes,
+        [Scope::Consumer, Scope::CriticalInfrastructure]
+    );
+    let banner: Vec<&str> = alert.display.lines().collect();
+    assert!(
+        banner.len() <= 3 && banner.iter().all(|l| l.chars().count() <= 28),
+        "{banner:?}"
+    );
+    assert!(
+        alert
+            .display
+            .replace('\n', " ")
+            .starts_with("CYBER WATCH FOR CONSUMERS AND CRITICAL INFRASTRUCTURE UNTIL "),
+        "{banner:?}"
+    );
+    assert!(
+        alert.text.starts_with(
+            "Looking ahead, a cyber watch for consumers and critical infrastructure, until "
+        ),
+        "{}",
+        alert.text
+    );
+    assert_eq!(
+        alert.credit_ids,
+        ids("kev"),
+        "the watch credits its catalog"
+    );
+    let watch_line = |f: &station_contracts::scene::LocalForecast| {
+        lines(f)
+            .into_iter()
+            .find(|l| l.text.starts_with("Looking ahead, a cyber watch"))
+            .cloned()
+    };
+    assert_eq!(watch_line(&forecast), None, "the banner is not repeated");
+    // Without an expiry for every audience under it, no banner: the watch
+    // stays a body line.
+    let mut undated = p.clone();
+    undated.views.conditions[0].outlook_valid_until_unix = None;
+    let forecast = local_forecast(&undated, NOW, &utc());
+    assert_eq!(forecast.alert, None);
+    let watch = watch_line(&forecast).expect("the watch stays in the body");
     assert_eq!(
         watch.display.as_deref(),
         Some("CYBER WATCH...CONSUMERS,\nCRITICAL INFRASTRUCTURE")
     );
-    assert_eq!(
-        watch.credit_ids,
-        ids("kev"),
-        "the watch credits its catalog"
-    );
     let extended = extended_forecast(&p, NOW, &utc());
     assert_eq!(
         extended.panels[0].audience.as_deref(),
-        Some("OVER 2 AUDIENCES")
+        Some("consumers, critical infra")
     );
     assert_eq!(extended.panels[2].audience, None);
 

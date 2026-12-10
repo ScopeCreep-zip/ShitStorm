@@ -26,15 +26,21 @@ pub const ITEM_TITLE_LINES: usize = 5;
 /// more than `max_lines`.
 #[must_use]
 pub fn lines(parts: &[&str], max_lines: usize) -> Option<String> {
+    lines_within(parts, LINE_CHARS, max_lines)
+}
+
+/// As `lines`, on lines of at most `width` characters.
+#[must_use]
+pub fn lines_within(parts: &[&str], width: usize, max_lines: usize) -> Option<String> {
     let mut out: Vec<String> = Vec::new();
     for part in parts {
         let mut line = String::new();
         for word in part.split_whitespace() {
             let word = word.to_uppercase();
-            if word.chars().count() > LINE_CHARS {
+            if word.chars().count() > width {
                 return None;
             }
-            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > LINE_CHARS {
+            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
                 out.push(std::mem::take(&mut line));
             }
             if !line.is_empty() {
@@ -105,23 +111,6 @@ fn joined(names: &[String]) -> String {
     }
 }
 
-/// Ways to name the outlets on screen, fullest first: every name, then
-/// the first and how many more.
-fn outlet_forms(outlets: &[String]) -> Vec<String> {
-    match outlets {
-        [] => Vec::new(),
-        [_] => vec![
-            format!("reported by {}", joined(outlets)),
-            format!("by {}", joined(outlets)),
-        ],
-        [first, rest @ ..] => vec![
-            format!("reported by {}", joined(outlets)),
-            format!("by {}", joined(outlets)),
-            format!("by {first} and {} more", rest.len()),
-        ],
-    }
-}
-
 /// The credited card the publication holds for the first of `cve_ids`
 /// that has one.
 #[must_use]
@@ -138,9 +127,12 @@ pub fn card_for<'a>(
     })
 }
 
-/// What a card states, fullest form first: the product, the CVE with its
-/// CVSS base score, the known-exploited listing date and the due date.
-/// Only the card's own fields; a fact it does not state is not shown.
+/// What a card states, fullest form first, product and status before the
+/// reference (the agency order): the product with "known exploited" when
+/// catalogued, the CVE with its CVSS base score, then the listing and US
+/// due dates. Only the card's own fields; a fact it does not state is not
+/// shown. A due date always names whom it binds: KEV due dates bind US
+/// federal agencies alone.
 fn fact_forms(card: &VulnerabilityCard) -> Vec<Vec<String>> {
     let id = match card.cvss_score {
         Some(score) => format!("{} · CVSS {score:.1}", card.cve_id),
@@ -154,90 +146,157 @@ fn fact_forms(card: &VulnerabilityCard) -> Vec<Vec<String>> {
         .kev_due_date
         .as_deref()
         .and_then(crate::time::day_month);
-    let head: Vec<String> = card.product_label().into_iter().chain([id]).collect();
-    let mut full = head.clone();
-    full.extend(listed.as_ref().map(|d| format!("known exploited {d}")));
-    full.extend(due.as_ref().map(|d| format!("due {d}")));
-    let mut forms = vec![full];
-    if let (Some(listed), Some(due)) = (listed, due) {
-        let mut short = head;
-        short.push(format!("exploited {listed} · due {due}"));
-        forms.push(short);
-    }
-    forms
+    let dates = match (&listed, &due) {
+        (Some(l), Some(d)) => Some(format!("listed {l} · US due {d}")),
+        (Some(l), None) => Some(format!("listed {l}")),
+        (None, Some(d)) => Some(format!("US due {d}")),
+        (None, None) => None,
+    };
+    let product = card.product_label();
+    let exploited = listed.is_some().then(|| "known exploited".to_string());
+    // "KNOWN EXPLOITED" runs on after the product, or takes its own line
+    // when it would break across two.
+    let joined = match (&product, &exploited) {
+        (Some(p), Some(e)) => {
+            let line = format!("{p}: {e}");
+            match lines(&[&line], TITLE_LINES) {
+                Some(set)
+                    if set
+                        .lines()
+                        .any(|l| l.ends_with(": KNOWN") || l == "EXPLOITED") =>
+                {
+                    vec![format!("{p}:"), e.clone()]
+                }
+                _ => vec![line],
+            }
+        }
+        _ => product.iter().chain(&exploited).cloned().collect(),
+    };
+    let apart: Vec<String> = product.into_iter().chain(exploited).collect();
+    [joined, apart]
+        .into_iter()
+        .map(|head| {
+            head.into_iter()
+                .chain([id.clone()])
+                .chain(dates.clone())
+                .collect()
+        })
+        .collect()
 }
 
-/// The story's screen form: for a structured brief whose CVE the
-/// publication carries a card for, the card's facts (`card`); otherwise
-/// the headline whole. Then the outlets by name where they fit, else the
-/// first and how many more. A single outlet the page's kicker already
-/// names (no card credits beside it), or one the headline names, is not
-/// repeated. `None` when no form fits `ITEM_TITLE_LINES`: the story is
-/// refused, never shown without its headline.
+/// The story's kicker: up to two outlets by name and the date, on at most
+/// two lines; a third outlet is named in the credits and the narration,
+/// never counted on screen. `None` without an outlet.
+#[must_use]
+pub fn news_kicker(publication: &Publication, item: &NewsItem) -> Option<String> {
+    let outlets = names(publication, &item.credit_ids);
+    let named = joined(outlets.get(..2.min(outlets.len()))?);
+    if named.is_empty() {
+        return None;
+    }
+    let date = item
+        .published_unix
+        .and_then(|t| crate::time::day_month(&crate::time::iso_date(t)));
+    let text = match date {
+        Some(date) => format!("{named} · {date}"),
+        None => named,
+    };
+    lines(&[&text], 2)
+}
+
+/// The story's screen form under its kicker: for a structured brief whose
+/// CVE the publication carries a card for, the card's facts (`card`);
+/// otherwise the headline whole. Never an outlet count. `None` when no
+/// form fits beside the kicker: the story is refused, never shown without
+/// its headline.
 #[must_use]
 pub fn news(
     publication: &Publication,
     item: &NewsItem,
     card: Option<&VulnerabilityCard>,
-) -> Option<String> {
-    let outlets = names(publication, &item.credit_ids);
-    if outlets.is_empty() {
-        return None;
-    }
+) -> Option<(String, String)> {
+    let kicker = news_kicker(publication, item)?;
+    let room = ITEM_TITLE_LINES + 1 - kicker.lines().count();
     let leads = match card {
         Some(card) => fact_forms(card),
         None => vec![vec![item.title.clone()]],
     };
-    let title = item.title.to_lowercase();
-    let named = outlets.iter().all(|o| title.contains(&o.to_lowercase()));
-    let by = if card.is_none() && (named || outlets.len() == 1) {
-        vec![None]
-    } else {
-        outlet_forms(&outlets).into_iter().map(Some).collect()
-    };
-    // Names before detail: a shorter fact form is tried before the
-    // outlets are counted rather than named.
-    by.iter().find_map(|by| {
-        leads.iter().find_map(|lead| {
-            let parts: Vec<&str> = lead
-                .iter()
-                .map(String::as_str)
-                .chain(by.as_deref())
-                .collect();
-            lines(&parts, ITEM_TITLE_LINES)
-        })
-    })
+    let body = leads.iter().find_map(|lead| {
+        let parts: Vec<&str> = lead.iter().map(String::as_str).collect();
+        lines(&parts, room)
+    })?;
+    Some((kicker, body))
 }
 
-/// The category and issuer, the CVE count, and the library's screen
-/// action; `None` without a reviewed screen action.
+/// Lines of a consumer page: the kicker and up to five more, so the page
+/// fits under a correction strip and never depends on the strip being down.
+const CONSUMER_PAGE_LINES: usize = ITEM_TITLE_LINES + 1;
+
+/// A consumer advisory's pages: the issuer and date as the kicker, what
+/// is affected as the advisory's own title names it (the model, product
+/// and versions; else the product the library names), and the reviewed
+/// action whole. When title and action do not fit one page, the action
+/// takes a continuation page under the same kicker; the library's
+/// one-line screen form stands in only for an action longer than a page.
+/// Never the category in place of the product, and no CVE count or score.
+/// Empty when no form fits, and the page shows the claims as published.
 #[must_use]
 pub fn consumer(
     publication: &Publication,
     advisory: &AdvisoryItem,
     item: &ConsumerItem,
-) -> Option<ConsumerDisplay> {
+) -> Vec<ConsumerDisplay> {
+    consumer_pages(publication, advisory, item).unwrap_or_default()
+}
+
+fn consumer_pages(
+    publication: &Publication,
+    advisory: &AdvisoryItem,
+    item: &ConsumerItem,
+) -> Option<Vec<ConsumerDisplay>> {
     let advice = advisory.consumer.as_ref()?;
     let issuer = names(publication, &item.issuer_credit_ids)
         .into_iter()
         .next()?;
-    let title = lines(
-        &[
-            &format!("{} advisory", advice.category),
-            &format!("from {issuer}"),
-        ],
-        TITLE_LINES,
-    )?;
-    let body = match item.cve_ids.len() {
-        0 => None,
-        1 => Some(lines(&["covers 1 CVE"], 1)?),
-        n => Some(lines(&[&format!("covers {n} CVEs")], 1)?),
+    let kicker = match item
+        .published_unix
+        .and_then(|t| crate::time::day_month(&crate::time::iso_date(t)))
+    {
+        Some(date) => format!("{issuer} · {date}"),
+        None => issuer,
     };
-    let action = lines(&[advice.display_action.as_deref()?], 1)?;
-    Some(ConsumerDisplay {
-        title,
-        body,
-        action,
+    let kicker = lines(&[&kicker], 1)?;
+    let body = CONSUMER_PAGE_LINES - 1;
+    let title = lines(&[&advisory.title], TITLE_LINES)
+        .or_else(|| lines(&[advice.product.as_deref()?], TITLE_LINES))?;
+    let whole = item
+        .actions
+        .iter()
+        .map(|c| c.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let action =
+        lines(&[&whole], body).or_else(|| lines(&[advice.display_action.as_deref()?], 1))?;
+    let count = |text: &str| text.lines().count();
+    Some(if count(&title) + count(&action) <= body {
+        vec![ConsumerDisplay {
+            kicker,
+            title: Some(title),
+            action: Some(action),
+        }]
+    } else {
+        vec![
+            ConsumerDisplay {
+                kicker: kicker.clone(),
+                title: Some(title),
+                action: None,
+            },
+            ConsumerDisplay {
+                kicker,
+                title: None,
+                action: Some(action),
+            },
+        ]
     })
 }
 

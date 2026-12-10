@@ -88,6 +88,7 @@ impl Renderer {
             map: self.world_map.as_ref(),
             fps: self.fps,
             correction_strip: page.correction_strip,
+            today_unix: page.block_start_unix.cast_signed(),
         };
         self.fonts.record.start();
         {

@@ -50,7 +50,8 @@ pub const LIMITS: PageLimits = PageLimits {
     patches: 6,
     advisories: 2,
     headlines: 2,
-    media_rows: 5,
+    // The design's single fixed query a page (layouts.json `media`).
+    media_rows: 1,
     up_next_entries: 5,
     source_rows: 5,
     tips_per_scene: 4,

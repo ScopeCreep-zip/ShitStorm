@@ -281,6 +281,7 @@ impl Compiler<'_> {
             let pages = Self::place(start, end, &drafts, &needs);
             let Some((index, reasons)) = self.refused(info, &pages) else {
                 self.refuse_unplaced(info, &drafts[pages.len()..]);
+                self.log_rotated(info, &pages, &drafts[pages.len()..]);
                 return pages;
             };
             let draft = drafts.remove(index);

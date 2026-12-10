@@ -24,6 +24,9 @@ pub enum Issue {
     Clipped { text: String },
     /// Two text runs drawn over each other.
     Collision { first: String, second: String },
+    /// Text the on-air guard refuses (`station_contracts::on_air`): a raw
+    /// CVSS vector, or a count where names fit.
+    Refused { reason: String },
 }
 
 impl fmt::Display for Issue {
@@ -36,6 +39,7 @@ impl fmt::Display for Issue {
             Issue::Collision { first, second } => {
                 write!(f, "text collides: `{first}` and `{second}`")
             }
+            Issue::Refused { reason } => write!(f, "{reason}"),
         }
     }
 }
@@ -92,6 +96,9 @@ impl IssueLog {
     pub fn text(&mut self, text: &str, rect: [f32; 4], bounds: [f32; 4]) {
         if !self.active || text.trim().is_empty() {
             return;
+        }
+        if let Some(reason) = station_contracts::on_air::refusal(text) {
+            self.push(Issue::Refused { reason });
         }
         let [left, top, right, bottom] = rect;
         let [b_left, b_top, b_right, b_bottom] = bounds;

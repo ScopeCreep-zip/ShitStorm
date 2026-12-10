@@ -12,8 +12,9 @@ use station_products::time;
 /// the action, then the expiry and "not an official emergency alert" while
 /// lines remain; what does not fit there is the credits band's note, as are
 /// the issuer (its credit) and the issue time (its as-of). A headline and
-/// action longer than the screen are cut and the bulletin refused, never
-/// set smaller. The lower line, clock and captions persist. Original
+/// action longer than the screen continue on the next page (products
+/// `bulletin_pages`), never set smaller; a page given more than it holds
+/// records the cut and is refused. The lower line, clock and captions persist. Original
 /// station identity and wording; never an official alert's look or name.
 #[expect(
     clippy::cast_precision_loss,

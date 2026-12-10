@@ -11,6 +11,7 @@ pub mod locator;
 pub mod lookups;
 pub mod media;
 pub mod observation;
+pub mod on_air;
 pub mod owasp_guidance;
 pub mod publication;
 pub mod scene;

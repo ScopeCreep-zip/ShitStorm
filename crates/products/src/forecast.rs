@@ -25,6 +25,7 @@ use station_narration::{Evidence, ForecastLexicon, single_event};
 use crate::sourced::{Credits, eligible, has_credit};
 use crate::time::{self, Zone};
 
+mod banner;
 mod display;
 mod extended;
 mod ticker;
@@ -227,8 +228,12 @@ fn current_statements(publication: &Publication, lexicon: &ForecastLexicon) -> V
     out
 }
 
-/// The outlook, strongest first, each line opened by its time cue.
-fn outlook_statements(publication: &Publication, lexicon: &ForecastLexicon) -> Vec<Statement> {
+/// The outlook, strongest first, each line opened by its time cue, with
+/// the level it states.
+fn outlook_statements(
+    publication: &Publication,
+    lexicon: &ForecastLexicon,
+) -> Vec<(ThreatOutlook, Statement)> {
     let rows = rows(publication);
     let mut out = Vec::new();
     for state in [
@@ -239,12 +244,9 @@ fn outlook_statements(publication: &Publication, lexicon: &ForecastLexicon) -> V
     ] {
         let group: Vec<&ScopeAssessment> = rows.iter().filter(|r| r.outlook == state).collect();
         let phrase = (AHEAD, lexicon.outlook(state), "");
-        out.extend(group_statement(
-            publication,
-            &group,
-            phrase,
-            (Axis::Outlook, true),
-        ));
+        out.extend(
+            group_statement(publication, &group, phrase, (Axis::Outlook, true)).map(|s| (state, s)),
+        );
     }
     out
 }
@@ -394,15 +396,19 @@ fn trend_statement(publication: &Publication, lexicon: &ForecastLexicon) -> Opti
         std::cmp::Ordering::Less => Evidence::TrendEasing,
         std::cmp::Ordering::Equal => Evidence::TrendSteady,
     };
-    let text = lexicon
-        .evidence(kind)
-        .fill(&[("count", &trend.last_7_days.to_string())]);
+    let text = lexicon.evidence(kind).fill(&[
+        ("count", &trend.last_7_days.to_string()),
+        ("previous", &trend.previous_7_days.to_string()),
+    ]);
     let count = plural(trend.last_7_days as usize, "KEV listing", "KEV listings");
     Some(Statement {
         text: capitalized(&text),
         credits: Credits::of(publication, std::slice::from_ref(trend)),
         attributed: true,
-        display: display::fragment(&count, "this week"),
+        display: display::fragment(
+            &count,
+            &format!("this week, {} last week", trend.previous_7_days),
+        ),
     })
 }
 
@@ -515,7 +521,9 @@ pub(crate) fn local_forecast_split(
     let mut now = current_statements(publication, lexicon);
     now.extend(incident_statements(publication, lexicon));
     let current = now.len();
-    now.extend(outlook_statements(publication, lexicon));
+    let mut outlooks = outlook_statements(publication, lexicon);
+    let banner = banner::take(&rows(publication), &mut outlooks, now_unix, zone);
+    now.extend(outlooks.into_iter().map(|(_, s)| s));
     now.extend(chance_statement(publication, lexicon));
     now.extend(trend_statement(publication, lexicon));
     let mut periods = vec![(first.to_string(), now)];
@@ -538,8 +546,18 @@ pub(crate) fn local_forecast_split(
         periods.push(("Tonight".into(), tonight));
         periods.push(("Tomorrow".into(), tomorrow(today + 1)));
     }
+    // A banner needs a body under it: with no other line ahead, its line
+    // stays in the body and there is no banner.
+    let lines: usize = periods.iter().map(|(_, l)| l.len()).sum();
+    let alert = match banner {
+        Some((_, statement)) if lines == current => {
+            periods[0].1.push(statement);
+            None
+        }
+        banner => banner.map(|(alert, _)| alert),
+    };
     let forecast = LocalForecast {
-        alert: alert(publication),
+        alert,
         periods: periods
             .into_iter()
             .filter(|(_, lines)| !lines.is_empty())
@@ -550,20 +568,4 @@ pub(crate) fn local_forecast_split(
             .collect(),
     };
     (forecast, current)
-}
-
-/// The strongest credited outlook when it is a watch or a warning: the
-/// R08 banner.
-fn alert(publication: &Publication) -> Option<ThreatOutlook> {
-    let rank = |o: ThreatOutlook| match o {
-        ThreatOutlook::Watch => 1,
-        ThreatOutlook::ScopedWarning => 2,
-        ThreatOutlook::SevereThreatWarning => 3,
-        ThreatOutlook::ResearchAdvisory | ThreatOutlook::Unknown => 0,
-    };
-    rows(publication)
-        .iter()
-        .map(|r| r.outlook)
-        .filter(|o| rank(*o) > 0)
-        .max_by_key(|o| rank(*o))
 }

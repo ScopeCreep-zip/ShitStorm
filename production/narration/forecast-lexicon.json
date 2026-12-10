@@ -40,8 +40,8 @@
     "provider_disruption": { "class": "showers", "phrase": "an isolated disruption at {subject}" },
     "provider_recovering": { "class": "clearing", "phrase": "clearing at {subject} as a fix takes hold" },
     "provider_resolved": { "class": "clearing", "phrase": "clearing at {subject}, with its incident resolved" },
-    "trend_rising": { "class": "disturbance", "phrase": "a front of {count} new exploited-catalog listings this week, up from last week" },
-    "trend_easing": { "class": "calm", "phrase": "easing, with {count} new exploited-catalog listings this week, down from last week" },
+    "trend_rising": { "class": "disturbance", "phrase": "a front of {count} new exploited-catalog listings this week, up from {previous} last week" },
+    "trend_easing": { "class": "calm", "phrase": "easing, with {count} new exploited-catalog listings this week, down from {previous} last week" },
     "trend_steady": { "class": "calm", "phrase": "steady, with {count} new exploited-catalog listings this week, the same as last week" }
   },
   "unknown_reasons": {

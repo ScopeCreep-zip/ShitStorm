@@ -3,119 +3,158 @@
 //! panels.
 
 use super::cg::{BODY_BOTTOM, Lettering, PERIOD, body_bottom, upper};
-use super::chrome::LEFT;
+use super::chrome::{LEFT, RIGHT};
 use super::conditions::{PANEL_TOP, PANELS, panel_box};
 use super::item::{COLUMN, MAX_LINES};
 use crate::PageContext;
-use crate::canvas::{CREAM, GOLD, GRAY, Painter, Rgb, Shape, TITLE_YELLOW, WHITE};
+use crate::canvas::{CREAM, GRAY, Painter, Rgb, Shape, TITLE_YELLOW, WHITE};
 use crate::geometry::LINE_PX;
 use crate::text::Fonts;
-use station_contracts::publication::ThreatOutlook;
-use station_contracts::scene::{ExtendedForecast, ForecastPanel, LocalForecast};
+use station_contracts::scene::{ExtendedForecast, ForecastLine, ForecastPanel, LocalForecast};
 use station_narration::forecast::{ForecastLexicon, SkyClass};
 
 /// Ends a period label, as R08 ("THIS AFTERNOON...").
 const LABEL_END: &str = "...";
 
-/// One laid-out row: a gold period label and the text after it.
+/// One laid-out row of the forecast body.
 struct Laid {
-    label: Option<String>,
     text: String,
     baseline: f32,
 }
 
+/// The words of `text`, each with whether a space comes before it; a word
+/// may also break after an ellipsis, as R08's rows do ("VISIBILITY
+/// POOR... / EMERGING TECHNOLOGY").
+fn tokens(text: &str) -> Vec<(String, bool)> {
+    let mut out = Vec::new();
+    for word in text.split_whitespace() {
+        let mut rest = word;
+        let mut spaced = true;
+        while let Some(at) = rest.find(LABEL_END) {
+            let mut end = at + LABEL_END.len();
+            end += rest[end..].chars().take_while(|c| *c == '.').count();
+            if end == rest.len() {
+                break;
+            }
+            out.push((rest[..end].to_string(), spaced));
+            rest = &rest[end..];
+            spaced = false;
+        }
+        out.push((rest.to_string(), spaced));
+    }
+    out
+}
+
+/// Rows of a paragraph being set on the period column.
+#[derive(Clone, Default)]
+struct Flow {
+    rows: Vec<String>,
+    line: String,
+}
+
+impl Flow {
+    fn push(&mut self, fonts: &mut Fonts, (word, spaced): &(String, bool)) {
+        let mut next = self.line.clone();
+        if *spaced && !next.is_empty() {
+            next.push(' ');
+        }
+        next.push_str(word);
+        if self.line.is_empty() || fonts.width(&next, PERIOD.px) <= COLUMN {
+            self.line = next;
+        } else {
+            self.rows
+                .push(std::mem::replace(&mut self.line, word.clone()));
+        }
+    }
+
+    fn count(&self) -> usize {
+        self.rows.len() + usize::from(!self.line.is_empty())
+    }
+
+    fn into_rows(mut self) -> Vec<String> {
+        if !self.line.is_empty() {
+            self.rows.push(self.line);
+        }
+        self.rows
+    }
+}
+
+/// A forecast line as set in the paragraph: its screen form's words, or
+/// its sentence's, closed by a full stop.
+fn line_text(line: &ForecastLine) -> String {
+    let text = match &line.display {
+        Some(display) => display.split('\n').collect::<Vec<_>>().join(" "),
+        None => upper(&line.text),
+    };
+    if text.ends_with(['.', '!', '?']) {
+        text
+    } else {
+        format!("{text}.")
+    }
+}
+
 /// Lay the forecast out in the R08 form, in the period lettering on the
-/// period column: each period's gold label ("THIS AFTERNOON...") with its
-/// first line running on after it, each later line on a new row, a
-/// quarter line between periods, a line placed whole or not at all.
-/// Returns the laid rows and how many forecast lines they hold; lines
-/// that do not fit are left for the next page. Under a raised body the
-/// lowest rows meet the strip and the page fails validation, so the
-/// compiler gives the forecast smaller pages (as `cg::flow`).
+/// period column: the banner rows and a blank row, then each period as a
+/// paragraph, its label ("THIS AFTERNOON...") in the body colour with its
+/// lines flowing on after it word by word, a quarter line between
+/// periods, a line placed whole or not at all. Returns the laid rows and
+/// how many forecast lines they hold; lines that do not fit are left for
+/// the next page. Under a raised body the lowest rows meet the strip and
+/// the page fails validation, so the compiler gives the forecast smaller
+/// pages (as `cg::flow`).
 #[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
     clippy::cast_precision_loss,
-    reason = "row counts are small numbers derived from the 1080px frame and checked positive"
+    reason = "row counts are small numbers derived from the 1080px frame"
 )]
 fn layout(fonts: &mut Fonts, forecast: &LocalForecast) -> (Vec<Laid>, usize) {
-    let Lettering { px, leading, first } = PERIOD;
+    let Lettering { leading, first, .. } = PERIOD;
     let bottom = BODY_BOTTOM.min(first + leading * (MAX_LINES - 1) as f32);
     let mut laid = Vec::new();
     let mut fitted = 0;
     let mut y = first;
-    let all = usize::MAX / 4;
-    // R08's banner row over the periods for a watch or warning.
-    if alert_word(forecast.alert).is_some() {
-        y += leading + leading / 4.0;
+    if let Some(alert) = &forecast.alert {
+        // The banner's rows, then R08's blank row.
+        y += (alert.display.lines().count() + 1) as f32 * leading;
     }
     'periods: for (index, period) in forecast.periods.iter().enumerate() {
         if index > 0 {
             y += leading / 4.0;
         }
-        let mut label = Some(format!(
-            "{}{LABEL_END}",
-            upper(period.label.trim_end_matches('.'))
-        ));
-        for line in &period.lines {
-            let indent = label.as_ref().map_or(0.0, |l| fonts.width(l, px));
-            // The products display form keeps its own lines: the first runs
-            // on after the label when it fits there, else the label stands
-            // on its own row above them.
-            let mut rows = Vec::new();
-            match &line.display {
-                Some(display) => {
-                    let pieces: Vec<&str> = display.split('\n').collect();
-                    if label.is_some()
-                        && pieces
-                            .first()
-                            .is_some_and(|first| fonts.width(first, px) > COLUMN - indent)
-                    {
-                        rows.push(String::new());
-                    }
-                    for piece in pieces {
-                        rows.extend(fonts.wrap(piece, px, &[COLUMN], all).0);
-                    }
-                }
-                None => {
-                    rows = fonts
-                        .wrap(&upper(&line.text), px, &[COLUMN - indent, COLUMN], all)
-                        .0;
-                }
+        let label = format!("{}{LABEL_END}", upper(period.label.trim_end_matches('.')));
+        let mut flow = Flow::default();
+        flow.push(fonts, &(label, false));
+        for (n, line) in period.lines.iter().enumerate() {
+            let mut next = flow.clone();
+            for (k, token) in tokens(&line_text(line)).into_iter().enumerate() {
+                // The first line runs straight on from its label.
+                let token = (token.0, token.1 && !(n == 0 && k == 0));
+                next.push(fonts, &token);
             }
-            // Rows left from `y` down to the foot, the row at `y` included.
-            let room = if y > bottom {
-                0
-            } else {
-                ((bottom - y) / leading).floor() as usize + 1
-            };
-            if rows.len() > room {
+            if y + (next.count() - 1) as f32 * leading > bottom {
+                if n > 0 {
+                    for (row, text) in flow.into_rows().into_iter().enumerate() {
+                        laid.push(Laid {
+                            text,
+                            baseline: y + row as f32 * leading,
+                        });
+                    }
+                }
                 break 'periods;
             }
-            for (n, row) in rows.into_iter().enumerate() {
-                laid.push(Laid {
-                    label: if n == 0 { label.take() } else { None },
-                    text: row,
-                    baseline: y,
-                });
-                y += leading;
-            }
+            flow = next;
             fitted += 1;
         }
+        let rows = flow.into_rows();
+        let count = rows.len();
+        for (row, text) in rows.into_iter().enumerate() {
+            laid.push(Laid {
+                text,
+                baseline: y + row as f32 * leading,
+            });
+        }
+        y += count as f32 * leading;
     }
     (laid, fitted)
-}
-
-/// The banner's words (R08 "* URBAN AND SMALL STREAM FLOOD WATCH *"): the
-/// outlook's level, named as the conditions page names it.
-/// `None` below a watch, which has no banner.
-fn alert_word(alert: Option<ThreatOutlook>) -> Option<&'static str> {
-    match alert? {
-        ThreatOutlook::Watch => Some("CYBER WATCH"),
-        ThreatOutlook::ScopedWarning => Some("CYBER WARNING"),
-        ThreatOutlook::SevereThreatWarning => Some("SEVERE THREAT WARNING"),
-        ThreatOutlook::Unknown | ThreatOutlook::ResearchAdvisory => None,
-    }
 }
 
 /// Forecast lines in a Local Forecast.
@@ -128,21 +167,30 @@ pub(super) fn local_fitted(fonts: &mut Fonts, forecast: &LocalForecast) -> usize
     layout(fonts, forecast).1
 }
 
-/// Local Forecast (R08): one blue text field; each period's gold label
-/// leads its first line.
+/// Local Forecast (R08): one blue text field; the banner framed in
+/// asterisks over the periods, each period's label leading its lines.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "banner rows and columns are small counts within the 32x7 grid"
+)]
 pub(super) fn local_forecast(p: &mut Painter, forecast: &LocalForecast) {
     let (laid, _) = layout(p.fonts, forecast);
-    if let Some(word) = alert_word(forecast.alert) {
-        let banner = format!("* {word} *");
-        let center = LEFT + COLUMN / 2.0;
-        p.text_center(&banner, center, PERIOD.first, PERIOD.px, WHITE);
+    if let Some(alert) = &forecast.alert {
+        // The asterisks are pinned to the panel's text edges (R08's columns
+        // 1 and 32 of the full-width grid); each row is centred between.
+        let inner_left = LEFT + p.measure("* ", PERIOD.px);
+        let inner_right = RIGHT - p.measure(" *", PERIOD.px);
+        for (row, text) in alert.display.lines().enumerate() {
+            let baseline = PERIOD.first + row as f32 * PERIOD.leading;
+            p.text("*", LEFT, baseline, PERIOD.px, WHITE);
+            p.text_right("*", RIGHT, baseline, PERIOD.px, WHITE);
+            let width = p.measure(text, PERIOD.px);
+            let x = (inner_left + inner_right - width) / 2.0;
+            p.text(text, x.max(inner_left), baseline, PERIOD.px, WHITE);
+        }
     }
     for row in &laid {
-        let x = match &row.label {
-            Some(label) => p.text(label, LEFT, row.baseline, PERIOD.px, GOLD),
-            None => LEFT,
-        };
-        p.text(&row.text, x, row.baseline, PERIOD.px, WHITE);
+        p.text(&row.text, LEFT, row.baseline, PERIOD.px, WHITE);
     }
 }
 
@@ -203,11 +251,12 @@ fn day_panel(p: &mut Painter, context: &PageContext, panel: &ForecastPanel, inde
         px,
         TITLE_YELLOW,
     );
-    // Foot rows (the audience, then at most two figures, each wrapped to
-    // at most two rows: "1 US FEDERAL / DEADLINE"), last at the panel foot.
+    // Foot rows (the audience by name, then at most two figures, each
+    // wrapped to at most three rows: "US DUE: EXCHANGE / SERVER"), last at
+    // the panel foot.
     let mut foot: Vec<String> = Vec::new();
     for item in panel.audience.iter().chain(panel.figures.iter().take(2)) {
-        foot.extend(p.fonts.wrap(&upper(item), LINE_PX, &[room], 2).0);
+        foot.extend(p.fonts.wrap(&upper(item), LINE_PX, &[room], 3).0);
     }
     let (lines, _) = p.fonts.wrap(&upper(&panel.condition), px, &[room], 2);
     let last = body_bottom(p) - 22.0;

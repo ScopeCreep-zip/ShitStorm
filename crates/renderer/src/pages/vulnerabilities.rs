@@ -1,5 +1,6 @@
 use super::cg::{
-    CELL, PERIOD, TABLE_ROWS, big_row, cell, cell_rows, period_line, period_lines, period_pair,
+    CELL, PERIOD, TABLE_ROWS, big_row, cell, cell_rows, date, period_line, period_lines,
+    period_pair, upper,
 };
 use super::chrome::{LEFT, META_PX, RIGHT, column_header};
 use crate::canvas::{CREAM, GOLD, PALE_BLUE, Painter, Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE};
@@ -7,10 +8,25 @@ use crate::text::Fonts;
 use station_contracts::publication::VulnerabilityCard;
 
 // Vulnerability board columns (R04): the identifier in a 16-cell column,
-// the marks, and the KEV due date right-aligned at the body edge; the
-// product takes the whole width of the rows under its identifier, so most
-// entries take two rows and a board holds three.
-const VULN_MARKS_X: f32 = LEFT + CELL + 24.0;
+// then the marks as a column of their own (known exploited, known
+// ransomware use), each at one x on every row under its heading, and the
+// US due date right-aligned at the body edge; the product takes the whole
+// width of the rows under its identifier, so most entries take two rows
+// and a board holds three.
+/// Centre of the known-exploited mark, one blank cell after the identifier.
+pub(crate) const EXPLOITED_X: f32 = LEFT + CELL + super::item::PITCH + 18.0;
+/// Centre of the known-ransomware mark, past the exploited heading.
+const RANSOMWARE_X: f32 = EXPLOITED_X + 230.0;
+/// The "NEW" word, past the ransomware mark and clear of the due date.
+const NEW_X: f32 = RANSOMWARE_X + 90.0;
+
+/// Whether the catalog listed `card` on the board's own (UTC) day.
+pub(crate) fn listed_today(card: &VulnerabilityCard, today_unix: i64) -> bool {
+    card.kev_date_added
+        .as_deref()
+        .and_then(station_products::time::iso_day)
+        .is_some_and(|day| day == today_unix.div_euclid(86_400))
+}
 /// Rows a product may take under its identifier.
 const PRODUCT_ROWS: usize = 2;
 
@@ -19,7 +35,7 @@ const PRODUCT_ROWS: usize = 2;
 pub(super) fn vulnerabilities(p: &mut Painter, cards: &[VulnerabilityCard]) {
     match cards {
         // An entry whose detail does not fit the page is a one-row board.
-        [card] if detail_lines(p.fonts, card) <= period_lines(p) => detail(p, card),
+        [card] if detail_lines(p.fonts, card, p.today_unix) <= period_lines(p) => detail(p, card),
         _ => board(p, cards),
     }
 }
@@ -30,40 +46,46 @@ fn product(card: &VulnerabilityCard) -> String {
         .unwrap_or_else(|| "PRODUCT NOT STATED".to_string())
 }
 
-/// A card with no CVSS score: the station does not have one, which is not
-/// "not applicable" (a score may exist that the station has not fetched).
-const UNKNOWN_SCORE: &str = "UNKNOWN";
-
 fn cvss_score(card: &VulnerabilityCard) -> Option<f64> {
     card.cvss_score
         .filter(|s| s.is_finite() && (0.0..=10.0).contains(s))
 }
 
-/// The written-label key for the row marks, in the column heading over
-/// them, so it never meets a row.
+/// The marks' column headings, each mark over its written label at the
+/// x its rows use, so the column reads down the board.
 fn mark_key(p: &mut Painter) {
     let y = super::cg::HEADER;
-    let x = VULN_MARKS_X;
-    p.shape(Shape::Square, x, y - 11.0, 12.0, GOLD);
-    let end = p.text("KNOWN EXPLOITED", x + 22.0, y, META_PX, GOLD);
+    p.shape(Shape::Square, EXPLOITED_X, y - 11.0, 12.0, GOLD);
+    p.text("EXPLOITED", EXPLOITED_X + 22.0, y, META_PX, GOLD);
     p.shape(
         Shape::TriangleBang,
-        end + 34.0,
+        RANSOMWARE_X,
         y - 12.0,
         14.0,
         WARNING_ORANGE,
     );
     p.text(
-        "KNOWN RANSOMWARE USE",
-        end + 58.0,
+        "RANSOMWARE",
+        RANSOMWARE_X + 24.0,
         y,
         META_PX,
         WARNING_ORANGE,
     );
 }
 
+/// A card off the catalog: FIRST's 30-day exploitation probability in the
+/// marks' slot ("31% CHANCE"), so the slot is never blank; the model date
+/// is in the credits.
+fn chance(card: &VulnerabilityCard) -> Option<String> {
+    let probability = card.epss_probability.filter(|v| v.is_finite())?;
+    Some(format!(
+        "{:.0}% CHANCE",
+        (probability * 100.0).clamp(0.0, 100.0)
+    ))
+}
+
 /// The board's severity cell: "CVSS 9.8", "CVSS 10"; `None` without a
-/// score (the detail page says UNKNOWN).
+/// score, here or on the detail page.
 fn score_cell(card: &VulnerabilityCard) -> Option<String> {
     cvss_score(card).map(|score| {
         if score >= 10.0 {
@@ -114,27 +136,40 @@ pub(super) fn fitted(fonts: &mut Fonts, cards: &[VulnerabilityCard]) -> usize {
 /// identifier in yellow with its marks and KEV due date, its product on
 /// the rows below with its CVSS score ("CVSS 9.8") right-aligned on the
 /// product's last row, or on a row of its own when the product leaves no
-/// room. A card with no score has no cell; its detail page says UNKNOWN.
+/// room. A card with no score has no cell and no detail row.
 /// EPSS is not drawn beside a KEV listing (see `measurements`).
 fn board(p: &mut Painter, cards: &[VulnerabilityCard]) {
     let px = PERIOD.px;
-    column_header(p, &[("CVE AND PRODUCT", LEFT), ("KEV DUE", -RIGHT)]);
+    column_header(p, &[("CVE AND PRODUCT", LEFT), ("US DUE", -RIGHT)]);
     mark_key(p);
     let mut index = 0;
     for card in cards {
         let y = big_row(index);
         // The longest CVE form is 16 characters: it fits its column whole.
         p.text_whole(&card.cve_id, LEFT, y, px, CELL, TITLE_YELLOW);
-        let mut x = VULN_MARKS_X + 18.0;
         if card.kev_date_added.is_some() {
-            p.shape(Shape::Square, x, y - 22.0, 18.0, GOLD);
-            x += 48.0;
+            p.shape(Shape::Square, EXPLOITED_X, y - 22.0, 18.0, GOLD);
+        } else if let Some(chance) = chance(card) {
+            p.text(&chance, EXPLOITED_X - 18.0, y, px, PALE_BLUE);
         }
         if card.known_ransomware_use == Some(true) {
-            p.shape(Shape::TriangleBang, x, y - 22.0, 20.0, WARNING_ORANGE);
+            p.shape(
+                Shape::TriangleBang,
+                RANSOMWARE_X,
+                y - 22.0,
+                20.0,
+                WARNING_ORANGE,
+            );
         }
-        let due = card.kev_due_date.as_deref().unwrap_or("NONE");
-        p.text_right(due, RIGHT, y, px, CREAM);
+        // A listing of the board's own day: the viewer sees the board move.
+        if listed_today(card, p.today_unix) {
+            p.text("NEW", NEW_X, y, px, TITLE_YELLOW);
+        }
+        // No due date, no cell: an empty label says nothing.
+        if let Some(d) = &card.kev_due_date {
+            let due = date(d, p.today_unix).unwrap_or_else(|| d.clone());
+            p.text_right(&due, RIGHT, y, px, CREAM);
+        }
         let beside = score_on_product_row(p.fonts, card);
         for line in cell(p.fonts, &product(card), RIGHT - LEFT, PRODUCT_ROWS) {
             index += 1;
@@ -151,86 +186,68 @@ fn board(p: &mut Painter, cards: &[VulnerabilityCard]) {
 }
 
 /// Lines of a detail page: the identifier, the product (at most two
-/// lines) and the five measurement rows.
+/// lines) and the measurement rows.
 const PRODUCT_LINES: usize = 2;
 
-fn detail_lines(fonts: &mut Fonts, card: &VulnerabilityCard) -> usize {
-    1 + cell_rows(fonts, &product(card), RIGHT - LEFT).min(PRODUCT_LINES) + measurements(card).len()
+fn detail_lines(fonts: &mut Fonts, card: &VulnerabilityCard, today_unix: i64) -> usize {
+    1 + cell_rows(fonts, &product(card), RIGHT - LEFT).min(PRODUCT_LINES)
+        + measurements(card, today_unix).len()
 }
 
-/// The measurement rows: a KEV due date only beside a listing or a stated
-/// date, EPSS only without a listing (a listing is exploitation observed;
-/// EPSS, a prediction of it, is not shown beside it).
-fn measurements(card: &VulnerabilityCard) -> Vec<(&'static str, String)> {
+/// The rows under the product, each a left part and a right part, only
+/// for what is known (no empty label: an absent field is no row): the
+/// impact; the listing and its US due date (a due date always says whom it
+/// binds); CVSS with its version and issuer; the EPSS chance only without
+/// a listing (a listing is exploitation observed; EPSS, a prediction of
+/// it, is not shown beside it); a stated fix, or the record's word that
+/// there is none yet; CISA's action.
+fn measurements(card: &VulnerabilityCard, today_unix: i64) -> Vec<(String, String)> {
+    let day = |d: &String| date(d, today_unix).unwrap_or_else(|| d.clone());
+    let mut rows = Vec::new();
+    if let Some(impact) = &card.impact {
+        rows.push((impact.clone(), String::new()));
+    }
     let listed = card
         .kev_date_added
         .as_ref()
-        .map_or_else(|| "NOT LISTED".to_string(), |d| format!("LISTED {d}"));
-    let cvss = cvss_score(card).map_or_else(
-        || UNKNOWN_SCORE.to_string(),
-        |score| match &card.cvss_version {
-            Some(version) => format!("{score:.1} V{version}"),
-            None => format!("{score:.1}"),
-        },
-    );
-    let fix = match card.fix_available {
-        Some(true) => "VENDOR FIX AVAILABLE",
-        Some(false) => "NO VENDOR FIX YET",
-        None => "NOT ESTABLISHED",
-    };
-    let mut rows = vec![("KEV", listed)];
-    if card.kev_date_added.is_some() || card.kev_due_date.is_some() {
-        let due = card.kev_due_date.clone().unwrap_or_else(|| "NONE".into());
-        rows.push(("KEV due", due));
+        .map(|d| format!("LISTED {}", day(d)));
+    let due = card
+        .kev_due_date
+        .as_ref()
+        .map(|d| format!("US DUE {}", day(d)));
+    if listed.is_some() || due.is_some() {
+        rows.push((listed.unwrap_or_default(), due.unwrap_or_default()));
     }
-    rows.push(("CVSS", cvss));
-    if card.kev_date_added.is_none() {
-        rows.push(("EPSS", epss_value(card)));
+    if let Some(score) = cvss_score(card) {
+        let cvss = match &card.cvss_version {
+            Some(version) => format!("CVSS {score:.1} V{version}"),
+            None => format!("CVSS {score:.1}"),
+        };
+        let by = card.cvss_issuer.as_ref().map_or_else(String::new, |i| {
+            upper(&format!("by {}", crate::text::clean(i)))
+        });
+        rows.push((cvss, by));
     }
-    rows.push(("Fix", fix.to_string()));
+    if card.kev_date_added.is_none()
+        && let Some(chance) = chance(card)
+    {
+        rows.push((format!("{chance} IN 30 DAYS"), String::new()));
+    }
+    match card.fix_available {
+        Some(true) => rows.push(("VENDOR FIX AVAILABLE".to_string(), String::new())),
+        Some(false) => rows.push(("NO VENDOR FIX YET".to_string(), String::new())),
+        None => {}
+    }
+    if let Some(action) = &card.kev_action {
+        rows.push((format!("CISA: {action}"), String::new()));
+    }
     rows
 }
 
-/// EPSS as "31% (92ND PCTL) 2099-01-01": probability, percentile and the
-/// model's date, each when published.
-fn epss_value(card: &VulnerabilityCard) -> String {
-    let Some(probability) = card.epss_probability.filter(|v| v.is_finite()) else {
-        return "NOT STATED".to_string();
-    };
-    let mut value = format!("{:.0}%", (probability * 100.0).clamp(0.0, 100.0));
-    if let Some(percentile) = card.epss_percentile.filter(|v| v.is_finite()) {
-        value = format!("{value} ({} PCTL)", ordinal(percentile));
-    }
-    if let Some(date) = &card.epss_date {
-        value.push(' ');
-        value.push_str(date);
-    }
-    value
-}
-
-/// A percentile in 0..=1 as an ordinal ("92ND").
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the percentile is clamped to 0..=100 before the cast"
-)]
-fn ordinal(percentile: f64) -> String {
-    let n = (percentile * 100.0).clamp(0.0, 100.0).floor() as u32;
-    let suffix = match (n % 10, n % 100) {
-        (_, 11..=13) => "TH",
-        (1, _) => "ST",
-        (2, _) => "ND",
-        (3, _) => "RD",
-        _ => "TH",
-    };
-    format!("{n}{suffix}")
-}
-
 /// One catalog entry in the period lettering (R02 at R08's size): the
-/// identifier, the product as published, then label and value rows for
-/// the KEV listing, its due date, CVSS, EPSS and the fix; known ransomware
-/// use in words beside the identifier. The description and the
-/// scores' attribution are spoken, not drawn (docs/08 C12 "Page budgets").
+/// identifier, the product as published, then the impact, listing and US
+/// due date, CVSS and its issuer, the EPSS chance off the catalog, the fix
+/// and CISA's action; known ransomware use in words beside the identifier.
 fn detail(p: &mut Painter, card: &VulnerabilityCard) {
     let px = PERIOD.px;
     let room = RIGHT - LEFT;
@@ -251,9 +268,7 @@ fn detail(p: &mut Painter, card: &VulnerabilityCard) {
         p.text(&text, LEFT, period_line(line), px, WHITE);
         line += 1;
     }
-    let rows = measurements(card);
-    // No legend mark beside a label: "LISTED" says it, and a mark flush
-    // against "KEV" read as a broken character.
+    let rows = measurements(card, p.today_unix);
     for (index, (label, value)) in rows.iter().enumerate() {
         period_pair(p, label, value, period_line(line + index));
     }
@@ -299,13 +314,5 @@ mod tests {
         );
         let cards = vec![card("Example Systems Mail Relay"); 4];
         assert_eq!(fitted(&mut fonts, &cards), 3);
-    }
-
-    #[test]
-    fn a_percentile_reads_as_an_ordinal() {
-        assert_eq!(ordinal(0.923), "92ND");
-        assert_eq!(ordinal(0.115), "11TH");
-        assert_eq!(ordinal(0.01), "1ST");
-        assert_eq!(ordinal(1.0), "100TH");
     }
 }

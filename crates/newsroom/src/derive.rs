@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use station_contracts::observation::{IncidentState, Payload};
 use station_contracts::publication::{
-    BulletinItem, ConsumerAdvisory, Credit, Freshness, KevDay, KevTrend, MediaItem, OutageItem,
-    Scope, SourceHealth, Views,
+    BulletinItem, ConsumerAdvisory, Credit, Freshness, KevDay, KevTrend, OutageItem, Scope,
+    SourceHealth, Views,
 };
 
 pub use crate::assess::{gate_current, gate_outlook};
@@ -21,6 +21,9 @@ use crate::rules::{self, SourceClass};
 use crate::store::{LedgerItem, Prior, SourceChecks, StoredCorrection, StoredObservation};
 use crate::timeutil::{DAY, day_of, format_day, parse_date, parse_rfc3339};
 use crate::util::{normalize_title, sanitize};
+
+mod measured;
+mod media;
 
 /// The observations known at `as_of`, in a canonical order, with superseded
 /// revisions marked.
@@ -542,7 +545,7 @@ impl<'a> Deriver<'a> {
         (out, evidence)
     }
 
-    // ---- outages, media --------------------------------------------------------
+    // ---- outages (media: `derive/media.rs`) ------------------------------------
 
     fn outage_items(&mut self) -> Vec<(OutageItem, &'a StoredObservation)> {
         let mut out: Vec<(OutageItem, &'a StoredObservation)> = Vec::new();
@@ -587,6 +590,7 @@ impl<'a> Deriver<'a> {
                 obs: o,
             }];
             let text = |s: &str| sanitize(s, rules::MAX_TEXT_CHARS);
+            let window = measured.then(|| measured::window(x)).flatten();
             let key = format!("outage:{}", text(&x.incident_id));
             let Some(credited) = self.credit(&key, &candidates, usize::MAX) else {
                 continue;
@@ -597,16 +601,7 @@ impl<'a> Deriver<'a> {
                     entity_type: entity_type(code, x.observed_impact.as_deref(), measured).into(),
                     entity_code: text(code),
                     entity_name: text(&x.title),
-                    // A measured source's figures (IODA's unbounded scores,
-                    // its datasource medians and window) are telemetry, not
-                    // a scope a viewer can read: left out, never aired
-                    // (docs/08 "Corrections cover aired claims").
-                    scope: x
-                        .observed_impact
-                        .as_deref()
-                        .filter(|_| !measured)
-                        .map(text)
-                        .filter(|s| !s.is_empty()),
+                    scope: measured::reported_scope(x, measured),
                     cause: x.cause.as_deref().map(text).filter(|s| !s.is_empty()),
                     ongoing,
                     started_unix: started,
@@ -616,6 +611,8 @@ impl<'a> Deriver<'a> {
                     coverage: None,
                     units: None,
                     measured_by: measured.then(|| source.attribution.display_name.clone()),
+                    window_start_unix: window.map(|w| w.0),
+                    window_end_unix: window.map(|w| w.1),
                 },
                 o,
             ));
@@ -634,79 +631,6 @@ impl<'a> Deriver<'a> {
                     b.1.evidence_id(),
                 ))
         });
-        out
-    }
-
-    fn media(&mut self) -> Vec<MediaItem> {
-        // (source, query) -> interval start -> bin; one bin per interval.
-        let mut bins: BTreeMap<(String, String), BTreeMap<i64, &'a StoredObservation>> =
-            BTreeMap::new();
-        for &o in &self.live {
-            let Payload::Media(m) = &o.obs.payload else {
-                continue;
-            };
-            // A partial window from a stale source is not a comparable sum.
-            if !self.fresh(&o.obs.source_id) {
-                continue;
-            }
-            let (Some(start), Some(end)) = (parse_rfc3339(&m.start), parse_rfc3339(&m.end)) else {
-                continue;
-            };
-            if end > self.as_of || end <= self.as_of - rules::MEDIA_WINDOW {
-                continue;
-            }
-            let slot = bins
-                .entry((o.obs.source_id.clone(), m.query_id.clone()))
-                .or_default()
-                .entry(start)
-                .or_insert(o);
-            if (o.last_received, &o.obs.digest) > (slot.last_received, &slot.obs.digest) {
-                *slot = o;
-            }
-        }
-        let mut out = Vec::new();
-        for ((source, query), by_start) in bins {
-            if out.len() == rules::MAX_MEDIA {
-                break;
-            }
-            let (mut matched, mut total, mut first, mut last) = (0u64, 0u64, i64::MAX, i64::MIN);
-            let mut candidates = Vec::new();
-            for (start, o) in &by_start {
-                let Payload::Media(m) = &o.obs.payload else {
-                    continue;
-                };
-                matched = matched.saturating_add(m.matched);
-                total = total.saturating_add(m.total);
-                first = first.min(*start);
-                last = last.max(parse_rfc3339(&m.end).unwrap_or(*start));
-                candidates.push(Candidate {
-                    priority: 0,
-                    domain: Domain::MediaAttention,
-                    obs: o,
-                });
-            }
-            // No denominator, no ratio: abstain.
-            if total == 0 {
-                continue;
-            }
-            let Some(topic) = crate::media_topic::media_topic(&source) else {
-                continue;
-            };
-            let query_id = sanitize(&query, rules::MAX_TEXT_CHARS);
-            let Some(credited) = self.credit(&format!("media:{query_id}"), &candidates, 1) else {
-                continue;
-            };
-            let credit_ids = credited.ids;
-            out.push(MediaItem {
-                query_id,
-                label: topic.to_string(),
-                matched,
-                total,
-                window_start_unix: first,
-                window_end_unix: last,
-                credit_ids,
-            });
-        }
         out
     }
 

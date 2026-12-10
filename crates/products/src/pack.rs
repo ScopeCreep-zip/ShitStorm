@@ -4,6 +4,7 @@
 
 use station_contracts::scene::{ForecastLine, LocalForecast, Page, PageBody, RejectedPage};
 
+use crate::sourced::Sourced;
 use crate::tile::SceneInfo;
 use crate::views::{forecast_credits, forecast_part, lines_of};
 use crate::{Compiler, Draft};
@@ -137,6 +138,35 @@ impl Compiler<'_> {
                     reasons: vec!["the slot ends before this board page".to_string()],
                 }),
                 _ => {}
+            }
+        }
+    }
+
+    /// Log each vulnerability card the slot had no time for and that no
+    /// placed page shows: it is not dropped but rotated, and leads a later
+    /// block (it is then the least recently aired).
+    pub(crate) fn log_rotated(&mut self, info: SceneInfo<'_>, pages: &[Page], drafts: &[Draft]) {
+        let shown: Vec<&String> = pages.iter().flat_map(|p| &p.evidence_ids).collect();
+        let mut logged: Vec<String> = Vec::new();
+        for draft in drafts {
+            let PageBody::Vulnerabilities { cards } = &draft.body else {
+                continue;
+            };
+            for card in cards {
+                let id = card.evidence_id();
+                if shown.contains(&&id) || logged.contains(&id) {
+                    continue;
+                }
+                self.rejected.push(RejectedPage {
+                    product_id: info.product_id.to_string(),
+                    title: format!("{}: {}", draft.title, card.cve_id),
+                    evidence_ids: vec![id.clone()],
+                    reasons: vec![
+                        "rotated: the slot ends before this card, which leads a later block"
+                            .to_string(),
+                    ],
+                });
+                logged.push(id);
             }
         }
     }

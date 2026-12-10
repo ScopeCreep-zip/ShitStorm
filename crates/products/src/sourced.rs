@@ -85,8 +85,11 @@ impl Sourced for VulnerabilityCard {
     fn credit_ids(&self) -> &[String] {
         &self.credit_ids
     }
+    /// None: the board and detail draw no guidance line (the detail draws
+    /// CISA's own action, on the card's KEV credit), and a page credits and
+    /// says only claims it draws (docs/08 "Credits for drawn claims").
     fn claim_id(&self) -> Option<&str> {
-        self.action_claim_id.as_deref()
+        None
     }
     fn time(&self) -> Option<i64> {
         None

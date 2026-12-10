@@ -319,5 +319,7 @@ fn outage(code: &str, kind: &str, name: &str, ongoing: bool) -> OutageItem {
         coverage: None,
         units: None,
         measured_by: None,
+        window_start_unix: None,
+        window_end_unix: None,
     }
 }

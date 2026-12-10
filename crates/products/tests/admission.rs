@@ -230,8 +230,12 @@ fn a_feature_product_with_records_that_cannot_be_shown_airs_guidance_not_source_
     );
 }
 
+/// The vulnerability board rotates every card in turn (user review: urgent
+/// cards that led every block froze the board): a ransomware card that
+/// aired a minute ago waits behind every card that aired before it. The
+/// urgency rule for other records is `rotation`'s own test.
 #[test]
-fn an_urgent_record_is_never_held_behind_routine_ones_by_the_cooldown() {
+fn the_board_rotates_an_urgent_card_that_just_aired_behind_the_rest() {
     let design = design();
     let mut publication = publication(12);
     for card in &mut publication.views.vulnerabilities {
@@ -255,11 +259,16 @@ fn an_urgent_record_is_never_held_behind_routine_ones_by_the_cooldown() {
         &mut Checks::default(),
     );
     let pages = vulnerability_cards(&plan);
-    assert_eq!(pages[0][0], urgent_id, "{pages:?}");
+    let board: Vec<&String> = pages.iter().take(2).flatten().collect();
+    assert_eq!(board.len(), 12, "{pages:?}");
+    assert_eq!(board.last(), Some(&&urgent_id), "{pages:?}");
 }
 
+/// A vulnerability page credits only claims it draws: the board and
+/// detail draw no guidance line, so a card's guidance claim is neither
+/// credited nor said there (design report "Credits band").
 #[test]
-fn a_card_carries_its_resolved_action_claim_and_its_credit() {
+fn a_card_page_credits_no_guidance_it_does_not_draw() {
     let mut p = publication(1);
     p.credits.push(credit("owasp", "OWASP"));
     p.claims.push(PublishedClaim {
@@ -272,11 +281,11 @@ fn a_card_carries_its_resolved_action_claim_and_its_credit() {
     p.views.vulnerabilities[0].action_claim_id = Some("claim-action".into());
     let aired = plan(BLOCK, Some(&p), NOW);
     let page = &scene(&aired, "vulnerabilities").pages[0];
-    assert_eq!(page.claims, [p.claim("claim-action").unwrap().clone()]);
-    assert!(page.credit_ids.contains(&"owasp".to_string()));
-    assert!(page.credits.contains(&"OWASP".to_string()));
-    // The action's credit stays with the action: the catalog and
-    // probability lines on the ticker name their own sources only.
+    assert_eq!(page.claims, []);
+    assert!(!page.credit_ids.contains(&"owasp".to_string()));
+    assert!(!page.credits.contains(&"OWASP".to_string()));
+    // The catalog and probability lines on the ticker name their own
+    // sources only.
     let kev = aired
         .ticker
         .iter()
