@@ -192,10 +192,6 @@ fn format_matches_the_transmission_profile() {
 }
 
 #[test]
-#[expect(
-    clippy::float_cmp,
-    reason = "The FLV timestamps must compare exactly because this encoder profile does not reorder frames"
-)]
 fn video_is_constant_frame_rate_with_a_keyframe_every_60_frames_at_4500_kbps() {
     let video = packets(fixture(), "v:0");
     assert_eq!(
@@ -428,7 +424,9 @@ fn flash_and_click_are_within_one_frame_of_each_other() {
         ],
     );
     let samples: Vec<f32> = pcm
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect();
     let mut clicks = Vec::new();

@@ -138,10 +138,19 @@ impl TruePeakLimiter {
     pub fn process(&mut self, buf: &mut [f32], ahead: &[f32; LOOKAHEAD * 2], write: bool) {
         let frames = buf.len() / 2;
         self.work.clear();
-        self.work
-            .extend(buf.chunks_exact(2).map(|f| [clean(f[0]), clean(f[1])]));
-        self.work
-            .extend(ahead.chunks_exact(2).map(|f| [clean(f[0]), clean(f[1])]));
+        self.work.extend(
+            buf.as_chunks::<2>()
+                .0
+                .iter()
+                .map(|f| [clean(f[0]), clean(f[1])]),
+        );
+        self.work.extend(
+            ahead
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|f| [clean(f[0]), clean(f[1])]),
+        );
         for i in 0..frames {
             // The interval DETECT_HISTORY samples ahead of sample i.
             let window = &self.work[i..=i + LOOKAHEAD];

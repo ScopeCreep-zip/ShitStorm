@@ -41,7 +41,7 @@ fn claims_are_committed_with_their_publication_and_superseded_on_change() {
     let before = card(&claims);
     assert_eq!(before.kind, ClaimKind::External);
     assert_eq!(before.value["cvss_score"], 9.8);
-    assert!(!before.evidence_ids.is_empty());
+    assert_ne!(before.evidence_ids, Vec::<String>::new());
     assert!(
         before.rule.ends_with(":vulnerability_card"),
         "{}",

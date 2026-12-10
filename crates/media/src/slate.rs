@@ -71,7 +71,7 @@ fn advance(scale: usize) -> usize {
 fn fill(out: &mut [u8], width: usize, (x, y, w, h): (usize, usize, usize, usize), rgb: [u8; 3]) {
     for row in y..y + h {
         let start = (row * width + x) * 4;
-        for pixel in out[start..start + w * 4].chunks_exact_mut(4) {
+        for pixel in out[start..start + w * 4].as_chunks_mut::<4>().0 {
             pixel.copy_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);
         }
     }
@@ -262,7 +262,9 @@ mod tests {
 
     fn lit(frame: &[u8], rows: std::ops::Range<usize>) -> usize {
         frame[rows.start * W * 4..rows.end * W * 4]
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|p| p[..3] == TEXT || p[..3] == MUTED)
             .count()
     }
@@ -278,7 +280,7 @@ mod tests {
         assert!(lit(&with_time, H * 3 / 4..H * 3 / 4 + 7) > 30);
         assert_eq!(lit(&without, H * 3 / 4..H * 3 / 4 + 7), 0);
         assert_ne!(render(W, H, "Other Station", None), without);
-        assert!(with_time.chunks_exact(4).all(|p| p[3] == 255));
+        assert!(with_time.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
         assert_eq!(utc_label(3_723), "01:02 UTC");
         assert_eq!(utc_label(-60), "23:59 UTC");
     }

@@ -248,7 +248,7 @@ mod tests {
     fn status_lists_quarantined_sources() {
         let state = temp("q");
         std::fs::create_dir_all(state.join("parsers")).unwrap();
-        assert!(quarantine_lines(&state, 0).is_empty());
+        assert_eq!(quarantine_lines(&state, 0), Vec::<String>::new());
         std::fs::write(
             state.join("parsers/quarantine.json"),
             r#"{"feed-b":{"since_unix":0,"until_unix":7200,"failures":3,"reason":"parser crash"},

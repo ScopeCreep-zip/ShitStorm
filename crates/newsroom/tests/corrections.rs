@@ -356,7 +356,7 @@ fn a_correction_cites_the_revision_the_card_last_aired_in() {
         .iter()
         .filter(|c| c.issued_unix == second.created_unix)
         .collect();
-    assert!(!new.is_empty());
+    assert_ne!(new, Vec::<&CorrectionItem>::new());
     assert!(
         new.iter()
             .all(|c| c.aired == AiredStatus::Aired(aired.clone()))

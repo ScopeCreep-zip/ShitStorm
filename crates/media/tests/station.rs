@@ -56,7 +56,7 @@ fn renders_published_and_fallback_programme_and_logs_as_aired() {
         let f = u64::midpoint(cue.start_frame, cue.end_frame);
         let image = frame(&mut frames, block, f);
         assert!(
-            image.chunks_exact(4).all(|px| px[3] == 255),
+            image.as_chunks::<4>().0.iter().all(|px| px[3] == 255),
             "slot {} not opaque",
             cue.product_id
         );
@@ -206,7 +206,7 @@ fn without_a_publication_every_data_slot_uses_its_fallback() {
             block,
             u64::midpoint(cue.start_frame, cue.end_frame),
         );
-        assert!(image.chunks_exact(4).all(|px| px[3] == 255));
+        assert!(image.as_chunks::<4>().0.iter().all(|px| px[3] == 255));
     }
     drop(frames);
     let records = as_aired(&state, rundown.cues.len());

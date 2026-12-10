@@ -271,7 +271,7 @@ fn corrections_name_what_they_correct_and_the_archive_keeps_them() {
 
     // Long after the on-air lifetime and retention, the archive still has it.
     let later = publish_at(&cfg, &state, &mut store, t2 + 40 * DAY);
-    assert!(later.views.corrections.is_empty());
+    assert_eq!(later.views.corrections, []);
     let archive = store.correction_archive().unwrap();
     assert_eq!(archive.len(), 1);
     assert_eq!(archive[0].correction_id, c.correction_id);

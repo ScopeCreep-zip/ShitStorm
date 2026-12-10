@@ -131,7 +131,7 @@ fn undated_and_stale_reports_are_discovery_only() {
         ],
         t,
     );
-    assert!(d.views.briefs.is_empty());
+    assert_eq!(d.views.briefs, []);
     let reasons: Vec<&str> = d.rejected.iter().map(|(_, r)| r.as_str()).collect();
     assert!(reasons.contains(&"discovery_only:undated"), "{reasons:?}");
     assert!(
@@ -264,7 +264,7 @@ fn hedged_or_negated_reports_stay_discovery_only_with_the_cue() {
         ],
         t,
     );
-    assert!(d.views.briefs.is_empty());
+    assert_eq!(d.views.briefs, []);
     let reason = |source: &str| {
         d.rejected
             .iter()

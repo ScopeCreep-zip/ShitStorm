@@ -236,13 +236,15 @@ fn clock_shows_wall_time_and_changes_only_the_bug_box() {
     let b = frame(&mut renderer, &plan, 900, None, NOW + 1);
     assert!(a != b);
     let differing: Vec<usize> = a
-        .chunks_exact(4)
-        .zip(b.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(b.as_chunks::<4>().0)
         .enumerate()
         .filter(|(_, (x, y))| x != y)
         .map(|(i, _)| i)
         .collect();
-    assert!(!differing.is_empty());
+    assert_ne!(differing, [] as [usize; 0]);
     for index in differing {
         let (x, y) = (
             i32::try_from(index % WIDTH).unwrap(),
@@ -268,8 +270,10 @@ fn caption_band_sits_above_the_ticker_and_covers_no_content() {
         let captioned = frame(&mut renderer, &plan, at, Some(caption), NOW);
         assert_opaque(&captioned);
         for (index, (a, b)) in plain
-            .chunks_exact(WIDTH * 4)
-            .zip(captioned.chunks_exact(WIDTH * 4))
+            .as_chunks::<{ WIDTH * 4 }>()
+            .0
+            .iter()
+            .zip(captioned.as_chunks::<{ WIDTH * 4 }>().0)
             .enumerate()
         {
             let inside = (CAPTION_TOP..CAPTION_BOTTOM).contains(&i32::try_from(index).unwrap());
@@ -389,8 +393,10 @@ fn sky_icons_loop_inside_their_box_and_hold_still_under_reduced_motion() {
     let a = frame(&mut renderer, &plan, at, None, NOW);
     let b = frame(&mut renderer, &plan, at + LOOP_TICKS, None, NOW);
     let changed: Vec<(usize, usize)> = a
-        .chunks_exact(4)
-        .zip(b.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(b.as_chunks::<4>().0)
         .enumerate()
         .filter(|(_, (p, q))| p != q)
         .map(|(i, _)| (i % WIDTH, i / WIDTH))

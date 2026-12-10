@@ -111,8 +111,8 @@ fn accepted_body_becomes_jsonl_and_the_raw_pair_is_removed() {
         files(&state.path("spool/observations")),
         vec![format!("{id}.jsonl"), format!("{id}.receipt.json")]
     );
-    assert!(files(&state.path("spool/raw/kev")).is_empty());
-    assert!(files(&state.path("spool/rejected")).is_empty());
+    assert_eq!(files(&state.path("spool/raw/kev")), Vec::<String>::new());
+    assert_eq!(files(&state.path("spool/rejected")), Vec::<String>::new());
 
     // The receipt record names the parser build; the broker gets an ack.
     let record: ReceiptRecord = serde_json::from_slice(
@@ -165,7 +165,7 @@ fn unparseable_body_is_moved_to_rejected_with_a_reason_and_no_output() {
         files(&state.path("spool/acks/kev")),
         vec![format!("{id}.rejected")]
     );
-    assert!(files(&state.path("spool/raw/kev")).is_empty());
+    assert_eq!(files(&state.path("spool/raw/kev")), Vec::<String>::new());
     assert_eq!(
         files(&state.path("spool/rejected/kev")),
         vec![
@@ -206,7 +206,10 @@ fn a_late_failure_leaves_no_partial_output() {
         (summary.accepted, summary.rejected, summary.observations),
         (0, 1, 0)
     );
-    assert!(files(&state.path("spool/observations")).is_empty());
+    assert_eq!(
+        files(&state.path("spool/observations")),
+        Vec::<String>::new()
+    );
     let reason =
         fs::read_to_string(state.path(&format!("spool/rejected/epss/{id}.reason.txt"))).unwrap();
     assert!(reason.starts_with("invalid_field\n"));
@@ -265,8 +268,11 @@ fn tampered_or_mismatched_spool_entries_are_rejected() {
         read(&format!("spool/rejected/aws/{unknown}.reason.txt"))
             .starts_with("unsupported_adapter")
     );
-    assert!(files(&state.path("spool/observations")).is_empty());
-    assert!(files(&state.path("spool/raw/gcp")).is_empty());
+    assert_eq!(
+        files(&state.path("spool/observations")),
+        Vec::<String>::new()
+    );
+    assert_eq!(files(&state.path("spool/raw/gcp")), Vec::<String>::new());
 }
 
 #[test]
@@ -308,7 +314,10 @@ fn symlinked_body_or_receipt_is_rejected_as_unsafe_and_never_read() {
             "{reason}"
         );
     }
-    assert!(files(&state.path("spool/observations")).is_empty());
+    assert_eq!(
+        files(&state.path("spool/observations")),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
@@ -329,7 +338,7 @@ fn committed_output_is_not_reprocessed_after_a_crash_before_cleanup() {
         fs::read(state.path(&format!("spool/observations/{id}.jsonl"))).unwrap(),
         b"already committed\n"
     );
-    assert!(files(&state.path("spool/raw/kev")).is_empty());
+    assert_eq!(files(&state.path("spool/raw/kev")), Vec::<String>::new());
 }
 
 #[test]
@@ -480,12 +489,15 @@ fn broker_checks_pass_through_as_receipt_records() {
     assert_eq!(record.retrieved_at, "2026-12-09T18:05:00Z");
     assert_eq!(record.observations, Some(0));
     assert_eq!(record.parser_version.as_deref(), Some(PARSER_VERSION));
-    assert!(files(&dir).is_empty());
+    assert_eq!(files(&dir), Vec::<String>::new());
     let rejected = files(&state.path("spool/rejected/github_status"));
     assert!(rejected.contains(&format!("{wrong}.check.json")));
     assert!(rejected.contains(&format!("{fetched}.reason.txt")));
     // Checks are not fetches: the broker waits on no acknowledgement.
-    assert!(files(&state.path("spool/acks/github_status")).is_empty());
+    assert_eq!(
+        files(&state.path("spool/acks/github_status")),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

@@ -67,7 +67,7 @@ impl Meter {
 
     /// Feed interleaved stereo samples. A trailing odd sample is ignored.
     pub fn push(&mut self, interleaved: &[f32]) {
-        for frame in interleaved.chunks_exact(2) {
+        for frame in interleaved.as_chunks::<2>().0 {
             for (ch, x) in frame.iter().enumerate() {
                 let f = &mut self.filters[ch];
                 let y = f[0].run(&SHELF_B, &SHELF_A, f64::from(*x));
@@ -137,7 +137,7 @@ pub fn mono_integrated_lufs(mono: &[f32]) -> f64 {
     let mut m = Meter::new();
     let mut stereo = [0.0f32; 1024];
     for chunk in mono.chunks(stereo.len() / 2) {
-        for (pair, x) in stereo.chunks_exact_mut(2).zip(chunk) {
+        for (pair, x) in stereo.as_chunks_mut::<2>().0.iter_mut().zip(chunk) {
             pair[0] = *x;
             pair[1] = *x;
         }

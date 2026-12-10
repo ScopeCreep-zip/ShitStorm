@@ -106,7 +106,7 @@ fn briefing_action_uses_an_open_published_deadline() {
     }
     let plan_past = plan(BLOCK, Some(&past), NOW);
     let action = &scene(&plan_past, "briefing").pages[3];
-    assert!(action.credits.is_empty());
+    assert_eq!(action.credits, Vec::<String>::new());
     let station = station();
     match &action.body {
         PageBody::Tip { heading, .. } => {

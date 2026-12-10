@@ -180,9 +180,7 @@ impl Rig {
     }
 
     pub fn pending(&self) -> usize {
-        std::fs::read_dir(self.state().join(REQUESTS_DIR))
-            .map(std::iter::Iterator::count)
-            .unwrap_or(0)
+        std::fs::read_dir(self.state().join(REQUESTS_DIR)).map_or(0, std::iter::Iterator::count)
     }
 
     pub fn engine_ran(&self) -> bool {

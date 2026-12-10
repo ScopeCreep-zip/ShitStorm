@@ -68,7 +68,7 @@ fn inter_sample_peaks_are_limited_to_the_ceiling() {
     for (block, chunk) in out.chunks_mut(2 * 1_600).enumerate() {
         mixer.fill(block as u64 * 1_600, chunk);
     }
-    let left: Vec<f32> = out.chunks_exact(2).map(|f| f[0]).collect();
+    let left: Vec<f32> = out.as_chunks::<2>().0.iter().map(|f| f[0]).collect();
     let peak = reconstructed_peak(&left[1_000..]);
     assert!(
         peak <= ceiling * 1.012,

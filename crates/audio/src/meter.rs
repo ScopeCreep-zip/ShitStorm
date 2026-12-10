@@ -79,7 +79,7 @@ impl ProgrammeMeter {
     /// Feed interleaved stereo 48 kHz samples. A trailing odd sample is
     /// ignored.
     pub fn push(&mut self, interleaved: &[f32]) {
-        for frame in interleaved.chunks_exact(2) {
+        for frame in interleaved.as_chunks::<2>().0 {
             self.true_peak(frame[0], frame[1]);
             for (ch, x) in frame.iter().enumerate() {
                 let f = &mut self.filters[ch];

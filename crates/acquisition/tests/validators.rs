@@ -242,7 +242,7 @@ fn checks_reach_the_newsroom_spool_as_receipt_records() {
     assert!(outcomes.contains(&CheckOutcome::Fetched));
     assert!(outcomes.contains(&CheckOutcome::NotModified));
     assert!(records.iter().all(|r| r.parser_version.is_some()));
-    assert!(spooled(&state, "status").is_empty());
+    assert_eq!(spooled(&state, "status"), Vec::<String>::new());
 }
 
 #[test]

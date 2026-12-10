@@ -30,7 +30,7 @@ fn a_refused_page_is_split_and_a_refused_single_item_does_not_air() {
     };
     let plan = plan_checked(BLOCK, Some(&publication), NOW, &mut checks);
     let pages = vulnerability_cards(&plan);
-    assert!(!pages.is_empty());
+    assert_ne!(pages, Vec::<Vec<String>>::new());
     assert!(pages.iter().all(|p| p.len() <= 3), "{pages:?}");
     assert!(
         plan.rejected
@@ -48,7 +48,7 @@ fn a_refused_page_is_split_and_a_refused_single_item_does_not_air() {
     };
     let plan = plan_checked(BLOCK, Some(&publication), NOW, &mut checks);
     let pages = vulnerability_cards(&plan);
-    assert!(!pages.is_empty());
+    assert_ne!(pages, Vec::<Vec<String>>::new());
     assert!(
         pages.iter().flatten().all(|id| id != "CVE-2099-1002"),
         "{pages:?}"
@@ -134,7 +134,7 @@ fn no_data_ticker_speaks_to_viewers_with_attributed_guidance() {
         .iter()
         .filter(|t| t.starts_with("Tip: "))
         .collect();
-    assert!(!tips.is_empty());
+    assert_ne!(tips, Vec::<&String>::new());
     let heading = tips[0]
         .trim_start_matches("Tip: ")
         .split(". ")
@@ -292,7 +292,7 @@ fn a_card_carries_its_resolved_action_claim_and_its_credit() {
     p.claims.clear();
     let aired = plan(BLOCK, Some(&p), NOW);
     let page = &scene(&aired, "vulnerabilities").pages[0];
-    assert!(page.claims.is_empty());
+    assert_eq!(page.claims, []);
     assert!(!page.credit_ids.contains(&"owasp".to_string()));
 }
 

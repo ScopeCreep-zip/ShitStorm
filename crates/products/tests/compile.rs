@@ -172,7 +172,7 @@ fn no_or_expired_publication_means_fallbacks_everywhere() {
                     "{} aired sourced content",
                     scene.product_id
                 );
-                assert!(page.credits.is_empty());
+                assert_eq!(page.credits, Vec::<String>::new());
             }
             // With no data the feature slot airs its one always-eligible
             // mode, education, which is local content.
@@ -203,7 +203,7 @@ fn no_or_expired_publication_means_fallbacks_everywhere() {
                 sources,
                 product_title,
             } => {
-                assert!(!sources.is_empty());
+                assert_ne!(sources.as_slice(), []);
                 assert!(sources.iter().all(|s| s.state != SourceState::Ok));
                 assert_eq!(product_title, "Current conditions");
             }
@@ -469,7 +469,7 @@ fn ticker_is_bounded_and_every_entry_ends_with_its_source() {
     let sentence = "Example vendor ships a fix for an example flaw in its gateway. ";
     publication.views.news[0].title = sentence.repeat(5);
     let plan = plan(BLOCK, Some(&publication), NOW);
-    assert!(!plan.ticker.is_empty());
+    assert_ne!(plan.ticker, Vec::<String>::new());
     let names: Vec<&str> = publication
         .credits
         .iter()
@@ -543,7 +543,7 @@ fn evergreen_library_is_reviewed_size_and_tips_do_not_repeat_in_a_block() {
     assert!((12..=20).contains(&station.tips.len()));
     for tip in &station.tips {
         assert!(tip.text.chars().count() < 240, "{}", tip.id);
-        assert!(!tip.audiences.is_empty());
+        assert_ne!(tip.audiences, []);
     }
     let plan = plan(BLOCK, None, NOW);
     for scene in &plan.scenes {

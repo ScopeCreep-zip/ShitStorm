@@ -106,7 +106,7 @@ fn an_empty_azure_feed_is_an_accepted_document_with_no_incidents() {
         &fixture("status_feed_azure.rss.xml"),
     )
     .unwrap();
-    assert!(out.is_empty());
+    assert_eq!(out, []);
 }
 
 #[test]

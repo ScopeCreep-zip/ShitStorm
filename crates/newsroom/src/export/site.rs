@@ -286,8 +286,7 @@ impl Site<'_> {
                     escape(s("kind")),
                     c["author"]
                         .as_str()
-                        .map(|a| format!(" by {}", escape(a)))
-                        .unwrap_or_default(),
+                        .map_or_default(|a| format!(" by {}", escape(a))),
                     escape(s("license"))
                 );
                 if let Some(t) = c["credit_text"].as_str() {

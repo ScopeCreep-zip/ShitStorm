@@ -127,7 +127,9 @@ fn quiet_monitors_air_the_calm_map_credited_to_the_monitors() {
     );
     super::common::dump("radar-calm", &out);
     let water = out
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|px| px[..3] == MAP_WATER)
         .count();
     assert!(water > 100_000, "the map is drawn: {water}");
@@ -210,7 +212,9 @@ fn without_no_new_reports_the_radar_is_the_unknown_map() {
             );
             super::common::dump("radar-unknown", &out);
             let water = out
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .filter(|px| px[..3] == MAP_WATER)
                 .count();
             assert!(water > 50_000, "{current:?}: the map is drawn: {water}");

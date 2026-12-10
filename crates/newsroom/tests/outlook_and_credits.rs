@@ -147,7 +147,7 @@ fn recommendations_carry_the_end_of_their_validity() {
             item.advisory_id
         );
     }
-    assert!(!d.views.patches.is_empty());
+    assert_ne!(d.views.patches, []);
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn general_news_stays_discovery_only_with_its_reason() {
     );
     let d = derive_from(&cfg, &[general, cyber], t);
     // Admitted as security news, but it asserts attacks: discovery only.
-    assert!(d.views.news.is_empty());
+    assert_eq!(d.views.news, []);
     let reasons: Vec<(&str, &str)> = d
         .rejected
         .iter()

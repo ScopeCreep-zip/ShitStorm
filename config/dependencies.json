@@ -32,7 +32,7 @@
     "edition": "2024",
     "minimum_rustc": "1.96.1",
     "toolchain_source": "locked nixpkgs; record actual rustc -Vv",
-    "resolved_version": "rustc 1.94.1 (e408947bf 2026-03-25), rust-toolchain.toml; behind minimum_rustc 1.96.1 and latest stable 1.100.1 (2026-11-27)"
+    "resolved_version": "rustc 1.100.1 (20ddd0171 2026-11-25), rust-toolchain.toml; the latest stable on 2026-12-10, above minimum_rustc 1.96.1"
   },
   "crates": [
     {
@@ -511,10 +511,10 @@
     "checked_date": "2026-12-09",
     "cargo_lock": "Cargo.lock",
     "rustc": {
-      "locked": "1.94.1",
+      "locked": "1.100.1",
       "source": "rust-toolchain.toml",
-      "latest_stable": "1.100.1",
-      "behind_latest": true,
+      "latest_stable": "1.100.1 (channel-rust-stable.toml dated 2026-11-27, checked 2026-12-10)",
+      "behind_latest": false,
       "nix_build": "the Nix package builds with the locked nixpkgs rustc (pkgs/development/compilers/rust 1_100.nix and 1_99.nix present at the locked rev)"
     },
     "nixpkgs": {

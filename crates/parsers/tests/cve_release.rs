@@ -194,7 +194,7 @@ fn cna_cwe_ids_travel_as_a_weaknesses_sidecar_in_record_order() {
         [vec!["CWE-843".to_string(), "CWE-787".into()]]
     );
     // The fixture's problem type names no CWE id: no sidecar at all.
-    assert!(weaknesses(&record_with(|_| {})).is_empty());
+    assert_eq!(weaknesses(&record_with(|_| {})), Vec::<Vec<String>>::new());
 }
 
 #[test]
@@ -204,18 +204,18 @@ fn scores_outside_the_record_rules_are_absent_not_guessed() {
         v["containers"]["adp"][0]["providerMetadata"]["shortName"] = "SOMEONE".into();
     }))
     .unwrap();
-    assert!(vuln(&out[0]).severity.is_empty());
+    assert_eq!(vuln(&out[0]).severity, []);
     // Out-of-range or malformed scores are dropped.
     let out = parse(&record_with(|v| {
         v["containers"]["adp"][0]["metrics"][0]["cvssV3_1"]["baseScore"] = 11.0.into();
     }))
     .unwrap();
-    assert!(vuln(&out[0]).severity.is_empty());
+    assert_eq!(vuln(&out[0]).severity, []);
     let out = parse(&record_with(|v| {
         v["containers"]["adp"][0]["metrics"][0]["cvssV3_1"]["vectorString"] = "<script>".into();
     }))
     .unwrap();
-    assert!(vuln(&out[0]).severity.is_empty());
+    assert_eq!(vuln(&out[0]).severity, []);
 }
 
 #[test]

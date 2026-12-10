@@ -178,7 +178,7 @@ impl<'a> Painter<'a> {
         for row in y0..y1 {
             let start = (row * self.width + x0) * 4;
             let end = (row * self.width + x1) * 4;
-            for px in self.data[start..end].chunks_exact_mut(4) {
+            for px in self.data[start..end].as_chunks_mut::<4>().0 {
                 px.copy_from_slice(&pixel);
             }
         }
@@ -318,7 +318,9 @@ impl<'a> Painter<'a> {
             let dst_start = (y as usize * width + (gx + col0) as usize) * 4;
             let dst = &mut data[dst_start..dst_start + ((col1 - col0) as usize) * 4];
             for (px_out, cov) in dst
-                .chunks_exact_mut(4)
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
                 .zip(&src[col0 as usize..col1 as usize])
             {
                 let a = u32::from(*cov);

@@ -279,7 +279,7 @@ impl Mixer {
             return;
         }
         if !self.bed.library().tracks.is_empty() {
-            for (i, stereo) in out.chunks_exact_mut(2).enumerate() {
+            for (i, stereo) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
                 let depth = near
                     .iter()
                     .map(|c| clip_depth(c, &self.cfg, cut, first + i as u64))
@@ -414,7 +414,7 @@ impl Mixer {
             reason = "The trim is within +/-6 dB and applied at f32 sample precision"
         )]
         let target = 10f64.powf(level.gain_db() / 20.0) as f32;
-        for frame in out.chunks_exact_mut(2) {
+        for frame in out.as_chunks_mut::<2>().0 {
             self.trim += (target - self.trim) / TRIM_SMOOTHING;
             frame[0] *= self.trim;
             frame[1] *= self.trim;

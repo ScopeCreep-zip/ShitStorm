@@ -414,8 +414,10 @@ pub fn to_mono(raw: &RawAudio) -> Vec<f32> {
         1 => raw.samples.clone(),
         _ => raw
             .samples
-            .chunks_exact(2)
-            .map(|c| 0.5 * (c[0] + c[1]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| f32::midpoint(c[0], c[1]))
             .collect(),
     }
 }
@@ -425,7 +427,13 @@ pub fn to_mono(raw: &RawAudio) -> Vec<f32> {
 pub fn to_stereo_48k(raw: &RawAudio) -> Vec<f32> {
     let (l, r): (Vec<f32>, Vec<f32>) = match raw.channels {
         1 => (raw.samples.clone(), Vec::new()),
-        _ => raw.samples.chunks_exact(2).map(|c| (c[0], c[1])).unzip(),
+        _ => raw
+            .samples
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| (c[0], c[1]))
+            .unzip(),
     };
     let l48 = resample(&l, raw.sample_rate, SAMPLE_RATE);
     let r48 = if raw.channels == 1 {

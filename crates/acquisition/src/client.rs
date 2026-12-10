@@ -578,14 +578,13 @@ fn check_content_type(headers: &HeaderMap, accept: &[String]) -> Result<String, 
     let media = headers
         .get("content-type")
         .and_then(|v| v.to_str().ok())
-        .map(|v| {
+        .map_or_default(|v| {
             v.split(';')
                 .next()
                 .unwrap_or("")
                 .trim()
                 .to_ascii_lowercase()
-        })
-        .unwrap_or_default();
+        });
     if media.is_empty() {
         return Err(FetchError::new(
             FailureKind::ContentType,
@@ -648,8 +647,7 @@ fn drain(
     let encoding = headers
         .get("content-encoding")
         .and_then(|v| v.to_str().ok())
-        .map(|v| v.trim().to_ascii_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|v| v.trim().to_ascii_lowercase());
     let gzip = match encoding.as_str() {
         "" | "identity" => false,
         "gzip" | "x-gzip" => true,

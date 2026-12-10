@@ -124,7 +124,7 @@ pub(super) fn dump(name: &str, frame: &[u8]) {
 pub(super) fn assert_opaque(frame: &[u8]) {
     assert_eq!(frame.len(), FRAME_BYTES);
     assert!(
-        frame.chunks_exact(4).all(|px| px[3] == 255),
+        frame.as_chunks::<4>().0.iter().all(|px| px[3] == 255),
         "frame has transparent pixels"
     );
 }
@@ -151,7 +151,9 @@ pub(super) fn count_color(
     color: [u8; 3],
 ) -> usize {
     region(frame, x0, x1, y0, y1)
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|px| px[..3] == color)
         .count()
 }

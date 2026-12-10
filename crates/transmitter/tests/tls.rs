@@ -174,11 +174,9 @@ fn unknown_issuer_fails_closed_with_the_production_roots() {
         TlsError::Certificate(why) => assert!(why.contains("UnknownIssuer"), "{why}"),
         other => panic!("expected a certificate error, got {other}"),
     }
-    assert!(
-        saw.recv_timeout(Duration::from_secs(10))
-            .unwrap()
-            .plaintext
-            .is_empty()
+    assert_eq!(
+        saw.recv_timeout(Duration::from_secs(10)).unwrap().plaintext,
+        Vec::<u8>::new()
     );
 
     // Same with a different private CA: trust is not transferable.

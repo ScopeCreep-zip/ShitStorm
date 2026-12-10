@@ -253,7 +253,7 @@ fn redirects_are_followed_only_to_approved_origins() {
     assert_eq!(*attempts, 1); // policy failures are not retried
     assert!(!detail.contains("SECRETSIGNATURE") && !detail.contains("sig="));
     assert_eq!(target.hits(), 0);
-    assert!(spooled(&state, "denied_cross").is_empty());
+    assert_eq!(spooled(&state, "denied_cross"), Vec::<String>::new());
     let cursor = broker.cursor("denied_cross");
     assert_eq!(
         (cursor.consecutive_failures, cursor.last_failure.as_deref()),
@@ -795,7 +795,7 @@ fn unexpected_content_types_are_recorded_failures() {
         failure_kind(&only(broker.run_cycle(t0(), Some("none")))),
         "content_type"
     );
-    assert!(spooled(&state, "html").is_empty());
+    assert_eq!(spooled(&state, "html"), Vec::<String>::new());
     // Case and parameters do not matter.
     assert!(matches!(
         only(broker.run_cycle(t0(), Some("odd"))),
@@ -827,7 +827,7 @@ fn tls_is_validated_and_plain_http_is_impossible() {
     .unwrap()
     .with_retry_policy(test_retry());
     assert_eq!(failure_kind(&only(wrong.run_cycle(t0(), None))), "tls");
-    assert!(spooled(&state, "s").is_empty());
+    assert_eq!(spooled(&state, "s"), Vec::<String>::new());
 
     // The production client (public roots) refuses a loopback address outright.
     let state = TempDir::new("tls-production");
@@ -931,7 +931,7 @@ fn the_total_timeout_covers_a_stalled_body() {
         "{:?}",
         started.elapsed()
     );
-    assert!(spooled(&state, "stall").is_empty());
+    assert_eq!(spooled(&state, "stall"), Vec::<String>::new());
 }
 
 #[test]
@@ -1376,7 +1376,7 @@ fn a_stalled_parser_stops_further_fetches_and_leftovers_are_cleaned() {
     station_parsers::spool::Spool::new(&state.0)
         .process_once(&station_parsers::Limits::default())
         .unwrap();
-    assert!(spooled(&state, "feed").is_empty());
+    assert_eq!(spooled(&state, "feed"), Vec::<String>::new());
     let resume =
         timeutil::parse_rfc3339(broker.cursor("feed").backoff_until.as_deref().unwrap()).unwrap();
     assert!(matches!(

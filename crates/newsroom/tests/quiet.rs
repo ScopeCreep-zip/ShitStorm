@@ -85,7 +85,7 @@ fn a_degraded_incident_is_a_report_and_not_a_disruption() {
     let d = beirut(t, ComponentStatus::PartialOutage);
     let row = assessment(&d, Scope::Enterprise);
     assert_eq!(row.current, CurrentCondition::LocalizedIncident);
-    assert!(row.provider_reports.is_empty());
+    assert_eq!(row.provider_reports, Vec::new());
 }
 
 #[test]

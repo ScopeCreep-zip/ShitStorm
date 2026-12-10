@@ -43,7 +43,7 @@ fn statuspage_summary_happy_path() {
         (s.observed_impact.as_deref(), s.cause.as_deref()),
         (Some("major"), None)
     );
-    assert!(s.region_ids.is_empty());
+    assert_eq!(s.region_ids, Vec::<String>::new());
 
     let s = outage(&out[1]);
     assert_eq!(s.state, State::Monitoring);

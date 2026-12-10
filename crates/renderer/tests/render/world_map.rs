@@ -52,7 +52,12 @@ fn projected_pixel(renderer: &Renderer, lon: f32, lat: f32) -> (usize, usize) {
 }
 
 fn count_color(frame: &[u8], color: [u8; 3]) -> usize {
-    frame.chunks_exact(4).filter(|px| px[..3] == color).count()
+    frame
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[..3] == color)
+        .count()
 }
 
 /// Lettering in the band along the bottom of the map.

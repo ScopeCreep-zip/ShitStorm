@@ -250,8 +250,10 @@ fn nothing_but_the_background_is_drawn_outside_title_safe() {
                         NOW + 400,
                     );
                     for (index, (a, b)) in out
-                        .chunks_exact(4)
-                        .zip(background.chunks_exact(4))
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .zip(background.as_chunks::<4>().0)
                         .enumerate()
                     {
                         let (x, y) = (index % WIDTH, index / WIDTH);

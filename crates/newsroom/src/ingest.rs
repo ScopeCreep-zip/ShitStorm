@@ -111,8 +111,7 @@ fn read_sidecar(text: &str) -> std::result::Result<Extension, String> {
 pub fn apply_file(store: &mut Store, path: &Path, now_unix: i64) -> Result<FileOutcome> {
     let name = path
         .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|n| n.to_string_lossy().into_owned());
     let file = match open_spool_file(path)? {
         Ok(file) => file,
         Err(refused) => return Ok(refused),
@@ -215,8 +214,7 @@ pub fn validate_receipt(record: &ReceiptRecord, name: &str) -> std::result::Resu
 pub fn apply_receipt(store: &mut Store, path: &Path, now_unix: i64) -> Result<FileOutcome> {
     let name = path
         .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|n| n.to_string_lossy().into_owned());
     let file = match open_spool_file(path)? {
         Ok(file) => file,
         Err(refused) => return Ok(refused),
@@ -294,8 +292,7 @@ pub fn ingest_spool(store: &mut Store, state: &Path, now_unix: i64) -> Result<In
     for path in spool_files(&state.join(SPOOL_DIR))? {
         let name = path
             .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|n| n.to_string_lossy().into_owned());
         let outcome = if name.ends_with(RECEIPT_SUFFIX) {
             apply_receipt(store, &path, now_unix)?
         } else {

@@ -203,7 +203,10 @@ fn every_catalog_binding_is_live_and_uses_its_class() {
             !unbound.is_empty(),
             "{id} is bound to {class:?} but uses no weather word"
         );
-        assert!(word_problems(&template.text, Some(class)).is_empty());
+        assert_eq!(
+            word_problems(&template.text, Some(class)),
+            Vec::<String>::new()
+        );
     }
 }
 

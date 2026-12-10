@@ -14,7 +14,7 @@ fn missing_assets_fall_back_to_text_only() {
     let mut bare = Renderer::new(&dir).expect("only the station identity is required");
     assert!(!bare.has_font());
     assert_eq!(bare.icon_count(), 0);
-    assert!(!bare.warnings().is_empty());
+    assert_ne!(bare.warnings(), Vec::<String>::new());
     let plan = fixture_plan(0, true);
     for scene in &plan.scenes {
         let at = scene.start_frame + 60;

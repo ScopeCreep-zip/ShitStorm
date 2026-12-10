@@ -377,7 +377,9 @@ fn psnr(a: &[u8], b: &[u8]) -> f64 {
 }
 
 fn to_rgba(rgb: &[u8]) -> Vec<u8> {
-    rgb.chunks_exact(3)
+    rgb.as_chunks::<3>()
+        .0
+        .iter()
         .flat_map(|p| [p[0], p[1], p[2], 255])
         .collect()
 }
@@ -415,7 +417,9 @@ fn every_product_matches_its_reviewed_golden_frame() {
         });
         let stored: Vec<u8> = stored
             .data()
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[1], p[2]])
             .collect();
         let db = psnr(&small, &stored);

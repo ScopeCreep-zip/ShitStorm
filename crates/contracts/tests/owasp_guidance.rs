@@ -67,7 +67,7 @@ fn the_parser_kev_fixture_resolves() {
         .flat_map(|v| v["cwes"].as_array().into_iter().flatten())
         .filter_map(Value::as_str)
         .collect();
-    assert!(!cwes.is_empty());
+    assert_ne!(cwes, Vec::<&str>::new());
     for cwe in cwes {
         assert!(
             g.for_cwe(cwe).is_some() || g.gaps.contains_key(cwe),

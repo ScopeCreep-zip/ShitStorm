@@ -203,6 +203,6 @@ mod tests {
         let token = "x".repeat(30);
         let parts = split(&format!("a {token} b"), &mut Chars(10));
         assert_eq!(parts, ["a", token.as_str(), "b"]);
-        assert!(split("", &mut Chars(10)).is_empty());
+        assert_eq!(split("", &mut Chars(10)), Vec::<String>::new());
     }
 }

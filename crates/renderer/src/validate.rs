@@ -162,7 +162,7 @@ mod tests {
         record.text("below", [10.0, 49.0, 200.0, 90.0], bounds);
         // A column a full gutter (half the 40 px cell) to the right.
         record.text("column", [320.0, 10.0, 400.0, 50.0], bounds);
-        assert!(record.finish().is_empty());
+        assert_eq!(record.finish(), Vec::<Issue>::new());
 
         record.start();
         record.text("cell", [10.0, 10.0, 200.0, 50.0], bounds);

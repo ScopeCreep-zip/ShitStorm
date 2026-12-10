@@ -367,8 +367,7 @@ impl<'a> Deriver<'a> {
         let credit = credit_for_source(self.cfg, source_id, kev.snapshot_unix)?;
         let credit_evidence = counted
             .first()
-            .map(|e: &String| BTreeMap::from([(credit.id.clone(), e.clone())]))
-            .unwrap_or_default();
+            .map_or_default(|e: &String| BTreeMap::from([(credit.id.clone(), e.clone())]));
         let credit_ids = self.keep(vec![credit]);
         // The additions counted are the evidence; a window without
         // additions rests on the catalog retrieval alone (the credit).

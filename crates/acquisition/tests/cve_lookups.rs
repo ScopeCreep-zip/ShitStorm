@@ -92,10 +92,9 @@ fn wanted_records_are_fetched_once_per_interval_without_the_token() {
 
     // Within the source's poll interval nothing is asked again; after it,
     // a record still wanted is.
-    assert!(
-        broker
-            .run_lookups(t + time::Duration::minutes(5))
-            .is_empty()
+    assert_eq!(
+        broker.run_lookups(t + time::Duration::minutes(5)),
+        [] as [station_acquisition::broker::SourceReport; 0]
     );
     std::fs::write(
         &wanted,

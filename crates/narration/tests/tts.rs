@@ -226,7 +226,7 @@ fn engine_failures_leave_no_audio() {
         matches!(&o, Outcome::EngineFailed(m) if m.contains("did not start")),
         "{o:?}"
     );
-    assert!(rig.cached_files().is_empty());
+    assert_eq!(rig.cached_files(), Vec::<String>::new());
 }
 
 #[test]
@@ -249,7 +249,7 @@ fn oversized_output_is_rejected() {
         matches!(&o, Outcome::OutputRejected(m) if m.contains("clip bound")),
         "{o:?}"
     );
-    assert!(rig.cached_files().is_empty());
+    assert_eq!(rig.cached_files(), Vec::<String>::new());
     // A huge file is refused by size before it is parsed.
     let rig = Rig::new(&Setup {
         max_clip_seconds: 1,
@@ -263,7 +263,7 @@ fn oversized_output_is_rejected() {
         matches!(&o, Outcome::OutputRejected(m) if m.contains("clip bound")),
         "{o:?}"
     );
-    assert!(rig.cached_files().is_empty());
+    assert_eq!(rig.cached_files(), Vec::<String>::new());
     assert_eq!(rig.cache().speech_audio_for(&c), None);
 }
 
@@ -288,7 +288,7 @@ fn voice_and_model_gates() {
             !rig.engine_ran(),
             "the engine must not run when synthesis is disabled"
         );
-        assert!(rig.cached_files().is_empty());
+        assert_eq!(rig.cached_files(), Vec::<String>::new());
         assert_eq!(rig.pending(), 0);
     };
     check(
@@ -382,7 +382,7 @@ fn requests_cannot_steer_the_worker() {
         "{outcomes:?}"
     );
     assert!(!rig.engine_ran());
-    assert!(rig.cached_files().is_empty());
+    assert_eq!(rig.cached_files(), Vec::<String>::new());
     assert_eq!(rig.pending(), 1, "only the non-request file remains");
 
     // A valid request still works afterwards and round-trips its type.

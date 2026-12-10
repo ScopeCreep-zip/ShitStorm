@@ -105,7 +105,7 @@ mod tests {
         for second in (0..=72 * 3600u64).step_by(1) {
             assert_eq!(clock.deadline(second * 30), Duration::from_secs(second));
         }
-        assert_eq!(clock.deadline(frames_72h), Duration::from_secs(72 * 3600));
+        assert_eq!(clock.deadline(frames_72h), Duration::from_hours(72));
         // Every deadline is within 1 ns of the exact rational value and the
         // spacing never deviates from 33 333 333 or 33 333 334 ns.
         let mut previous = clock.deadline(frames_72h - 100_000);

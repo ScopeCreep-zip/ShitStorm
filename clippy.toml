@@ -2,5 +2,5 @@ too-many-arguments-threshold = 8
 too-many-lines-threshold = 150
 cognitive-complexity-threshold = 30
 type-complexity-threshold = 300
-msrv = "1.94.1"
+msrv = "1.100.1"
 avoid-breaking-exported-api = false

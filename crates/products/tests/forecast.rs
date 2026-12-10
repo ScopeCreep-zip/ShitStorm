@@ -161,7 +161,10 @@ fn the_extended_forecast_shows_scheduled_days_and_unknown_skies_otherwise() {
     assert_eq!(forecast.panels[1].sky_icon, "sky.watch");
     assert_eq!(forecast.panels[2].figures, ["No deadlines set"]);
     assert_eq!(forecast.panels[2].fallback_icon, "mosaic.unknown");
-    assert!(forecast.panels[2].credit_ids.is_empty());
+    assert_eq!(
+        forecast.panels[2].credit_ids,
+        [] as [std::string::String; 0]
+    );
     assert_eq!(forecast.panels[0].figures, ["1 US federal deadline"]);
 }
 

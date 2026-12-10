@@ -31,7 +31,7 @@ fn symlinked_and_fifo_spool_files_are_rejected_with_the_cause() {
     );
     let mut store = Store::open(&state.join(DATABASE_PATH)).unwrap();
     let report = ingest::ingest_spool(&mut store, &state, 0).unwrap();
-    assert!(report.applied.is_empty());
+    assert_eq!(report.applied, Vec::<String>::new());
     let reasons: Vec<(&str, &str)> = report
         .rejected
         .iter()

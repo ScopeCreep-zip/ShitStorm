@@ -140,6 +140,6 @@ mod tests {
     #[test]
     fn hidden_characters_are_removed() {
         let hidden = Item::new("CVE\u{200b}-2026-0001 \u{202e}fixed", "", 0);
-        assert!(hidden.ids.is_empty());
+        assert_eq!(hidden.ids, Vec::<String>::new());
     }
 }

@@ -46,8 +46,7 @@ fn build_sources(
             Some(t) => t,
             None => SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0),
+                .map_or(0, |d| d.as_secs()),
         };
         let first_block = station_playout::block_index_at(design, start);
         let (frames, audio) = station::build(

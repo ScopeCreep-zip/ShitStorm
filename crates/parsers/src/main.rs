@@ -486,7 +486,7 @@ mod tests {
         // New files of the quarantined source are moved aside, not parsed.
         spool_file(&paths, "bad", "r9");
         ledger.enforce(&paths, 2_000);
-        assert!(pending(&paths.raw).is_empty());
+        assert_eq!(pending(&paths.raw), []);
         assert!(paths.quarantine.join("bad/r9.receipt.json").is_file());
         ledger.save(&paths);
         let saved: BTreeMap<String, Quarantined> = read_json(&paths.quarantined).unwrap();

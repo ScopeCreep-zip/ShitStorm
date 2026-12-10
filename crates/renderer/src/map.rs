@@ -149,7 +149,7 @@ impl WorldMap {
                     return Err("too many points".into());
                 }
                 let mut out = Vec::with_capacity(ring.len() / 2);
-                for pair in ring.chunks_exact(2) {
+                for pair in ring.as_chunks::<2>().0 {
                     let (x, y) = (pair[0], pair[1]);
                     if !inside(x, y) {
                         return Err(format!("{name}: point outside the map"));

@@ -81,11 +81,10 @@ impl Jitter {
     fn new() -> Self {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| {
+            .map_or(0x9E37_79B9_7F4A_7C15, |d| {
                 u64::try_from(d.as_nanos() % (u128::from(u64::MAX) + 1))
                     .expect("reduced to a 64-bit jitter seed")
-            })
-            .unwrap_or(0x9E37_79B9_7F4A_7C15);
+            });
         Self((nanos ^ (u64::from(std::process::id()) << 32)) | 1)
     }
 

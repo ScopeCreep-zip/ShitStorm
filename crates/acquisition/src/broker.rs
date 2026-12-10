@@ -41,7 +41,7 @@ impl Default for RetryPolicy {
         RetryPolicy {
             in_cycle_base: Duration::from_secs(2),
             in_cycle_max_wait: Duration::from_secs(30),
-            backoff_base: Duration::from_secs(15 * 60),
+            backoff_base: Duration::from_mins(15),
         }
     }
 }

@@ -71,7 +71,7 @@ fn a_takeover_cuts_the_old_page_and_is_logged_on_the_first_new_page() {
         ]
     );
     assert_eq!(pages[2].substitutions, vec![Substitution::UrgentTakeover]);
-    assert!(pages[1].substitutions.is_empty());
+    assert_eq!(pages[1].substitutions, []);
 }
 
 #[test]

@@ -47,21 +47,18 @@ impl Inputs {
     fn speech_plan(&self, variant: &Variant, cue: &SpeechCue, spf: u64) -> SpeechPlan {
         let plan = &variant.plan;
         let frame = cue.start_sample / spf.max(1);
-        let (product_id, page_index, evidence_ids) = variant
-            .page_at(frame)
-            .map(|(si, pi)| {
+        let (product_id, page_index, evidence_ids) =
+            variant.page_at(frame).map_or_default(|(si, pi)| {
                 (
                     plan.scenes[si].product_id.clone(),
                     pi,
                     variant.drawn_evidence(si, pi).to_vec(),
                 )
-            })
-            .unwrap_or_default();
+            });
         let (voice, model_sha256) = self
             .speech
             .as_ref()
-            .map(|c| (c.params.voice.clone(), c.params.model_sha256.clone()))
-            .unwrap_or_default();
+            .map_or_default(|c| (c.params.voice.clone(), c.params.model_sha256.clone()));
         let rate = u64::from(self.timebase.sample_rate).max(1);
         SpeechPlan {
             publication_id: plan.publication_id.clone(),

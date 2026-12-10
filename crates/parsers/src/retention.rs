@@ -81,7 +81,7 @@ mod tests {
         fs::write(dir.join("kev/old.body"), "x").unwrap();
         fs::write(dir.join("kev/new.body"), "x").unwrap();
         fs::write(dir.join("loose.jsonl"), "x").unwrap();
-        let day = Duration::from_secs(86_400);
+        let day = Duration::from_hours(24);
         let old = SystemTime::now() - 2 * day;
         fs::File::options()
             .write(true)
@@ -93,10 +93,9 @@ mod tests {
         assert_eq!(removed, [dir.join("kev/old.body")]);
         assert!(dir.join("kev/new.body").exists());
         assert!(dir.join("loose.jsonl").exists(), "not the parser's file");
-        assert!(
-            prune_aged(&dir.join("absent"), day, SystemTime::now())
-                .unwrap()
-                .is_empty()
+        assert_eq!(
+            prune_aged(&dir.join("absent"), day, SystemTime::now()).unwrap(),
+            Vec::<std::path::PathBuf>::new()
         );
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         assert_eq!(raw_spool_max(&root).unwrap(), day);

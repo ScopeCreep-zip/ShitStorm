@@ -380,7 +380,7 @@ fn empty_plans_and_wrong_buffers_are_handled() {
     // A buffer that is not a frame is left opaque, never indexed out of range.
     let mut short = vec![7u8; 1000];
     renderer.draw(&plan, 0, None, NOW, &mut short);
-    assert!(short.chunks_exact(4).all(|px| px[3] == 255));
+    assert!(short.as_chunks::<4>().0.iter().all(|px| px[3] == 255));
     let mut long = vec![0u8; FRAME_BYTES + 64];
     renderer.draw(&plan, 0, None, NOW, &mut long);
     assert_opaque(&long[..FRAME_BYTES]);

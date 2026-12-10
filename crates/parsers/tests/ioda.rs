@@ -90,7 +90,7 @@ fn the_overlap_test_is_overall_above_the_datasource_sum() {
 fn an_empty_summary_is_an_accepted_document() {
     let mut v = summary();
     v["data"] = Value::Array(Vec::new());
-    assert!(parse(&v).unwrap().is_empty());
+    assert_eq!(parse(&v).unwrap(), []);
 }
 
 #[test]

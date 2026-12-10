@@ -83,11 +83,17 @@ fn the_station_advice_and_the_guidance_follow_their_advisory() {
 #[test]
 fn an_action_is_never_credited_to_the_issuer() {
     let issuer_credited = action("Install the latest system update.", "external", "vendor");
-    assert!(advice(said(vec![item(&["CVE-2026-12345"], vec![issuer_credited])])).is_empty());
+    assert_eq!(
+        advice(said(vec![item(&["CVE-2026-12345"], vec![issuer_credited])])),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
 fn an_action_without_its_advisory_sentence_is_unsaid() {
     let library = action("Install the latest system update.", "local", "library");
-    assert!(advice(said(vec![item(&[], vec![library])])).is_empty());
+    assert_eq!(
+        advice(said(vec![item(&[], vec![library])])),
+        Vec::<String>::new()
+    );
 }

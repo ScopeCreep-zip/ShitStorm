@@ -50,7 +50,7 @@ cargo run -p stationctl -- check
 cargo run -p station-renderer --release --bin station-render -- sheet --out sheet/
 ```
 
-Needs Rust 1.94+ and ffmpeg. On the Linux host, run `tools/probe-host.sh` first.
+Needs Rust 1.100+ and ffmpeg. On the Linux host, run `tools/probe-host.sh` first.
 
 ## Local production pod
 

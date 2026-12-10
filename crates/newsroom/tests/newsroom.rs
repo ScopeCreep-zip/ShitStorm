@@ -384,7 +384,7 @@ fn a_file_with_an_invalid_line_applies_nothing() {
     }
     let report = ingest::ingest_spool(&mut store, &state, now()).unwrap();
     assert_eq!(report.rejected.len(), 3);
-    assert!(report.applied.is_empty());
+    assert_eq!(report.applied, Vec::<String>::new());
     assert_eq!(store.observation_count().unwrap(), 0);
     for name in ["garbage.jsonl", "unknown-field.jsonl", "bad-time.jsonl"] {
         assert!(state.join(ingest::REJECTED_DIR).join(name).exists());
@@ -501,7 +501,7 @@ fn stale_monitoring_is_unknown_and_fresh_empty_is_no_new_reports() {
         health(&fresh.views, "cloudflare_status"),
         Freshness::Current
     );
-    assert!(fresh.views.incidents.is_empty());
+    assert_eq!(fresh.views.incidents, []);
     for scope in [Scope::Enterprise, Scope::InternetInfrastructure] {
         let a = assessment(&fresh, scope);
         assert_eq!(a.current, CurrentCondition::NoNewReports);
@@ -619,7 +619,7 @@ fn incidents_and_outages_map_to_scopes() {
     // A stale outage source: the open-ended outage is withheld, not "ongoing".
     let later = t + 2 * HOUR;
     let d = derive_from(&cfg, &[d_outage_only(t)], later);
-    assert!(d.views.outages.is_empty());
+    assert_eq!(d.views.outages, []);
     assert_eq!(
         assessment(&d, Scope::Consumer).current,
         CurrentCondition::Unknown
@@ -789,7 +789,7 @@ fn media_volume_never_changes_an_assessment() {
     ]);
     let empty = with(vec![media(0, 0, t - HOUR, t - 10 * MINUTE)]);
 
-    assert!(none.views.media.is_empty());
+    assert_eq!(none.views.media, []);
     assert!(empty.views.media.is_empty(), "no denominator, no ratio");
     assert_eq!(
         (low.views.media[0].matched, low.views.media[0].total),
@@ -1213,8 +1213,8 @@ fn an_item_without_an_eligible_credit_is_withheld() {
         "{:?}",
         d.rejected
     );
-    assert!(d.views.vulnerabilities.is_empty());
-    assert!(d.views.incidents.is_empty());
+    assert_eq!(d.views.vulnerabilities, []);
+    assert_eq!(d.views.incidents, []);
     assert!(d.credits.is_empty(), "nothing unaired is credited");
     assert!(
         d.views
@@ -1307,7 +1307,7 @@ fn a_published_kev_entry_that_disappears_is_corrected() {
     ingest::ingest_spool(&mut store, &state, t).unwrap();
     let first = publish_at(&cfg, &state, &mut store, t + MINUTE);
     assert_eq!(first.views.vulnerabilities.len(), 3);
-    assert!(first.views.corrections.is_empty());
+    assert_eq!(first.views.corrections, []);
 
     // The next complete catalog no longer lists CVE-2026-0002.
     let t2 = t + 30 * MINUTE;
@@ -1349,7 +1349,7 @@ fn a_published_kev_entry_that_disappears_is_corrected() {
     assert_eq!(third.views.corrections, second.views.corrections);
     // ...and dropped after its lifetime (the catalog is stale by then too).
     let later = publish_at(&cfg, &state, &mut store, t2 + 25 * HOUR);
-    assert!(later.views.corrections.is_empty());
+    assert_eq!(later.views.corrections, []);
     check_invariants(&later);
 
     // A short batch is not a complete snapshot and retracts nothing.
@@ -1365,7 +1365,7 @@ fn a_published_kev_entry_that_disappears_is_corrected() {
     spool(&state, "k2.jsonl", &kev_snapshot(&["CVE-2026-0001"], t2));
     ingest::ingest_spool(&mut store, &state, t2).unwrap();
     let partial = publish_at(&cfg, &state, &mut store, t2 + MINUTE);
-    assert!(partial.views.corrections.is_empty());
+    assert_eq!(partial.views.corrections, []);
     assert_eq!(partial.views.vulnerabilities.len(), 3);
     assert!(
         partial.views.kev_trend.is_none(),
@@ -1407,11 +1407,11 @@ fn an_incident_phase_change_is_an_update_not_a_correction() {
         )],
     );
     ingest::ingest_spool(&mut store, &state, t).unwrap();
-    assert!(
+    assert_eq!(
         publish_at(&cfg, &state, &mut store, t + 4 * MINUTE)
             .views
-            .corrections
-            .is_empty()
+            .corrections,
+        []
     );
 }
 

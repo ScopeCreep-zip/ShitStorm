@@ -326,7 +326,7 @@ impl Renderer {
     ) {
         if out.len() < FRAME_BYTES {
             // Not a frame buffer; leave it opaque black rather than panic.
-            for px in out.chunks_exact_mut(4) {
+            for px in out.as_chunks_mut::<4>().0 {
                 px.copy_from_slice(&[0, 0, 0, 255]);
             }
             return;

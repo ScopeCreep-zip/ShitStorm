@@ -430,7 +430,12 @@ pub(crate) fn background() -> Vec<u8> {
         mix(stops[from], stops[from + 1], t - from as f32)
     };
     let ldl_top = geometry::LDL_BAND_TOP as usize;
-    for (row, line) in data.chunks_exact_mut(WIDTH * 4).enumerate() {
+    for (row, line) in data
+        .as_chunks_mut::<{ WIDTH * 4 }>()
+        .0
+        .iter_mut()
+        .enumerate()
+    {
         let (left, right, split): (Rgb, Rgb, usize) = if row < HEADING_TOP {
             (TOP_INDIGO, TOP_INDIGO, WIDTH)
         } else if row < HEADING_BOTTOM {
@@ -453,13 +458,13 @@ pub(crate) fn background() -> Vec<u8> {
         } else {
             (LOWER_BLUE, LOWER_BLUE, WIDTH)
         };
-        for (x, px) in line.chunks_exact_mut(4).enumerate() {
+        for (x, px) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let c = if x < split { left } else { right };
             px.copy_from_slice(&[c[0], c[1], c[2], 255]);
         }
         // A dark rule along the foot of the heading field.
         if row == HEADING_BOTTOM - 2 || row == HEADING_BOTTOM - 1 {
-            for px in line.chunks_exact_mut(4) {
+            for px in line.as_chunks_mut::<4>().0 {
                 px.copy_from_slice(&[
                     HEADING_FOOT[0] / 2,
                     HEADING_FOOT[1] / 2,

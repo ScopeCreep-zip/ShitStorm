@@ -140,6 +140,6 @@ mod tests {
             sentences("Update to 4.2.1 from example.com. Then restart!  Done"),
             ["Update to 4.2.1 from example.com.", "Then restart!", "Done"]
         );
-        assert!(sentences("").is_empty());
+        assert_eq!(sentences(""), Vec::<String>::new());
     }
 }

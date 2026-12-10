@@ -316,7 +316,7 @@ pub fn test_retry() -> RetryPolicy {
     RetryPolicy {
         in_cycle_base: Duration::from_millis(20),
         in_cycle_max_wait: Duration::from_secs(3),
-        backoff_base: Duration::from_secs(15 * 60),
+        backoff_base: Duration::from_mins(15),
     }
 }
 

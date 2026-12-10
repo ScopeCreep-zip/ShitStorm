@@ -129,7 +129,7 @@ impl PatternLayout {
 fn fill_rect(out: &mut [u8], width: usize, rect: Rect, rgb: [u8; 3]) {
     for row in rect.y..rect.y + rect.h {
         let start = (row * width + rect.x) * 4;
-        for pixel in out[start..start + rect.w * 4].chunks_exact_mut(4) {
+        for pixel in out[start..start + rect.w * 4].as_chunks_mut::<4>().0 {
             pixel.copy_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);
         }
     }
@@ -331,7 +331,7 @@ impl TestTone {
 
 impl AudioSource for TestTone {
     fn fill(&mut self, first_sample: u64, out: &mut [f32]) {
-        for (offset, pair) in out.chunks_exact_mut(2).enumerate() {
+        for (offset, pair) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
             let value = self.sample(first_sample + offset as u64);
             pair[0] = value;
             pair[1] = value;
@@ -362,7 +362,7 @@ mod tests {
         let mut source = TestPattern::new(W, H, 30);
         let frame = render(&mut source, 123, 45);
         assert!(
-            frame.chunks_exact(4).all(|p| p[3] == 255),
+            frame.as_chunks::<4>().0.iter().all(|p| p[3] == 255),
             "every pixel is opaque"
         );
         let layout = source.layout();
@@ -452,7 +452,9 @@ mod tests {
         );
         assert!(
             second
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .all(|pair| pair[0].to_bits() == pair[1].to_bits()),
             "dual mono"
         );

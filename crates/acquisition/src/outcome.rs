@@ -44,7 +44,7 @@ pub(crate) fn log_outcome(source_id: &str, outcome: &Outcome) {
             detail,
             attempts,
         } => {
-            let status = status.map(|s| s.to_string()).unwrap_or_else(|| "-".into());
+            let status = status.map_or_else(|| "-".into(), |s| s.to_string());
             eprintln!(
                 "station-broker: source={source_id} outcome=failed kind={kind} status={status} attempts={attempts} detail=\"{detail}\""
             );

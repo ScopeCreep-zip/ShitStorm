@@ -120,9 +120,9 @@ pub fn test_render(
 ) -> Result<(), String> {
     let mut frame = vec![0u8; frame_bytes];
     source.render(block_index, frame_in_block, &mut frame);
-    let mut pixels = frame.chunks_exact(4);
+    let mut pixels = frame.as_chunks::<4>().0.iter();
     let first = pixels.next().ok_or("the test frame is empty")?;
-    if frame.chunks_exact(4).any(|p| p[3] != 255) {
+    if frame.as_chunks::<4>().0.iter().any(|p| p[3] != 255) {
         return Err("the test frame is not opaque".into());
     }
     if pixels.all(|p| p == first) {

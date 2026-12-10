@@ -285,7 +285,7 @@ fn an_incident_that_vanishes_without_a_resolution_holds_its_scope_at_unknown() {
         assessment(&d, Scope::InternetInfrastructure).current,
         CurrentCondition::Unknown
     );
-    assert!(d.views.incidents.is_empty());
+    assert_eq!(d.views.incidents, []);
 
     // Its evidence aging out is not a recovery either...
     let later = t + 2 * HOUR;

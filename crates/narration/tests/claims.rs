@@ -389,7 +389,7 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
         "For C V E twenty twenty-six, one four two seven four eight, the Cybersecurity and Infrastructure Security Agency set December twelfth as the deadline for U.S. federal agencies and strongly recommends every organization fix it."
     );
     // A deadline whose authority is not credited is not stated.
-    assert!(briefing(&["vendor"]).0.is_empty());
+    assert_eq!(briefing(&["vendor"]).0, Vec::<String>::new());
     // Outside the briefing the same item is a patch-outlook sentence.
     let text = one_page(
         "patch",

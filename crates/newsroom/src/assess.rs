@@ -158,12 +158,7 @@ impl<'a> Deriver<'a> {
                     }
                     let mut scopes = vec![Scope::Enterprise];
                     for a in &v.affected {
-                        for s in a
-                            .vendor
-                            .as_deref()
-                            .map(rules::vendor_scopes)
-                            .unwrap_or_default()
-                        {
+                        for s in a.vendor.as_deref().map_or_default(rules::vendor_scopes) {
                             if !scopes.contains(&s) {
                                 scopes.push(s);
                             }

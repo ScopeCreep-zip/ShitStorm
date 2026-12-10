@@ -54,8 +54,7 @@ fn parse_args() -> std::result::Result<Args, String> {
 fn now_unix() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs().cast_signed())
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs().cast_signed())
 }
 
 fn publish_and_log(cfg: &Config, state: &Path, store: &mut Store, as_of: i64) -> Result<()> {

@@ -59,7 +59,7 @@ fn most_cited(rows: &[Sources]) -> Option<Sources> {
         }
     }
     // A stable sort keeps first appearance among equals.
-    names.sort_by(|a, b| b.0.cmp(&a.0));
+    names.sort_by_key(|n| std::cmp::Reverse(n.0));
     (!names.is_empty()).then(|| Sources {
         display: names.iter().map(|(_, d, _)| (*d).clone()).collect(),
         spoken: names.iter().map(|(_, _, s)| (*s).clone()).collect(),

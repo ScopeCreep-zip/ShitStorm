@@ -70,8 +70,7 @@ pub fn report(
         pid: std::process::id(),
         updated_unix: SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0),
+            .map_or(0, |d| d.as_secs()),
         state: if stopped {
             "stopped"
         } else if degraded {

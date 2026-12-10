@@ -288,9 +288,7 @@ pub(super) fn record(
         items: listed(&page.body).unwrap_or(1),
         items_drawn: variant.drawn_items(ended.scene, ended.page),
         template: scene.template.clone(),
-        scene_sha256: serde_json::to_string(scene)
-            .map(|json| sha256_hex(&json))
-            .unwrap_or_default(),
+        scene_sha256: serde_json::to_string(scene).map_or_default(|json| sha256_hex(&json)),
         manifest_sha256: manifests.clone(),
         spoken: voiced.iter().map(|c| c.spoken.clone()).collect(),
         speech_template_ids,

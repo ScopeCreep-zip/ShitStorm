@@ -147,7 +147,7 @@ fn production_library_loads_every_fetched_track_and_plays_music() {
     let lib = Library::load(&catalog, &p).unwrap();
     if !repo_root().join("production/music/tracks").is_dir() {
         // Fresh checkout before tools/fetch-music.py: nothing plays.
-        assert!(lib.tracks.is_empty());
+        assert_eq!(lib.tracks, []);
         return;
     }
     assert_eq!(lib.rejected, Vec::new(), "tracks not playable");
@@ -306,7 +306,7 @@ fn integrity_failures_exclude_tracks() {
     let mut m = Mixer::new(bed, MixConfig::from_policy(&p));
     let out = fill_in_blocks(&mut m, 0, 4_800, 480);
     assert!(out.iter().all(|s| *s == 0.0));
-    assert!(m.music_credits().is_empty());
+    assert_eq!(m.music_credits(), Vec::<String>::new());
 }
 
 /// Minimal FLAC writer (16-bit, verbatim subframes) so the FLAC path is
@@ -504,7 +504,7 @@ fn history_steers_selection_and_persists_only_after_playback() {
     let mut bed = make(PlayHistory::load(&hist_path).unwrap());
     bed.prepare_blocking(0, 4_800);
     assert!(!hist_path.exists());
-    assert!(bed.history().plays.is_empty());
+    assert_eq!(bed.history().plays, []);
     let first = bed.timeline()[0].0.clone();
     let mut m = Mixer::new(bed, MixConfig::default());
     fill_in_blocks(&mut m, 0, 4_800, 480);
@@ -531,7 +531,7 @@ fn underrun_is_counted_silence_then_joins_without_a_click() {
     let out = fill_in_blocks(&mut m, 0, 9_600, 480);
     assert!(out.iter().all(|s| *s == 0.0));
     assert_eq!(m.underrun_frames(), 9_600);
-    assert!(m.bed().history().plays.is_empty());
+    assert_eq!(m.bed().history().plays, []);
     m.bed().pump_blocking();
     let out = fill_in_blocks(&mut m, 9_600, 9_600, 480);
     assert_eq!(m.underrun_frames(), 9_600);

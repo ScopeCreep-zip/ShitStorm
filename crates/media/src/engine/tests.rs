@@ -51,7 +51,7 @@ impl AudioSource for IndexAudio {
         }
         let stall = self
             .stalls
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1));
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1));
         if stall.is_ok() {
             thread::sleep(Duration::from_millis(STALL_MS));
         }

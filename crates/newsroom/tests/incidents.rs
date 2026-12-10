@@ -43,7 +43,7 @@ fn a_quiet_open_incident_holds_its_scopes_unknown_then_goes_stale() {
     );
 
     let quiet_5h = derive_from(&cfg, &[quiet(t, t - 5 * HOUR)], t);
-    assert!(quiet_5h.views.incidents.is_empty());
+    assert_eq!(quiet_5h.views.incidents, []);
     assert_eq!(
         assessment(&quiet_5h, Scope::Developer).current,
         CurrentCondition::Unknown
@@ -51,7 +51,7 @@ fn a_quiet_open_incident_holds_its_scopes_unknown_then_goes_stale() {
     assert!(reason(&quiet_5h, "provider_incident_open_no_recent_update"));
 
     let quiet_80h = derive_from(&cfg, &[quiet(t, t - 80 * HOUR)], t);
-    assert!(quiet_80h.views.incidents.is_empty());
+    assert_eq!(quiet_80h.views.incidents, []);
     assert_ne!(
         assessment(&quiet_80h, Scope::Developer).current,
         CurrentCondition::LocalizedIncident

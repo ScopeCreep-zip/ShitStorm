@@ -567,7 +567,7 @@ mod tests {
         // Outside a recording nothing is kept.
         let _ = fonts.wrap("one two three four", 42.0, &[300.0], 1);
         fonts.record.start();
-        assert!(fonts.record.finish().is_empty());
+        assert_eq!(fonts.record.finish(), []);
     }
 
     #[test]

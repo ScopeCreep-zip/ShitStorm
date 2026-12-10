@@ -59,7 +59,7 @@ fn github_happy_path() {
     assert_eq!(out[0].observed_at.as_deref(), Some("2026-12-09T11:30:00Z"));
     // Each package with the database's range and first fix; a null CVSS is
     // no score.
-    assert!(a.severity.is_empty());
+    assert_eq!(a.severity, []);
     let pkgs: Vec<(Option<&str>, &str, Option<&str>, Option<&str>)> = a
         .affected
         .iter()
@@ -209,7 +209,7 @@ fn github_hostile_strings() {
     let a = vuln(&out[0]);
     let description = a.description.as_deref().unwrap();
     assert!(description.starts_with("summary sss") && description.len() <= 4096);
-    assert!(a.references.is_empty());
+    assert_eq!(a.references, Vec::<String>::new());
     let f = &a.affected[0];
     assert_eq!(f.product.len(), 200);
     assert!(
