@@ -73,11 +73,17 @@ fn renders_published_and_fallback_programme_and_logs_as_aired() {
     );
     controls.set_force_fallback(false);
 
-    // The music bed plays when the library's tracks have been fetched into
-    // the checkout (git-ignored, tools/fetch-music.py); without them, and
-    // with no approved voice, the programme audio is exact silence.
-    let fetched = std::fs::read_dir(root().join("production/music/tracks"))
-        .is_ok_and(|d| d.flatten().any(|e| e.path().is_file()));
+    // The music bed plays when the library has eligible tracks (fetched
+    // into the checkout by tools/fetch-music.py, and verified by the same
+    // loader the station uses); without any, and with no approved voice,
+    // the programme audio is exact silence.
+    let policy =
+        station_audio::MusicPolicy::load(&root().join("production/music/policy.json")).unwrap();
+    let fetched =
+        !station_audio::Library::load(&root().join("production/music/catalog.json"), &policy)
+            .unwrap()
+            .tracks
+            .is_empty();
     let mut buf = vec![1.0f32; 48_000 * 2];
     audio.fill(block * 600 * 48_000 + 48_000 * 10, &mut buf);
     if fetched {
