@@ -85,8 +85,19 @@ fn renders_published_and_fallback_programme_and_logs_as_aired() {
             .tracks
             .is_empty();
     let mut buf = vec![1.0f32; 48_000 * 2];
-    audio.fill(block * 600 * 48_000 + 48_000 * 10, &mut buf);
+    let start = block * 600 * 48_000 + 48_000 * 10;
+    audio.fill(start, &mut buf);
     if fetched {
+        // The bed's helper thread decodes ahead and the bed is silent until
+        // it catches up (an underrun), so play on second by second, as the
+        // transmitter would, until music is due and decoded.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        let mut second = 1;
+        while buf.iter().all(|s| *s == 0.0) && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            audio.fill(start + 48_000 * second, &mut buf);
+            second += 1;
+        }
         assert!(buf.iter().any(|s| *s != 0.0), "fetched music is silent");
         assert!(buf.iter().all(|s| s.abs() <= 1.0));
     } else {
