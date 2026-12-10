@@ -1,0 +1,7 @@
+v0.9.1 documentation verification
+17 product families; 63 templates; 11 slots; estimated timing passed; deterministic repeat; fallback text verified; no audio synthesized
+Partial scorecard: 7/8 rated, 19/35 rated points; numerical accuracy remains unrated.
+Voice policy: no approved voice; corpus SHA-256 verified.
+All JSON parsed; control IDs unique; seven new controls planned.
+All 64 prior archive paths preserved.
+No actual audio synthesis, controlled listening, NixOS or broadcast testing performed.

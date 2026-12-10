@@ -1,0 +1,13 @@
+# Known cross-crate duplication. Each line: key, then the crates involved.
+# New duplication fails `cargo xtask check-duplication`; fix rather than add.
+type:Attribution station-narration station-newsroom
+type:EngineConfig station-media station-narration
+type:LoadError station-contracts station-products
+type:Outcome station-acquisition station-narration
+type:Position station-media station-playout
+type:Receipt station-acquisition station-parsers
+type:Rejection station-audio station-newsroom
+type:Slot station-contracts station-narration
+type:Source station-acquisition station-newsroom
+type:Station station-narration station-products
+type:Timebase station-narration station-playout

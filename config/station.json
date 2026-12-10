@@ -1,0 +1,7 @@
+{
+  "name": "PacketWeather",
+  "tagline": "Your forecast for a connected world.",
+  "timezone": "UTC",
+  "reduced_motion": false,
+  "note": "Working name. Change the on-air identity here; code reads it from this file."
+}

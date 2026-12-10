@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "status": "proposed release gate; not implemented in runtime",
+  "approved_voice": null,
+  "corpus_sha256": "7967f418427a7dd232453615e08245fd5bc3e23140369b5d34244617ad890594",
+  "candidates": {
+    "kokoro": [
+      "am_michael",
+      "am_puck",
+      "am_fenrir",
+      "af_heart",
+      "af_bella",
+      "af_nicole",
+      "af_sarah"
+    ],
+    "piper": [
+      "en_US-norman-medium",
+      "en_US-kristin-medium"
+    ]
+  },
+  "required_evidence": [
+    "engine_version",
+    "model_sha256",
+    "voice_sha256",
+    "voice_license_and_output_rights",
+    "audition_corpus_sha256",
+    "synthesis_settings",
+    "all_audition_ratings",
+    "critical_fact_transcription",
+    "clip_durations",
+    "pronunciation_review",
+    "target_host_resource_measurements",
+    "decoded_audio_quality_report",
+    "operator_approval"
+  ],
+  "mandatory_gates": [
+    "license_and_distribution_review_pass",
+    "all_critical_facts_correct",
+    "negation_scope_dates_and_numbers_preserved",
+    "no_unacceptable_artifacts",
+    "fits_measured_scene_sample_budget",
+    "offline_isolation_verified",
+    "resource_and_continuity_tests_pass",
+    "operator_approval"
+  ],
+  "selection": "Compare complete, level-matched auditions against historical cadence references. Do not select by pitch, model grade, or partial score alone. Reject configurations that fail mandatory gates. No approved voice means silent graphics or already rights-cleared fixed announcements.",
+  "runtime_fallback": "synchronized silence; no external inference or model retrieval",
+  "corpus_file": "audition.json"
+}

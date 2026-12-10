@@ -1,0 +1,182 @@
+[
+  {
+    "id": "cryptography_undisclosed",
+    "input": {
+      "realization": "research",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 6,
+      "coverage_current": true,
+      "credible_emerging_hazard": true,
+      "hazard_evidence": "sufficient",
+      "preparedness_action": "accelerated_migration",
+      "action_evidence": "sufficient",
+      "strategic_significance": "high",
+      "strategic_evidence": "sufficient"
+    },
+    "expected": {
+      "potential": "severe",
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "watch",
+      "action_urgency": "accelerated_migration",
+      "strategic_significance": "high"
+    }
+  },
+  {
+    "id": "lattice_research",
+    "input": {
+      "realization": "research",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": null,
+      "coverage_current": true,
+      "strategic_significance": "high",
+      "strategic_evidence": "sufficient"
+    },
+    "expected": {
+      "potential": "unknown",
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "research_advisory",
+      "action_urgency": "unknown",
+      "strategic_significance": "high"
+    }
+  },
+  {
+    "id": "no_coverage",
+    "input": {
+      "realization": "research",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 6,
+      "coverage_current": false
+    },
+    "expected": {
+      "potential": "severe",
+      "current_conditions": "unknown",
+      "threat_outlook": "research_advisory",
+      "action_urgency": "unknown",
+      "strategic_significance": "unknown"
+    }
+  },
+  {
+    "id": "unverified_preparedness",
+    "input": {
+      "realization": "research",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 6,
+      "coverage_current": true,
+      "preparedness_action": "immediate",
+      "action_evidence": "insufficient"
+    },
+    "expected": {
+      "potential": "severe",
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "research_advisory",
+      "action_urgency": "unknown",
+      "strategic_significance": "unknown"
+    }
+  },
+  {
+    "id": "targeted_physical_harm",
+    "input": {
+      "realization": "observed_harm",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 6,
+      "coverage_current": true,
+      "observed_magnitude": "severe",
+      "observed_reach": 2,
+      "observed_impact_evidence": "sufficient",
+      "severe_physical_harm": true,
+      "strategic_significance": "high",
+      "strategic_evidence": "sufficient"
+    },
+    "expected": {
+      "potential": "severe",
+      "current_conditions": "severe_observed",
+      "threat_outlook": "unknown",
+      "action_urgency": "unknown",
+      "strategic_significance": "high"
+    }
+  },
+  {
+    "id": "single_org_mass_harm",
+    "input": {
+      "realization": "observed_harm",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 6,
+      "coverage_current": true,
+      "observed_magnitude": "severe",
+      "observed_reach": 3,
+      "observed_impact_evidence": "sufficient",
+      "severe_human_harm": true
+    },
+    "expected": {
+      "potential": "severe",
+      "current_conditions": "severe_observed",
+      "threat_outlook": "unknown",
+      "action_urgency": "unknown",
+      "strategic_significance": "unknown"
+    }
+  },
+  {
+    "id": "prevented_operation",
+    "input": {
+      "realization": "research",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 6,
+      "coverage_current": true,
+      "credible_emerging_hazard": true,
+      "hazard_evidence": "sufficient",
+      "strategic_significance": "high",
+      "strategic_evidence": "sufficient"
+    },
+    "expected": {
+      "potential": "severe",
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "watch",
+      "action_urgency": "unknown",
+      "strategic_significance": "high"
+    }
+  },
+  {
+    "id": "confirmed_exploitation_not_damage",
+    "input": {
+      "realization": "confirmed_exploitation",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 6,
+      "coverage_current": true,
+      "potential_exposure": "broad"
+    },
+    "expected": {
+      "potential": "severe",
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "severe_threat_warning",
+      "action_urgency": "unknown",
+      "strategic_significance": "unknown"
+    }
+  },
+  {
+    "id": "strategic_only_not_storm",
+    "input": {
+      "realization": "research",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 6,
+      "coverage_current": true,
+      "strategic_significance": "high",
+      "strategic_evidence": "sufficient"
+    },
+    "expected": {
+      "potential": "severe",
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "research_advisory",
+      "action_urgency": "unknown",
+      "strategic_significance": "high"
+    }
+  }
+]

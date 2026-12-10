@@ -1,0 +1,121 @@
+{
+  "station-id": {
+    "view": "local.brand",
+    "icon": "mosaic.world",
+    "payload_type": "identity",
+    "template": "brand.ident",
+    "fallback": "continuity"
+  },
+  "conditions": {
+    "view": "impact.scope_conditions",
+    "icon": "mosaic.computer",
+    "payload_type": "assessment",
+    "template": "conditions.board",
+    "fallback": "source-status"
+  },
+  "radar": {
+    "view": "outage.series",
+    "icon": "mosaic.world",
+    "payload_type": "regional_series",
+    "template": "map.timeline",
+    "fallback": "source-status"
+  },
+  "vulnerabilities": {
+    "view": "vulnerability.cards",
+    "icon": "mosaic.protected_file",
+    "payload_type": "vulnerability",
+    "template": "vulnerability.table",
+    "fallback": "source-status"
+  },
+  "patch": {
+    "view": "vendor.patches",
+    "icon": "mosaic.update",
+    "payload_type": "patch",
+    "template": "patch.calendar",
+    "fallback": "source-status"
+  },
+  "consumer": {
+    "view": "advisory.public",
+    "icon": "mosaic.notice",
+    "payload_type": "advisory",
+    "template": "advisory.card",
+    "fallback": "source-status"
+  },
+  "news": {
+    "view": "news.approved",
+    "icon": "mosaic.document",
+    "payload_type": "brief",
+    "template": "news.headline",
+    "fallback": "source-status"
+  },
+  "feature": {
+    "view": "feature.eligible",
+    "icon": "mosaic.index",
+    "payload_type": "feature",
+    "template": "feature.router",
+    "fallback": "source-status"
+  },
+  "up-next": {
+    "view": "local.rundown",
+    "icon": "mosaic.index",
+    "payload_type": "schedule",
+    "template": "continuity.next",
+    "fallback": "continuity"
+  },
+  "briefing": {
+    "view": "impact.scope_conditions",
+    "icon": "mosaic.computer",
+    "payload_type": "assessment",
+    "template": "briefing.sequence",
+    "fallback": "source-status"
+  },
+  "continuity": {
+    "view": "local.brand",
+    "icon": "mosaic.world",
+    "payload_type": "identity",
+    "template": "continuity.card",
+    "fallback": "continuity"
+  },
+  "media": {
+    "view": "media.coverage",
+    "icon": "mosaic.document",
+    "payload_type": "coverage",
+    "template": "media.chart",
+    "fallback": "source-status"
+  },
+  "trends": {
+    "view": "analytics.history",
+    "icon": "mosaic.index",
+    "payload_type": "trend",
+    "template": "trend.chart",
+    "fallback": "source-status"
+  },
+  "regional": {
+    "view": "outage.status",
+    "icon": "mosaic.world",
+    "payload_type": "regional_series",
+    "template": "map.regional",
+    "fallback": "source-status"
+  },
+  "education": {
+    "view": "local.education",
+    "icon": "mosaic.document",
+    "payload_type": "advisory",
+    "template": "advisory.card",
+    "fallback": "source-status"
+  },
+  "bulletin": {
+    "view": "publication.urgent",
+    "icon": "mosaic.advisory",
+    "payload_type": "bulletin",
+    "template": "bulletin.full",
+    "fallback": "source-status"
+  },
+  "correction": {
+    "view": "publication.corrections",
+    "icon": "mosaic.notice",
+    "payload_type": "correction",
+    "template": "correction.strip",
+    "fallback": "source-status"
+  }
+}

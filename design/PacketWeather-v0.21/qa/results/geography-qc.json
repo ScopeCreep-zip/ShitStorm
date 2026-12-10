@@ -1,0 +1,28 @@
+{
+  "features": 177,
+  "mapped_regions": 172,
+  "geometry_sha256": "79d68357f1c51adca96fdc403a8eb3eeae67b4edfe1350555272d5bcf3ecddff",
+  "results": [
+    {
+      "product": "radar",
+      "image": "qa/radar-map-QA.png",
+      "sha256": "b8a75d96c4fdf01fe140764f6d77bada7c673bd048a8b80c68c0a2cb158afd2e",
+      "scope": "synthetic, no live telemetry",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    {
+      "product": "regional",
+      "image": "qa/regional-map-QA.png",
+      "sha256": "ef1567bc5f4e4c2525980d437ab9adcc1ee3c788645d635c28381f590493b534",
+      "scope": "synthetic, no live telemetry",
+      "size": [
+        1920,
+        1080
+      ]
+    }
+  ],
+  "tests": "4 region renders, 1 digest rejection, 2 integrated map renders, 2 unknown-region fallbacks; no live data or final visual approval"
+}

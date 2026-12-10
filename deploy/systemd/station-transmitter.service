@@ -1,0 +1,17 @@
+[Unit]
+Description=Station transmitter
+ConditionPathExists=!/var/lib/station/control/stop
+
+[Service]
+User=station-transmitter
+Type=exec
+ExecStart=/opt/station/current/bin/station-transmitter --config /opt/station/current/share/station --state /var/lib/station --socket /var/lib/station/run/transmitter/transmit.sock --socket-mode 660 --peer-uid 47180 --health-file /var/lib/station/run/transmitter/transmitter-health.json --dry-run
+ReadOnlyPaths=/var/lib/station/control
+ReadWritePaths=/var/lib/station/run/transmitter
+CPUWeight=300
+IOWeight=300
+Slice=station-air.slice
+MemoryHigh=448M
+MemoryMax=512M
+TasksMax=64
+OOMScoreAdjust=-900

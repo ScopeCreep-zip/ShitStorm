@@ -1,0 +1,337 @@
+[
+  {
+    "name": "primary over newer derivative",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 5,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      },
+      {
+        "id": "newer",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 9,
+        "expires": 20,
+        "authority": 1,
+        "proximity": 2,
+        "family": "two",
+        "relation": "supports"
+      }
+    ],
+    "expected": {
+      "status": "attributed",
+      "selected": [
+        "primary",
+        "newer"
+      ],
+      "independent": 2
+    }
+  },
+  {
+    "name": "syndication",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 5,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      },
+      {
+        "id": "copy",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 5,
+        "expires": 20,
+        "authority": 1,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      }
+    ],
+    "expected": {
+      "status": "attributed",
+      "selected": [
+        "primary",
+        "copy"
+      ],
+      "independent": 1
+    }
+  },
+  {
+    "name": "unknown independence",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 5,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": null,
+        "relation": "supports"
+      }
+    ],
+    "expected": {
+      "status": "attributed",
+      "selected": [
+        "primary"
+      ],
+      "independent": 0
+    }
+  },
+  {
+    "name": "registered",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": false,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 5,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      }
+    ],
+    "expected": {
+      "status": "abstain",
+      "selected": [],
+      "independent": 0
+    }
+  },
+  {
+    "name": "rights",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": true,
+        "rights": false,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 5,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      }
+    ],
+    "expected": {
+      "status": "abstain",
+      "selected": [],
+      "independent": 0
+    }
+  },
+  {
+    "name": "scope_match",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": true,
+        "rights": true,
+        "scope_match": false,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 5,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      }
+    ],
+    "expected": {
+      "status": "abstain",
+      "selected": [],
+      "independent": 0
+    }
+  },
+  {
+    "name": "withdrawn",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": true,
+        "superseded": false,
+        "time": 5,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      }
+    ],
+    "expected": {
+      "status": "abstain",
+      "selected": [],
+      "independent": 0
+    }
+  },
+  {
+    "name": "superseded",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": true,
+        "time": 5,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      }
+    ],
+    "expected": {
+      "status": "abstain",
+      "selected": [],
+      "independent": 0
+    }
+  },
+  {
+    "name": "time",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 11,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      }
+    ],
+    "expected": {
+      "status": "abstain",
+      "selected": [],
+      "independent": 0
+    }
+  },
+  {
+    "name": "expires",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 5,
+        "expires": 10,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      }
+    ],
+    "expected": {
+      "status": "abstain",
+      "selected": [],
+      "independent": 0
+    }
+  },
+  {
+    "name": "conflict",
+    "cutoff": 10,
+    "candidates": [
+      {
+        "id": "primary",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 5,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "supports"
+      },
+      {
+        "id": "opposition",
+        "registered": true,
+        "rights": true,
+        "scope_match": true,
+        "withdrawn": false,
+        "superseded": false,
+        "time": 5,
+        "expires": 20,
+        "authority": 3,
+        "proximity": 2,
+        "family": "one",
+        "relation": "opposes"
+      }
+    ],
+    "expected": {
+      "status": "disputed",
+      "selected": [],
+      "independent": 0
+    }
+  },
+  {
+    "name": "no evidence",
+    "cutoff": 10,
+    "candidates": [],
+    "expected": {
+      "status": "abstain",
+      "selected": [],
+      "independent": 0
+    }
+  }
+]

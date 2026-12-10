@@ -1,0 +1,1 @@
+48 unique registry entries; HTTPS URL syntax; all disabled. No endpoint, adapter, licensing or runtime tests performed.

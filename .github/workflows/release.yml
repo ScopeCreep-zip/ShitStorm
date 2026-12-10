@@ -1,0 +1,69 @@
+# Release signing (06 "Release pipeline", step 4). Runs only on pushes to
+# main and to release tags, never on pull requests, and only in the protected
+# `release` environment, which alone holds the Nix signing key. Key handling
+# and verification on the host: docs/09 "Sign a release".
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    name: Build, inventory and sign the release closure
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No shared build cache here: a release is built from source and
+      # cache.nixos.org substitutes only.
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - name: Build the station, the appliance system and the SBOM
+        run: |
+          nix build --print-build-logs --out-link result-station .#station
+          nix build --print-build-logs --out-link result-system \
+            .#nixosConfigurations.station-host.config.system.build.toplevel
+          nix build --print-build-logs --out-link result-sbom .#sbom
+      - name: Write the release manifest
+        env:
+          COMMIT: ${{ github.sha }}
+          REF: ${{ github.ref }}
+        run: |
+          nix path-info --json --recursive ./result-station ./result-system ./result-sbom |
+            jq --arg commit "$COMMIT" --arg ref "$REF" \
+              '{commit: $commit, ref: $ref, paths: .}' > release-manifest.json
+          nix store add-file release-manifest.json > manifest-path
+      - name: Sign the closure and the manifest into a binary cache
+        env:
+          NIX_SIGNING_KEY: ${{ secrets.NIX_SIGNING_KEY }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/release-signing.key"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s\n' "$NIX_SIGNING_KEY" > "$key"
+          paths=(./result-station ./result-system ./result-sbom "$(cat manifest-path)")
+          nix store sign --key-file "$key" --recursive "${paths[@]}"
+          public=$(nix key convert-secret-to-public < "$key")
+          nix store verify --recursive --sigs-needed 1 \
+            --option trusted-public-keys "$public" "${paths[@]}"
+          nix copy --to "file://$PWD/release-cache?compression=zstd&secret-key=$key" "${paths[@]}"
+          printf '%s\n' "$public" > release-cache/release-public-key
+          cp release-manifest.json manifest-path release-cache/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-cache
+          path: release-cache/
+          if-no-files-found: error

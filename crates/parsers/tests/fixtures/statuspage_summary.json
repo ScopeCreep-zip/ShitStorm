@@ -1,0 +1,47 @@
+{
+  "page": {"id": "kctbh9vrtdwd", "name": "Example", "url": "https://status.example.com", "time_zone": "Etc/UTC", "updated_at": "2026-12-09T18:01:02.345Z"},
+  "components": [
+    {"id": "8l4ygp009s5s", "name": "API Requests", "status": "partial_outage", "created_at": "2017-01-31T20:05:05.370Z", "updated_at": "2026-12-09T17:40:00.000Z", "position": 2, "description": null, "showcase": false, "start_date": null, "group_id": null, "page_id": "kctbh9vrtdwd", "group": false, "only_show_if_degraded": false}
+  ],
+  "incidents": [
+    {
+      "id": "9xk2m1v0c3bq",
+      "name": "Elevated API error rates",
+      "status": "identified",
+      "impact": "major",
+      "created_at": "2026-12-09T17:31:10.120Z",
+      "started_at": "2026-12-09T17:25:00.000Z",
+      "updated_at": "2026-12-09T17:52:44.000Z",
+      "monitoring_at": null,
+      "resolved_at": null,
+      "shortlink": "https://stspg.io/abc123",
+      "page_id": "kctbh9vrtdwd",
+      "incident_updates": [
+        {"id": "u1", "status": "identified", "body": "Fixture update text. Never read.", "incident_id": "9xk2m1v0c3bq", "created_at": "2026-12-09T17:52:44.000Z", "updated_at": "2026-12-09T17:52:44.000Z", "display_at": "2026-12-09T17:52:44.000Z", "affected_components": [{"code": "8l4ygp009s5s", "name": "API Requests", "old_status": "operational", "new_status": "partial_outage"}]}
+      ],
+      "components": [
+        {"id": "8l4ygp009s5s", "name": "API Requests", "status": "partial_outage"},
+        {"id": "br0l2tvcx85d", "name": "Webhooks", "status": "degraded_performance"}
+      ]
+    },
+    {
+      "id": "h7d2q8zz11aa",
+      "name": "Delayed notifications",
+      "status": "monitoring",
+      "impact": "minor",
+      "created_at": "2026-12-09T09:00:00-08:00",
+      "started_at": "2026-12-09T09:00:00-08:00",
+      "updated_at": "2026-12-09T09:30:00-08:00",
+      "monitoring_at": "2026-12-09T09:30:00-08:00",
+      "resolved_at": null,
+      "shortlink": "https://stspg.io/def456",
+      "page_id": "kctbh9vrtdwd",
+      "incident_updates": [],
+      "components": []
+    }
+  ],
+  "scheduled_maintenances": [
+    {"id": "m4int3nanc3x", "name": "Database maintenance", "status": "in_progress", "impact": "maintenance", "created_at": "2026-12-01T00:00:00.000Z", "updated_at": "2026-12-09T16:00:00.000Z", "scheduled_for": "2026-12-09T16:00:00.000Z", "scheduled_until": "2026-12-09T20:00:00.000Z", "resolved_at": null, "components": [], "incident_updates": []}
+  ],
+  "status": {"indicator": "major", "description": "Partial System Outage"}
+}

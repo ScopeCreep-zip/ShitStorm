@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "note": "Source candidates from prior research; declarations require recording-level confirmation. No audio files acquired.",
+  "tracks": [
+    {
+      "id": "local-forecast",
+      "title": "Local Forecast",
+      "artist": "Kevin MacLeod",
+      "source_url": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300010",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "daytime",
+        "signature"
+      ],
+      "reported_bpm": 93,
+      "reported_duration_seconds": 165,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "local-forecast-slower",
+      "title": "Local Forecast \u2013 Slower",
+      "artist": "Kevin MacLeod",
+      "source_url": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300011",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "evening",
+        "signature"
+      ],
+      "reported_bpm": 77,
+      "reported_duration_seconds": 200,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "local-forecast-elevator",
+      "title": "Local Forecast \u2013 Elevator",
+      "artist": "Kevin MacLeod",
+      "source_url": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300012",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "daytime",
+        "continuity"
+      ],
+      "reported_bpm": 82,
+      "reported_duration_seconds": 189,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "airport-lounge",
+      "title": "Airport Lounge",
+      "artist": "Kevin MacLeod",
+      "source_url": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100806",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "overnight",
+        "evening"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "george-street-shuffle",
+      "title": "George Street Shuffle",
+      "artist": "Kevin MacLeod",
+      "source_url": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300035",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "daytime"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "elevator-music",
+      "title": "Elevator Music",
+      "artist": "Alex McCulloch",
+      "source_url": "https://opengameart.org/content/elevator-music",
+      "declared_license": "CC0-1.0",
+      "roles": [
+        "continuity",
+        "daytime"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "elevator-music-2",
+      "title": "Elevator Music 2",
+      "artist": "Alex McCulloch",
+      "source_url": "https://opengameart.org/content/elevator-music-2",
+      "declared_license": "CC0-1.0",
+      "roles": [
+        "continuity",
+        "daytime"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "bossa-nova",
+      "title": "Bossa Nova",
+      "artist": "Joth",
+      "source_url": "https://opengameart.org/content/bossa-nova",
+      "declared_license": "CC0-1.0",
+      "roles": [
+        "continuity"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "smooth-jazz-night",
+      "title": "Smooth Jazz Night",
+      "artist": "Jason Shaw",
+      "source_url": "https://audionautix.com/free-music/jazz",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "overnight"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "standard-jazz-bars",
+      "title": "Standard Jazz Bars",
+      "artist": "Jason Shaw",
+      "source_url": "https://audionautix.com/free-music/jazz",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "daytime"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "sideways-samba",
+      "title": "Sideways Samba",
+      "artist": "Jason Shaw",
+      "source_url": "https://audionautix.com/free-music/jazz",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "daytime"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "closer-to-jazz",
+      "title": "Closer to Jazz",
+      "artist": "Jason Shaw",
+      "source_url": "https://audionautix.com/free-music/jazz",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "daytime",
+        "evening"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "smooth-sailing",
+      "title": "Smooth Sailing",
+      "artist": "Jason Shaw",
+      "source_url": "https://audionautix.com/free-music/jazz",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "evening"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    },
+    {
+      "id": "thorns-of-omar-v2",
+      "title": "Thorns of Omar V2",
+      "artist": "Jason Shaw",
+      "source_url": "https://audionautix.com/free-music/jazz",
+      "declared_license": "CC-BY-4.0",
+      "roles": [
+        "morning"
+      ],
+      "reported_bpm": null,
+      "reported_duration_seconds": null,
+      "sha256": null,
+      "local_path": null,
+      "rights_evidence": null,
+      "measured_lufs": null,
+      "measured_dbtp": null,
+      "sample_count": null,
+      "cue_points": null,
+      "status": "candidate_not_acquired"
+    }
+  ]
+}

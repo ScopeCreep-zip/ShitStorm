@@ -1,0 +1,525 @@
+//! Drawing primitives over a tightly packed opaque RGBA buffer.
+
+mod shapes;
+
+use crate::assets::Icon;
+use crate::text::{Face, Fonts, visible};
+
+pub type Rgb = [u8; 3];
+
+// Palette from the art direction in design/PacketWeather-v0.14/05-assets-audio.md.
+pub const DEEP_BLUE: Rgb = [0x10, 0x25, 0x4b];
+pub const MID_BLUE: Rgb = [0x28, 0x5b, 0x96];
+pub const PALE_BLUE: Rgb = [0xd6, 0xe6, 0xf5];
+pub const CREAM: Rgb = [0xff, 0xf0, 0xc8];
+pub const GOLD: Rgb = [0xe9, 0xba, 0x52];
+pub const GRAY: Rgb = [0xa8, 0xb4, 0xc4];
+pub const ALERT_RED: Rgb = [0xb8, 0x32, 0x42];
+pub const WARNING_ORANGE: Rgb = [0xf0, 0xa3, 0x49];
+pub const WHITE: Rgb = [0xff, 0xff, 0xff];
+pub const BLACK: Rgb = [0x00, 0x00, 0x00];
+pub const INK: Rgb = [0x08, 0x12, 0x28];
+
+// WeatherSTAR 4000 family (05 "Art direction", references R02-R09). These
+// are original values chosen by eye against the reference frames, not
+// sampled broadcast colours.
+/// Heading field: bright orange at the top falling to brown.
+pub const HEADING_HI: Rgb = [0xe2, 0x7c, 0x2c];
+pub const HEADING_LO: Rgb = [0x8a, 0x3a, 0x12];
+/// Blue field behind the clock, right of the heading field's slant.
+pub const CLOCK_FIELD: Rgb = [0x1c, 0x2a, 0x6a];
+/// Frame sides beside the panel: dark brown at the top to orange.
+pub const SIDE_HI: Rgb = [0x5a, 0x2a, 0x16];
+pub const SIDE_LO: Rgb = [0xb2, 0x56, 0x1a];
+/// Recessed content panel, banded from top to bottom.
+pub const PANEL_HI: Rgb = [0x2a, 0x46, 0x98];
+pub const PANEL_LO: Rgb = [0x13, 0x28, 0x62];
+/// Inset bevel: dark upper-left edge, light lower-right edge, mid frame.
+pub const BEVEL_DARK: Rgb = [0x06, 0x0e, 0x2a];
+pub const BEVEL_LIGHT: Rgb = [0x9a, 0xb2, 0xe6];
+pub const PANEL_FRAME: Rgb = [0x4a, 0x68, 0xbe];
+/// Page titles: pale yellow, hard black shadow.
+pub const TITLE_YELLOW: Rgb = [0xff, 0xe0, 0x6a];
+/// Lower display line.
+pub const LOWER_BLUE: Rgb = [0x22, 0x3c, 0x86];
+/// Exceptional bulletin field (R06), banded.
+pub const BULLETIN_HI: Rgb = [0x8a, 0x26, 0x16];
+pub const BULLETIN_LO: Rgb = [0x66, 0x1a, 0x0e];
+/// Map layers (R05): blue water, gray land, thin light outlines.
+pub const MAP_WATER: Rgb = [0x22, 0x4c, 0x9a];
+pub const MAP_LAND: Rgb = [0x6c, 0x70, 0x78];
+pub const MAP_BORDER: Rgb = [0xc4, 0xc9, 0xd2];
+
+/// Status marks. Each status pairs one of these with a written label, so
+/// meaning never depends on colour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shape {
+    Ring,
+    RingDot,
+    Diamond,
+    TriangleOutline,
+    Triangle,
+    TriangleBang,
+    Octagon,
+    Square,
+    ArrowUp,
+    /// Hollow square with a question mark.
+    Question,
+}
+
+/// Linear mix of two colours, `t` in 0..=1.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the interpolation fraction is in 0..=1, so rounded channels fit in 0..=255"
+)]
+pub fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
+    let t = t.clamp(0.0, 1.0);
+    let channel =
+        |i: usize| (f32::from(a[i]) + (f32::from(b[i]) - f32::from(a[i])) * t).round() as u8;
+    [channel(0), channel(1), channel(2)]
+}
+
+pub struct Painter<'a> {
+    pub data: &'a mut [u8],
+    pub width: usize,
+    pub height: usize,
+    pub fonts: &'a mut Fonts,
+    /// Rectangles, text and sprites are confined to this box
+    /// (left, top, right, bottom), so content can never leave its panel.
+    clip: [i32; 4],
+    /// How far a page's footer is raised to make room for the z80 strip;
+    /// body layouts end this much higher.
+    pub raise: f32,
+}
+
+impl<'a> Painter<'a> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        reason = "renderer surfaces are 1920x1080 or ticker strips at most 60,000x64"
+    )]
+    pub fn new(data: &'a mut [u8], width: usize, height: usize, fonts: &'a mut Fonts) -> Self {
+        debug_assert!(data.len() >= width * height * 4);
+        Self {
+            data,
+            width,
+            height,
+            fonts,
+            clip: [0, 0, width as i32, height as i32],
+            raise: 0.0,
+        }
+    }
+
+    /// Confine later drawing to a box, itself limited to the surface.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        reason = "renderer surfaces are 1920x1080 or ticker strips at most 60,000x64"
+    )]
+    pub fn set_clip(&mut self, left: i32, top: i32, right: i32, bottom: i32) {
+        self.clip = [
+            left.clamp(0, self.width as i32),
+            top.clamp(0, self.height as i32),
+            right.clamp(0, self.width as i32),
+            bottom.clamp(0, self.height as i32),
+        ];
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        reason = "renderer surfaces are 1920x1080 or ticker strips at most 60,000x64"
+    )]
+    pub fn clear_clip(&mut self) {
+        self.clip = [0, 0, self.width as i32, self.height as i32];
+    }
+
+    /// Fill an axis-aligned rectangle, clipped.
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "coordinates are clamped to the nonnegative surface clip before indexing"
+    )]
+    pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, color: Rgb) {
+        let [left, top, right, bottom] = self.clip;
+        let x0 = x.clamp(left, right) as usize;
+        let x1 = x.saturating_add(w).clamp(left, right) as usize;
+        let y0 = y.clamp(top, bottom) as usize;
+        let y1 = y.saturating_add(h).clamp(top, bottom) as usize;
+        if x0 >= x1 {
+            return;
+        }
+        let pixel = [color[0], color[1], color[2], 255];
+        for row in y0..y1 {
+            let start = (row * self.width + x0) * 4;
+            let end = (row * self.width + x1) * 4;
+            for px in self.data[start..end].chunks_exact_mut(4) {
+                px.copy_from_slice(&pixel);
+            }
+        }
+    }
+
+    /// A rectangular outline of thickness `t`, drawn inside the bounds.
+    pub fn outline(&mut self, x: i32, y: i32, width: i32, height: i32, thickness: i32, color: Rgb) {
+        self.rect(x, y, width, thickness, color);
+        self.rect(x, y + height - thickness, width, thickness, color);
+        self.rect(x, y, thickness, height, color);
+        self.rect(x + width - thickness, y, thickness, height, color);
+    }
+
+    /// Vertical gradient in hard horizontal bands of `band` pixels: the
+    /// restrained banding of the period, no dithering or noise.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the renderer divides at most 1080 frame rows into bands"
+    )]
+    pub fn bands(
+        &mut self,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        top: Rgb,
+        bottom: Rgb,
+        band: i32,
+    ) {
+        let band = band.max(1);
+        let count = (height + band - 1) / band;
+        for index in 0..count {
+            let fraction = if count > 1 {
+                index as f32 / (count - 1) as f32
+            } else {
+                0.0
+            };
+            let top_y = y + index * band;
+            let height = band.min(y + height - top_y);
+            self.rect(x, top_y, width, height, mix(top, bottom, fraction));
+        }
+    }
+
+    /// Square inset bevel drawn inside the bounds: dark top and left edge,
+    /// light bottom and right edge, then a mid-tone frame.
+    pub fn bevel_inset(&mut self, x: i32, y: i32, width: i32, height: i32, thickness: i32) {
+        self.rect(x, y, width, thickness, BEVEL_DARK);
+        self.rect(x, y, thickness, height, BEVEL_DARK);
+        self.rect(x, y + height - thickness, width, thickness, BEVEL_LIGHT);
+        self.rect(
+            x + width - thickness,
+            y + thickness,
+            thickness,
+            height - thickness,
+            BEVEL_LIGHT,
+        );
+        self.outline(
+            x + thickness,
+            y + thickness,
+            width - 2 * thickness,
+            height - 2 * thickness,
+            thickness,
+            PANEL_FRAME,
+        );
+    }
+
+    /// Raised square bevel (light top-left, dark bottom-right).
+    pub fn bevel_raised(&mut self, x: i32, y: i32, width: i32, height: i32, thickness: i32) {
+        self.rect(x, y + height - thickness, width, thickness, BEVEL_DARK);
+        self.rect(x + width - thickness, y, thickness, height, BEVEL_DARK);
+        self.rect(x, y, width - thickness, thickness, BEVEL_LIGHT);
+        self.rect(x, y, thickness, height - thickness, BEVEL_LIGHT);
+    }
+
+    /// Recessed content panel: banded deep blue with a square inset bevel.
+    pub fn panel(&mut self, x: i32, y: i32, w: i32, h: i32) {
+        // 60-pixel bands keep band edges out of the footer's text rows.
+        self.bands(x, y, w, h, PANEL_HI, PANEL_LO, 60);
+        self.bevel_inset(x, y, w, h, 4);
+    }
+
+    /// Copy an opaque RGBA image to (`x`, `y`), clipped.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_sign_loss,
+        reason = "the 1180x466 map and 26px legend swatches fit i32, and destination offsets are clipped before indexing"
+    )]
+    pub fn blit(&mut self, rgba: &[u8], w: usize, h: usize, x: i32, y: i32) {
+        let [left, top, right, bottom] = self.clip;
+        if rgba.len() < w * h * 4 {
+            return;
+        }
+        let x0 = x.max(left);
+        let x1 = (x + w as i32).min(right);
+        if x0 >= x1 {
+            return;
+        }
+        for row in 0..h as i32 {
+            let py = y + row;
+            if py < top || py >= bottom {
+                continue;
+            }
+            let src = &rgba[(row as usize * w + (x0 - x) as usize) * 4..][..(x1 - x0) as usize * 4];
+            let at = (py as usize * self.width + x0 as usize) * 4;
+            self.data[at..at + src.len()].copy_from_slice(src);
+        }
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_precision_loss,
+        clippy::cast_sign_loss,
+        reason = "glyph bearings and dimensions are for pixel-sized glyphs on surfaces at most 60,000px wide, clipped offsets are nonnegative, and blended channels fit in 0..=255"
+    )]
+    fn glyphs(
+        &mut self,
+        face: Face,
+        text: &str,
+        x: f32,
+        baseline: f32,
+        px: f32,
+        color: Rgb,
+    ) -> f32 {
+        let mut pen = x;
+        let [left, top, right, bottom] = self.clip;
+        for ch in text.chars().filter_map(visible) {
+            let glyph = self.fonts.glyph(face, ch, px);
+            let gx = (pen + glyph.left as f32).round() as i32;
+            let gy = baseline.round() as i32 - glyph.top;
+            for row in 0..glyph.height as i32 {
+                let y = gy + row;
+                if y < top || y >= bottom {
+                    continue;
+                }
+                let col0 = (left - gx).max(0);
+                let col1 = (right - gx).min(glyph.width as i32);
+                if col0 >= col1 {
+                    continue;
+                }
+                let src = &glyph.coverage[row as usize * glyph.width..][..glyph.width];
+                let dst_start = (y as usize * self.width + (gx + col0) as usize) * 4;
+                let dst = &mut self.data[dst_start..dst_start + ((col1 - col0) as usize) * 4];
+                for (px_out, cov) in dst
+                    .chunks_exact_mut(4)
+                    .zip(&src[col0 as usize..col1 as usize])
+                {
+                    let a = u32::from(*cov);
+                    if a == 0 {
+                        continue;
+                    }
+                    let inv = 255 - a;
+                    for channel in 0..3 {
+                        let value =
+                            u32::from(color[channel]) * a + u32::from(px_out[channel]) * inv;
+                        px_out[channel] = ((value + 127) / 255) as u8;
+                    }
+                    px_out[3] = 255;
+                }
+            }
+            pen += glyph.advance;
+        }
+        pen
+    }
+
+    /// Text with the hard drop shadow of the period. Returns the pen position
+    /// after the last glyph.
+    pub fn text(
+        &mut self,
+        face: Face,
+        text: &str,
+        x: f32,
+        baseline: f32,
+        px: f32,
+        color: Rgb,
+    ) -> f32 {
+        // Hard drop shadow down and right, about 1/14 of the size (the
+        // reference lettering casts a 2-3 line shadow at 480 lines).
+        let offset = (px / 14.0).round().clamp(2.0, 6.0);
+        self.glyphs(face, text, x + offset, baseline + offset, px, BLACK);
+        let end = self.glyphs(face, text, x, baseline, px, color);
+        self.note_text(text, x, end, baseline, px);
+        end
+    }
+
+    /// Text without a shadow, for dark-on-light labels.
+    pub fn text_flat(
+        &mut self,
+        face: Face,
+        text: &str,
+        x: f32,
+        baseline: f32,
+        px: f32,
+        color: Rgb,
+    ) -> f32 {
+        let end = self.glyphs(face, text, x, baseline, px, color);
+        self.note_text(text, x, end, baseline, px);
+        end
+    }
+
+    /// Tell the validation recorder where a run went: its box from cap
+    /// height to descender, checked against the clip and, on a full frame,
+    /// the title-safe area.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "clip and safe-area edges are pixel coordinates of surfaces at most 60,000px wide"
+    )]
+    fn note_text(&mut self, text: &str, left: f32, right: f32, baseline: f32, px: f32) {
+        if !self.fonts.record.is_active() {
+            return;
+        }
+        let [c_left, c_top, c_right, c_bottom] = self.clip.map(|v| v as f32);
+        let mut bounds = [c_left, c_top, c_right, c_bottom];
+        if self.width == crate::WIDTH && self.height == crate::HEIGHT {
+            bounds[0] = bounds[0].max(crate::SAFE_LEFT as f32);
+            bounds[2] = bounds[2].min(crate::SAFE_RIGHT as f32);
+        }
+        let rect = [left, baseline - 0.8 * px, right, baseline + 0.2 * px];
+        self.fonts.record.text(text, rect, bounds);
+    }
+
+    pub fn text_right(
+        &mut self,
+        face: Face,
+        text: &str,
+        right: f32,
+        baseline: f32,
+        px: f32,
+        color: Rgb,
+    ) -> f32 {
+        let x = right - self.fonts.width(face, text, px);
+        self.text(face, text, x, baseline, px, color);
+        x
+    }
+
+    pub fn text_center(
+        &mut self,
+        face: Face,
+        text: &str,
+        center: f32,
+        baseline: f32,
+        px: f32,
+        color: Rgb,
+    ) {
+        let x = center - self.fonts.width(face, text, px) / 2.0;
+        self.text(face, text, x, baseline, px, color);
+    }
+
+    pub fn measure(&mut self, face: Face, text: &str, px: f32) -> f32 {
+        self.fonts.width(face, text, px)
+    }
+
+    /// The largest of `sizes` at which `text` fits `max_width`, or `None`.
+    pub fn fit(&mut self, face: Face, text: &str, sizes: &[f32], max_width: f32) -> Option<f32> {
+        sizes
+            .iter()
+            .copied()
+            .find(|px| self.fonts.width(face, text, *px) <= max_width)
+    }
+
+    /// Whether `text` fits `max_width` at `px`; when it does not, the run is
+    /// recorded as cut for validation.
+    pub fn fits_whole(&mut self, face: Face, text: &str, px: f32, max_width: f32) -> bool {
+        let fits = self.fonts.width(face, text, px) <= max_width;
+        if !fits {
+            self.fonts.record.push(crate::validate::Issue::Cut {
+                text: text.to_string(),
+            });
+        }
+        fits
+    }
+
+    /// Draw one line only if it fits `max_width` whole. A line that does not
+    /// fit is not drawn and is recorded as cut, so validation rejects the
+    /// page; it is never shortened. Returns the pen position.
+    pub fn text_whole(
+        &mut self,
+        face: Face,
+        text: &str,
+        x: f32,
+        baseline: f32,
+        px: f32,
+        max_width: f32,
+        color: Rgb,
+    ) -> f32 {
+        if !self.fits_whole(face, text, px, max_width) {
+            return x;
+        }
+        self.text(face, text, x, baseline, px, color)
+    }
+
+    /// Draw wrapped lines; returns (lines drawn, whether text was cut).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "face, text, position, size, leading, width, line limit and colour are independent inputs of one text run"
+    )]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the renderer caps paragraphs to the lines that fit inside the 1080px frame"
+    )]
+    pub fn paragraph(
+        &mut self,
+        face: Face,
+        text: &str,
+        x: f32,
+        first_baseline: f32,
+        px: f32,
+        line_height: f32,
+        max_width: f32,
+        max_lines: usize,
+        color: Rgb,
+    ) -> (usize, bool) {
+        let (lines, truncated) = self.fonts.wrap(face, text, px, &[max_width], max_lines);
+        for (index, line) in lines.iter().enumerate() {
+            self.text(
+                face,
+                line,
+                x,
+                first_baseline + index as f32 * line_height,
+                px,
+                color,
+            );
+        }
+        (lines.len(), truncated)
+    }
+
+    /// Integer-scaled sprite, nearest neighbour, alpha blended.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_sign_loss,
+        reason = "loaded sprites are at most 256px per side, renderer scales are at most nine, and destination pixels are clipped before indexing"
+    )]
+    pub fn icon(&mut self, icon: &Icon, x: i32, y: i32, scale: usize) {
+        let scale = scale.max(1);
+        for sy in 0..icon.height {
+            for sx in 0..icon.width {
+                let src = &icon.rgba[(sy * icon.width + sx) * 4..][..4];
+                let alpha = u32::from(src[3]);
+                if alpha == 0 {
+                    continue;
+                }
+                let inv = 255 - alpha;
+                for dy in 0..scale {
+                    let py = y + (sy * scale + dy) as i32;
+                    if py < self.clip[1] || py >= self.clip[3] {
+                        continue;
+                    }
+                    for dx in 0..scale {
+                        let px = x + (sx * scale + dx) as i32;
+                        if px < self.clip[0] || px >= self.clip[2] {
+                            continue;
+                        }
+                        let at = (py as usize * self.width + px as usize) * 4;
+                        let dst = &mut self.data[at..at + 4];
+                        for channel in 0..3 {
+                            // Source is premultiplied.
+                            let value =
+                                u32::from(src[channel]) + u32::from(dst[channel]) * inv / 255;
+                            dst[channel] = value.min(255) as u8;
+                        }
+                        dst[3] = 255;
+                    }
+                }
+            }
+        }
+    }
+}

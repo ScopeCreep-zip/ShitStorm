@@ -1,0 +1,29 @@
+{
+  "page": {
+    "id": "fixture-page",
+    "name": "Fixture Service",
+    "updated_at": "2026-12-09T01:00:00Z"
+  },
+  "status": {
+    "indicator": "minor",
+    "description": "Fixture disruption"
+  },
+  "components": [],
+  "incidents": [
+    {
+      "id": "fixture-incident",
+      "name": "Fixture service disruption",
+      "status": "investigating",
+      "updated_at": "2026-12-09T01:00:00Z",
+      "components": [
+        {
+          "id": "fixture-component",
+          "name": "Fixture API"
+        }
+      ],
+      "shortlink": "https://example.invalid/incident",
+      "incident_updates": []
+    }
+  ],
+  "scheduled_maintenances": []
+}

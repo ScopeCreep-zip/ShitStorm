@@ -1,0 +1,71 @@
+[
+  {
+    "id": "Zx9Qk3LmT2",
+    "number": "1234567890123456789",
+    "begin": "2026-12-09T15:10:00+00:00",
+    "created": "2026-12-09T15:22:31+00:00",
+    "modified": "2026-12-09T17:45:02+00:00",
+    "external_desc": "Elevated error rates for Example Compute in us-central1",
+    "updates": [{"created": "2026-12-09T17:45:02+00:00", "modified": "2026-12-09T17:45:02+00:00", "when": "2026-12-09T17:45:02+00:00", "text": "Fixture update text. Never read.", "status": "SERVICE_OUTAGE", "affected_locations": [{"title": "Iowa (us-central1)", "id": "us-central1"}]}],
+    "most_recent_update": {"created": "2026-12-09T17:45:02+00:00", "modified": "2026-12-09T17:45:02+00:00", "when": "2026-12-09T17:45:02+00:00", "text": "Fixture update text.", "status": "SERVICE_OUTAGE", "affected_locations": []},
+    "status_impact": "SERVICE_OUTAGE",
+    "severity": "high",
+    "service_key": "abc",
+    "service_name": "Example Compute",
+    "affected_products": [{"title": "Example Compute", "id": "prod1"}, {"title": "Example Networking", "id": "prod2"}],
+    "uri": "incidents/Zx9Qk3LmT2",
+    "currently_affected_locations": [{"title": "Iowa (us-central1)", "id": "us-central1"}],
+    "previously_affected_locations": []
+  },
+  {
+    "id": "Ab1Cd2Ef3G",
+    "number": "222",
+    "begin": "2026-12-08T01:00:00+00:00",
+    "end": "2026-12-08T03:30:00+00:00",
+    "created": "2026-12-08T01:20:00+00:00",
+    "modified": "2026-12-08T03:40:00+00:00",
+    "external_desc": "Delayed log ingestion",
+    "updates": [],
+    "most_recent_update": {"status": "AVAILABLE", "text": "Resolved.", "when": "2026-12-08T03:40:00+00:00"},
+    "status_impact": "SERVICE_DISRUPTION",
+    "severity": "low",
+    "affected_products": [{"title": "Example Logging", "id": "prod3"}],
+    "uri": "incidents/Ab1Cd2Ef3G",
+    "currently_affected_locations": [],
+    "previously_affected_locations": []
+  },
+  {
+    "id": "Old0000001",
+    "begin": "2026-02-27T01:00:00+00:00",
+    "end": "2026-02-27T03:30:00+00:00",
+    "created": "2026-02-27T01:20:00+00:00",
+    "modified": "2026-02-27T03:40:00+00:00",
+    "external_desc": "Old resolved incident",
+    "most_recent_update": {"status": "AVAILABLE"},
+    "status_impact": "SERVICE_OUTAGE",
+    "severity": "medium",
+    "affected_products": []
+  },
+  {
+    "id": "Info000001",
+    "begin": "2026-12-09T10:00:00+00:00",
+    "created": "2026-12-09T10:05:00+00:00",
+    "modified": "2026-12-09T10:05:00+00:00",
+    "external_desc": "Informational notice about console latency",
+    "most_recent_update": {"status": "SERVICE_INFORMATION"},
+    "status_impact": "SERVICE_INFORMATION",
+    "severity": "low",
+    "affected_products": []
+  },
+  {
+    "id": "Odd0000001",
+    "begin": "2026-12-09T11:00:00+00:00",
+    "created": "2026-12-09T11:05:00+00:00",
+    "modified": "2026-12-09T11:05:00+00:00",
+    "external_desc": "Incident with values outside the observed enumerations",
+    "most_recent_update": {"status": "SERVICE_MELTDOWN"},
+    "status_impact": "SERVICE_MELTDOWN",
+    "severity": "extreme",
+    "affected_products": []
+  }
+]

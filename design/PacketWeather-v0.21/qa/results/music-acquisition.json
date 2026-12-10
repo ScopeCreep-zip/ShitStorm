@@ -1,0 +1,62 @@
+[
+  {
+    "id": "local-forecast",
+    "approved": false,
+    "status": "failed",
+    "error": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+    "id": "local-forecast-slower",
+    "approved": false,
+    "status": "failed",
+    "error": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+    "id": "local-forecast-elevator",
+    "approved": false,
+    "status": "failed",
+    "error": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+    "id": "airport-lounge",
+    "approved": false,
+    "status": "failed",
+    "error": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+    "id": "george-street-shuffle",
+    "approved": false,
+    "status": "failed",
+    "error": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+    "id": "smooth-jazz-night",
+    "approved": false,
+    "status": "failed",
+    "error": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+    "id": "standard-jazz-bars",
+    "approved": false,
+    "status": "failed",
+    "error": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+    "id": "sideways-samba",
+    "approved": false,
+    "status": "failed",
+    "error": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+    "id": "closer-to-jazz",
+    "approved": false,
+    "status": "failed",
+    "error": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  },
+  {
+    "id": "smooth-sailing",
+    "approved": false,
+    "status": "failed",
+    "error": "<urlopen error [Errno -3] Temporary failure in name resolution>"
+  }
+]

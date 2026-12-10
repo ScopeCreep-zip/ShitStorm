@@ -1,0 +1,16 @@
+[Unit]
+Description=Station acquisition broker
+
+[Service]
+User=station-broker
+Type=exec
+ExecStart=/opt/station/current/bin/station-broker run --config /opt/station/current/share/station --state /var/lib/station
+ReadOnlyPaths=/var/lib/station/control /var/lib/station/spool/acks
+ReadWritePaths=/var/lib/station/acquisition /var/lib/station/spool/raw
+CPUWeight=50
+IOWeight=50
+Slice=station-bulk.slice
+MemoryHigh=384M
+MemoryMax=512M
+TasksMax=64
+OOMScoreAdjust=800

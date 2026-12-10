@@ -1,0 +1,30 @@
+# cargo-deny: advisories, bans and sources. Run as
+#   cargo deny check advisories bans sources
+# (the licence check is not used; licensing is settled outside the build).
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+ignore = [
+  # fontdue -> ttf-parser. It parses only the bundled fonts, which are
+  # hash-checked against assets/fonts/manifest.json before loading; no
+  # untrusted font ever reaches it. Revisit if fontdue moves to skrifa.
+  { id = "RUSTSEC-2026-0192", reason = "parses only bundled, hash-pinned fonts" },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Internal path dependencies carry no version; every member is publish = false.
+allow-wildcard-paths = true
+# The design forbids OpenSSL/native-tls in the network services.
+deny = [
+  { name = "openssl" },
+  { name = "openssl-sys" },
+  { name = "native-tls" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

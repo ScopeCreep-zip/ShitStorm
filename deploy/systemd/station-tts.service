@@ -1,0 +1,16 @@
+[Unit]
+Description=Station offline speech synthesis
+After=station-playout.service
+
+[Service]
+User=station-tts
+Type=exec
+ExecStart=/opt/station/current/bin/station-tts --config /opt/station/current/share/station --state /var/lib/station
+ReadWritePaths=/var/lib/station/speech/requests /var/lib/station/speech/cache /var/lib/station/speech/work
+CPUWeight=25
+IOWeight=25
+Slice=station-bulk.slice
+MemoryHigh=768M
+MemoryMax=1G
+TasksMax=32
+OOMScoreAdjust=900

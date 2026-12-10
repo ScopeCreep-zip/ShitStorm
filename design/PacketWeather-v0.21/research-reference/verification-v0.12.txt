@@ -1,0 +1,5 @@
+12/12 synthetic resolver fixtures passed
+48 unique registered sources; all live integrations disabled.
+All JSON parsed; publication schema passes Draft 2020-12 schema check.
+Security control IDs unique. All previous archive files retained; asset bytes unchanged.
+No actual source verification, production integration, live broadcast or isolation test performed.

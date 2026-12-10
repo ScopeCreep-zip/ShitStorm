@@ -1,0 +1,206 @@
+//! Publishing: assemble the immutable `Publication`, commit it, then write
+//! `publication/revisions/<revision>.json`, the validated public export
+//! under `export/` and, last, `publication/current.json`.
+
+use std::fs;
+use std::path::Path;
+
+use station_contracts::publication::{PUBLICATION_SCHEMA_VERSION, Publication};
+
+use crate::config::Config;
+use crate::derive::{Derived, Snapshot, derive};
+use crate::error::Result;
+pub use crate::export::{EXPORT_CURRENT_PATH, export_projection};
+use crate::export::{ExportInputs, ExportOutcome, write_export};
+use crate::rules;
+use crate::store::Store;
+use crate::util::{atomic_write, sha256_hex};
+
+pub const CURRENT_PATH: &str = "publication/current.json";
+pub const REVISIONS_DIR: &str = "publication/revisions";
+pub const PAUSE_FLAG: &str = "control/pause-publication";
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum PublishOutcome {
+    Published(Box<Publication>),
+    /// `control/pause-publication` exists; nothing was written.
+    Paused,
+}
+
+/// Assemble a publication. The id is a hash of the content, so identical
+/// content at the same revision has the same id.
+pub fn build(cfg: &Config, derived: &Derived, revision: u64, as_of: i64) -> Result<Publication> {
+    let mut publication = Publication {
+        schema_version: PUBLICATION_SCHEMA_VERSION,
+        publication_id: String::new(),
+        revision,
+        created_unix: as_of,
+        valid_until_unix: as_of + rules::PUBLICATION_VALIDITY,
+        policy_version: cfg.policy_version(),
+        credits: derived.credits.clone(),
+        views: derived.views.clone(),
+    };
+    let digest = sha256_hex(&serde_json::to_vec(&publication)?);
+    publication.publication_id = format!("pub-{}", &digest[..32]);
+    Ok(publication)
+}
+
+pub fn to_bytes(publication: &Publication) -> Result<Vec<u8>> {
+    let mut bytes = serde_json::to_vec(publication)?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+/// Write the files for a committed publication. Safe to repeat. An export
+/// that fails validation is withheld and logged; the publication still airs
+/// with its on-air credits (02 "Companion public ledger").
+pub fn write_outputs(
+    cfg: &Config,
+    state: &Path,
+    store: &Store,
+    publication: &Publication,
+) -> Result<()> {
+    let bytes = to_bytes(publication)?;
+    let revision = format!("{}.json", publication.revision);
+    atomic_write(&state.join(REVISIONS_DIR).join(&revision), &bytes)?;
+    let claims = store.publication_claims(publication.revision)?;
+    let inputs = ExportInputs {
+        publication,
+        claims: &claims,
+        archive: &store.correction_archive()?,
+        history: &store.publication_history()?,
+        advisories: &store.advisory_index()?,
+        site: &cfg.site,
+        now: publication.created_unix,
+    };
+    if let ExportOutcome::Withheld(why) = write_export(cfg, state, &inputs)? {
+        eprintln!(
+            "publish: export for revision {} withheld: {why}",
+            publication.revision
+        );
+    }
+    // Last: playout only ever sees a publication whose revision file exists.
+    atomic_write(&state.join(CURRENT_PATH), &bytes)?;
+    Ok(())
+}
+
+pub fn read_current(state: &Path) -> Result<Option<Publication>> {
+    match fs::read(state.join(CURRENT_PATH)) {
+        Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes)?)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+pub fn paused(state: &Path) -> bool {
+    state.join(PAUSE_FLAG).exists()
+}
+
+/// If the database holds a newer publication than the files show (a crash
+/// between commit and write), write the files now.
+pub fn reconcile(cfg: &Config, state: &Path, store: &Store) -> Result<()> {
+    if paused(state) {
+        return Ok(());
+    }
+    let Some(latest) = store.latest_publication()? else {
+        return Ok(());
+    };
+    let on_disk = read_current(state).ok().flatten().map(|p| p.revision);
+    if on_disk != Some(latest.revision) {
+        write_outputs(cfg, state, store, &latest)?;
+    }
+    Ok(())
+}
+
+/// Derive at `as_of` and publish the next revision, unless paused.
+pub fn publish(
+    cfg: &Config,
+    state: &Path,
+    store: &mut Store,
+    as_of: i64,
+) -> Result<PublishOutcome> {
+    if paused(state) {
+        return Ok(PublishOutcome::Paused);
+    }
+    let snapshot = Snapshot::new(store.load_observations(as_of)?, as_of)
+        .with_checks(store.load_source_checks(as_of)?);
+    let prior = store.load_prior()?;
+    let derived = derive(cfg, &snapshot, &prior);
+    let revision = store.latest_revision()? + 1;
+    let publication = build(cfg, &derived, revision, as_of)?;
+    // Commit first: the database is the record; files follow and can be
+    // rewritten from it by `reconcile`.
+    store.commit_publication(
+        &publication,
+        &derived.evidence,
+        &derived.rejected,
+        &derived.ledger,
+        &derived.new_corrections,
+        &derived.claims,
+    )?;
+    write_outputs(cfg, state, store, &publication)?;
+    Ok(PublishOutcome::Published(Box::new(publication)))
+}
+
+/// Apply retention to the database and to the revision files that go with
+/// pruned publications. The public site follows on its next generation,
+/// which carries forward only retained revisions.
+pub fn prune(cfg: &Config, state: &Path, store: &mut Store, as_of: i64) -> Result<()> {
+    let report = store.prune(
+        as_of,
+        cfg.retention.normalized_observations_target,
+        cfg.retention.publication_ledger_target,
+    )?;
+    prune_rejected(state, cfg.retention.raw_spool_max, as_of);
+    if let Some(max) = report.max_pruned_revision {
+        {
+            let Ok(entries) = fs::read_dir(state.join(REVISIONS_DIR)) else {
+                return Ok(());
+            };
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if let Some(rev) = name
+                    .strip_suffix(".json")
+                    .and_then(|n| n.parse::<u64>().ok())
+                    && rev <= max
+                {
+                    let _ = fs::remove_file(entry.path());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Remove observation files moved to `spool/rejected/` more than `days`
+/// days before `as_of` (runtime profile `raw_spool_max`). Only the
+/// newsroom's own files at the top level; the parser keeps its per-source
+/// folders.
+fn prune_rejected(state: &Path, days: i64, as_of: i64) {
+    let Ok(entries) = fs::read_dir(state.join(crate::ingest::REJECTED_DIR)) else {
+        return;
+    };
+    let cutoff = as_of - days * crate::timeutil::DAY;
+    for entry in entries.flatten() {
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs().cast_signed());
+        if meta.is_file() && modified.is_some_and(|m| m < cutoff) {
+            match fs::remove_file(entry.path()) {
+                Ok(()) => eprintln!(
+                    "retention: removed rejected spool file {}",
+                    entry.file_name().to_string_lossy()
+                ),
+                Err(e) => eprintln!(
+                    "retention: cannot remove rejected spool file {}: {e}",
+                    entry.file_name().to_string_lossy()
+                ),
+            }
+        }
+    }
+}

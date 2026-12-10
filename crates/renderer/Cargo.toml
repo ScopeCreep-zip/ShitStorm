@@ -1,0 +1,36 @@
+[package]
+name = "station-renderer"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "station-render"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+station-contracts.workspace = true
+station-playout.workspace = true
+station-products = { path = "../products" }
+# Admission sizes pages by their narration and narration splits captions
+# with the band measurement here; narration never depends on the renderer.
+station-narration = { path = "../narration" }
+fontdue = "0.9.3"
+sha2 = "0.10.9"
+tiny-skia = { version = "0.11.4", default-features = false, features = [
+  "std",
+  "simd",
+  "png-format",
+] }
+
+[dev-dependencies]
+# Golden frames are read and written as PNG.
+tiny-skia = { version = "0.11.4", default-features = false, features = [
+  "std",
+  "png-format",
+] }
+
+[lints]
+workspace = true

@@ -1,0 +1,22 @@
+# Pre-commit hooks (install: `lefthook install`). CI runs the same checks.
+assert_lefthook_installed: true
+pre-commit:
+  parallel: true
+  commands:
+    cargo-fmt:
+      glob: "*.rs"
+      run: cargo fmt --all -- --check
+    xtask-fast:
+      glob: "*.{rs,toml}"
+      run: cargo xtask check --fast
+    shellcheck:
+      glob: "{tools,deploy,nix}/**/*.sh"
+      run: shellcheck {staged_files}
+    typos:
+      run: typos {staged_files}
+    actionlint:
+      glob: ".github/workflows/*.yml"
+      run: actionlint {staged_files}
+    nixfmt:
+      glob: "*.nix"
+      run: nixfmt --check {staged_files}

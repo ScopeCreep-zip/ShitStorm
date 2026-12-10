@@ -1,0 +1,7 @@
+[Unit]
+Description=Station work that yields to continuity: acquisition, parsing, newsroom, speech
+
+[Slice]
+CPUWeight=100
+IOWeight=100
+MemoryMax=2816M

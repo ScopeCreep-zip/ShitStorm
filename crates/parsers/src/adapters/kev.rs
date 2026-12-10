@@ -1,0 +1,123 @@
+//! CISA Known Exploited Vulnerabilities catalog (`kev_json`).
+//!
+//! The catalog is accepted whole or not at all: `count` must equal the number
+//! of entries, every CVE ID must be well formed and unique, every date a real
+//! calendar date. Additive upstream fields (`cwes`, `forensicTriage`, ...) are
+//! ignored.
+
+use std::collections::HashSet;
+
+use serde::Deserialize;
+use station_contracts::observation::{Kev, Payload};
+
+use super::{LONG_TEXT_MAX, NAME_MAX, TITLE_MAX, json};
+use crate::sanitize::{clean, clean_required, is_cve_id};
+use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
+
+#[derive(Deserialize)]
+struct Catalog {
+    #[serde(rename = "catalogVersion")]
+    version: String,
+    #[serde(rename = "dateReleased")]
+    date_released: String,
+    count: u64,
+    vulnerabilities: Vec<Entry>,
+}
+
+#[derive(Deserialize)]
+struct Entry {
+    #[serde(rename = "cveID")]
+    cve_id: String,
+    #[serde(rename = "vendorProject")]
+    vendor_project: String,
+    product: String,
+    #[serde(rename = "vulnerabilityName")]
+    vulnerability_name: String,
+    #[serde(rename = "dateAdded")]
+    date_added: String,
+    #[serde(rename = "requiredAction")]
+    required_action: String,
+    #[serde(rename = "dueDate", default)]
+    due_date: Option<String>,
+    #[serde(rename = "knownRansomwareCampaignUse", default)]
+    known_ransomware_campaign_use: Option<String>,
+}
+
+pub fn parse(
+    body: &[u8],
+    receipt: &Receipt,
+    limits: &Limits,
+    sink: &mut Sink<'_>,
+) -> Result<(), ParseError> {
+    let catalog: Catalog = json(body)?;
+    let n = catalog.vulnerabilities.len();
+    if n > limits.kev_max_records {
+        return Err(ParseError::new(
+            "too_many_records",
+            format!("{n} catalog entries"),
+        ));
+    }
+    if catalog.count != n as u64 {
+        return Err(ParseError::malformed(format!(
+            "count {} does not match {n} entries",
+            catalog.count
+        )));
+    }
+    let revision = clean_required(&catalog.version, 64, "catalogVersion")?;
+    let released = timefmt::normalize(&catalog.date_released)
+        .ok_or_else(|| ParseError::new("invalid_field", "dateReleased is not a timestamp"))?;
+
+    // Validate everything before emitting anything.
+    let mut seen = HashSet::with_capacity(n);
+    let mut drafts = Vec::with_capacity(n);
+    for e in &catalog.vulnerabilities {
+        if !is_cve_id(&e.cve_id) {
+            return Err(ParseError::new(
+                "invalid_field",
+                "cveID is not a CVE identifier",
+            ));
+        }
+        if !seen.insert(e.cve_id.as_str()) {
+            return Err(ParseError::new(
+                "duplicate_id",
+                format!("{} appears twice", e.cve_id),
+            ));
+        }
+        if !timefmt::is_date(&e.date_added) {
+            return Err(ParseError::new(
+                "invalid_field",
+                format!("{}: dateAdded is not a date", e.cve_id),
+            ));
+        }
+        let due_date = match e.due_date.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(d) if timefmt::is_date(d) => Some(d.to_string()),
+            Some(_) => {
+                return Err(ParseError::new(
+                    "invalid_field",
+                    format!("{}: dueDate is not a date", e.cve_id),
+                ));
+            }
+        };
+        let kev = Kev {
+            cve_id: e.cve_id.clone(),
+            vendor_project: clean(&e.vendor_project, NAME_MAX)?,
+            product: clean(&e.product, NAME_MAX)?,
+            vulnerability_name: clean(&e.vulnerability_name, TITLE_MAX)?,
+            date_added: e.date_added.clone(),
+            due_date,
+            required_action: clean(&e.required_action, LONG_TEXT_MAX)?,
+            // "Unknown" means CISA lacks confirmation, not that there is none.
+            known_ransomware_use: (e.known_ransomware_campaign_use.as_deref() == Some("Known"))
+                .then_some(true),
+        };
+        let mut d = Draft::new(e.cve_id.clone(), revision.clone(), Payload::Kev(kev));
+        d.published_at = Some(released.clone());
+        d.effective_date = Some(e.date_added.clone());
+        drafts.push(d.finish(receipt)?);
+    }
+    for o in drafts {
+        sink(o)?;
+    }
+    Ok(())
+}

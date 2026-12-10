@@ -1,0 +1,1610 @@
+{
+  "version": "0.13",
+  "status": "candidate registry; no network activation implied",
+  "fields": {
+    "method": "HTTP method; the broker polls GET sources only",
+    "adapter": "parser that handles the body; 'unresolved' means no parser exists and the broker will not fetch",
+    "discovery": "optional two-step fetch: the url is a discovery document and the body is an asset it names",
+    "incidents_url": "statuspage sources only: the provider's recent-incidents document on allowed_origin, fetched after url in the same poll; it carries explicit resolutions that summary.json drops",
+    "credential": "optional request header carrying a token read from <credentials dir>/<id>; sent to allowed_origin only",
+    "allowed_origin": "origin of url; the only origin that ever receives the credential",
+    "allowed_redirect_origins": "origins a redirect (or discovered asset) may point at; a same-origin redirect must be listed too",
+    "body_class": "small or bulk; selects the size and timeout budget in config/runtime-profile.json",
+    "accept": "media types the response may declare; anything else is a recorded failure",
+    "endpoint_status": "verified (observed 200) | documented (provider docs only) | unconfirmed | needs_parameters | not_pollable; the broker polls only verified and documented",
+    "live_enabled": "false everywhere until the source passes its activation gate"
+  },
+  "sources": [
+    {
+      "id": "kev",
+      "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "method": "GET",
+      "adapter": "kev_json",
+      "poll_minutes": 30,
+      "role": "exploitation evidence",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.cisa.gov",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CISA",
+        "spoken_name": "CISA",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cisa",
+        "claim_authority_candidates": [
+          "known_exploitation"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "epss",
+      "url": "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
+      "method": "GET",
+      "adapter": "epss_csv",
+      "poll_minutes": 1440,
+      "role": "probability",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://epss.empiricalsecurity.com",
+      "allowed_redirect_origins": [
+        "https://epss.empiricalsecurity.com"
+      ],
+      "body_class": "small",
+      "accept": [
+        "binary/octet-stream",
+        "application/octet-stream",
+        "application/gzip",
+        "application/x-gzip"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "302 to a dated file on the same host; stored gzip-compressed, expanded by the parser under its own cap",
+      "attribution": {
+        "display_name": "FIRST EPSS",
+        "spoken_name": "FIRST EPSS",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "epss",
+        "claim_authority_candidates": [
+          "probability"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "cve",
+      "url": "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest",
+      "method": "GET",
+      "adapter": "cve_release",
+      "discovery": {
+        "kind": "github_release_asset",
+        "repository": "CVEProject/cvelistV5",
+        "asset_contains": "_delta_CVEs_at_",
+        "asset_suffix": ".zip"
+      },
+      "poll_minutes": 60,
+      "role": "vulnerability identity",
+      "auth": "optional token",
+      "credential": {
+        "required": false,
+        "header": "Authorization",
+        "prefix": "Bearer "
+      },
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.github.com",
+      "allowed_redirect_origins": [
+        "https://github.com",
+        "https://release-assets.githubusercontent.com"
+      ],
+      "body_class": "bulk",
+      "accept": [
+        "binary/octet-stream",
+        "application/octet-stream",
+        "application/zip"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "release API is discovery only; the hourly delta asset is downloaded from github.com via a 302 to release-assets.githubusercontent.com; the midnight baseline (.zip.zip) is not fetched; delta archive layout not yet confirmed against a live file",
+      "attribution": {
+        "display_name": "CVE Program",
+        "spoken_name": "CVE Program",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cve",
+        "claim_authority_candidates": [
+          "affected_versions",
+          "severity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "nvd",
+      "url": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+      "method": "GET",
+      "adapter": "nvd",
+      "poll_minutes": 120,
+      "role": "severity enrichment",
+      "auth": "optional key",
+      "credential": {
+        "required": false,
+        "header": "apiKey",
+        "prefix": ""
+      },
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://services.nvd.nist.gov",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "needs_parameters",
+      "endpoint_note": "needs lastModStartDate/lastModEndDate windows and pagination; no parser yet",
+      "attribution": {
+        "display_name": "NIST NVD",
+        "spoken_name": "NIST NVD",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "nvd",
+        "claim_authority_candidates": [
+          "severity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "osv",
+      "url": "https://api.osv.dev/v1/querybatch",
+      "method": "POST",
+      "adapter": "osv",
+      "poll_minutes": 1440,
+      "role": "affected packages",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.osv.dev",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "needs_parameters",
+      "endpoint_note": "POST with a bounded package/version query body; no request builder or parser yet",
+      "attribution": {
+        "display_name": "OSV",
+        "spoken_name": "OSV",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "osv",
+        "claim_authority_candidates": [
+          "affected_versions"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "github_advisories",
+      "url": "https://api.github.com/advisories",
+      "method": "GET",
+      "adapter": "github_advisory",
+      "poll_minutes": 60,
+      "role": "affected packages",
+      "auth": "optional token",
+      "credential": {
+        "required": false,
+        "header": "Authorization",
+        "prefix": "Bearer "
+      },
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.github.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "GitHub Advisory Database",
+        "spoken_name": "GitHub Advisory Database",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "github",
+        "claim_authority_candidates": [
+          "affected_versions"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "deps",
+      "url": "https://api.deps.dev/v3/",
+      "method": "GET",
+      "adapter": "unresolved",
+      "poll_minutes": 1440,
+      "role": "dependency enrichment",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.deps.dev",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "not_pollable",
+      "endpoint_note": "base path of a per-package lookup service, not a pollable document",
+      "attribution": {
+        "display_name": "deps.dev",
+        "spoken_name": "deps.dev",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "deps",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "cisa",
+      "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.cisa.gov",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CISA",
+        "spoken_name": "CISA",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cisa",
+        "claim_authority_candidates": [
+          "known_exploitation"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "cert_eu",
+      "url": "https://cert.europa.eu/publications/security-advisories-rss",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://cert.europa.eu",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CERT-EU",
+        "spoken_name": "CERT-EU",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cert_eu",
+        "claim_authority_candidates": [
+          "known_exploitation"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "ncsc",
+      "url": "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.ncsc.gov.uk",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "UK NCSC",
+        "spoken_name": "UK NCSC",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ncsc",
+        "claim_authority_candidates": [
+          "known_exploitation"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "cert_cc",
+      "url": "https://kb.cert.org/vuls/atomfeed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://kb.cert.org",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CERT/CC",
+        "spoken_name": "CERT/CC",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cert_cc",
+        "claim_authority_candidates": [
+          "known_exploitation"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "cert_pl",
+      "url": "https://cert.pl/en/rss.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://cert.pl",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CERT Polska",
+        "spoken_name": "CERT Polska",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cert_pl",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "jpcert",
+      "url": "https://www.jpcert.or.jp/english/rss/jpcert-en.rdf",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.jpcert.or.jp",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "English Security Alerts and Advisories feed (RSS 1.0/RDF); the previous URL was the research blog",
+      "attribution": {
+        "display_name": "JPCERT/CC",
+        "spoken_name": "JPCERT/CC",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "jpcert",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "msrc",
+      "url": "https://api.msrc.microsoft.com/update-guide/rss",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.msrc.microsoft.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Microsoft MSRC",
+        "spoken_name": "Microsoft MSRC",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "microsoft",
+        "claim_authority_candidates": [
+          "affected_versions"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "ubuntu",
+      "url": "https://ubuntu.com/security/notices/rss.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://ubuntu.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Ubuntu",
+        "spoken_name": "Ubuntu",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ubuntu",
+        "claim_authority_candidates": [
+          "affected_versions"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "siemens",
+      "url": "https://cert-portal.siemens.com/productcert/rss/advisories.atom",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://cert-portal.siemens.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml",
+        "binary/octet-stream",
+        "application/octet-stream"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "Atom served as binary/octet-stream; full history (about 2.2 MB) on every poll",
+      "attribution": {
+        "display_name": "Siemens ProductCERT",
+        "spoken_name": "Siemens ProductCERT",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "siemens",
+        "claim_authority_candidates": [
+          "affected_versions"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "sans",
+      "url": "https://isc.sans.edu/rssfeed_full.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://isc.sans.edu",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "SANS Internet Storm Center",
+        "spoken_name": "SANS Internet Storm Center",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "sans",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "cloudflare_status",
+      "url": "https://www.cloudflarestatus.com/api/v2/summary.json",
+      "incidents_url": "https://www.cloudflarestatus.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.cloudflarestatus.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Cloudflare",
+        "spoken_name": "Cloudflare",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cloudflare",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "github_status",
+      "url": "https://www.githubstatus.com/api/v2/summary.json",
+      "incidents_url": "https://www.githubstatus.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.githubstatus.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "GitHub",
+        "spoken_name": "GitHub",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "github",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "atlassian_status",
+      "url": "https://status.atlassian.com/api/v2/summary.json",
+      "incidents_url": "https://status.atlassian.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.atlassian.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "umbrella page with no components",
+      "attribution": {
+        "display_name": "Atlassian",
+        "spoken_name": "Atlassian",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "atlassian_status",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "gcp",
+      "url": "https://status.cloud.google.com/incidents.json",
+      "method": "GET",
+      "adapter": "gcp_incidents",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.cloud.google.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Google Cloud",
+        "spoken_name": "Google Cloud",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "gcp",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "aws",
+      "url": "https://status.aws.amazon.com/rss/all.rss",
+      "method": "GET",
+      "adapter": "unresolved",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "endpoint discovery required",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.aws.amazon.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "RSS 2.0 with free-text status labels; no deterministic status parser yet. Alternative: https://health.aws.amazon.com/public/currentevents (undocumented JSON, UTF-16)",
+      "attribution": {
+        "display_name": "AWS",
+        "spoken_name": "AWS",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "aws",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "azure",
+      "url": "https://azure.status.microsoft/en-us/status/feed/",
+      "method": "GET",
+      "adapter": "unresolved",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "endpoint discovery required",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://azure.status.microsoft",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "RSS 2.0, empty when there is no qualifying public incident; item fields not yet observed; no status parser yet",
+      "attribution": {
+        "display_name": "Microsoft Azure",
+        "spoken_name": "Microsoft Azure",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "microsoft",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "okta",
+      "url": "https://feeds.feedburner.com/OktaStatusRSS",
+      "method": "GET",
+      "adapter": "unresolved",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "endpoint discovery required",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://feeds.feedburner.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "unconfirmed",
+      "endpoint_note": "FeedBurner URL from Okta's support article, not fetched; OktaTrustRSS is the other candidate; state is free text in titles; no status parser yet",
+      "attribution": {
+        "display_name": "Okta",
+        "spoken_name": "Okta",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "okta",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "stripe",
+      "url": "https://www.stripestatus.com/api/v2/summary.json",
+      "incidents_url": "https://www.stripestatus.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.stripestatus.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "status host moved; status.stripe.com/current is frozen and must not be used",
+      "attribution": {
+        "display_name": "Stripe",
+        "spoken_name": "Stripe",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "stripe",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "fastly",
+      "url": "https://www.fastlystatus.com/rss/",
+      "method": "GET",
+      "adapter": "unresolved",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "endpoint discovery required",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.fastlystatus.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "unconfirmed",
+      "endpoint_note": "documented RSS URL; the host answered 403 to a generic client, format not observed; no status parser yet",
+      "attribution": {
+        "display_name": "Fastly",
+        "spoken_name": "Fastly",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "fastly",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "npm",
+      "url": "https://status.npmjs.org/api/v2/summary.json",
+      "incidents_url": "https://status.npmjs.org/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.npmjs.org",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "npm",
+        "spoken_name": "npm",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "npm",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "ioda",
+      "url": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/summary",
+      "method": "GET",
+      "adapter": "ioda",
+      "poll_minutes": 5,
+      "role": "connectivity impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.ioda.inetintel.cc.gatech.edu",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "needs_parameters",
+      "endpoint_note": "needs from/until epoch-second parameters (optional entityType, limit); no request builder or parser yet",
+      "attribution": {
+        "display_name": "IODA",
+        "spoken_name": "IODA",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ioda",
+        "claim_authority_candidates": [
+          "connectivity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "ripe",
+      "url": "https://stat.ripe.net/data/routing-status/data.json",
+      "method": "GET",
+      "adapter": "ripe",
+      "poll_minutes": 480,
+      "role": "routing context",
+      "auth": "none",
+      "activation": "rights hold",
+      "publication_rights": "noncommercial usage guidance; obtain permission",
+      "live_enabled": false,
+      "allowed_origin": "https://stat.ripe.net",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "needs_parameters",
+      "endpoint_note": "needs a resource parameter (for example an ASN); no parser yet",
+      "attribution": {
+        "display_name": "RIPEstat",
+        "spoken_name": "RIPEstat",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ripe",
+        "claim_authority_candidates": [
+          "connectivity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "radar",
+      "url": "https://api.cloudflare.com/client/v4/radar/annotations/outages",
+      "method": "GET",
+      "adapter": "radar_outages",
+      "poll_minutes": 15,
+      "role": "aggregate telemetry",
+      "auth": "token",
+      "credential": {
+        "required": true,
+        "header": "Authorization",
+        "prefix": "Bearer "
+      },
+      "activation": "rights hold",
+      "publication_rights": "CC BY-NC 4.0; obtain commercial permission",
+      "live_enabled": false,
+      "allowed_origin": "https://api.cloudflare.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "documented",
+      "endpoint_note": "requires a bearer token; response shape taken from the API reference, not from a live response",
+      "attribution": {
+        "display_name": "Cloudflare Radar",
+        "spoken_name": "Cloudflare Radar",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cloudflare",
+        "claim_authority_candidates": [
+          "connectivity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "bleeping",
+      "url": "https://www.bleepingcomputer.com/feed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.bleepingcomputer.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "BleepingComputer",
+        "spoken_name": "BleepingComputer",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "bleeping",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "krebs",
+      "url": "https://krebsonsecurity.com/feed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://krebsonsecurity.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml",
+        "text/html"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "RSS body served as text/html",
+      "attribution": {
+        "display_name": "KrebsOnSecurity",
+        "spoken_name": "KrebsOnSecurity",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "krebs",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "record",
+      "url": "https://therecord.media/feed",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://therecord.media",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "The Record",
+        "spoken_name": "The Record",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "record",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "cyberscoop",
+      "url": "https://cyberscoop.com/feed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://cyberscoop.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CyberScoop",
+        "spoken_name": "CyberScoop",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cyberscoop",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "securityweek",
+      "url": "https://www.securityweek.com/feed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.securityweek.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "SecurityWeek",
+        "spoken_name": "SecurityWeek",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "securityweek",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "darkreading",
+      "url": "https://www.darkreading.com/rss.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.darkreading.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Dark Reading",
+        "spoken_name": "Dark Reading",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "darkreading",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "thn",
+      "url": "https://feeds.feedburner.com/TheHackersNews",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://feeds.feedburner.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "FeedBurner-hosted, not the publisher's domain",
+      "attribution": {
+        "display_name": "The Hacker News",
+        "spoken_name": "The Hacker News",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "thn",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "ars",
+      "url": "https://arstechnica.com/security/feed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://arstechnica.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Ars Technica",
+        "spoken_name": "Ars Technica",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ars",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "wired",
+      "url": "https://www.wired.com/feed/category/security/latest/rss",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.wired.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "WIRED",
+        "spoken_name": "WIRED",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "wired",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "register",
+      "url": "https://www.theregister.com/security/headlines.atom",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.theregister.com",
+      "allowed_redirect_origins": [
+        "https://api.theregister.com"
+      ],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "redirects to api.theregister.com; RSS payload despite the .atom path",
+      "attribution": {
+        "display_name": "The Register",
+        "spoken_name": "The Register",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "register",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "schneier",
+      "url": "https://www.schneier.com/feed/atom/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.schneier.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Schneier on Security",
+        "spoken_name": "Schneier on Security",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "schneier",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "troyhunt",
+      "url": "https://www.troyhunt.com/rss/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.troyhunt.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Troy Hunt",
+        "spoken_name": "Troy Hunt",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "troyhunt",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://feeds.bbci.co.uk",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "documented",
+      "attribution": {
+        "display_name": "BBC News",
+        "spoken_name": "BBC News",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "bbc",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "npr",
+      "url": "https://feeds.npr.org/1019/rss.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://feeds.npr.org",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "documented",
+      "attribution": {
+        "display_name": "NPR",
+        "spoken_name": "NPR",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "npr",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "guardian",
+      "url": "https://www.theguardian.com/technology/data-computer-security/rss",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.theguardian.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "unconfirmed",
+      "endpoint_note": "403 to automated clients",
+      "attribution": {
+        "display_name": "The Guardian",
+        "spoken_name": "The Guardian",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "guardian",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "nyt",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://rss.nytimes.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "documented",
+      "attribution": {
+        "display_name": "The New York Times",
+        "spoken_name": "The New York Times",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "nyt",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "ap",
+      "url": "https://flipboard.com/@associatedpress/top-stories-u7govdf1z.rss",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://flipboard.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "Flipboard-hosted, not an AP endpoint",
+      "attribution": {
+        "display_name": "Associated Press",
+        "spoken_name": "Associated Press",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ap",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    },
+    {
+      "id": "gdelt",
+      "url": "https://api.gdeltproject.org/api/v2/doc/doc",
+      "method": "GET",
+      "adapter": "gdelt",
+      "poll_minutes": 30,
+      "role": "media attention",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "aggregate reuse review; no article rebroadcast",
+      "live_enabled": false,
+      "allowed_origin": "https://api.gdeltproject.org",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "needs_parameters",
+      "endpoint_note": "needs query, mode=TimelineVolRaw, format=json and timespan; one registry entry per fixed query; provider asks for at most one request every 5 seconds",
+      "attribution": {
+        "display_name": "GDELT",
+        "spoken_name": "GDELT",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "gdelt",
+        "claim_authority_candidates": [
+          "media_attention"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      }
+    }
+  ]
+}

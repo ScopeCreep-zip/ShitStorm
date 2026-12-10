@@ -1,0 +1,259 @@
+//! Vulnerability cards, patch items and the briefing's defensive action.
+//!
+//! A card or patch item gathers fields from several sources. Each sentence
+//! states one claim and names only the credits that support that claim
+//! (`Ctx::claim_sources`): the catalog listing, date, deadline and
+//! ransomware use to the KEV source, the probability to EPSS, the score to
+//! the record that scored it, the affected product to the record that
+//! named it. A claim whose source is missing or ambiguous is not spoken.
+
+use station_contracts::publication::{PatchItem, VulnerabilityCard};
+use station_contracts::scene::{PageBody, Scene};
+
+use super::{Class, Ctx, Fill, NAME_CHARS, Sources};
+use crate::format::{self, Slot};
+use crate::vocabulary::Claim;
+
+/// "Vendor Product", without repeating a vendor the product name already
+/// starts with ("Microsoft Edge", not "Microsoft Microsoft Edge").
+fn vendor_product(ctx: &Ctx<'_>, vendor: Option<&str>, product: Option<&str>) -> Option<Slot> {
+    match (vendor, product) {
+        (Some(v), Some(p)) if p.to_lowercase().starts_with(&v.trim().to_lowercase()) => {
+            ctx.text(p, NAME_CHARS)
+        }
+        (Some(v), Some(p)) => ctx.text(&format!("{v} {p}"), NAME_CHARS * 2),
+        (None, Some(p)) => ctx.text(p, NAME_CHARS),
+        _ => None,
+    }
+}
+
+#[derive(PartialEq, Eq)]
+enum Lead {
+    Catalog,
+    Affected,
+    Probability,
+    Severity,
+}
+
+/// The lead sentence for one card, which names the CVE: the catalog listing
+/// if the KEV source is credited, else the affected product, else the
+/// probability, else the score.
+fn card_lead(ctx: &mut Ctx<'_>, card: &VulnerabilityCard, cve: &Slot) -> Option<Lead> {
+    let ids: [&[String]; 2] = [&card.credit_ids, &card.overflow_credit_ids];
+    let kev = ctx.claim_sources(&ids, Claim::KnownExploitation, true);
+    // A catalogued CVE's vendor and product come from the catalog entry;
+    // otherwise from the one vulnerability record credited for them.
+    let affected = if card.kev_date_added.is_some() {
+        kev.clone()
+    } else {
+        ctx.claim_sources(&ids, Claim::Affected, true)
+    };
+    let product = vendor_product(ctx, card.vendor.as_deref(), card.product.as_deref());
+    let added = card.kev_date_added.as_deref().and_then(|d| ctx.date(d));
+    if let (Some(src), Some(date)) = (&kev, added) {
+        let base = vec![("source", src.slot()), ("cve", cve.clone()), ("date", date)];
+        let mut alts: Vec<Fill<'_>> = Vec::new();
+        if let Some(p) = &product {
+            let mut with = base.clone();
+            with.push(("product", p.clone()));
+            alts.push(("vulnerabilities.kev_product", with));
+        }
+        alts.push(("vulnerabilities.kev", base));
+        return ctx.say(Class::Lead, &alts).then_some(Lead::Catalog);
+    }
+    if let (Some(src), Some(p)) = (&affected, product) {
+        let slots = vec![("source", src.slot()), ("cve", cve.clone()), ("product", p)];
+        if ctx.say_one(Class::Lead, "vulnerabilities.affected", slots) {
+            return Some(Lead::Affected);
+        }
+    }
+    let epss = ctx.claim_sources(&ids, Claim::Probability, true);
+    if let (Some(src), Some(p)) = (&epss, card.epss_probability.and_then(format::percent)) {
+        let slots = vec![("source", src.slot()), ("cve", cve.clone()), ("percent", p)];
+        if ctx.say_one(Class::Lead, "vulnerabilities.epss_lead", slots) {
+            return Some(Lead::Probability);
+        }
+    }
+    let severity = ctx.claim_sources(&ids, Claim::Severity, true);
+    if let (Some(src), Some(s)) = (&severity, card.cvss_score.and_then(format::score)) {
+        let slots = vec![("source", src.slot()), ("cve", cve.clone()), ("score", s)];
+        if ctx.say_one(Class::Lead, "vulnerabilities.severity_lead", slots) {
+            return Some(Lead::Severity);
+        }
+    }
+    None
+}
+
+/// A card's own detail page (one card on the page) reads its lead and
+/// details. A board page reads the lead of each card that has no detail
+/// page in the scene, so no card is introduced twice.
+pub(super) fn vulnerabilities_units(ctx: &mut Ctx<'_>, scene: &Scene, cards: &[VulnerabilityCard]) {
+    let details = cards.len() == 1;
+    let alone = |cve: &str| {
+        scene.pages.iter().any(|p| {
+            matches!(&p.body, PageBody::Vulnerabilities { cards: one }
+                if one.len() == 1 && one[0].cve_id == cve)
+        })
+    };
+    for card in cards.iter().filter(|c| details || !alone(&c.cve_id)) {
+        let Some(cve) = format::cve(&card.cve_id) else {
+            continue;
+        };
+        let Some(lead) = card_lead(ctx, card, &cve) else {
+            continue;
+        };
+        if !details {
+            continue;
+        }
+        let ids: [&[String]; 2] = [&card.credit_ids, &card.overflow_credit_ids];
+        if let Some(kev) = ctx.claim_sources(&ids, Claim::KnownExploitation, true) {
+            if let Some(d) = card.kev_due_date.as_deref().and_then(|d| ctx.date(d)) {
+                let slots = vec![("source", kev.slot()), ("date", d)];
+                ctx.say_one(Class::Supporting, "vulnerabilities.deadline", slots);
+            }
+            if card.known_ransomware_use == Some(true) {
+                let slots = vec![("source", kev.slot())];
+                ctx.say_one(Class::Supporting, "vulnerabilities.ransomware", slots);
+            }
+        }
+        if lead != Lead::Probability
+            && let (Some(src), Some(p)) = (
+                ctx.claim_sources(&ids, Claim::Probability, true),
+                card.epss_probability.and_then(format::percent),
+            )
+        {
+            let slots = vec![("source", src.slot()), ("percent", p)];
+            ctx.say_one(Class::Supporting, "vulnerabilities.epss", slots);
+        }
+        if lead != Lead::Severity
+            && let (Some(src), Some(s)) = (
+                ctx.claim_sources(&ids, Claim::Severity, true),
+                card.cvss_score.and_then(format::score),
+            )
+        {
+            let slots = vec![("source", src.slot()), ("score", s)];
+            ctx.say_one(Class::Supporting, "vulnerabilities.severity", slots);
+        }
+        if card.fix_available == Some(true)
+            && let Some(src) = ctx.claim_sources(&ids, Claim::Fix, true)
+        {
+            let slots = vec![("source", src.slot())];
+            ctx.say_one(Class::Supporting, "vulnerabilities.fix_available", slots);
+        }
+    }
+    if cards.is_empty() {
+        ctx.say_one(Class::Lead, "fallback.no_items", vec![]);
+    }
+}
+
+/// The product an advisory covers: for a package advisory the package and
+/// its ecosystem's plain name, never the ecosystem as a vendor.
+fn advisory_lead(ctx: &mut Ctx<'_>, item: &PatchItem, issuer: &Sources) -> bool {
+    let version = item.fixed_version.as_deref().and_then(format::version);
+    let source = || ("source", issuer.slot());
+    let mut alts: Vec<Fill<'_>> = Vec::new();
+    let (base, fixed, advisory) =
+        if let Some(ecosystem) = ctx.catalog.vocabulary.ecosystem(&item.vendor) {
+            let (Some(package), Some(eco)) = (
+                ctx.text(&item.product, NAME_CHARS),
+                ctx.text(ecosystem, NAME_CHARS),
+            ) else {
+                return false;
+            };
+            (
+                vec![source(), ("product", package), ("ecosystem", eco)],
+                "patch.package_fixed",
+                "patch.package_advisory",
+            )
+        } else {
+            let Some(product) = vendor_product(ctx, Some(&item.vendor), Some(&item.product)) else {
+                return false;
+            };
+            (
+                vec![source(), ("product", product)],
+                "patch.fixed",
+                "patch.advisory",
+            )
+        };
+    if let Some(v) = version {
+        let mut with = base.clone();
+        with.push(("version", v));
+        alts.push((fixed, with));
+    }
+    alts.push((advisory, base));
+    ctx.say(Class::Lead, &alts)
+}
+
+/// As for cards: details (the deadline behind an advisory) only on the
+/// item's own page, and a board reads only items without one.
+pub(super) fn patches_units(ctx: &mut Ctx<'_>, scene: &Scene, items: &[PatchItem]) {
+    let details = items.len() == 1;
+    let alone = |item: &PatchItem| {
+        scene.pages.iter().any(|p| {
+            matches!(&p.body, PageBody::Patches { items: one } if one.len() == 1 && one[0] == *item)
+        })
+    };
+    for item in items.iter().filter(|i| details || !alone(i)) {
+        let kev = ctx.claim_sources(&[&item.credit_ids], Claim::KnownExploitation, true);
+        let deadline = item.deadline.as_deref().and_then(|d| ctx.date(d));
+        if let Some(issuer) = ctx.other_sources(&item.credit_ids, &[Claim::KnownExploitation]) {
+            if advisory_lead(ctx, item, &issuer)
+                && details
+                && let (Some(k), Some(d)) = (kev, deadline)
+            {
+                let slots = vec![("source", k.slot()), ("date", d)];
+                ctx.say_one(Class::Supporting, "patch.deadline", slots);
+            }
+        } else {
+            // A catalog entry with no vendor advisory: its deadline is the item.
+            let cve = item.cve_ids.iter().find_map(|c| format::cve(c));
+            let product = vendor_product(ctx, Some(&item.vendor), Some(&item.product));
+            if let (Some(k), Some(d), Some(c), Some(p)) = (kev, deadline, cve, product) {
+                let slots = vec![
+                    ("source", k.slot()),
+                    ("date", d),
+                    ("cve", c),
+                    ("product", p),
+                ];
+                let short = slots[..3].to_vec();
+                ctx.say(
+                    Class::Lead,
+                    &[("patch.kev", slots), ("patch.kev_short", short)],
+                );
+            }
+        }
+    }
+    if items.is_empty() {
+        ctx.say_one(Class::Lead, "fallback.no_items", vec![]);
+    }
+}
+
+/// Security on the 8s, defensive action: the published deadline, credited
+/// to the authority that set it, and the reviewed instruction.
+pub(super) fn action_units(ctx: &mut Ctx<'_>, items: &[PatchItem]) {
+    for item in items {
+        let (Some(src), Some(date)) = (
+            ctx.claim_sources(&[&item.credit_ids], Claim::KnownExploitation, true),
+            item.deadline.as_deref().and_then(|d| ctx.date(d)),
+        ) else {
+            continue;
+        };
+        let base = vec![("source", src.slot()), ("date", date)];
+        let mut alts: Vec<Fill<'_>> = Vec::new();
+        if let Some(cve) = item.cve_ids.iter().find_map(|c| format::cve(c)) {
+            let mut with = base.clone();
+            with.push(("cve", cve));
+            alts.push(("briefing.action_cve", with));
+        }
+        let product = match ctx.catalog.vocabulary.ecosystem(&item.vendor) {
+            Some(_) => ctx.text(&item.product, NAME_CHARS),
+            None => vendor_product(ctx, Some(&item.vendor), Some(&item.product)),
+        };
+        if let Some(p) = product {
+            let mut with = base;
+            with.push(("product", p));
+            alts.push(("briefing.action_product", with));
+        }
+        ctx.say(Class::Lead, &alts);
+    }
+}

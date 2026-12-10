@@ -1,0 +1,13 @@
+# Rust files over the 600-line ceiling and their current length.
+# A listed file may shrink, never grow. Burn this list down to empty.
+crates/acquisition/src/client.rs 886
+crates/acquisition/tests/policy.rs 1386
+crates/audio/tests/mixer.rs 904
+crates/media/src/engine.rs 735
+crates/media/src/ffmpeg.rs 652
+crates/media/src/sink.rs 613
+crates/narration/tests/compile.rs 958
+crates/newsroom/src/derive.rs 902
+crates/newsroom/tests/newsroom.rs 1718
+crates/transmitter/flv/src/lib.rs 843
+crates/transmitter/src/uplink.rs 841

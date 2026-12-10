@@ -1,0 +1,453 @@
+//! CVE List V5 release archives (`cve_release`): the hourly delta, a zip of
+//! CVE Record Format 5.x JSON files, and the midnight baseline, a zip whose
+//! single entry is that zip (`cve_baseline`).
+//!
+//! Archive hygiene, checked for every entry before anything is decompressed:
+//! no absolute paths, no `.`/`..` components, no backslashes, no symbolic
+//! links, no encrypted entries, no duplicate paths, bounded entry count,
+//! bounded per-entry and total declared size. The same byte limits are then
+//! enforced again on the decompressed stream, because declared sizes can lie.
+//! Nothing is ever written to disk.
+//!
+//! Only `CVE-*.json` records are read; any other file type is refused, and so
+//! is a nested archive anywhere but as the baseline's single entry.
+//! Published records become `Vulnerability` observations with the CNA title,
+//! affected vendor/product pairs, the newest CVSS the record carries, and the
+//! CISA ADP SSVC decision points when all three are present and recognised.
+//! A rejected record is emitted as a revision with `state: rejected` and no
+//! facts, so anything published about the CVE can be withdrawn; reserved
+//! records are not emitted.
+
+use std::collections::HashSet;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::Path;
+
+use serde_json::Value;
+use station_contracts::observation::{
+    AffectedProduct, Cvss, Payload, RecordState, Ssvc, Vulnerability,
+};
+use zip::ZipArchive;
+
+use super::{NAME_MAX, TITLE_MAX};
+use crate::sanitize::{clean, is_cve_id};
+use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
+
+const AFFECTED_MAX: usize = 32;
+const IGNORED_FILES: &[&str] = &["delta.json", "deltaLog.json"];
+
+pub(crate) fn archive_err(detail: impl Into<String>) -> ParseError {
+    ParseError::new("archive", detail)
+}
+
+/// Returns the base name of a file entry, `None` for a directory entry.
+pub(crate) fn check_name(raw: &[u8]) -> Result<Option<&str>, ParseError> {
+    let name = std::str::from_utf8(raw).map_err(|_| archive_err("entry name is not UTF-8"))?;
+    if name.is_empty() || name.len() > 512 {
+        return Err(archive_err("entry name empty or too long"));
+    }
+    if name.starts_with('/')
+        || name.contains('\\')
+        || name.contains(':')
+        || name.chars().any(char::is_control)
+    {
+        return Err(archive_err(
+            "entry name is absolute or contains forbidden characters",
+        ));
+    }
+    let (path, is_dir) = match name.strip_suffix('/') {
+        Some(p) => (p, true),
+        None => (name, false),
+    };
+    let mut last = "";
+    for part in path.split('/') {
+        if part.is_empty() || part == "." || part == ".." {
+            return Err(archive_err(
+                "entry name has an empty, '.' or '..' component",
+            ));
+        }
+        last = part;
+    }
+    Ok((!is_dir).then_some(last))
+}
+
+fn str_at<'a>(v: &'a Value, path: &[&str]) -> Option<&'a str> {
+    path.iter()
+        .try_fold(v, |v, k| v.get(k))
+        .and_then(Value::as_str)
+}
+
+fn cvss_from(metrics: Option<&Value>, issuer: &str) -> Result<Option<Cvss>, ParseError> {
+    let Some(list) = metrics.and_then(Value::as_array) else {
+        return Ok(None);
+    };
+    for key in ["cvssV4_0", "cvssV3_1", "cvssV3_0"] {
+        for m in list.iter().take(64) {
+            let Some(c) = m.get(key) else { continue };
+            let (Some(score), Some(vector)) = (
+                c.get("baseScore").and_then(Value::as_f64),
+                c.get("vectorString").and_then(Value::as_str),
+            ) else {
+                continue;
+            };
+            let version = match key {
+                "cvssV4_0" => "4.0",
+                "cvssV3_1" => "3.1",
+                _ => "3.0",
+            };
+            let vector_ok = vector.len() <= 256
+                && vector.starts_with("CVSS:")
+                && vector
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'/' | b'.'));
+            if !(0.0..=10.0).contains(&score) || !vector_ok {
+                continue;
+            }
+            return Ok(Some(Cvss {
+                version: version.to_string(),
+                base_score: score,
+                vector: vector.to_string(),
+                issuer: clean(issuer, 80)?,
+            }));
+        }
+    }
+    Ok(None)
+}
+
+fn ssvc_from(adp: &Value) -> Option<Ssvc> {
+    let content = adp
+        .get("metrics")?
+        .as_array()?
+        .iter()
+        .take(64)
+        .filter_map(|m| m.get("other"))
+        .find(|o| o.get("type").and_then(Value::as_str) == Some("ssvc"))?
+        .get("content")?;
+    let (mut exploitation, mut automatable, mut impact) = (None, None, None);
+    for option in content.get("options")?.as_array()?.iter().take(16) {
+        for (k, v) in option.as_object()? {
+            let v = v.as_str()?.to_ascii_lowercase();
+            match k.as_str() {
+                "Exploitation" => exploitation = Some(v),
+                "Automatable" => automatable = Some(v),
+                "Technical Impact" => impact = Some(v),
+                _ => {}
+            }
+        }
+    }
+    let (exploitation, automatable, technical_impact) = (exploitation?, automatable?, impact?);
+    let known = matches!(exploitation.as_str(), "none" | "poc" | "active")
+        && matches!(automatable.as_str(), "yes" | "no")
+        && matches!(technical_impact.as_str(), "partial" | "total");
+    known.then_some(Ssvc {
+        exploitation,
+        automatable,
+        technical_impact,
+    })
+}
+
+/// One CVE record. `Ok(None)` for states that are neither published nor
+/// rejected.
+pub fn record(
+    bytes: &[u8],
+    expected_id: &str,
+    receipt: &Receipt,
+) -> Result<Option<station_contracts::observation::Observation>, ParseError> {
+    let v: Value = super::json(bytes)
+        .map_err(|e| ParseError::malformed(format!("{expected_id}: {}", e.detail)))?;
+    if v.get("dataType").and_then(Value::as_str) != Some("CVE_RECORD") {
+        return Err(ParseError::malformed(format!(
+            "{expected_id}: not a CVE_RECORD"
+        )));
+    }
+    let id = str_at(&v, &["cveMetadata", "cveId"]).unwrap_or("");
+    if id != expected_id {
+        return Err(ParseError::malformed(format!(
+            "{expected_id}: cveId does not match the file name"
+        )));
+    }
+    let revision = clean(
+        str_at(&v, &["cveMetadata", "dateUpdated"]).unwrap_or(""),
+        64,
+    )?;
+    match str_at(&v, &["cveMetadata", "state"]) {
+        Some("PUBLISHED") => {}
+        Some("REJECTED") => {
+            let payload = Vulnerability {
+                cve_id: id.to_string(),
+                title: None,
+                cvss: None,
+                ssvc: None,
+                affected: Vec::new(),
+                state: RecordState::Rejected,
+            };
+            let mut d = Draft::new(id, revision, Payload::Vulnerability(payload));
+            d.published_at = timefmt::normalize_opt(str_at(&v, &["cveMetadata", "dateRejected"]));
+            return d.finish(receipt).map(Some);
+        }
+        _ => return Ok(None),
+    }
+    let cna = v.get("containers").and_then(|c| c.get("cna"));
+    let title = match cna.and_then(|c| c.get("title")).and_then(Value::as_str) {
+        Some(t) => Some(clean(t, TITLE_MAX)?).filter(|t| !t.is_empty()),
+        None => None,
+    };
+    let mut affected: Vec<AffectedProduct> = Vec::new();
+    for a in cna
+        .and_then(|c| c.get("affected"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(256)
+    {
+        let (Some(vendor), Some(product)) = (
+            a.get("vendor").and_then(Value::as_str),
+            a.get("product").and_then(Value::as_str),
+        ) else {
+            continue;
+        };
+        let entry = AffectedProduct {
+            vendor: clean(vendor, NAME_MAX)?,
+            product: clean(product, NAME_MAX)?,
+        };
+        if entry.vendor.is_empty() || entry.product.is_empty() || affected.contains(&entry) {
+            continue;
+        }
+        affected.push(entry);
+        if affected.len() == AFFECTED_MAX {
+            break;
+        }
+    }
+    let cisa_adp = v
+        .get("containers")
+        .and_then(|c| c.get("adp"))
+        .and_then(Value::as_array)
+        .and_then(|list| {
+            list.iter()
+                .take(16)
+                .find(|a| str_at(a, &["providerMetadata", "shortName"]) == Some("CISA-ADP"))
+        });
+
+    // The CNA's score takes precedence over the ADP's, as CISA specifies.
+    let cna_name = cna
+        .and_then(|c| str_at(c, &["providerMetadata", "shortName"]))
+        .unwrap_or("CNA");
+    let mut cvss = cvss_from(cna.and_then(|c| c.get("metrics")), cna_name)?;
+    if cvss.is_none() {
+        cvss = cvss_from(cisa_adp.and_then(|a| a.get("metrics")), "CISA-ADP")?;
+    }
+    let payload = Vulnerability {
+        cve_id: id.to_string(),
+        title,
+        cvss,
+        ssvc: cisa_adp.and_then(ssvc_from),
+        affected,
+        state: RecordState::Published,
+    };
+    let mut d = Draft::new(id, revision, Payload::Vulnerability(payload));
+    d.published_at = timefmt::normalize_opt(str_at(&v, &["cveMetadata", "datePublished"]));
+    d.finish(receipt).map(Some)
+}
+
+/// The entry count the archive's own end-of-central-directory record
+/// declares. The zip reader indexes entries by name and silently keeps one of
+/// any duplicates, so this is the only way to notice a repeated path.
+fn declared_entries<R: Read + Seek>(reader: &mut R) -> Result<u64, ParseError> {
+    const EOCD_MIN: u64 = 22;
+    let io = |e: std::io::Error| archive_err(format!("reading archive directory: {e}"));
+    let len = reader.seek(SeekFrom::End(0)).map_err(io)?;
+    if len < EOCD_MIN {
+        return Err(archive_err("too short to be a zip archive"));
+    }
+    let tail_len = len.min(EOCD_MIN + 65_535);
+    let tail_start = len - tail_len;
+    reader.seek(SeekFrom::Start(tail_start)).map_err(io)?;
+    let mut tail = vec![0u8; tail_len as usize];
+    reader.read_exact(&mut tail).map_err(io)?;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "EOCD_MIN is the 22-byte ZIP end-of-central-directory header length"
+    )]
+    let eocd = (0..=tail.len() - EOCD_MIN as usize)
+        .rev()
+        .find(|&i| tail[i..i + 4] == [0x50, 0x4b, 0x05, 0x06])
+        .ok_or_else(|| archive_err("no end-of-central-directory record"))?;
+    let total16 = u16::from_le_bytes([tail[eocd + 10], tail[eocd + 11]]);
+    if total16 != u16::MAX {
+        return Ok(u64::from(total16));
+    }
+    // ZIP64: the locator sits immediately before the EOCD record.
+    if eocd < 20 || tail[eocd - 20..eocd - 16] != [0x50, 0x4b, 0x06, 0x07] {
+        return Ok(u64::from(total16));
+    }
+    let mut offset = [0u8; 8];
+    offset.copy_from_slice(&tail[eocd - 12..eocd - 4]);
+    reader
+        .seek(SeekFrom::Start(u64::from_le_bytes(offset)))
+        .map_err(io)?;
+    let mut record = [0u8; 40];
+    reader.read_exact(&mut record).map_err(io)?;
+    if record[..4] != [0x50, 0x4b, 0x06, 0x06] {
+        return Err(archive_err("bad ZIP64 end-of-central-directory record"));
+    }
+    let mut total = [0u8; 8];
+    total.copy_from_slice(&record[32..40]);
+    Ok(u64::from_le_bytes(total))
+}
+
+/// A delta archive. A baseline needs a scratch file: see [`parse_archive`].
+pub fn parse<R: Read + Seek>(
+    reader: R,
+    receipt: &Receipt,
+    limits: &Limits,
+    sink: &mut Sink<'_>,
+) -> Result<(), ParseError> {
+    parse_archive(reader, receipt, limits, None, sink)
+}
+
+/// A delta, or a baseline whose inner archive is unpacked to `scratch`
+/// (bounded, deleted afterwards) because a zip can only be read seekably.
+pub fn parse_archive<R: Read + Seek>(
+    reader: R,
+    receipt: &Receipt,
+    limits: &Limits,
+    scratch: Option<&Path>,
+    sink: &mut Sink<'_>,
+) -> Result<(), ParseError> {
+    let mut zip = open(reader, limits.archive_max_entries)?;
+    if let Some(index) = super::cve_baseline::nested_entry(&mut zip)? {
+        let scratch = scratch.ok_or_else(|| {
+            archive_err("a nested baseline archive needs a scratch file next to the spooled body")
+        })?;
+        return super::cve_baseline::parse(zip, index, scratch, receipt, limits, sink);
+    }
+    records(zip, receipt, limits, sink)
+}
+
+/// Open an archive after checking its declared entry count and that the
+/// reader saw exactly that many entries (no silently merged duplicates).
+pub(crate) fn open<R: Read + Seek>(
+    mut reader: R,
+    max_entries: usize,
+) -> Result<ZipArchive<R>, ParseError> {
+    let declared = declared_entries(&mut reader)?;
+    if declared > max_entries as u64 {
+        return Err(ParseError::new(
+            "too_many_records",
+            format!("{declared} archive entries"),
+        ));
+    }
+    reader
+        .seek(SeekFrom::Start(0))
+        .map_err(|e| archive_err(format!("rewind: {e}")))?;
+    let zip =
+        ZipArchive::new(reader).map_err(|e| archive_err(format!("not a readable zip: {e}")))?;
+    if zip.len() as u64 != declared {
+        return Err(archive_err(
+            "archive contains a duplicate path or an inconsistent directory",
+        ));
+    }
+    Ok(zip)
+}
+
+/// Declared size over compressed size, rounded up. Non-empty content from
+/// no compressed bytes is unbounded.
+pub(crate) fn ratio(size: u64, compressed: u64) -> u64 {
+    if compressed == 0 {
+        u64::from(size > 0) * u64::MAX
+    } else {
+        size.div_ceil(compressed)
+    }
+}
+
+/// Every record of an archive of CVE records.
+pub(crate) fn records<R: Read + Seek>(
+    mut zip: ZipArchive<R>,
+    receipt: &Receipt,
+    limits: &Limits,
+    sink: &mut Sink<'_>,
+) -> Result<(), ParseError> {
+    // Pass 1: metadata only.
+    let mut names: HashSet<Vec<u8>> = HashSet::with_capacity(zip.len());
+    let mut records: Vec<(usize, String)> = Vec::new();
+    let mut ids: HashSet<String> = HashSet::new();
+    let mut declared_total: u64 = 0;
+    for i in 0..zip.len() {
+        let entry = zip
+            .by_index_raw(i)
+            .map_err(|e| archive_err(format!("entry {i}: {e}")))?;
+        let raw = entry.name_raw().to_vec();
+        let base = check_name(&raw)?.map(str::to_string);
+        if entry.is_symlink()
+            || entry
+                .unix_mode()
+                .is_some_and(|m| m & 0o170_000 == 0o120_000)
+        {
+            return Err(archive_err("archive contains a symbolic link"));
+        }
+        if entry.encrypted() {
+            return Err(archive_err("archive contains an encrypted entry"));
+        }
+        if !names.insert(raw) {
+            return Err(archive_err("archive contains a duplicate path"));
+        }
+        let Some(base) = base else { continue };
+        if entry.size() > limits.archive_entry_max_bytes {
+            return Err(ParseError::new(
+                "too_large",
+                "archive entry larger than the per-entry cap",
+            ));
+        }
+        if ratio(entry.size(), entry.compressed_size()) > limits.archive_max_ratio {
+            return Err(ParseError::new(
+                "too_large",
+                "archive entry compression ratio exceeds the cap",
+            ));
+        }
+        declared_total = declared_total.saturating_add(entry.size());
+        if declared_total > limits.bulk_expanded_max_bytes {
+            return Err(ParseError::new(
+                "too_large",
+                "archive expands beyond the extraction cap",
+            ));
+        }
+        if IGNORED_FILES.contains(&base.as_str()) {
+            continue;
+        }
+        let id = base.strip_suffix(".json").filter(|id| is_cve_id(id)).ok_or_else(|| {
+            archive_err("archive contains a file that is not a CVE record (nested archives are not supported)")
+        })?;
+        if !ids.insert(id.to_string()) {
+            return Err(ParseError::new(
+                "duplicate_id",
+                format!("{id} appears twice in the archive"),
+            ));
+        }
+        records.push((i, id.to_string()));
+    }
+
+    // Pass 2: bounded decompression, one record in memory at a time.
+    let mut budget = limits.bulk_expanded_max_bytes;
+    let mut buf = Vec::new();
+    for (i, id) in records {
+        let entry = zip
+            .by_index(i)
+            .map_err(|e| archive_err(format!("{id}: {e}")))?;
+        buf.clear();
+        let cap = limits.archive_entry_max_bytes.min(budget);
+        let n = entry
+            .take(cap + 1)
+            .read_to_end(&mut buf)
+            .map_err(|e| archive_err(format!("{id}: {e}")))? as u64;
+        if n > cap {
+            return Err(ParseError::new(
+                "too_large",
+                format!("{id}: entry expands beyond its cap"),
+            ));
+        }
+        budget -= n;
+        if let Some(observation) = record(&buf, &id, receipt)? {
+            sink(observation)?;
+        }
+    }
+    Ok(())
+}

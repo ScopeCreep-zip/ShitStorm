@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "allowed_licenses": [
+    "CC0-1.0",
+    "CC-BY-4.0",
+    "public-domain-verified"
+  ],
+  "sample_rate": 48000,
+  "channels": 2,
+  "stream_lufs": -18,
+  "true_peak_dbtp": -2,
+  "crossfade_samples": 96000,
+  "duck_db": -10,
+  "duck_attack_samples": 4800,
+  "duck_release_samples": 24000,
+  "repeat_window_tracks": 12,
+  "artist_repeat_window_tracks": 2,
+  "library_target": [
+    60,
+    100
+  ],
+  "network_access": false,
+  "missing_music": "silence",
+  "severity_controls_music": false,
+  "time_of_day": [
+    {
+      "from_hour_utc": 5,
+      "role": "morning"
+    },
+    {
+      "from_hour_utc": 10,
+      "role": "daytime"
+    },
+    {
+      "from_hour_utc": 17,
+      "role": "evening"
+    },
+    {
+      "from_hour_utc": 22,
+      "role": "overnight"
+    }
+  ]
+}

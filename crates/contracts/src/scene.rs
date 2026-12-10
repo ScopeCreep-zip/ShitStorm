@@ -1,0 +1,356 @@
+//! What a block looks and sounds like once products are compiled: a list of
+//! scenes, each split into pages with typed content. The product compiler
+//! builds a `BlockPlan`; the renderer draws it and the narration compiler
+//! speaks it, so graphics and speech always share one publication revision.
+
+use serde::{Deserialize, Serialize};
+
+use crate::Fallback;
+use crate::publication::{
+    AdvisoryItem, BulletinItem, CorrectionItem, IncidentItem, KevTrend, MediaItem, NewsItem,
+    OutageItem, PatchItem, Scope, ScopeAssessment, VulnerabilityCard,
+};
+
+/// Everything needed to render and narrate one ten-minute block.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BlockPlan {
+    pub block_index: u64,
+    pub block_start_unix: u64,
+    pub station_name: String,
+    /// The publication the block was compiled from; `None` when the station
+    /// is running on local fallbacks only.
+    pub publication_id: Option<String>,
+    pub publication_revision: Option<u64>,
+    /// Scenes in air order; their frame ranges tile the block exactly.
+    pub scenes: Vec<Scene>,
+    /// Lower-display-line entries, already attributed and bounded.
+    pub ticker: Vec<String>,
+    /// An approved urgent notice for the alert strip (04 z80), shown over
+    /// routine pages from `AlertNotice::from_frame` for the rest of the
+    /// block. The full-screen bulletin (z90) is a page of its own.
+    #[serde(default)]
+    pub alert: Option<AlertNotice>,
+    /// Pages the compiler refused because they could not be presented
+    /// accurately (04 "Scene grammar"), so playout can log why.
+    #[serde(default)]
+    pub rejected: Vec<RejectedPage>,
+}
+
+/// A page that did not air because it could not be shown whole.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RejectedPage {
+    pub product_id: String,
+    pub title: String,
+    pub evidence_ids: Vec<String>,
+    /// What the presenter found: cut text, a missing glyph, hidden items...
+    pub reasons: Vec<String>,
+}
+
+/// What the alert strip says: whom the notice concerns (always shown), the
+/// statement and its issuer. Text is bounded plain text from the bulletin.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlertNotice {
+    pub bulletin_id: String,
+    pub scope: Scope,
+    pub headline: String,
+    pub issuer: String,
+    pub expires_unix: i64,
+    /// Block-relative frame from which the strip is on screen.
+    pub from_frame: u64,
+    pub credit_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Scene {
+    pub slot_index: usize,
+    pub product_id: String,
+    pub template: String,
+    /// Half-open frame range relative to the block start.
+    pub start_frame: u64,
+    pub end_frame: u64,
+    /// Set when the scene is showing its fallback rather than live data.
+    pub fallback: Option<Fallback>,
+    /// Pages in order; their frame ranges tile the scene exactly.
+    pub pages: Vec<Page>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Page {
+    pub start_frame: u64,
+    pub end_frame: u64,
+    pub title: String,
+    pub body: PageBody,
+    /// Display names of the sources credited on this page, in order.
+    pub credits: Vec<String>,
+    /// Spoken forms of the same credits, in the same order.
+    pub spoken_credits: Vec<String>,
+    /// Newest evidence time on the page, shown as "as of".
+    pub as_of_unix: Option<i64>,
+    /// Publication credit ids behind the facts on the page; empty for local
+    /// pages.
+    #[serde(default)]
+    pub credit_ids: Vec<String>,
+    /// Canonical ids of the records on the page (`news:<story id>`,
+    /// `cve:<CVE id>`, ...). The as-aired log carries them, and rotation and
+    /// de-duplication key on them.
+    #[serde(default)]
+    pub evidence_ids: Vec<String>,
+    /// From this instant the page may not air: the earliest of the
+    /// publication's validity and any item's own expiry. `None` for local
+    /// pages.
+    #[serde(default)]
+    pub expires_unix: Option<i64>,
+}
+
+/// Typed page content. Text inside the items is bounded plain text; nothing
+/// here is markup, a path or a URL to fetch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum PageBody {
+    /// Station identification.
+    Ident {
+        tagline: String,
+    },
+    /// Per-audience current conditions and threat outlook.
+    Conditions {
+        rows: Vec<ScopeAssessment>,
+    },
+    /// Provider-reported service incidents.
+    Incidents {
+        items: Vec<IncidentItem>,
+    },
+    /// Measured connectivity outages by geography or network.
+    Outages {
+        items: Vec<OutageItem>,
+    },
+    Vulnerabilities {
+        cards: Vec<VulnerabilityCard>,
+    },
+    Patches {
+        items: Vec<PatchItem>,
+    },
+    Advisories {
+        items: Vec<AdvisoryItem>,
+    },
+    News {
+        items: Vec<NewsItem>,
+    },
+    Media {
+        items: Vec<MediaItem>,
+    },
+    Trend {
+        trend: KevTrend,
+    },
+    /// Reviewed local guidance (education, evergreen, continuity).
+    Tip {
+        heading: String,
+        text: String,
+    },
+    /// What is coming up, with seconds until each starts.
+    UpNext {
+        entries: Vec<UpNextEntry>,
+    },
+    /// Explicit "no current data" page: every registered source that feeds
+    /// the product, with its state.
+    SourceStatus {
+        product_title: String,
+        sources: Vec<SourceRow>,
+    },
+    Bulletin {
+        item: BulletinItem,
+    },
+    Correction {
+        item: CorrectionItem,
+    },
+    /// Security on the 8s recap (04 "Programming clock": 15 s recap): the
+    /// briefing's own items once more, one line each, so the last part
+    /// summarises the briefing instead of repeating a page of it.
+    Recap {
+        /// The conditions part's audiences.
+        conditions: Vec<ScopeAssessment>,
+        /// The vulnerability part's lead record, or else the advisory's.
+        vulnerability: Option<Box<VulnerabilityCard>>,
+        advisory: Option<Box<AdvisoryItem>>,
+        /// The defensive action: a published deadline, or else the heading
+        /// of the reviewed guidance that aired in its place.
+        action: Option<Box<PatchItem>>,
+        guidance: Option<String>,
+    },
+}
+
+/// One source on a source-status page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceRow {
+    pub source_id: String,
+    /// Registry display name.
+    pub display_name: String,
+    pub state: SourceState,
+    pub last_success_unix: Option<i64>,
+}
+
+/// What a source-status page says about one source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceState {
+    /// Registered but not enabled for live fetching.
+    Disabled,
+    /// Enabled, but the publication carries no report of it yet.
+    NotYetReported,
+    /// Reported, but its data is past freshness.
+    Stale,
+    /// Reported and current.
+    Ok,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpNextEntry {
+    pub title: String,
+    pub starts_in_seconds: u32,
+}
+
+/// One spoken sentence with its caption, scheduled on the block's sample
+/// timeline. Captions are the approved display text, not a transcription.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpeechCue {
+    /// Half-open sample range relative to the block start.
+    pub start_sample: u64,
+    pub end_sample: u64,
+    pub caption: String,
+    /// Phonetic text handed to the speech engine.
+    pub spoken: String,
+    pub template_ids: Vec<String>,
+    /// Publication revision the sentence was compiled from; `None` when the
+    /// block runs on local fallbacks only.
+    #[serde(default)]
+    pub revision: Option<u64>,
+    /// Continuation captions for a sentence longer than the caption band
+    /// holds. Each replaces the caption from its sample until the next part
+    /// or the end of the cue.
+    #[serde(default)]
+    pub caption_parts: Vec<CaptionPart>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptionPart {
+    /// Block-relative sample at which this part replaces the previous one.
+    pub start_sample: u64,
+    pub text: String,
+}
+
+impl SpeechCue {
+    /// The caption on screen at block-relative `sample`, which must lie in
+    /// the cue.
+    #[must_use]
+    pub fn caption_at(&self, sample: u64) -> &str {
+        self.caption_parts
+            .iter()
+            .rev()
+            .find(|part| part.start_sample <= sample)
+            .map_or(self.caption.as_str(), |part| part.text.as_str())
+    }
+}
+
+/// Which compiled variant of a block a page aired from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AiredVariant {
+    /// The plan compiled from the publication.
+    Live,
+    /// The no-publication plan, because the operator forced fallback.
+    ForcedFallback,
+    /// The no-publication plan, because the publication or the page expired.
+    ExpiredFallback,
+}
+
+/// One line of `playout/as-aired.jsonl`: a page as it actually aired, written
+/// when it left the screen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiredPage {
+    pub block_index: u64,
+    pub product_id: String,
+    pub slot_index: usize,
+    pub page_index: usize,
+    pub title: String,
+    /// Half-open block-relative frames the page was actually on air.
+    pub start_frame: u64,
+    pub end_frame: u64,
+    pub start_unix: i64,
+    pub end_unix: i64,
+    pub variant: AiredVariant,
+    /// Set when the scene itself showed its catalog fallback.
+    pub scene_fallback: Option<Fallback>,
+    pub publication_id: Option<String>,
+    pub publication_revision: Option<u64>,
+    /// Encoder epoch and programme-clock epoch at the end of the page.
+    pub media_epoch: u64,
+    pub programme_epoch: u64,
+    /// Captions of the speech cues that overlapped the page.
+    pub captions: Vec<String>,
+    /// Speech cues on the page and how many of them had audio.
+    pub speech_cues: usize,
+    pub speech_clips: usize,
+    pub credit_ids: Vec<String>,
+    /// Canonical ids of the records actually drawn: items past the
+    /// template's capacity ("+N MORE") are not listed.
+    pub evidence_ids: Vec<String>,
+    /// Items the page carried and how many of them its template drew.
+    #[serde(default)]
+    pub items: usize,
+    #[serde(default)]
+    pub items_drawn: usize,
+    /// The scene's template id and the SHA-256 of the scene as compiled.
+    #[serde(default)]
+    pub template: String,
+    #[serde(default)]
+    pub scene_sha256: String,
+    /// SHA-256 of each asset manifest (assets, fonts, maps) on air.
+    #[serde(default)]
+    pub manifest_sha256: std::collections::BTreeMap<String, String>,
+    /// Engine text of the cues whose audio aired, and the narration
+    /// templates of every cue on the page.
+    #[serde(default)]
+    pub spoken: Vec<String>,
+    #[serde(default)]
+    pub speech_template_ids: Vec<String>,
+    /// Music that sounded during the page and where its credit was shown.
+    #[serde(default)]
+    pub music: Vec<AiredMusic>,
+    /// Why what aired differs from the plan, in the order noticed.
+    #[serde(default)]
+    pub substitutions: Vec<Substitution>,
+}
+
+/// A music track heard during a page (05 "Sources and rights": periodic
+/// on-air credits are logged with what aired).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiredMusic {
+    pub track_id: String,
+    pub credit: String,
+    /// The credit was in the caption band, or on the lower display line.
+    pub credit_in_caption: bool,
+    pub credit_in_ticker: bool,
+}
+
+/// A difference between the planned and the aired page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Substitution {
+    /// The scene showed its catalog fallback (reason in `scene_fallback`).
+    SceneFallback,
+    /// The operator forced the no-publication plan.
+    ForcedFallback,
+    /// The publication was past `valid_until`.
+    PublicationExpired,
+    /// The page was past its own `expires_unix` at its start.
+    PageExpired,
+    /// A new revision took over at a page boundary.
+    RevisionTakeover,
+    /// A correction or new bulletin took over before a shared boundary.
+    UrgentTakeover,
+    /// An urgent bulletin was inserted at this page boundary.
+    BulletinInserted,
+    /// A cue on the page had no audio: its caption aired over silence.
+    SpeechMissing,
+    /// Sounding speech was faded out because it was withdrawn.
+    SpeechWithdrawn,
+}

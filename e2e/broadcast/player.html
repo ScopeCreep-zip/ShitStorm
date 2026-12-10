@@ -1,0 +1,166 @@
+<!doctype html>
+<!--
+  The viewer's player for the end-to-end tests: the pod's HLS stream in a
+  <video> drawn at exactly 1920x1080 CSS pixels at the page's top left, so a
+  screenshot of the element is the frame a full-screen 1080p viewer sees.
+  hls.js comes from the local static server (server.ts), never a CDN: Chrome
+  has no native HLS. The audio runs through a Web Audio analyser into a
+  zero-gain node, so the tests can measure it without the Mac playing it.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>station broadcast player</title>
+    <style>
+      html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+      video { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; display: block; }
+    </style>
+    <script src="/hls.min.js"></script>
+  </head>
+  <body>
+    <video id="programme" playsinline></video>
+    <script>
+      "use strict";
+      const params = new URLSearchParams(location.search);
+      const src = params.get("src");
+      const video = document.getElementById("programme");
+      // The tests read this object through WebDriver's execute.
+      const state = {
+        src,
+        errors: [],
+        fatal: null,
+        playing: false,
+        audio: null,
+        hls: null,
+      };
+      window.__player = state;
+
+      function startAudio() {
+        if (state.audio) return;
+        const ctx = new AudioContext();
+        const source = ctx.createMediaElementSource(video);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        const mute = ctx.createGain();
+        mute.gain.value = 0;
+        source.connect(analyser);
+        analyser.connect(mute);
+        mute.connect(ctx.destination);
+        state.audio = { ctx, analyser };
+      }
+
+      /** RMS of the samples the analyser holds now (about 43 ms at 48 kHz). */
+      window.__audioRms = () => {
+        if (!state.audio) return null;
+        const buf = new Float32Array(state.audio.analyser.fftSize);
+        state.audio.analyser.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += v * v;
+        return Math.sqrt(sum / buf.length);
+      };
+
+      /**
+       * Watch playback for `ms`: every 50 ms, whether currentTime moved, and
+       * every `waiting` event. Measured in the page so WebDriver round trips
+       * never count as a stall.
+       */
+      window.__watch = (ms) => new Promise((resolve) => {
+        const waits = [];
+        const onWait = () => waits.push(performance.now());
+        video.addEventListener("waiting", onWait);
+        const start = performance.now();
+        let last = video.currentTime;
+        let lastMove = start;
+        let longest = 0;
+        let longestAt = null;
+        const t0 = video.currentTime;
+        const timer = setInterval(() => {
+          const now = performance.now();
+          if (video.currentTime !== last) {
+            last = video.currentTime;
+            lastMove = now;
+          } else if (now - lastMove > longest) {
+            longest = now - lastMove;
+            longestAt = Date.now();
+          }
+          if (now - start >= ms) {
+            clearInterval(timer);
+            video.removeEventListener("waiting", onWait);
+            resolve({ longestStallMs: longest, longestAt, waits: waits.length, advanced: video.currentTime - t0, buffered: video.buffered.length ? video.buffered.end(video.buffered.length - 1) - video.currentTime : 0 });
+          }
+        }, 50);
+      });
+
+      /** Analyser RMS every 50 ms for `ms`: the list of readings. */
+      window.__audioCollect = (ms) => new Promise((resolve) => {
+        const values = [];
+        const start = performance.now();
+        const timer = setInterval(() => {
+          const v = window.__audioRms();
+          if (v !== null) values.push(v);
+          if (performance.now() - start >= ms) {
+            clearInterval(timer);
+            resolve(values);
+          }
+        }, 50);
+      });
+
+      /**
+       * A viewer's player rejoins a live stream that went away: when the
+       * picture has not moved for STALL_RELOAD_MS, or hls.js gives up, the
+       * source is loaded again. Every rejoin is logged in state.reloads, so
+       * the specs can report it; the stream spec fails on any stall itself.
+       * Five seconds: over twice the 2 s segment, so an ordinary late
+       * segment never triggers it.
+       */
+      const STALL_RELOAD_MS = 5000;
+      state.reloads = [];
+
+      function load(reason) {
+        if (state.hls) {
+          state.hls.destroy();
+          state.reloads.push({ at: Date.now(), reason });
+        }
+        state.fatal = null;
+        const hls = new Hls({ lowLatencyMode: true, enableWorker: true });
+        state.hls = hls;
+        hls.on(Hls.Events.ERROR, (_e, data) => {
+          state.errors.push({ type: data.type, details: data.details, fatal: data.fatal, at: Date.now() });
+          if (data.fatal) {
+            state.fatal = `${data.type}/${data.details}`;
+            setTimeout(() => load(`fatal ${data.details}`), 1000);
+          }
+        });
+        hls.loadSource(src);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          startAudio();
+          video.play().then(
+            () => { state.playing = true; },
+            (err) => { state.fatal = `play() refused: ${err}`; },
+          );
+        });
+      }
+
+      if (!src) {
+        state.fatal = "no ?src= given";
+      } else if (!window.Hls || !Hls.isSupported()) {
+        state.fatal = "hls.js did not load or MSE is unavailable";
+      } else {
+        load("start");
+        let last = -1;
+        let lastMove = performance.now();
+        setInterval(() => {
+          const now = performance.now();
+          if (video.currentTime !== last) {
+            last = video.currentTime;
+            lastMove = now;
+          } else if (state.playing && now - lastMove > STALL_RELOAD_MS) {
+            lastMove = now;
+            load(`picture still for ${STALL_RELOAD_MS} ms`);
+          }
+        }, 500);
+      }
+    </script>
+  </body>
+</html>

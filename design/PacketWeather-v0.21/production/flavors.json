@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "fps": 30,
+  "block_seconds": 600,
+  "block_start_minutes": [
+    0,
+    10,
+    20,
+    30,
+    40,
+    50
+  ],
+  "slots": [
+    {
+      "product_id": "station-id",
+      "start_second": 0,
+      "duration_seconds": 8,
+      "fallback": "continuity"
+    },
+    {
+      "product_id": "conditions",
+      "start_second": 8,
+      "duration_seconds": 52,
+      "fallback": "source-status"
+    },
+    {
+      "product_id": "radar",
+      "start_second": 60,
+      "duration_seconds": 60,
+      "fallback": "source-status"
+    },
+    {
+      "product_id": "vulnerabilities",
+      "start_second": 120,
+      "duration_seconds": 60,
+      "fallback": "source-status"
+    },
+    {
+      "product_id": "patch",
+      "start_second": 180,
+      "duration_seconds": 60,
+      "fallback": "evergreen"
+    },
+    {
+      "product_id": "consumer",
+      "start_second": 240,
+      "duration_seconds": 60,
+      "fallback": "evergreen"
+    },
+    {
+      "product_id": "news",
+      "start_second": 300,
+      "duration_seconds": 90,
+      "fallback": "evergreen"
+    },
+    {
+      "product_id": "feature",
+      "start_second": 390,
+      "duration_seconds": 60,
+      "fallback": "evergreen"
+    },
+    {
+      "product_id": "up-next",
+      "start_second": 450,
+      "duration_seconds": 30,
+      "fallback": "continuity"
+    },
+    {
+      "product_id": "briefing",
+      "start_second": 480,
+      "duration_seconds": 90,
+      "fallback": "source-status"
+    },
+    {
+      "product_id": "continuity",
+      "start_second": 570,
+      "duration_seconds": 30,
+      "fallback": "continuity"
+    }
+  ],
+  "feature_rotation": [
+    "media",
+    "trends",
+    "regional",
+    "education",
+    "strategic"
+  ],
+  "briefing_parts_seconds": [
+    5,
+    20,
+    25,
+    25,
+    15
+  ],
+  "feature_mode_note": "strategic uses feature.router with an approved strategic assessment; no new product ID or extra slot"
+}

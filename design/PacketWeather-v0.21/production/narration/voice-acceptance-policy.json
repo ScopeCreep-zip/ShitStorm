@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "status": "proposed release gate; not implemented in runtime",
+  "approved_voice": null,
+  "corpus_sha256": "7967f418427a7dd232453615e08245fd5bc3e23140369b5d34244617ad890594",
+  "candidates": {
+    "kokoro": [
+      "am_michael",
+      "am_puck",
+      "am_fenrir",
+      "af_heart",
+      "af_bella",
+      "af_nicole",
+      "af_sarah"
+    ],
+    "piper": [
+      "en_US-norman-medium",
+      "en_US-kristin-medium"
+    ]
+  },
+  "required_evidence": [
+    "engine_version",
+    "model_sha256",
+    "voice_sha256",
+    "voice_license_and_output_rights",
+    "audition_corpus_sha256",
+    "synthesis_settings",
+    "all_audition_ratings",
+    "critical_fact_transcription",
+    "clip_durations",
+    "pronunciation_review",
+    "target_host_resource_measurements",
+    "decoded_audio_quality_report",
+    "operator_approval"
+  ],
+  "mandatory_gates": [
+    "license_and_distribution_review_pass",
+    "all_critical_facts_correct",
+    "negation_scope_dates_and_numbers_preserved",
+    "no_unacceptable_artifacts",
+    "fits_measured_scene_sample_budget",
+    "offline_isolation_verified",
+    "resource_and_continuity_tests_pass",
+    "operator_approval"
+  ],
+  "selection": "Compare complete, level-matched auditions against historical cadence references. Do not select by pitch, model grade, or partial score alone. Reject configurations that fail mandatory gates. No approved voice means silent graphics or already rights-cleared fixed announcements.",
+  "runtime_fallback": "synchronized silence; no external inference or model retrieval",
+  "corpus_file": "audition.json",
+  "initial_backend": {
+    "engine": "Piper",
+    "selected_version": "1.9.0",
+    "status": "initial integration selection, not final voice approval",
+    "source_commit": "6383ff2c30fcae15d2a6a32aab6e9ebb5cd82d84"
+  },
+  "comparison_backend": {
+    "engine": "Kokoro-82M",
+    "status": "audition only; no runtime substitution",
+    "speaking_speed_multipliers": [
+      0.85,
+      0.95,
+      1.0
+    ],
+    "model_revision": "f3ff3571791e39611d31c381e3a41a3af07b4987"
+  },
+  "historical_references": [
+    {
+      "style": "Dan Chandler station IDs",
+      "era": "WeatherSTAR 4000",
+      "url": "https://weather.codyhurst.com/manual"
+    },
+    {
+      "style": "Allan Jackson measured forecast",
+      "era": "WeatherSTAR XL/IntelliStar Vocal Local",
+      "url": "https://weather.codyhurst.com/manual"
+    },
+    {
+      "style": "Amy Bargeron continuity",
+      "era": "Weatherscan",
+      "url": "https://weather.codyhurst.com/manual"
+    }
+  ],
+  "delivery": {
+    "wpm_target": [
+      135,
+      155
+    ],
+    "sentence_pause_ms": [
+      350,
+      600
+    ],
+    "criteria": [
+      "historical broadcast cadence",
+      "technical pronunciation",
+      "calm authority",
+      "natural sentence boundaries",
+      "communication of uncertainty",
+      "numerical accuracy",
+      "consistent delivery",
+      "absence of audible artifacts"
+    ],
+    "all_ratings_required": true,
+    "critical_fact_errors_allowed": 0,
+    "actual_audio_required": true,
+    "no_voice_cloning": true
+  },
+  "rights_policy": "config/rights-policy.json",
+  "replacement_candidates": [
+    "en_US-joe-medium",
+    "en_US-mike-medium",
+    "en_US-kathleen-medium"
+  ],
+  "license_reference": "https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md",
+  "resource_pin_manifest": "references/resource-pins.json"
+}

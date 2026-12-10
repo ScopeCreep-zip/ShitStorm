@@ -1,0 +1,17 @@
+[Unit]
+Description=Station playout and encoding
+After=station-newsroom.service station-transmitter.service
+
+[Service]
+User=station-playout
+Type=exec
+ExecStart=/opt/station/current/bin/station-playout --config /opt/station/current/share/station --state /var/lib/station --source station --ffmpeg /usr/bin/ffmpeg --encoder x264 --socket /var/lib/station/run/transmitter/transmit.sock
+ReadOnlyPaths=/var/lib/station/publication /var/lib/station/speech/cache /var/lib/station/control /var/lib/station/run/transmitter
+ReadWritePaths=/var/lib/station/playout /var/lib/station/speech/requests
+CPUWeight=400
+IOWeight=400
+Slice=station-air.slice
+MemoryHigh=3584M
+MemoryMax=4G
+TasksMax=128
+OOMScoreAdjust=-800

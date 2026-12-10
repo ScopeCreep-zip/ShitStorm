@@ -1,0 +1,220 @@
+//! Scenes with a structure of their own: Security on the 8s (fixed parts
+//! from the flavor contract) and station continuity (corrections first).
+
+use station_contracts::Fallback;
+use station_contracts::scene::{Page, PageBody, Scene};
+use station_playout::Cue;
+
+use crate::sourced::Credits;
+use crate::tile::SceneInfo;
+use crate::{Audience, Compiler, Draft};
+
+fn first(drafts: Vec<Draft>) -> Option<Draft> {
+    drafts.into_iter().next()
+}
+
+impl Compiler<'_> {
+    /// The recap part: the items the briefing's data parts aired, one line
+    /// each, credited to their own sources. `None` when no data part aired
+    /// a record, so the part shows its fallback instead.
+    fn recap(&self, aired: &[Page]) -> Option<Draft> {
+        let publication = self.live?;
+        let mut credits = Credits::default();
+        let (mut conditions, mut vulnerability, mut advisory) = (Vec::new(), None, None);
+        let (mut action, mut guidance) = (None, None);
+        for page in aired {
+            match &page.body {
+                PageBody::Conditions { rows } if conditions.is_empty() => {
+                    for row in rows {
+                        credits.add(publication, row);
+                    }
+                    conditions.clone_from(rows);
+                }
+                PageBody::Vulnerabilities { cards } if vulnerability.is_none() => {
+                    vulnerability = cards.first().cloned().map(Box::new);
+                    if let Some(c) = &vulnerability {
+                        credits.add(publication, &**c);
+                    }
+                }
+                PageBody::Advisories { items } if advisory.is_none() => {
+                    advisory = items.first().cloned().map(Box::new);
+                    if let Some(a) = &advisory {
+                        credits.add(publication, &**a);
+                    }
+                }
+                PageBody::Patches { items } if action.is_none() => {
+                    action = items.first().cloned().map(Box::new);
+                    if let Some(p) = &action {
+                        credits.add(publication, &**p);
+                    }
+                }
+                PageBody::Tip { heading, .. } if guidance.is_none() => {
+                    guidance = Some(heading.clone());
+                }
+                _ => {}
+            }
+        }
+        if conditions.is_empty()
+            && vulnerability.is_none()
+            && advisory.is_none()
+            && action.is_none()
+        {
+            return None;
+        }
+        Some(Draft::sourced(
+            "Recap",
+            PageBody::Recap {
+                conditions,
+                vulnerability,
+                advisory,
+                action,
+                guidance,
+            },
+            credits,
+        ))
+    }
+
+    /// Security on the 8s: fixed parts from the flavor contract, in order
+    /// intro, conditions, vulnerabilities or advisories, defensive action,
+    /// recap. A part without eligible, presentable data shows the cue's
+    /// fallback for exactly its own duration; a source-status fallback
+    /// paginates inside the part (its pages rotate with the block, so every
+    /// page airs over successive blocks).
+    pub(crate) fn briefing(&mut self, cue: &Cue) -> Scene {
+        let title = self.title(&cue.product_id);
+        let conditions_title = self.title("conditions");
+        let vulnerabilities_title = self.title("vulnerabilities");
+        let parts = self.design.flavor.briefing_parts_seconds.clone();
+        let mut pages: Vec<Page> = Vec::new();
+        let mut fell_back = false;
+        let mut cursor = cue.start_frame;
+        let info = SceneInfo {
+            product_id: &cue.product_id,
+            template: &cue.template,
+            fallback: None,
+        };
+
+        for (index, seconds) in parts.iter().enumerate() {
+            let last = index + 1 == parts.len();
+            let end = if last {
+                cue.end_frame
+            } else {
+                (cursor + u64::from(*seconds) * self.fps).min(cue.end_frame)
+            };
+            if end <= cursor {
+                continue;
+            }
+            let data: Option<Draft> = match index {
+                0 => Some(Draft::local(
+                    title.clone(),
+                    PageBody::Ident {
+                        tagline: self.station.tagline.clone(),
+                    },
+                )),
+                1 => self.conditions(&conditions_title).and_then(first),
+                2 => self
+                    .vulnerabilities(&vulnerabilities_title)
+                    .and_then(first)
+                    .or_else(|| self.advisories("Official advisories").and_then(first)),
+                3 => self
+                    .deadline_action("Defensive action")
+                    .or_else(|| first(self.tips("Defensive action", Audience::Education, 1))),
+                _ if last => self.recap(&pages),
+                // Extra parts in a longer flavor carry reviewed guidance.
+                _ => first(self.tips(&title, Audience::Education, 1)),
+            };
+            let candidate = data
+                .filter(|d| !crate::needs_credit(&d.body) || !d.credits.display.is_empty())
+                .map(|d| d.into_page(cursor, end));
+            if let Some(page) = candidate {
+                pages.push(page);
+                if self.admits(info, &pages, pages.len() - 1) {
+                    cursor = end;
+                    continue;
+                }
+                pages.pop();
+            }
+            fell_back = true;
+            // Name the part that is missing, not the briefing as a whole.
+            let (part_product, part_title) = match (cue.fallback, index) {
+                (Fallback::SourceStatus, 2) => ("vulnerabilities", &vulnerabilities_title),
+                (Fallback::SourceStatus, _) => ("conditions", &conditions_title),
+                _ => (cue.product_id.as_str(), &title),
+            };
+            let drafts = if cue.fallback == Fallback::SourceStatus {
+                self.source_status(part_product, part_title)
+            } else {
+                let part_cue = Cue {
+                    start_frame: cursor,
+                    end_frame: end,
+                    ..cue.clone()
+                };
+                self.fallback_drafts(&part_cue, &cue.product_id)
+            };
+            let fallback_info = SceneInfo {
+                fallback: Some(cue.fallback),
+                ..info
+            };
+            let mut part = self.tile(fallback_info, cursor, end, drafts);
+            if part.is_empty() {
+                part.push(self.ident().into_page(cursor, end));
+            }
+            pages.extend(part);
+            cursor = end;
+        }
+        if pages.is_empty() {
+            // A flavor with no briefing parts: fill the slot with the fallback.
+            fell_back = true;
+            let drafts = self.fallback_drafts(cue, &cue.product_id);
+            let fallback_info = SceneInfo {
+                fallback: Some(cue.fallback),
+                ..info
+            };
+            pages = self.tile(fallback_info, cue.start_frame, cue.end_frame, drafts);
+        } else if let Some(page) = pages.last_mut() {
+            page.end_frame = cue.end_frame;
+        }
+        Self::finish(
+            cue,
+            cue.product_id.clone(),
+            cue.template.clone(),
+            fell_back.then_some(cue.fallback),
+            pages,
+        )
+    }
+
+    /// Station continuity: any corrections first, then a reviewed tip.
+    pub(crate) fn continuity(&mut self, cue: &Cue) -> Scene {
+        let title = self.title(&cue.product_id);
+        let frames = cue.end_frame - cue.start_frame;
+        let mut drafts = Vec::new();
+        if let Some(publication) = self.live {
+            for item in self.corrections() {
+                let credits = Credits::of(publication, std::slice::from_ref(&item));
+                drafts.push(Draft::sourced(
+                    self.title("correction"),
+                    PageBody::Correction { item },
+                    credits,
+                ));
+            }
+        }
+        let tip_frames = if drafts.is_empty() { frames } else { 1 };
+        drafts.extend(self.tips(&title, Audience::Continuity, tip_frames));
+        let info = SceneInfo {
+            product_id: &cue.product_id,
+            template: &cue.template,
+            fallback: None,
+        };
+        let mut pages = self.tile(info, cue.start_frame, cue.end_frame, drafts);
+        if pages.is_empty() {
+            pages.push(self.ident().into_page(cue.start_frame, cue.end_frame));
+        }
+        Self::finish(
+            cue,
+            cue.product_id.clone(),
+            cue.template.clone(),
+            None,
+            pages,
+        )
+    }
+}

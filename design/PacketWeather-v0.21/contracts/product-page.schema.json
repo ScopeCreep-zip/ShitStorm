@@ -1,0 +1,1187 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "product_id": {
+      "enum": [
+        "station-id",
+        "conditions",
+        "radar",
+        "vulnerabilities",
+        "patch",
+        "consumer",
+        "news",
+        "feature",
+        "up-next",
+        "briefing",
+        "continuity",
+        "media",
+        "trends",
+        "regional",
+        "education",
+        "bulletin",
+        "correction"
+      ]
+    },
+    "publication_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "revision": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "expires_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "product_id",
+    "publication_id",
+    "revision",
+    "expires_at",
+    "payload"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "message"
+      ]
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "enum": [
+                  "consumer",
+                  "enterprise",
+                  "developer",
+                  "critical_infrastructure",
+                  "internet_infrastructure",
+                  "emerging_technology"
+                ]
+              },
+              "current_conditions": {
+                "enum": [
+                  "unknown",
+                  "no_new_reports",
+                  "no_widespread_harm_established",
+                  "localized_incident",
+                  "severe_observed",
+                  "recovering"
+                ]
+              },
+              "threat_outlook": {
+                "enum": [
+                  "unknown",
+                  "research_advisory",
+                  "watch",
+                  "scoped_warning",
+                  "severe_threat_warning"
+                ]
+              },
+              "coverage": {
+                "enum": [
+                  "complete",
+                  "partial",
+                  "unknown"
+                ]
+              },
+              "as_of": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "condition_claim_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "outlook_claim_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "action_claim_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "maxItems": 8,
+                "uniqueItems": true
+              },
+              "strategic_claim_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "maxItems": 8,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "scope",
+              "current_conditions",
+              "threat_outlook",
+              "coverage",
+              "as_of",
+              "condition_claim_id",
+              "outlook_claim_id",
+              "action_claim_ids",
+              "strategic_claim_ids"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 6
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "regional_series": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "region_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "region_label_claim_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status_claim_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "metric_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "claim_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "at",
+              "value",
+              "claim_id"
+            ]
+          },
+          "maxItems": 96
+        },
+        "coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "region_id",
+        "region_label_claim_id",
+        "status_claim_id",
+        "metric_label",
+        "unit",
+        "points",
+        "coverage"
+      ]
+    },
+    "vulnerability": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "cve": {
+                "type": "string",
+                "pattern": "^CVE-[0-9]{4}-[0-9]{4,19}$"
+              },
+              "name_claim_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "kev_claim_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "severity_claim_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "epss_claim_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "action_claim_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "cve",
+              "name_claim_id",
+              "kev_claim_id",
+              "severity_claim_id",
+              "epss_claim_id",
+              "action_claim_id"
+            ]
+          }
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "patch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "product_claim_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "version_claim_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "action_claim_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "date_claim_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_claim_id",
+              "version_claim_id",
+              "action_claim_id",
+              "date_claim_id"
+            ]
+          }
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "advisory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title_claim_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "body_claim_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "action_claim_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "title_claim_id",
+        "body_claim_ids",
+        "action_claim_ids"
+      ]
+    },
+    "brief": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "headline_claim_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "body_claim_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "scope": {
+          "enum": [
+            "consumer",
+            "enterprise",
+            "developer",
+            "critical_infrastructure",
+            "internet_infrastructure",
+            "emerging_technology"
+          ]
+        }
+      },
+      "required": [
+        "headline_claim_id",
+        "body_claim_ids",
+        "scope"
+      ]
+    },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "media",
+            "trends",
+            "regional",
+            "education",
+            "strategic"
+          ]
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "mode",
+        "payload"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "media"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/coverage"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "trends"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/trend"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "regional"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/regional_series"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "education"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/advisory"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "strategic"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/brief"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "next_product_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "starts_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "next_product_id",
+        "starts_at"
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "metric_claim_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "claim_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "at",
+              "value",
+              "claim_id"
+            ]
+          },
+          "maxItems": 96
+        }
+      },
+      "required": [
+        "topic",
+        "metric_claim_id",
+        "points"
+      ]
+    },
+    "trend": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "claim_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "at",
+              "value",
+              "claim_id"
+            ]
+          },
+          "maxItems": 96
+        }
+      },
+      "required": [
+        "metric",
+        "unit",
+        "points"
+      ]
+    },
+    "bulletin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "headline_claim_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "action_claim_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "scope": {
+          "enum": [
+            "consumer",
+            "enterprise",
+            "developer",
+            "critical_infrastructure",
+            "internet_infrastructure",
+            "emerging_technology"
+          ]
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "headline_claim_id",
+        "action_claim_ids",
+        "scope",
+        "valid_until"
+      ]
+    },
+    "correction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "previous_publication_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "previous_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "replacement_claim_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "previous_publication_id",
+        "previous_revision",
+        "replacement_claim_id"
+      ]
+    },
+    "briefing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "enum": [
+                  "consumer",
+                  "enterprise",
+                  "developer",
+                  "critical_infrastructure",
+                  "internet_infrastructure",
+                  "emerging_technology"
+                ]
+              },
+              "current_conditions": {
+                "enum": [
+                  "unknown",
+                  "no_new_reports",
+                  "no_widespread_harm_established",
+                  "localized_incident",
+                  "severe_observed",
+                  "recovering"
+                ]
+              },
+              "threat_outlook": {
+                "enum": [
+                  "unknown",
+                  "research_advisory",
+                  "watch",
+                  "scoped_warning",
+                  "severe_threat_warning"
+                ]
+              },
+              "coverage": {
+                "enum": [
+                  "complete",
+                  "partial",
+                  "unknown"
+                ]
+              },
+              "as_of": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "condition_claim_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "outlook_claim_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "action_claim_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "maxItems": 8,
+                "uniqueItems": true
+              },
+              "strategic_claim_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "maxItems": 8,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "scope",
+              "current_conditions",
+              "threat_outlook",
+              "coverage",
+              "as_of",
+              "condition_claim_id",
+              "outlook_claim_id",
+              "action_claim_ids",
+              "strategic_claim_ids"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 6
+        },
+        "advisory_claim_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "recap_claim_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "items",
+        "advisory_claim_ids",
+        "recap_claim_ids"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "station-id"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/identity"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "conditions"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/assessment"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "radar"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/regional_series"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "vulnerabilities"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/vulnerability"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "patch"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/patch"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "consumer"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/advisory"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "news"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/brief"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "feature"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/feature"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "up-next"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/schedule"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "briefing"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/briefing"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "continuity"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/identity"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "media"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/coverage"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "trends"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/trend"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "regional"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/regional_series"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "education"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/advisory"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "bulletin"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/bulletin"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "product_id": {
+            "const": "correction"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/correction"
+          }
+        }
+      }
+    }
+  ]
+}

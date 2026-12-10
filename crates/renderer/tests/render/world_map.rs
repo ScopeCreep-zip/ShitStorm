@@ -1,0 +1,217 @@
+use super::common::{
+    NOW, assert_opaque, copy_tree, dump, frame, ink, pixel, renderer, root, scratch,
+    single_page_plan,
+};
+use station_contracts::publication::OutageItem;
+use station_contracts::scene::{BlockPlan, PageBody};
+use station_renderer::canvas::{MAP_LAND, MAP_WATER};
+use station_renderer::map::ONGOING_FILL;
+use station_renderer::{PANEL_BOTTOM, PANEL_TOP, Renderer, SAFE_LEFT, SAFE_RIGHT};
+use std::fs;
+use std::path::PathBuf;
+
+fn outage(code: &str, kind: &str, name: &str, ongoing: bool) -> OutageItem {
+    OutageItem {
+        event_id: format!("syn-{code}"),
+        entity_type: kind.into(),
+        entity_code: code.into(),
+        entity_name: name.into(),
+        scope: Some("national".into()),
+        cause: None,
+        ongoing,
+        started_unix: Some(NOW - 3600),
+        ended_unix: if ongoing { None } else { Some(NOW - 600) },
+        credit_ids: vec!["outage".into()],
+        overflow_credit_ids: vec![],
+        coverage: None,
+        units: None,
+    }
+}
+
+fn map_plan(items: Vec<OutageItem>, template: &str) -> BlockPlan {
+    let mut plan = single_page_plan(
+        "Internet radar",
+        PageBody::Outages { items },
+        &["Example Outage Monitor (synthetic)"],
+        None,
+    );
+    plan.scenes[0].product_id = "radar".into();
+    plan.scenes[0].template = template.into();
+    plan
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the test points project inside the 1180x466 map panel and round to the nearest frame pixel"
+)]
+fn projected_pixel(renderer: &Renderer, lon: f32, lat: f32) -> (usize, usize) {
+    let (x, y) = renderer.world_map_pixel(lon, lat).unwrap();
+    (x.round() as usize, y.round() as usize)
+}
+
+fn count_color(frame: &[u8], color: [u8; 3]) -> usize {
+    frame.chunks_exact(4).filter(|px| px[..3] == color).count()
+}
+
+#[test]
+fn world_map_loads_through_its_manifest_and_projects_into_the_panel() {
+    let renderer = renderer();
+    // Central Brazil, France (filled from ISO_A2_EH) and the antimeridian.
+    for (lon, lat) in [(-52.0, -10.0), (2.0, 47.0), (179.0, -17.0)] {
+        let (x, y) = renderer.world_map_pixel(lon, lat).unwrap();
+        assert!(
+            (f64::from(SAFE_LEFT)..f64::from(SAFE_RIGHT)).contains(&f64::from(x))
+                && (f64::from(PANEL_TOP)..f64::from(PANEL_BOTTOM)).contains(&f64::from(y)),
+            "{lon},{lat} -> {x},{y}"
+        );
+    }
+}
+
+#[test]
+fn map_marks_the_country_named_by_its_iso_code_and_nothing_else() {
+    let mut renderer = renderer();
+    let marked = frame(
+        &mut renderer,
+        &map_plan(
+            vec![outage("BR", "country", "Brazil", true)],
+            "map.timeline",
+        ),
+        150,
+        None,
+        NOW,
+    );
+    // A user-assigned code has no geography: its page is the text table,
+    // with no map at all.
+    let unmarked = frame(
+        &mut renderer,
+        &map_plan(
+            vec![outage("XA", "country", "Exampleland", true)],
+            "map.timeline",
+        ),
+        150,
+        None,
+        NOW,
+    );
+    dump("map-marked-br", &marked);
+    dump("map-unmarked", &unmarked);
+    let at = |lon, lat| projected_pixel(&renderer, lon, lat);
+    let (bx, by) = at(-55.0, -8.0);
+    assert_eq!(pixel(&marked, bx, by), ONGOING_FILL, "Brazil is filled");
+    assert_eq!(
+        count_color(&unmarked, MAP_WATER),
+        0,
+        "no map without geography"
+    );
+    assert_ne!(pixel(&unmarked, bx, by), ONGOING_FILL);
+    // Central Australia and the mid Atlantic are untouched by the mark.
+    let (ax, ay) = at(134.0, -25.0);
+    assert_eq!(pixel(&marked, ax, ay), MAP_LAND);
+    let (wx, wy) = at(-35.0, 25.0);
+    assert_eq!(pixel(&marked, wx, wy), MAP_WATER);
+    // An ended outage is hatched (land and stripes), not filled solid.
+    let ended = frame(
+        &mut renderer,
+        &map_plan(
+            vec![outage("BR", "country", "Brazil", false)],
+            "map.timeline",
+        ),
+        150,
+        None,
+        NOW,
+    );
+    dump("map-ended-br", &ended);
+    assert!(count_color(&ended, ONGOING_FILL) < count_color(&marked, ONGOING_FILL) / 4);
+    // A subdivision code marks part of its country with stripes.
+    let regional = frame(
+        &mut renderer,
+        &map_plan(
+            vec![outage("BR-SP", "region", "Sao Paulo", true)],
+            "map.timeline",
+        ),
+        150,
+        None,
+        NOW,
+    );
+    let stripes = count_color(&regional, ONGOING_FILL);
+    assert!(
+        stripes > 500 && stripes < count_color(&marked, ONGOING_FILL),
+        "{stripes}"
+    );
+    // The regional feature zooms in on the marked country.
+    let zoomed = frame(
+        &mut renderer,
+        &map_plan(
+            vec![outage("BR", "country", "Brazil", true)],
+            "map.regional",
+        ),
+        150,
+        None,
+        NOW,
+    );
+    dump("map-regional-br", &zoomed);
+    assert!(count_color(&zoomed, ONGOING_FILL) > 3 * count_color(&marked, ONGOING_FILL));
+}
+
+fn scratch_with_assets(name: &str) -> PathBuf {
+    let dir = scratch(name);
+    copy_tree(&root().join("assets"), &dir.join("assets"));
+    fs::create_dir_all(dir.join("production")).unwrap();
+    fs::copy(
+        root().join("production/products.json"),
+        dir.join("production/products.json"),
+    )
+    .unwrap();
+    dir
+}
+
+#[test]
+fn a_tampered_or_missing_map_falls_back_to_the_text_table() {
+    let plan = map_plan(
+        vec![
+            outage("BR", "country", "Brazil", true),
+            outage("AS64500", "asn", "Example Telecom", false),
+        ],
+        "map.timeline",
+    );
+    let reference = renderer();
+    let (bx, by) = projected_pixel(&reference, -55.0, -8.0);
+
+    // One flipped byte: the hash check refuses the map.
+    let dir = scratch_with_assets("map-tampered");
+    let path = dir.join("assets/maps/world-admin0-110m.json");
+    let mut bytes = fs::read(&path).unwrap();
+    bytes[200] ^= 0x01;
+    fs::write(&path, bytes).unwrap();
+    let mut tampered = Renderer::new(&dir).unwrap();
+    assert!(!tampered.has_map());
+    assert!(tampered.has_licensed_fonts());
+    let warnings = tampered.warnings().join("\n");
+    assert!(warnings.contains("map.world.admin0.110m"), "{warnings}");
+    assert!(warnings.contains("text tables"), "{warnings}");
+    assert!(tampered.world_map_pixel(0.0, 0.0).is_none());
+    let out = frame(&mut tampered, &plan, 150, None, NOW);
+    assert_opaque(&out);
+    dump("map-fallback-text", &out);
+    assert_ne!(pixel(&out, bx, by), ONGOING_FILL);
+    assert_eq!(count_color(&out, MAP_WATER), 0, "no map drawn");
+    assert!(ink(&out, SAFE_LEFT + 8, SAFE_RIGHT - 8, PANEL_TOP + 8, 716) > 4000);
+    fs::remove_dir_all(&dir).unwrap();
+
+    // No map manifest at all.
+    let dir = scratch_with_assets("map-missing");
+    fs::remove_dir_all(dir.join("assets/maps")).unwrap();
+    let mut missing = Renderer::new(&dir).unwrap();
+    assert!(!missing.has_map());
+    assert!(
+        missing
+            .warnings()
+            .iter()
+            .any(|w| w.contains("assets/maps/manifest.json"))
+    );
+    let out = frame(&mut missing, &plan, 150, None, NOW);
+    assert_opaque(&out);
+    assert_eq!(count_color(&out, MAP_WATER), 0);
+    assert!(ink(&out, SAFE_LEFT + 8, SAFE_RIGHT - 8, PANEL_TOP + 8, 716) > 4000);
+    fs::remove_dir_all(&dir).unwrap();
+}

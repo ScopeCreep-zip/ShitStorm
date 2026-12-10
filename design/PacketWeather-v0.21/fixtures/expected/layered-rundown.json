@@ -1,0 +1,7343 @@
+[
+  {
+    "fixture_only": true,
+    "product_id": "station-id",
+    "start_frame": 0,
+    "end_frame": 240,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 0,
+        "end_frame": 240,
+        "start_sample": 0,
+        "end_sample": 384000,
+        "product_id": "station-id",
+        "template_id": "brand.ident",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "axis": null,
+        "phase": null,
+        "variant": "identity",
+        "claim_ids": [],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "clip": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER — SYNTHETIC TEST ONLY",
+            "role": "secondary",
+            "align": "center",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.world",
+            "asset_sha256": "3b5cc866c81ec469a2da945fcdfcee74ffebc9eead8300499a7229b72b6690e7",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | LOCAL CONTINUITY / TEST",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 0
+        },
+        "narration": {
+          "product_id": "station-id",
+          "page_index": 0,
+          "publication_id": null,
+          "revision": null,
+          "claim_ids": [],
+          "speech_parts": [
+            {
+              "template_id": "station-id.ident",
+              "caption_text": "You are watching PacketWeather. Your forecast for a connected world.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "You are watching PacketWeather. Your forecast for a connected world."
+            },
+            {
+              "template_id": "local.status",
+              "caption_text": "PACKETWEATHER — SYNTHETIC TEST ONLY",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "PACKETWEATHER — SYNTHETIC TEST ONLY"
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 12000,
+          "allowed_end_sample": 372000,
+          "estimated_samples": 377600,
+          "estimated_fit": false,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 0,
+          "end_sample": 384000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "5e6a4463cd0d59bb2fab804bc1efd0f48490257da5ccd19c872ef002ad14a47f"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  },
+  {
+    "fixture_only": true,
+    "product_id": "conditions",
+    "start_frame": 240,
+    "end_frame": 1800,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 240,
+        "end_frame": 1020,
+        "start_sample": 384000,
+        "end_sample": 1632000,
+        "product_id": "conditions",
+        "template_id": "conditions.board",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": {
+          "name": "current_conditions",
+          "value": "unknown",
+          "label": "CONDITIONS UNKNOWN",
+          "semantic_asset_id": "status.unknown"
+        },
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "condition-unknown"
+        ],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "Enterprise environments | Coverage: unknown | 2026-12-09T03:00:00Z",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              130
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              130
+            ],
+            "lifetime": "page",
+            "text": "CONDITIONS UNKNOWN",
+            "role": "condition",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": [
+              "condition-unknown"
+            ]
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              426,
+              1218,
+              308
+            ],
+            "clip": [
+              570,
+              426,
+              1218,
+              308
+            ],
+            "lifetime": "page",
+            "text": "TEST: Current consequences cannot be established from available observations.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "condition-unknown"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.unknown",
+            "asset_sha256": "989b84a4c5d372879cd340f989addec04ac1a1b324cadad7f92d0af0cc6634a4",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "CURRENT CONDITIONS",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | TEST FIXTURE",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 247
+        },
+        "narration": {
+          "product_id": "conditions",
+          "page_index": 0,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "condition-unknown"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "conditions.intro",
+              "caption_text": "Here are your current cyber conditions.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "Here are your current cyber conditions."
+            },
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "TEST: Current consequences cannot be established from available observations.",
+              "claim_ids": [
+                "condition-unknown"
+              ],
+              "evidence_ids": [],
+              "spoken_text": "TEST: Current consequences cannot be established from available observations."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 420000,
+          "allowed_end_sample": 1620000,
+          "estimated_samples": 377600,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 384000,
+          "end_sample": 1632000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "160f36353f90fee9512cad5aaaae8301e5f7d09ec8fe22df6a99ed05db3f9021"
+      },
+      {
+        "page_index": 1,
+        "start_frame": 1020,
+        "end_frame": 1800,
+        "start_sample": 1632000,
+        "end_sample": 2880000,
+        "product_id": "conditions",
+        "template_id": "conditions.board",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": {
+          "name": "threat_outlook",
+          "value": "unknown",
+          "label": "THREAT OUTLOOK UNKNOWN",
+          "semantic_asset_id": "status.unknown"
+        },
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "outlook-unknown"
+        ],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "Enterprise environments | Coverage: unknown | 2026-12-09T03:00:00Z",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              130
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              130
+            ],
+            "lifetime": "page",
+            "text": "THREAT OUTLOOK UNKNOWN",
+            "role": "condition",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": [
+              "outlook-unknown"
+            ]
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              426,
+              1218,
+              308
+            ],
+            "clip": [
+              570,
+              426,
+              1218,
+              308
+            ],
+            "lifetime": "page",
+            "text": "TEST: Current threat scope is unknown.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "outlook-unknown"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.unknown",
+            "asset_sha256": "989b84a4c5d372879cd340f989addec04ac1a1b324cadad7f92d0af0cc6634a4",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "THREAT OUTLOOK",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | TEST FIXTURE",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 1027
+        },
+        "narration": {
+          "product_id": "conditions",
+          "page_index": 1,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "outlook-unknown"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "TEST: Current threat scope is unknown.",
+              "claim_ids": [
+                "outlook-unknown"
+              ],
+              "evidence_ids": [],
+              "spoken_text": "TEST: Current threat scope is unknown."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 1668000,
+          "allowed_end_sample": 2868000,
+          "estimated_samples": 156800,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 1632000,
+          "end_sample": 2880000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "a6304a0b74299a2c85c4dfaa0a44182574bdd53a9d40ede38c2a7301d16e18f1"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  },
+  {
+    "fixture_only": true,
+    "product_id": "continuity",
+    "start_frame": 1800,
+    "end_frame": 3600,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 1800,
+        "end_frame": 3600,
+        "start_sample": 2880000,
+        "end_sample": 5760000,
+        "product_id": "continuity",
+        "template_id": "continuity.card",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "axis": null,
+        "phase": null,
+        "variant": "identity",
+        "claim_ids": [],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "clip": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "lifetime": "page",
+            "text": "TEST — Current approved observations unavailable.",
+            "role": "secondary",
+            "align": "center",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.world",
+            "asset_sha256": "3b5cc866c81ec469a2da945fcdfcee74ffebc9eead8300499a7229b72b6690e7",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | LOCAL CONTINUITY / TEST",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 1800
+        },
+        "narration": {
+          "product_id": "continuity",
+          "page_index": 0,
+          "publication_id": null,
+          "revision": null,
+          "claim_ids": [],
+          "speech_parts": [
+            {
+              "template_id": "continuity.ident",
+              "caption_text": "You are watching PacketWeather.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "You are watching PacketWeather."
+            },
+            {
+              "template_id": "local.status",
+              "caption_text": "TEST — Current approved observations unavailable.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "TEST — Current approved observations unavailable."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 2892000,
+          "allowed_end_sample": 5748000,
+          "estimated_samples": 270934,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 2880000,
+          "end_sample": 5760000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "e48caf511a942b1d1f1c7fc1680b7603056a9f99e73f44813b27b130c49533d4"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  },
+  {
+    "fixture_only": true,
+    "product_id": "vulnerabilities",
+    "start_frame": 3600,
+    "end_frame": 5400,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 3600,
+        "end_frame": 4050,
+        "start_sample": 5760000,
+        "end_sample": 6480000,
+        "product_id": "vulnerabilities",
+        "template_id": "vulnerability.table",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": null,
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "cve-name"
+        ],
+        "credits": [
+          {
+            "source_id": "cve",
+            "display_name": "TEST CVE Program",
+            "spoken_name": "Test CVE Program",
+            "evidence_id": "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest"
+          }
+        ],
+        "evidence_ids": [
+          "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "CVE-2099-9001",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "lifetime": "page",
+            "text": "TEST: Fixture Application, fictional advisory",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "cve-name"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.protected_file",
+            "asset_sha256": "39fea02a766c55c480432e1e0e92ae535139fa2ea3cfc730d4f8095c225c5fc9",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "VULNERABILITY OUTLOOK",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "TEST CVE Program | 2026-12-09",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "cve-name"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 3607
+        },
+        "narration": {
+          "product_id": "vulnerabilities",
+          "page_index": 0,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "cve-name"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "vulnerabilities.intro",
+              "caption_text": "Here is your vulnerability outlook.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "Here is your vulnerability outlook."
+            },
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Test CVE Program on December nine, twenty twenty six, the following information was reported. TEST: Fixture Application, fictional advisory",
+              "claim_ids": [
+                "cve-name"
+              ],
+              "evidence_ids": [
+                "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+              ],
+              "spoken_text": "According to Test C V E Program on December nine, twenty twenty six, the following information was reported. TEST: Fixture Application, fictional advisory"
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 5796000,
+          "allowed_end_sample": 6468000,
+          "estimated_samples": 654934,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 5760000,
+          "end_sample": 6480000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "1072e0b2c1b9f8efb39874177211bad607c2e8a461758752ec9dc1322c6be628"
+      },
+      {
+        "page_index": 1,
+        "start_frame": 4050,
+        "end_frame": 4500,
+        "start_sample": 6480000,
+        "end_sample": 7200000,
+        "product_id": "vulnerabilities",
+        "template_id": "vulnerability.table",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": null,
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "kev"
+        ],
+        "credits": [
+          {
+            "source_id": "kev",
+            "display_name": "TEST CISA",
+            "spoken_name": "Test CISA",
+            "evidence_id": "980ae7989cd8e74596ed10331159a11eac44ef7ff7714eca8e3ee07c0454b515",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+          }
+        ],
+        "evidence_ids": [
+          "980ae7989cd8e74596ed10331159a11eac44ef7ff7714eca8e3ee07c0454b515"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "CVE-2099-9001",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "lifetime": "page",
+            "text": "TEST: Listed in fixture KEV catalog on December 9; not exploitation onset.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "kev"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.protected_file",
+            "asset_sha256": "39fea02a766c55c480432e1e0e92ae535139fa2ea3cfc730d4f8095c225c5fc9",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "VULNERABILITY OUTLOOK",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "TEST CISA | 2026-12-09",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "kev"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 4057
+        },
+        "narration": {
+          "product_id": "vulnerabilities",
+          "page_index": 1,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "kev"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Test CISA on December nine, twenty twenty six, the following information was reported. TEST: Listed in fixture KEV catalog on December 9; not exploitation onset.",
+              "claim_ids": [
+                "kev"
+              ],
+              "evidence_ids": [
+                "980ae7989cd8e74596ed10331159a11eac44ef7ff7714eca8e3ee07c0454b515"
+              ],
+              "spoken_text": "According to Test Sissa on December nine, twenty twenty six, the following information was reported. TEST: Listed in fixture known exploited vulnerabilities catalog catalog on December nine; not exploitation onset."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 6516000,
+          "allowed_end_sample": 7188000,
+          "estimated_samples": 668800,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 6480000,
+          "end_sample": 7200000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "647a25e665c4c64fc61ae7b382292c32741cff7852ea06c1d66d82a7a27b56f7"
+      },
+      {
+        "page_index": 2,
+        "start_frame": 4500,
+        "end_frame": 4950,
+        "start_sample": 7200000,
+        "end_sample": 7920000,
+        "product_id": "vulnerabilities",
+        "template_id": "vulnerability.table",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": null,
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "cvss"
+        ],
+        "credits": [
+          {
+            "source_id": "nvd",
+            "display_name": "TEST NIST NVD",
+            "spoken_name": "Test NIST NVD",
+            "evidence_id": "ef9e2feaf17fc49e4e89dafc18cbd7aeaba16d233ce17a12ec604c5ccb35d046",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://services.nvd.nist.gov/rest/json/cves/2.0"
+          }
+        ],
+        "evidence_ids": [
+          "ef9e2feaf17fc49e4e89dafc18cbd7aeaba16d233ce17a12ec604c5ccb35d046"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "CVE-2099-9001",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "lifetime": "page",
+            "text": "TEST: Fixture CVSS 3.1 score 8.1.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "cvss"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.protected_file",
+            "asset_sha256": "39fea02a766c55c480432e1e0e92ae535139fa2ea3cfc730d4f8095c225c5fc9",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "VULNERABILITY OUTLOOK",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "TEST NIST NVD | 2026-12-09",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "cvss"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 4507
+        },
+        "narration": {
+          "product_id": "vulnerabilities",
+          "page_index": 2,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "cvss"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Test NIST NVD on December nine, twenty twenty six, the following information was reported. TEST: Fixture CVSS 3.1 score 8.1.",
+              "claim_ids": [
+                "cvss"
+              ],
+              "evidence_ids": [
+                "ef9e2feaf17fc49e4e89dafc18cbd7aeaba16d233ce17a12ec604c5ccb35d046"
+              ],
+              "spoken_text": "According to Test Nist NVD on December nine, twenty twenty six, the following information was reported. TEST: Fixture C V S S three point one score eight point one."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 7236000,
+          "allowed_end_sample": 7908000,
+          "estimated_samples": 647467,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 7200000,
+          "end_sample": 7920000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "1f3337d25142960408b3d0a6592600b50634455c7608a64348e8c9c61e72ecaf"
+      },
+      {
+        "page_index": 3,
+        "start_frame": 4950,
+        "end_frame": 5400,
+        "start_sample": 7920000,
+        "end_sample": 8640000,
+        "product_id": "vulnerabilities",
+        "template_id": "vulnerability.table",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": null,
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "epss"
+        ],
+        "credits": [
+          {
+            "source_id": "epss",
+            "display_name": "TEST FIRST EPSS",
+            "spoken_name": "Test FIRST EPSS",
+            "evidence_id": "3fe0bc80d76ee382e82b9cce8e866f06c6960d9e6394877ab41c8bf94e2a5138",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
+          }
+        ],
+        "evidence_ids": [
+          "3fe0bc80d76ee382e82b9cce8e866f06c6960d9e6394877ab41c8bf94e2a5138"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "CVE-2099-9001",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "lifetime": "page",
+            "text": "TEST: Fixture EPSS 3.2 percent for December 9, model v2026.06.15.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "epss"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.protected_file",
+            "asset_sha256": "39fea02a766c55c480432e1e0e92ae535139fa2ea3cfc730d4f8095c225c5fc9",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "VULNERABILITY OUTLOOK",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "TEST FIRST EPSS | 2026-12-09",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "epss"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 4957
+        },
+        "narration": {
+          "product_id": "vulnerabilities",
+          "page_index": 3,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "epss"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Test FIRST EPSS on December nine, twenty twenty six, the following information was reported. TEST: Fixture EPSS 3.2 percent for December 9, model v2026.06.15.",
+              "claim_ids": [
+                "epss"
+              ],
+              "evidence_ids": [
+                "3fe0bc80d76ee382e82b9cce8e866f06c6960d9e6394877ab41c8bf94e2a5138"
+              ],
+              "spoken_text": "According to Test FIRST E P S S on December nine, twenty twenty six, the following information was reported. TEST: Fixture E P S S three point two percent for December nine, model v2026.06.15."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 7956000,
+          "allowed_end_sample": 8628000,
+          "estimated_samples": 754134,
+          "estimated_fit": false,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 7920000,
+          "end_sample": 8640000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "3d2bbcf395bcd9f81706d17eefe320e1c714b9d497af323edfb40071531b7a82"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  },
+  {
+    "fixture_only": true,
+    "product_id": "continuity",
+    "start_frame": 5400,
+    "end_frame": 7200,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 5400,
+        "end_frame": 7200,
+        "start_sample": 8640000,
+        "end_sample": 11520000,
+        "product_id": "continuity",
+        "template_id": "continuity.card",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "axis": null,
+        "phase": null,
+        "variant": "identity",
+        "claim_ids": [],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "clip": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "lifetime": "page",
+            "text": "TEST — Next cybersecurity report coming up.",
+            "role": "secondary",
+            "align": "center",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.world",
+            "asset_sha256": "3b5cc866c81ec469a2da945fcdfcee74ffebc9eead8300499a7229b72b6690e7",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | LOCAL CONTINUITY / TEST",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 5400
+        },
+        "narration": {
+          "product_id": "continuity",
+          "page_index": 0,
+          "publication_id": null,
+          "revision": null,
+          "claim_ids": [],
+          "speech_parts": [
+            {
+              "template_id": "continuity.ident",
+              "caption_text": "You are watching PacketWeather.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "You are watching PacketWeather."
+            },
+            {
+              "template_id": "local.status",
+              "caption_text": "TEST — Next cybersecurity report coming up.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "TEST — Next cybersecurity report coming up."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 8652000,
+          "allowed_end_sample": 11508000,
+          "estimated_samples": 292267,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 8640000,
+          "end_sample": 11520000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "9ad8f42f58687fd416353d73ddfa93857010626e645686fc227cede55f64ccfb"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  },
+  {
+    "fixture_only": true,
+    "product_id": "continuity",
+    "start_frame": 7200,
+    "end_frame": 9000,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 7200,
+        "end_frame": 9000,
+        "start_sample": 11520000,
+        "end_sample": 14400000,
+        "product_id": "continuity",
+        "template_id": "continuity.card",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "axis": null,
+        "phase": null,
+        "variant": "identity",
+        "claim_ids": [],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "clip": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "lifetime": "page",
+            "text": "TEST — Next cybersecurity report coming up.",
+            "role": "secondary",
+            "align": "center",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.world",
+            "asset_sha256": "3b5cc866c81ec469a2da945fcdfcee74ffebc9eead8300499a7229b72b6690e7",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | LOCAL CONTINUITY / TEST",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 7200
+        },
+        "narration": {
+          "product_id": "continuity",
+          "page_index": 0,
+          "publication_id": null,
+          "revision": null,
+          "claim_ids": [],
+          "speech_parts": [
+            {
+              "template_id": "continuity.ident",
+              "caption_text": "You are watching PacketWeather.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "You are watching PacketWeather."
+            },
+            {
+              "template_id": "local.status",
+              "caption_text": "TEST — Next cybersecurity report coming up.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "TEST — Next cybersecurity report coming up."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 11532000,
+          "allowed_end_sample": 14388000,
+          "estimated_samples": 292267,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 11520000,
+          "end_sample": 14400000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "df1f961f6ceae0d31ee11110aae59098d75f90d0f02db0645f2f765509c39f0a"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  },
+  {
+    "fixture_only": true,
+    "product_id": "continuity",
+    "start_frame": 9000,
+    "end_frame": 11700,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 9000,
+        "end_frame": 11700,
+        "start_sample": 14400000,
+        "end_sample": 18720000,
+        "product_id": "continuity",
+        "template_id": "continuity.card",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "axis": null,
+        "phase": null,
+        "variant": "identity",
+        "claim_ids": [],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "clip": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "lifetime": "page",
+            "text": "TEST — Next cybersecurity report coming up.",
+            "role": "secondary",
+            "align": "center",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.world",
+            "asset_sha256": "3b5cc866c81ec469a2da945fcdfcee74ffebc9eead8300499a7229b72b6690e7",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | LOCAL CONTINUITY / TEST",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 9000
+        },
+        "narration": {
+          "product_id": "continuity",
+          "page_index": 0,
+          "publication_id": null,
+          "revision": null,
+          "claim_ids": [],
+          "speech_parts": [
+            {
+              "template_id": "continuity.ident",
+              "caption_text": "You are watching PacketWeather.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "You are watching PacketWeather."
+            },
+            {
+              "template_id": "local.status",
+              "caption_text": "TEST — Next cybersecurity report coming up.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "TEST — Next cybersecurity report coming up."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 14412000,
+          "allowed_end_sample": 18708000,
+          "estimated_samples": 292267,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 14400000,
+          "end_sample": 18720000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "b63fb6aba274a278f3468cf61d73087e3ae9e94196e6c866a5c02b0beb1760a7"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  },
+  {
+    "fixture_only": true,
+    "product_id": "continuity",
+    "start_frame": 11700,
+    "end_frame": 13500,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 11700,
+        "end_frame": 13500,
+        "start_sample": 18720000,
+        "end_sample": 21600000,
+        "product_id": "continuity",
+        "template_id": "continuity.card",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "axis": null,
+        "phase": null,
+        "variant": "identity",
+        "claim_ids": [],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "clip": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "lifetime": "page",
+            "text": "TEST — Next cybersecurity report coming up.",
+            "role": "secondary",
+            "align": "center",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.world",
+            "asset_sha256": "3b5cc866c81ec469a2da945fcdfcee74ffebc9eead8300499a7229b72b6690e7",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | LOCAL CONTINUITY / TEST",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 11700
+        },
+        "narration": {
+          "product_id": "continuity",
+          "page_index": 0,
+          "publication_id": null,
+          "revision": null,
+          "claim_ids": [],
+          "speech_parts": [
+            {
+              "template_id": "continuity.ident",
+              "caption_text": "You are watching PacketWeather.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "You are watching PacketWeather."
+            },
+            {
+              "template_id": "local.status",
+              "caption_text": "TEST — Next cybersecurity report coming up.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "TEST — Next cybersecurity report coming up."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 18732000,
+          "allowed_end_sample": 21588000,
+          "estimated_samples": 292267,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 18720000,
+          "end_sample": 21600000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "828bd0c8d3364a2a6b4d404b798358d03a4b5850ac3b21753928909d44d3f6e5"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  },
+  {
+    "fixture_only": true,
+    "product_id": "up-next",
+    "start_frame": 13500,
+    "end_frame": 14400,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 13500,
+        "end_frame": 14400,
+        "start_sample": 21600000,
+        "end_sample": 23040000,
+        "product_id": "up-next",
+        "template_id": "continuity.next",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "axis": null,
+        "phase": null,
+        "variant": "identity",
+        "claim_ids": [],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "clip": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "lifetime": "page",
+            "text": "Security on the 8s | 2026-12-09T03:08:00Z",
+            "role": "secondary",
+            "align": "center",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.index",
+            "asset_sha256": "0cb457274171b0d74dee3c21fe57043ff5cbfb260edf770e4db328de769b4abd",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "COMING UP",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | LOCAL CONTINUITY / TEST",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 13500
+        },
+        "narration": {
+          "product_id": "up-next",
+          "page_index": 0,
+          "publication_id": null,
+          "revision": null,
+          "claim_ids": [],
+          "speech_parts": [
+            {
+              "template_id": "up-next.next",
+              "caption_text": "Coming up, your next security briefing.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "Coming up, your next security briefing."
+            },
+            {
+              "template_id": "local.status",
+              "caption_text": "Security on the 8s | 2026-12-09T03:08:00Z",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "Security on the 8s | 2026-12-09T03:eight:00Z"
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 21612000,
+          "allowed_end_sample": 23028000,
+          "estimated_samples": 313600,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 21600000,
+          "end_sample": 23040000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "5d9a4548901a7bc5e1cce0f5f1352943b254e35f2fd0395abdcbd5cf595ff1ed"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  },
+  {
+    "fixture_only": true,
+    "product_id": "briefing",
+    "start_frame": 14400,
+    "end_frame": 17100,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 14400,
+        "end_frame": 14550,
+        "start_sample": 23040000,
+        "end_sample": 23280000,
+        "product_id": "briefing",
+        "template_id": "briefing.sequence",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": null,
+        "phase": "intro",
+        "variant": "identity",
+        "claim_ids": [],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "clip": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "lifetime": "page",
+            "text": "Security on the Eights",
+            "role": "secondary",
+            "align": "center",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.computer",
+            "asset_sha256": "0fce5b817ceacd3abe21c0a9d2192491ba5a4286a2835ede1a81363ff1840ff9",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "SECURITY ON THE 8S",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | LOCAL CONTINUITY / TEST",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 14400
+        },
+        "narration": {
+          "product_id": "briefing",
+          "page_index": 0,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [],
+          "speech_parts": [
+            {
+              "template_id": "briefing.intro",
+              "caption_text": "And now, Security on the Eights.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "And now, Security on the Eights."
+            },
+            {
+              "template_id": "local.status",
+              "caption_text": "Security on the Eights",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "Security on the Eights"
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 23052000,
+          "allowed_end_sample": 23268000,
+          "estimated_samples": 270934,
+          "estimated_fit": false,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 23040000,
+          "end_sample": 23280000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "753a38c06327efd7a9912c1fc9c2befb8a0b2ad658a4905e0d79607a07fa21c6"
+      },
+      {
+        "page_index": 1,
+        "start_frame": 14550,
+        "end_frame": 15150,
+        "start_sample": 23280000,
+        "end_sample": 24240000,
+        "product_id": "briefing",
+        "template_id": "briefing.sequence",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": {
+          "name": "current_conditions",
+          "value": "unknown",
+          "label": "CONDITIONS UNKNOWN",
+          "semantic_asset_id": "status.unknown"
+        },
+        "phase": "current",
+        "variant": "claims",
+        "claim_ids": [
+          "condition-unknown"
+        ],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "Enterprise environments | Coverage: unknown | 2026-12-09T03:00:00Z",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              130
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              130
+            ],
+            "lifetime": "page",
+            "text": "CONDITIONS UNKNOWN",
+            "role": "condition",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": [
+              "condition-unknown"
+            ]
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              426,
+              1218,
+              308
+            ],
+            "clip": [
+              570,
+              426,
+              1218,
+              308
+            ],
+            "lifetime": "page",
+            "text": "TEST: Current consequences cannot be established from available observations.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "condition-unknown"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.unknown",
+            "asset_sha256": "989b84a4c5d372879cd340f989addec04ac1a1b324cadad7f92d0af0cc6634a4",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "CURRENT CONDITIONS",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | TEST FIXTURE",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 14550
+        },
+        "narration": {
+          "product_id": "briefing",
+          "page_index": 1,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "condition-unknown"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "TEST: Current consequences cannot be established from available observations.",
+              "claim_ids": [
+                "condition-unknown"
+              ],
+              "evidence_ids": [],
+              "spoken_text": "TEST: Current consequences cannot be established from available observations."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 23292000,
+          "allowed_end_sample": 24228000,
+          "estimated_samples": 220800,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 23280000,
+          "end_sample": 24240000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "ca5b1ad7f2d43354d7b095fe880687305507b6b75da039a498639cddb8c73c15"
+      },
+      {
+        "page_index": 2,
+        "start_frame": 15150,
+        "end_frame": 15900,
+        "start_sample": 24240000,
+        "end_sample": 25440000,
+        "product_id": "briefing",
+        "template_id": "briefing.sequence",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": null,
+        "phase": "advisory",
+        "variant": "claims",
+        "claim_ids": [
+          "kev"
+        ],
+        "credits": [
+          {
+            "source_id": "kev",
+            "display_name": "TEST CISA",
+            "spoken_name": "Test CISA",
+            "evidence_id": "980ae7989cd8e74596ed10331159a11eac44ef7ff7714eca8e3ee07c0454b515",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+          }
+        ],
+        "evidence_ids": [
+          "980ae7989cd8e74596ed10331159a11eac44ef7ff7714eca8e3ee07c0454b515"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              542
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              542
+            ],
+            "lifetime": "page",
+            "text": "TEST: Listed in fixture KEV catalog on December 9; not exploitation onset.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "kev"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.computer",
+            "asset_sha256": "0fce5b817ceacd3abe21c0a9d2192491ba5a4286a2835ede1a81363ff1840ff9",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "VULNERABILITY / ADVISORY",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "TEST CISA | 2026-12-09",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "kev"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 15150
+        },
+        "narration": {
+          "product_id": "briefing",
+          "page_index": 2,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "kev"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Test CISA on December nine, twenty twenty six, the following information was reported. TEST: Listed in fixture KEV catalog on December 9; not exploitation onset.",
+              "claim_ids": [
+                "kev"
+              ],
+              "evidence_ids": [
+                "980ae7989cd8e74596ed10331159a11eac44ef7ff7714eca8e3ee07c0454b515"
+              ],
+              "spoken_text": "According to Test Sissa on December nine, twenty twenty six, the following information was reported. TEST: Listed in fixture known exploited vulnerabilities catalog catalog on December nine; not exploitation onset."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 24252000,
+          "allowed_end_sample": 25428000,
+          "estimated_samples": 668800,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 24240000,
+          "end_sample": 25440000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "980397e161ca00ced1a5988c36b08ca2b733b45d782313aa52a29660f3da73e6"
+      },
+      {
+        "page_index": 3,
+        "start_frame": 15900,
+        "end_frame": 16650,
+        "start_sample": 25440000,
+        "end_sample": 26640000,
+        "product_id": "briefing",
+        "template_id": "briefing.sequence",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": null,
+        "phase": "action",
+        "variant": "identity",
+        "claim_ids": [],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "clip": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "lifetime": "page",
+            "text": "No approved action is available for this briefing.",
+            "role": "secondary",
+            "align": "center",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.unknown",
+            "asset_sha256": "989b84a4c5d372879cd340f989addec04ac1a1b324cadad7f92d0af0cc6634a4",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "ACTION & PREPAREDNESS",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | LOCAL CONTINUITY / TEST",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 15900
+        },
+        "narration": {
+          "product_id": "briefing",
+          "page_index": 3,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [],
+          "speech_parts": [
+            {
+              "template_id": "local.status",
+              "caption_text": "No approved action is available for this briefing.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "No approved action is available for this briefing."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 25452000,
+          "allowed_end_sample": 26628000,
+          "estimated_samples": 199467,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 25440000,
+          "end_sample": 26640000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "486afa2b5729683f0ecf166fb2a5ed3ae1b8ba162f064149c4974c224d33fe4d"
+      },
+      {
+        "page_index": 4,
+        "start_frame": 16650,
+        "end_frame": 17100,
+        "start_sample": 26640000,
+        "end_sample": 27360000,
+        "product_id": "briefing",
+        "template_id": "briefing.sequence",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": null,
+        "phase": "recap",
+        "variant": "claims",
+        "claim_ids": [
+          "condition-unknown"
+        ],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              542
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              542
+            ],
+            "lifetime": "page",
+            "text": "TEST: Current consequences cannot be established from available observations.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "condition-unknown"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.computer",
+            "asset_sha256": "0fce5b817ceacd3abe21c0a9d2192491ba5a4286a2835ede1a81363ff1840ff9",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "RECAP",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | TEST FIXTURE",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 16650
+        },
+        "narration": {
+          "product_id": "briefing",
+          "page_index": 4,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "condition-unknown"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "TEST: Current consequences cannot be established from available observations.",
+              "claim_ids": [
+                "condition-unknown"
+              ],
+              "evidence_ids": [],
+              "spoken_text": "TEST: Current consequences cannot be established from available observations."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 26652000,
+          "allowed_end_sample": 27348000,
+          "estimated_samples": 220800,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 26640000,
+          "end_sample": 27360000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "10be1959c93c1f6f6a59af558db5ed3b6416c7308a5e5b0a2fdc84fada4f477b"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  },
+  {
+    "fixture_only": true,
+    "product_id": "continuity",
+    "start_frame": 17100,
+    "end_frame": 18000,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 17100,
+        "end_frame": 18000,
+        "start_sample": 27360000,
+        "end_sample": 28800000,
+        "product_id": "continuity",
+        "template_id": "continuity.card",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "axis": null,
+        "phase": null,
+        "variant": "identity",
+        "claim_ids": [],
+        "credits": [],
+        "evidence_ids": [],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "clip": [
+              570,
+              250,
+              1218,
+              460
+            ],
+            "lifetime": "page",
+            "text": "TEST — Current approved information unavailable.",
+            "role": "secondary",
+            "align": "center",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.world",
+            "asset_sha256": "3b5cc866c81ec469a2da945fcdfcee74ffebc9eead8300499a7229b72b6690e7",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "PACKETWEATHER | LOCAL CONTINUITY / TEST",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 17100
+        },
+        "narration": {
+          "product_id": "continuity",
+          "page_index": 0,
+          "publication_id": null,
+          "revision": null,
+          "claim_ids": [],
+          "speech_parts": [
+            {
+              "template_id": "continuity.ident",
+              "caption_text": "You are watching PacketWeather.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "You are watching PacketWeather."
+            },
+            {
+              "template_id": "local.status",
+              "caption_text": "TEST — Current approved information unavailable.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "TEST — Current approved information unavailable."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 27372000,
+          "allowed_end_sample": 28788000,
+          "estimated_samples": 270934,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 27360000,
+          "end_sample": 28800000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "2e20674af4ccf5be4a55c9c7697199db43416c847647635eafbb871c4cf765c2"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  }
+]

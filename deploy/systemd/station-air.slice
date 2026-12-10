@@ -1,0 +1,9 @@
+[Unit]
+Description=Station continuity: playout and transmitter
+
+[Slice]
+# Continuity wins CPU and I/O contention, and its pages are not reclaimed
+# for bulk work (docs/09 "Overload shedding").
+CPUWeight=1000
+IOWeight=1000
+MemoryLow=4608M

@@ -1,0 +1,194 @@
+//! The lower display line: attributed entries from the live publication,
+//! or, with nothing to report, source-status and evergreen lines phrased
+//! for viewers (05 "Programming clock": "For empty lists substitute
+//! explicit source-status or evergreen guidance").
+//!
+//! Statements are never shortened. A statement longer than an entry is
+//! split at sentence, then clause, boundaries into consecutive whole
+//! entries, each ending with its source; a clause that cannot be split
+//! further stays whole. The entry limit counts statements, so a split
+//! statement is never left half on air.
+
+use station_contracts::publication::IncidentPhase;
+
+use crate::sourced::Credits;
+use crate::{Audience, Compiler, LIMITS};
+
+/// Evergreen tips on the line when there is nothing to report.
+const TICKER_TIPS: usize = 3;
+
+/// The pieces of `statement` at sentence boundaries, then clause
+/// boundaries, each no longer than `room` characters where a boundary
+/// allows. Joining the pieces with spaces gives the statement back.
+fn pieces(statement: &str, room: usize) -> Vec<String> {
+    let words: Vec<&str> = statement.split_whitespace().collect();
+    let len = |ws: &[&str]| ws.iter().map(|w| w.chars().count() + 1).sum::<usize>();
+    let mut out = Vec::new();
+    let mut start = 0;
+    while start < words.len() {
+        let rest = &words[start..];
+        if len(rest) <= room + 1 {
+            out.push(rest.join(" "));
+            break;
+        }
+        // The last sentence end, else clause end, that keeps the piece in
+        // room; else the first boundary of either kind at all.
+        let ends = |marks: &[char]| -> Vec<usize> {
+            (1..rest.len())
+                .filter(|&i| rest[i - 1].ends_with(marks))
+                .collect()
+        };
+        let sentence = ends(&['.', '?', '!']);
+        let clause = ends(&[',', ';', ':']);
+        let fitting = |cuts: &[usize]| {
+            cuts.iter()
+                .rev()
+                .copied()
+                .find(|&i| len(&rest[..i]) <= room + 1)
+        };
+        let cut = fitting(&sentence)
+            .or_else(|| fitting(&clause))
+            .or_else(|| sentence.first().copied())
+            .or_else(|| clause.first().copied())
+            .unwrap_or(rest.len());
+        out.push(rest[..cut].join(" "));
+        start += cut;
+    }
+    out
+}
+
+/// One statement as whole entries, each ending with the source names.
+fn entries(statement: &str, sources: &[String]) -> Vec<String> {
+    let suffix = format!(" - {}", sources.join(", "));
+    let room = LIMITS
+        .ticker_entry_chars
+        .saturating_sub(suffix.chars().count());
+    pieces(statement, room)
+        .into_iter()
+        .map(|piece| format!("{piece}{suffix}"))
+        .collect()
+}
+
+impl Compiler<'_> {
+    pub(crate) fn ticker(&mut self) -> Vec<String> {
+        let mut statements = self.sourced_statements();
+        if statements.is_empty() {
+            statements = self.no_report_statements();
+        }
+        statements.truncate(LIMITS.ticker_entries);
+        statements.into_iter().flatten().collect()
+    }
+
+    /// Each sourced statement as its group of entries.
+    fn sourced_statements(&self) -> Vec<Vec<String>> {
+        let Some(publication) = self.live else {
+            return Vec::new();
+        };
+        let sources = |credits: Credits| credits.display;
+        let mut out = Vec::new();
+
+        for item in self.corrections() {
+            // Lead with what is now stated; the withdrawn text is on the page.
+            let statement = match &item.replacement {
+                Some(replacement) => format!("Correction: {replacement}"),
+                None => format!("Correction: withdrawn: {}", item.withdrawn),
+            };
+            let credits = Credits::of(publication, std::slice::from_ref(&item));
+            out.push(entries(&statement, &sources(credits)));
+        }
+
+        let kev = self
+            .vulnerability_cards()
+            .into_iter()
+            .filter(|c| c.kev_date_added.is_some());
+        for card in kev.take(LIMITS.ticker_kev) {
+            let date = card.kev_date_added.as_deref().unwrap_or_default();
+            let what = [card.vendor.as_deref(), card.product.as_deref()]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" ");
+            let statement = if what.is_empty() {
+                format!("Listed as known exploited {date}: {}", card.cve_id)
+            } else {
+                format!("Listed as known exploited {date}: {} {what}", card.cve_id)
+            };
+            let credits = Credits::of(publication, std::slice::from_ref(&card));
+            out.push(entries(&statement, &sources(credits)));
+        }
+
+        for item in self
+            .incident_items()
+            .into_iter()
+            .take(LIMITS.ticker_incidents)
+        {
+            let phase = match item.phase {
+                IncidentPhase::Disruption => "reports a disruption:",
+                IncidentPhase::Recovering => "reports recovery in progress:",
+                IncidentPhase::Resolved => "reports an incident resolved:",
+            };
+            let statement = format!("{} {phase} {}", item.provider, item.title.trim());
+            let credits = Credits::of(publication, std::slice::from_ref(&item));
+            out.push(entries(&statement, &sources(credits)));
+        }
+
+        for item in self.news_items().into_iter().take(LIMITS.ticker_headlines) {
+            let credits = Credits::of(publication, std::slice::from_ref(&item));
+            out.push(entries(item.title.trim(), &sources(credits)));
+        }
+        out
+    }
+
+    /// Nothing to report: say so without implying safety, then reviewed
+    /// general guidance, rotating with the block.
+    fn no_report_statements(&mut self) -> Vec<Vec<String>> {
+        let station = std::slice::from_ref(&self.station.name);
+        let mut out = vec![entries(
+            "No new reports from monitored sources. This is not an all-clear.",
+            station,
+        )];
+        let frames = TICKER_TIPS as u64 * crate::TIP_PAGE_SECONDS * self.fps;
+        let tips = self.tips("", Audience::Continuity, frames);
+        let mut tip_texts: Vec<(String, String)> = tips
+            .into_iter()
+            .filter_map(|d| match d.body {
+                station_contracts::scene::PageBody::Tip { heading, text } => Some((heading, text)),
+                _ => None,
+            })
+            .collect();
+        tip_texts.truncate(TICKER_TIPS);
+        for (heading, text) in tip_texts {
+            let heading = heading.trim().trim_end_matches('.');
+            out.push(entries(
+                &format!("Tip: {heading}. {}", text.trim()),
+                station,
+            ));
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_statements_split_into_whole_entries_never_cut() {
+        let statement = "Turn on automatic updates for your phone, computer, browser and apps. \
+                         Most attacks on home devices use flaws that already have a fix available.";
+        let parts = entries(statement, &["Station".to_string()]);
+        assert_eq!(parts.len(), 1, "fits one entry: {parts:?}");
+        let long = format!("{statement} {statement}");
+        let parts = entries(&long, &["Station".to_string()]);
+        assert!(parts.len() >= 2, "{parts:?}");
+        assert!(parts.iter().all(|p| p.ends_with(" - Station")));
+        assert!(parts.iter().all(|p| !p.contains('\u{2026}')));
+        let rejoined: Vec<String> = parts
+            .iter()
+            .map(|p| p.trim_end_matches(" - Station").to_string())
+            .collect();
+        assert_eq!(rejoined.join(" "), long);
+        // Each piece ends a sentence, so no entry reads as a fragment.
+        assert!(rejoined.iter().all(|p| p.ends_with('.')), "{rejoined:?}");
+    }
+}

@@ -1,0 +1,56 @@
+{
+  "version": "0.13-design",
+  "status": "uncalibrated decision contract, not executable classifier",
+  "scopes": [
+    "consumer",
+    "enterprise",
+    "developer",
+    "critical_infrastructure",
+    "internet_infrastructure",
+    "emerging_technology"
+  ],
+  "outputs": {
+    "current_conditions": [
+      "unknown",
+      "no_new_reports",
+      "no_widespread_harm_established",
+      "localized_incident",
+      "severe_observed",
+      "recovering"
+    ],
+    "threat_outlook": [
+      "unknown",
+      "research_advisory",
+      "watch",
+      "scoped_warning",
+      "severe_threat_warning"
+    ],
+    "action_urgency": "evidence-qualified recommendation records",
+    "strategic_significance": "evidence-qualified potential and realized strategic effects",
+    "media_outlook": "separate editorial metric; not classifier input"
+  },
+  "potential_severity": "attribute of threat_outlook, not sixth public assessment",
+  "dimensions": [
+    "technical_harm",
+    "direct_reach",
+    "indirect_reach",
+    "human_consequences",
+    "functional_criticality",
+    "physical_consequences",
+    "economic_consequences",
+    "strategic_consequences",
+    "propagation",
+    "persistence"
+  ],
+  "public_severe_labels_enabled": false,
+  "media_allowed_in_classifier": false,
+  "organizational_scope": "B0–B6 optional descriptor, never severity threshold",
+  "numeric_thresholds": null,
+  "rules": [
+    "Current severity uses affirmative realized consequences scoped to affected population; potential and actor identity alone cannot increase it.",
+    "Threat outlook requires relevant evidence of hazard, feasibility and qualified exposure; credible research with uncertain practical feasibility can warrant watch, not exploitation assertion.",
+    "Action urgency requires applicable dated guidance; strategic implications and media attention do not alter observed severity.",
+    "Stale or insufficient evidence yields unknown for the affected predicate; no recovery inferred from silence.",
+    "Public derived severe labels disabled until historical calibration and review; attributed factual reporting remains eligible independently."
+  ]
+}

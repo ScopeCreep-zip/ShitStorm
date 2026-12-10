@@ -1,0 +1,304 @@
+{
+  "description": "Source archive inventory for reconciliation; not runtime or dependency pins. No external sources newly fetched in v0.16.",
+  "archives": [
+    {
+      "archive": "PacketWeather-docs-v0.2.zip",
+      "sha256": "eeb058a75f1a4fd0c8285208f61ea958d079c5e484c746340e3f89cb48c104ca",
+      "entries": 14,
+      "markdown_members": [
+        "01-product.md",
+        "02-architecture.md",
+        "03-security.md",
+        "04-data-editorial.md",
+        "05-implementation.md",
+        "06-operations.md",
+        "07-decisions-references.md",
+        "08-production.md",
+        "09-assets.md",
+        "README.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-docs-and-assets-v0.3.zip",
+      "sha256": "045cb544b7c8bb4077b0aaaa2d912b1fdac54cfa0e662feab73d256841fda6b0",
+      "entries": 37,
+      "markdown_members": [
+        "PacketWeather-v0.3/01-product.md",
+        "PacketWeather-v0.3/02-architecture.md",
+        "PacketWeather-v0.3/03-security.md",
+        "PacketWeather-v0.3/04-data-editorial.md",
+        "PacketWeather-v0.3/05-implementation.md",
+        "PacketWeather-v0.3/06-operations.md",
+        "PacketWeather-v0.3/07-decisions-references.md",
+        "PacketWeather-v0.3/08-production.md",
+        "PacketWeather-v0.3/09-assets.md",
+        "PacketWeather-v0.3/10-asset-sourcing.md",
+        "PacketWeather-v0.3/README.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-docs-and-assets-v0.4.zip",
+      "sha256": "149aca53a9d38a2f2ce4b0df746f38d1781b0c7cc7d7205abb7df56dbebb1cdf",
+      "entries": 38,
+      "markdown_members": [
+        "01-product.md",
+        "02-architecture.md",
+        "03-security.md",
+        "04-data-editorial.md",
+        "05-implementation.md",
+        "06-operations.md",
+        "07-decisions-references.md",
+        "08-production.md",
+        "09-assets.md",
+        "10-asset-sourcing.md",
+        "11-deployment.md",
+        "README.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-docs-and-assets-v0.5.zip",
+      "sha256": "250397e175c852276f12f9fe51e2eb72c82807010e3b185173604e38194103a6",
+      "entries": 46,
+      "markdown_members": [
+        "PacketWeather-v0.5/06-operations.md",
+        "PacketWeather-v0.5/README.md",
+        "PacketWeather-v0.5/02-architecture.md",
+        "PacketWeather-v0.5/11-deployment.md",
+        "PacketWeather-v0.5/08-production.md",
+        "PacketWeather-v0.5/04-data-editorial.md",
+        "PacketWeather-v0.5/12-intelligence-pipeline.md",
+        "PacketWeather-v0.5/03-security.md",
+        "PacketWeather-v0.5/01-product.md",
+        "PacketWeather-v0.5/09-assets.md",
+        "PacketWeather-v0.5/10-asset-sourcing.md",
+        "PacketWeather-v0.5/05-implementation.md",
+        "PacketWeather-v0.5/07-decisions-references.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-docs-and-assets-v0.6.zip",
+      "sha256": "74a33dbae0d67e57482e492553a218791f15d7c19fc6dafc082b912929590d32",
+      "entries": 50,
+      "markdown_members": [
+        "PacketWeather-v0.6/06-operations.md",
+        "PacketWeather-v0.6/README.md",
+        "PacketWeather-v0.6/02-architecture.md",
+        "PacketWeather-v0.6/11-deployment.md",
+        "PacketWeather-v0.6/08-production.md",
+        "PacketWeather-v0.6/04-data-editorial.md",
+        "PacketWeather-v0.6/12-intelligence-pipeline.md",
+        "PacketWeather-v0.6/13-impact-conditions.md",
+        "PacketWeather-v0.6/03-security.md",
+        "PacketWeather-v0.6/01-product.md",
+        "PacketWeather-v0.6/09-assets.md",
+        "PacketWeather-v0.6/10-asset-sourcing.md",
+        "PacketWeather-v0.6/05-implementation.md",
+        "PacketWeather-v0.6/07-decisions-references.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-docs-and-assets-v0.7.zip",
+      "sha256": "d70a5085081b49d10433ffc20a60acfdc502ae71eaab8013b70c0822a82efc40",
+      "entries": 49,
+      "markdown_members": [
+        "PacketWeather-v0.7/01-product.md",
+        "PacketWeather-v0.7/02-architecture.md",
+        "PacketWeather-v0.7/03-security.md",
+        "PacketWeather-v0.7/04-data-editorial.md",
+        "PacketWeather-v0.7/05-implementation.md",
+        "PacketWeather-v0.7/06-operations.md",
+        "PacketWeather-v0.7/07-decisions-references.md",
+        "PacketWeather-v0.7/08-production.md",
+        "PacketWeather-v0.7/09-assets.md",
+        "PacketWeather-v0.7/10-asset-sourcing.md",
+        "PacketWeather-v0.7/11-deployment.md",
+        "PacketWeather-v0.7/12-intelligence-pipeline.md",
+        "PacketWeather-v0.7/13-impact-conditions.md",
+        "PacketWeather-v0.7/14-strategic-impact-preparedness.md",
+        "PacketWeather-v0.7/README.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-docs-and-assets-v0.8.zip",
+      "sha256": "b63adecdb542333da37ca9c4071e6963a3633f6dd53276a85a500e9d8783e84c",
+      "entries": 55,
+      "markdown_members": [
+        "PacketWeather-v0.8/01-product.md",
+        "PacketWeather-v0.8/02-architecture.md",
+        "PacketWeather-v0.8/03-security.md",
+        "PacketWeather-v0.8/04-data-editorial.md",
+        "PacketWeather-v0.8/05-implementation.md",
+        "PacketWeather-v0.8/06-operations.md",
+        "PacketWeather-v0.8/07-decisions-references.md",
+        "PacketWeather-v0.8/08-production.md",
+        "PacketWeather-v0.8/09-assets.md",
+        "PacketWeather-v0.8/10-asset-sourcing.md",
+        "PacketWeather-v0.8/11-deployment.md",
+        "PacketWeather-v0.8/12-intelligence-pipeline.md",
+        "PacketWeather-v0.8/13-impact-conditions.md",
+        "PacketWeather-v0.8/14-strategic-impact-preparedness.md",
+        "PacketWeather-v0.8/15-broadcast-engine.md",
+        "PacketWeather-v0.8/README.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-docs-and-assets-v0.9.1.zip",
+      "sha256": "880a69d7ea4c2a247e73899af3a456d074cb3887f24c00676450ed8437d917fc",
+      "entries": 67,
+      "markdown_members": [
+        "PacketWeather-v0.9.1/01-product.md",
+        "PacketWeather-v0.9.1/02-architecture.md",
+        "PacketWeather-v0.9.1/03-security.md",
+        "PacketWeather-v0.9.1/04-data-editorial.md",
+        "PacketWeather-v0.9.1/05-implementation.md",
+        "PacketWeather-v0.9.1/06-operations.md",
+        "PacketWeather-v0.9.1/07-decisions-references.md",
+        "PacketWeather-v0.9.1/08-production.md",
+        "PacketWeather-v0.9.1/09-assets.md",
+        "PacketWeather-v0.9.1/10-asset-sourcing.md",
+        "PacketWeather-v0.9.1/11-deployment.md",
+        "PacketWeather-v0.9.1/12-intelligence-pipeline.md",
+        "PacketWeather-v0.9.1/13-impact-conditions.md",
+        "PacketWeather-v0.9.1/14-strategic-impact-preparedness.md",
+        "PacketWeather-v0.9.1/15-broadcast-engine.md",
+        "PacketWeather-v0.9.1/16-narration.md",
+        "PacketWeather-v0.9.1/README.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-docs-and-assets-v0.10.zip",
+      "sha256": "6d291e313aebbf14caf55310d091dd567e4462a07284ee77eeef9601bbf93b23",
+      "entries": 71,
+      "markdown_members": [
+        "PacketWeather-v0.10/01-product.md",
+        "PacketWeather-v0.10/02-architecture.md",
+        "PacketWeather-v0.10/03-security.md",
+        "PacketWeather-v0.10/04-data-editorial.md",
+        "PacketWeather-v0.10/05-implementation.md",
+        "PacketWeather-v0.10/06-operations.md",
+        "PacketWeather-v0.10/07-decisions-references.md",
+        "PacketWeather-v0.10/08-production.md",
+        "PacketWeather-v0.10/09-assets.md",
+        "PacketWeather-v0.10/10-asset-sourcing.md",
+        "PacketWeather-v0.10/11-deployment.md",
+        "PacketWeather-v0.10/12-intelligence-pipeline.md",
+        "PacketWeather-v0.10/13-impact-conditions.md",
+        "PacketWeather-v0.10/14-strategic-impact-preparedness.md",
+        "PacketWeather-v0.10/15-broadcast-engine.md",
+        "PacketWeather-v0.10/16-narration.md",
+        "PacketWeather-v0.10/17-music.md",
+        "PacketWeather-v0.10/README.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-docs-and-assets-v0.11.zip",
+      "sha256": "315cd0592bcb0fdc2ce520ed1ed3741ac31b3bb28291fb851af60526f5d0b9f3",
+      "entries": 74,
+      "markdown_members": [
+        "PacketWeather-v0.11/01-product.md",
+        "PacketWeather-v0.11/02-architecture.md",
+        "PacketWeather-v0.11/03-security.md",
+        "PacketWeather-v0.11/04-data-editorial.md",
+        "PacketWeather-v0.11/05-implementation.md",
+        "PacketWeather-v0.11/06-operations.md",
+        "PacketWeather-v0.11/07-decisions-references.md",
+        "PacketWeather-v0.11/08-production.md",
+        "PacketWeather-v0.11/09-assets.md",
+        "PacketWeather-v0.11/10-asset-sourcing.md",
+        "PacketWeather-v0.11/11-deployment.md",
+        "PacketWeather-v0.11/12-intelligence-pipeline.md",
+        "PacketWeather-v0.11/13-impact-conditions.md",
+        "PacketWeather-v0.11/14-strategic-impact-preparedness.md",
+        "PacketWeather-v0.11/15-broadcast-engine.md",
+        "PacketWeather-v0.11/16-narration.md",
+        "PacketWeather-v0.11/17-music.md",
+        "PacketWeather-v0.11/18-acquisition.md",
+        "PacketWeather-v0.11/README.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-docs-and-assets-v0.12.zip",
+      "sha256": "10f290f0f2177b29c02efa7716cc8b076694aa9ecbd00cc757511feddc8f44d3",
+      "entries": 80,
+      "markdown_members": [
+        "PacketWeather-v0.12/01-product.md",
+        "PacketWeather-v0.12/02-architecture.md",
+        "PacketWeather-v0.12/03-security.md",
+        "PacketWeather-v0.12/04-data-editorial.md",
+        "PacketWeather-v0.12/05-implementation.md",
+        "PacketWeather-v0.12/06-operations.md",
+        "PacketWeather-v0.12/07-decisions-references.md",
+        "PacketWeather-v0.12/08-production.md",
+        "PacketWeather-v0.12/09-assets.md",
+        "PacketWeather-v0.12/10-asset-sourcing.md",
+        "PacketWeather-v0.12/11-deployment.md",
+        "PacketWeather-v0.12/12-intelligence-pipeline.md",
+        "PacketWeather-v0.12/13-impact-conditions.md",
+        "PacketWeather-v0.12/14-strategic-impact-preparedness.md",
+        "PacketWeather-v0.12/15-broadcast-engine.md",
+        "PacketWeather-v0.12/16-narration.md",
+        "PacketWeather-v0.12/17-music.md",
+        "PacketWeather-v0.12/18-acquisition.md",
+        "PacketWeather-v0.12/19-provenance.md",
+        "PacketWeather-v0.12/README.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-consolidated-v0.13.zip",
+      "sha256": "05fdf873a68ec479f5693a8d4331a10aaef87c6857e9de2b91e6efb40dc8b99b",
+      "entries": 113,
+      "markdown_members": [
+        "PacketWeather-v0.13/01-system.md",
+        "PacketWeather-v0.13/02-intelligence.md",
+        "PacketWeather-v0.13/03-impact.md",
+        "PacketWeather-v0.13/04-production.md",
+        "PacketWeather-v0.13/05-assets-audio.md",
+        "PacketWeather-v0.13/06-deployment-security.md",
+        "PacketWeather-v0.13/07-delivery.md",
+        "PacketWeather-v0.13/README.md",
+        "PacketWeather-v0.13/reconciliation.md",
+        "PacketWeather-v0.13/research-reference/README.md",
+        "PacketWeather-v0.13/research.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-consolidated-v0.14.zip",
+      "sha256": "71296c4e629a5e574cbf8ef55c04d37b21bb3f3ebab3bcfd715442c62b3c4627",
+      "entries": 115,
+      "markdown_members": [
+        "PacketWeather-v0.14/01-system.md",
+        "PacketWeather-v0.14/02-intelligence.md",
+        "PacketWeather-v0.14/03-impact.md",
+        "PacketWeather-v0.14/04-production.md",
+        "PacketWeather-v0.14/05-assets-audio.md",
+        "PacketWeather-v0.14/06-deployment-security.md",
+        "PacketWeather-v0.14/07-delivery.md",
+        "PacketWeather-v0.14/README.md",
+        "PacketWeather-v0.14/reconciliation.md",
+        "PacketWeather-v0.14/references/visual/README.md",
+        "PacketWeather-v0.14/research-reference/README.md",
+        "PacketWeather-v0.14/research.md"
+      ]
+    },
+    {
+      "archive": "PacketWeather-implementation-v0.15.zip",
+      "sha256": "82648bcef61b07608cdca3f20aa6ac0d138e110e564f451dc75de7d464ef4b31",
+      "entries": 170,
+      "markdown_members": [
+        "PacketWeather-v0.15/05-assets-audio.md",
+        "PacketWeather-v0.15/reconciliation.md",
+        "PacketWeather-v0.15/02-intelligence.md",
+        "PacketWeather-v0.15/01-system.md",
+        "PacketWeather-v0.15/research.md",
+        "PacketWeather-v0.15/research-reference/README.md",
+        "PacketWeather-v0.15/03-impact.md",
+        "PacketWeather-v0.15/04-production.md",
+        "PacketWeather-v0.15/07-delivery.md",
+        "PacketWeather-v0.15/README.md",
+        "PacketWeather-v0.15/06-deployment-security.md",
+        "PacketWeather-v0.15/references/visual/README.md",
+        "PacketWeather-v0.15/AGENTS.md"
+      ]
+    }
+  ]
+}

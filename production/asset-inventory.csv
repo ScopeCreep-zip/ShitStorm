@@ -1,0 +1,14 @@
+group,deliverables,master_runtime_format,initial_quantity,priority,status,rights_requirement
+brand,"station logo, wordmark, bug, ident, next-up, continuity slate",SVG master / PNG or compiled vector,6,P0,not produced,original or explicitly licensed for distribution and broadcast
+background,"blue gradient, dusk gradient, neutral slate, alert background, subtle texture",SVG/PNG,5,P0,not produced,original or explicitly licensed for distribution and broadcast
+chrome,"header, panel, sidebar, divider, ticker, alert strip, correction strip, full bulletin, source plaque",SVG/compiled primitives,9,P0,not produced,original or explicitly licensed for distribution and broadcast
+status,"ordinary observation, research/watch, threat warning, localized incident, severe observed, recovering, unknown/stale, withdrawn",SVG + raster atlas,8,P0,not produced,original or explicitly licensed for distribution and broadcast
+category,"patch, vulnerability, phishing, malware, privacy, outage, routing, news, education, update, identity, network",SVG + raster atlas,12,P0,not produced,original or explicitly licensed for distribution and broadcast
+map,"world simplified geometry, regional geometry, boundaries, graticule, legend, missing data pattern",GeoJSON offline build / compiled mesh,6,P0,not produced,original or explicitly licensed for distribution and broadcast
+charts,"line, bar, table, time axis, calendar, sparkline, probability bar, missing-data marker",compiled layout primitives,8,P0,not produced,original or explicitly licensed for distribution and broadcast
+type,"display, body, numeric, fallback",licensed font files,4,P0,not produced,original or explicitly licensed for distribution and broadcast
+transition,"cut, dissolve, slide, wipe, ticker crawl",bounded animation definitions,5,P0,not produced,original or explicitly licensed for distribution and broadcast
+audio,music beds in smooth jazz / fusion / ambient styles,WAV master / PCM runtime,14 identified candidates; 60–100 approved target,P1,not produced,original or explicitly licensed for distribution and broadcast
+sting,"station ID, briefing, transition, advisory, correction, close",WAV,6,P1,not produced,original or explicitly licensed for distribution and broadcast
+voice,"intros, outro, numbers, units, source labels, alerts, corrections, generic actions",WAV + transcripts,bank; count after phrase design,P1,not produced,original or explicitly licensed for distribution and broadcast
+fallback,"no data, stale data, recovery, offline, silence",built-in raster and local clips,5,P0,not produced,original or explicitly licensed for distribution and broadcast

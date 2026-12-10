@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "locale": "en-US",
+  "overrides": {
+    "CVE": "C V E",
+    "CVSS": "C V S S",
+    "EPSS": "E P S S",
+    "CISA": "Sissa",
+    "NIST": "Nist",
+    "XZ Utils": "X Z utilities",
+    "Log4j": "Log four jay",
+    "ML-KEM": "M L Kem",
+    "ML-DSA": "M L D S A",
+    "ECDSA": "E C D S A",
+    "TLS": "T L S",
+    "DNS": "D N S",
+    "BGP": "B G P",
+    "IODA": "I O D A",
+    "OWASP": "Oh wasp",
+    "OAuth": "Oh auth",
+    "SQL": "S Q L",
+    "RTMPS": "R T M P S",
+    "SaaS": "sass",
+    "SSVC": "S S V C",
+    "KEV": "known exploited vulnerabilities catalog",
+    "Security on the 8s": "Security on the Eights",
+    "NuGet": "new get"
+  },
+  "note": "Provisional spoken forms; audition and approve. Use token boundaries and longest match. Never modify captions."
+}

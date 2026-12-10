@@ -1,0 +1,522 @@
+//! The immutable publication snapshot. The publisher writes it; playout,
+//! narration and the public export read it. Nothing downstream of this type
+//! sees raw feed content.
+//!
+//! All times are UTC seconds since the Unix epoch. Every sourced item carries
+//! `credit_ids` that resolve in `Publication::credits`; an item without a
+//! resolvable credit must not air.
+
+use serde::{Deserialize, Serialize};
+
+pub const PUBLICATION_SCHEMA_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(
+    clippy::struct_field_names,
+    reason = "The publication ID field is part of the public Rust and serialized publication contracts"
+)]
+pub struct Publication {
+    pub schema_version: u32,
+    pub publication_id: String,
+    /// Monotonic; both graphics and speech for a scene use the same revision.
+    pub revision: u64,
+    pub created_unix: i64,
+    /// After this instant nothing in the snapshot may air as current.
+    pub valid_until_unix: i64,
+    pub policy_version: String,
+    pub credits: Vec<Credit>,
+    pub views: Views,
+}
+
+impl Publication {
+    #[must_use]
+    pub fn credit(&self, id: &str) -> Option<&Credit> {
+        self.credits.iter().find(|c| c.id == id)
+    }
+
+    #[must_use]
+    pub fn is_current(&self, now_unix: i64) -> bool {
+        now_unix < self.valid_until_unix
+    }
+}
+
+/// A source credit. Names come from the registry, never from feed content.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Credit {
+    pub id: String,
+    pub source_id: String,
+    pub display_name: String,
+    pub spoken_name: String,
+    /// Publication or measurement time of the supporting evidence.
+    pub evidence_unix: Option<i64>,
+    /// The issuer's advisory or catalog identifier, when the evidence is an
+    /// advisory, a vendor statement or a CVE record.
+    #[serde(default)]
+    pub advisory_id: Option<String>,
+    /// The issuer's own public page for the evidence: `https://` only, no
+    /// query, fragment or credentials. Inert text on air, a link on the site.
+    #[serde(default)]
+    pub public_url: Option<String>,
+    /// The evidence was published after the event it describes and is used
+    /// with hindsight (02 "Claim-specific authority", historical impact).
+    #[serde(default)]
+    pub retrospective: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Views {
+    pub conditions: Vec<ScopeAssessment>,
+    pub vulnerabilities: Vec<VulnerabilityCard>,
+    pub patches: Vec<PatchItem>,
+    pub advisories: Vec<AdvisoryItem>,
+    pub news: Vec<NewsItem>,
+    pub incidents: Vec<IncidentItem>,
+    pub outages: Vec<OutageItem>,
+    pub media: Vec<MediaItem>,
+    pub kev_trend: Option<KevTrend>,
+    pub bulletins: Vec<BulletinItem>,
+    pub corrections: Vec<CorrectionItem>,
+    pub source_health: Vec<SourceHealth>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    Consumer,
+    Enterprise,
+    Developer,
+    CriticalInfrastructure,
+    InternetInfrastructure,
+    EmergingTechnology,
+}
+
+impl Scope {
+    pub const ALL: [Scope; 6] = [
+        Scope::Consumer,
+        Scope::Enterprise,
+        Scope::Developer,
+        Scope::CriticalInfrastructure,
+        Scope::InternetInfrastructure,
+        Scope::EmergingTechnology,
+    ];
+
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Scope::Consumer => "Consumers",
+            Scope::Enterprise => "Enterprise",
+            Scope::Developer => "Developers",
+            Scope::CriticalInfrastructure => "Critical infrastructure",
+            Scope::InternetInfrastructure => "Internet infrastructure",
+            Scope::EmergingTechnology => "Emerging technology",
+        }
+    }
+}
+
+/// Realized consequences. Mirrors `intelligence/impact-policy.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CurrentCondition {
+    Unknown,
+    NoNewReports,
+    NoWidespreadHarmEstablished,
+    LocalizedIncident,
+    SevereObserved,
+    Recovering,
+}
+
+/// Prospective harm. Never an observed condition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThreatOutlook {
+    Unknown,
+    ResearchAdvisory,
+    Watch,
+    ScopedWarning,
+    SevereThreatWarning,
+}
+
+/// How severe the prospective consequences could be: an attribute of the
+/// threat outlook, never a sixth assessment (impact-policy
+/// `potential_severity`). Set only from evidence that states it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PotentialSeverity {
+    Elevated,
+    Severe,
+}
+
+/// Recommended response and timing (03 "Independent outputs"). `Unknown`
+/// unless dated authoritative guidance applies to the scope.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ActionUrgency {
+    #[default]
+    Unknown,
+    /// Dated guidance recommends an action; no obligation is established.
+    Recommended,
+    /// An authority has set a mandatory, dated obligation for some of the
+    /// scope's population.
+    Required,
+}
+
+/// Enduring implications for national capabilities, essential services and
+/// international security. Needs attributed potential or realized strategic
+/// evidence; `Unknown` otherwise.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StrategicSignificance {
+    #[default]
+    Unknown,
+    Potential,
+    Realized,
+}
+
+/// One audience scope's independent assessment. Derived by the station
+/// (attributed on air to the station's model), supported by `credit_ids`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScopeAssessment {
+    pub scope: Scope,
+    pub current: CurrentCondition,
+    pub outlook: ThreatOutlook,
+    /// `None` is unknown; never derived without evidence that states it.
+    #[serde(default)]
+    pub potential_severity: Option<PotentialSeverity>,
+    #[serde(default)]
+    pub action_urgency: ActionUrgency,
+    #[serde(default)]
+    pub strategic_significance: StrategicSignificance,
+    /// Number of events behind `current` / `outlook`, for the board.
+    pub current_event_count: u32,
+    pub outlook_event_count: u32,
+    /// Newest evidence time supporting this assessment; `None` when unknown.
+    pub evidence_unix: Option<i64>,
+    pub credit_ids: Vec<String>,
+    /// Further eligible sources behind the assessment, for the source page
+    /// and the ledger.
+    #[serde(default)]
+    pub overflow_credit_ids: Vec<String>,
+}
+
+impl ScopeAssessment {
+    /// Every output unknown, no evidence: what a scope says with no data.
+    #[must_use]
+    pub fn unknown(scope: Scope) -> Self {
+        ScopeAssessment {
+            scope,
+            current: CurrentCondition::Unknown,
+            outlook: ThreatOutlook::Unknown,
+            potential_severity: None,
+            action_urgency: ActionUrgency::Unknown,
+            strategic_significance: StrategicSignificance::Unknown,
+            current_event_count: 0,
+            outlook_event_count: 0,
+            evidence_unix: None,
+            credit_ids: Vec::new(),
+            overflow_credit_ids: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VulnerabilityCard {
+    pub cve_id: String,
+    pub vendor: Option<String>,
+    pub product: Option<String>,
+    pub name: Option<String>,
+    /// Date added to the KEV catalog (`YYYY-MM-DD`), if catalogued.
+    pub kev_date_added: Option<String>,
+    pub kev_due_date: Option<String>,
+    /// `Some(true)` when the catalog says "Known"; `None` when it says
+    /// "Unknown" or is silent. Never `Some(false)` from KEV.
+    pub known_ransomware_use: Option<bool>,
+    pub cvss_score: Option<f64>,
+    pub cvss_version: Option<String>,
+    pub cvss_issuer: Option<String>,
+    /// The issuer's CVSS vector string, kept with the score (02 "Claim-specific
+    /// authority": preserve vector and version).
+    #[serde(default)]
+    pub cvss_vector: Option<String>,
+    /// 0.0..=1.0 with the dataset date it came from.
+    pub epss_probability: Option<f64>,
+    pub epss_date: Option<String>,
+    /// The EPSS model version the probability came from.
+    #[serde(default)]
+    pub epss_model_version: Option<String>,
+    /// Score on `epss_date` minus the score seven days earlier, in
+    /// percentage points; `None` without both scores from one model version.
+    #[serde(default)]
+    pub epss_change_7d: Option<f64>,
+    /// Vendor-stated fix availability; `None` means not established.
+    pub fix_available: Option<bool>,
+    /// At most `max_display_credits` credits for the screen.
+    pub credit_ids: Vec<String>,
+    /// Further eligible sources behind the card's fields, for the source
+    /// page and the ledger. Every field shown rests on `credit_ids` or here.
+    #[serde(default)]
+    pub overflow_credit_ids: Vec<String>,
+    /// Fields left `None` because credited sources disagreed.
+    #[serde(default)]
+    pub withheld: Vec<WithheldField>,
+}
+
+/// A field the resolver withheld, and why (02 "Resolver contract", step 2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WithheldField {
+    pub field: String,
+    pub reason: String,
+    /// Each disagreeing source's value, credited, so the ledger can present
+    /// attributed alternatives instead of a single unqualified value.
+    #[serde(default)]
+    pub alternatives: Vec<AttributedValue>,
+}
+
+/// One source's value for a contested field.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttributedValue {
+    pub credit_id: String,
+    pub value: String,
+}
+
+/// Whether a recommendation binds anyone (03 "Preparedness contract").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Obligation {
+    Recommendation,
+    Policy,
+    Requirement,
+    Unknown,
+}
+
+/// A dated recommendation record behind a patch item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Recommendation {
+    /// Registry display name of the issuing source.
+    pub issuer: String,
+    /// The issuer's advisory or catalog identifier.
+    pub reference: String,
+    pub published_unix: Option<i64>,
+    /// Who the action is addressed to, when the issuer's role defines it.
+    pub affected_population: Option<String>,
+    pub action: Option<String>,
+    /// `YYYY-MM-DD`.
+    pub deadline: Option<String>,
+    pub obligation: Obligation,
+    /// The issuer's earlier revision this record replaces.
+    pub supersedes: Option<String>,
+    /// After this instant the record no longer supports a current
+    /// recommendation: its evidence ages out of the newsroom's validity rule.
+    #[serde(default)]
+    pub valid_until_unix: Option<i64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PatchItem {
+    pub vendor: String,
+    pub product: String,
+    pub advisory_id: String,
+    pub cve_ids: Vec<String>,
+    pub fixed_version: Option<String>,
+    /// Remediation deadline published by an authority (e.g. KEV due date).
+    pub deadline: Option<String>,
+    pub published_unix: Option<i64>,
+    pub credit_ids: Vec<String>,
+    #[serde(default)]
+    pub recommendation: Option<Recommendation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdvisoryItem {
+    pub advisory_id: String,
+    pub title: String,
+    pub cve_ids: Vec<String>,
+    pub published_unix: Option<i64>,
+    pub credit_ids: Vec<String>,
+    #[serde(default)]
+    pub overflow_credit_ids: Vec<String>,
+    /// Set when the advisory matches a reviewed consumer category; only such
+    /// advisories feed the consumer product.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consumer: Option<ConsumerAdvice>,
+}
+
+/// A reviewed consumer category and the action the station gives for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConsumerAdvice {
+    pub category: String,
+    pub action: String,
+}
+
+/// A headline shown as attributed reporting: publisher, title and time only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewsItem {
+    pub story_id: String,
+    pub title: String,
+    pub cve_ids: Vec<String>,
+    pub published_unix: Option<i64>,
+    pub credit_ids: Vec<String>,
+    #[serde(default)]
+    pub overflow_credit_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IncidentPhase {
+    /// Provider reports an ongoing disruption.
+    Disruption,
+    /// Provider reports a fix is in place and is monitoring.
+    Recovering,
+    Resolved,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IncidentSeverity {
+    Minor,
+    Major,
+    Critical,
+}
+
+/// A provider-reported service incident. The provider's severity is its own
+/// label, not the station's assessment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IncidentItem {
+    pub incident_id: String,
+    pub provider: String,
+    pub title: String,
+    pub phase: IncidentPhase,
+    pub provider_severity: IncidentSeverity,
+    pub components: Vec<String>,
+    pub started_unix: Option<i64>,
+    pub updated_unix: Option<i64>,
+    pub credit_ids: Vec<String>,
+    #[serde(default)]
+    pub overflow_credit_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutageItem {
+    pub event_id: String,
+    pub entity_type: String,
+    pub entity_code: String,
+    pub entity_name: String,
+    pub scope: Option<String>,
+    pub cause: Option<String>,
+    pub ongoing: bool,
+    pub started_unix: Option<i64>,
+    pub ended_unix: Option<i64>,
+    pub credit_ids: Vec<String>,
+    #[serde(default)]
+    pub overflow_credit_ids: Vec<String>,
+    /// Provider-stated coverage of the measurement (what was monitored).
+    #[serde(default)]
+    pub coverage: Option<String>,
+    /// Units of the provider's measurement, as published.
+    #[serde(default)]
+    pub units: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MediaItem {
+    pub query_id: String,
+    pub label: String,
+    pub matched: u64,
+    pub total: u64,
+    pub window_start_unix: i64,
+    pub window_end_unix: i64,
+    pub credit_ids: Vec<String>,
+}
+
+/// KEV catalog additions per UTC day, oldest first, completed days only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KevTrend {
+    pub days: Vec<KevDay>,
+    pub last_7_days: u32,
+    pub previous_7_days: u32,
+    pub catalog_total: u32,
+    pub credit_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KevDay {
+    pub date: String,
+    pub additions: u32,
+    /// The count comes from a complete catalog retrieved after the day
+    /// ended. `false` is a gap to draw as missing, never as zero.
+    #[serde(default)]
+    pub complete: bool,
+}
+
+/// An urgent bulletin admitted by policy from an allow-listed official issuer.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BulletinItem {
+    pub bulletin_id: String,
+    pub headline: String,
+    pub action: Option<String>,
+    pub expires_unix: i64,
+    pub credit_ids: Vec<String>,
+    /// The audience the issuer addressed. A bulletin without one must not air.
+    #[serde(default)]
+    pub scope: Option<Scope>,
+    /// The issuer's publication time.
+    #[serde(default)]
+    pub issued_unix: Option<i64>,
+    /// Registry display name of the issuer.
+    #[serde(default)]
+    pub issuer: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CorrectionItem {
+    pub correction_id: String,
+    /// What the earlier publication said, and what replaces it.
+    pub withdrawn: String,
+    pub replacement: Option<String>,
+    pub issued_unix: i64,
+    pub credit_ids: Vec<String>,
+    /// The last publication that carried the withdrawn statement.
+    #[serde(default)]
+    pub prior_publication_id: Option<String>,
+    #[serde(default)]
+    pub prior_revision: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Freshness {
+    Current,
+    Stale,
+    /// Enabled, but never fetched successfully.
+    Unavailable,
+    /// Not enabled in the registry and has never delivered anything.
+    Disabled,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceHealth {
+    pub source_id: String,
+    pub display_name: String,
+    pub freshness: Freshness,
+    /// Last accepted fetch; `None` when there has been none.
+    pub last_success_unix: Option<i64>,
+}

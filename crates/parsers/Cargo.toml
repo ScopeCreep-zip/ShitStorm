@@ -1,0 +1,28 @@
+[package]
+name = "station-parsers"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "station_parsers"
+path = "src/lib.rs"
+
+[[bin]]
+name = "station-parser"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+station-contracts.workspace = true
+sha2 = "0.10"
+flate2 = "1.1"
+time = { version = "0.3", features = ["formatting", "parsing"] }
+# XML: read-only tree, DTDs refused, node count capped.
+roxmltree = "0.21"
+# CVE List delta archives: reader only, deflate only.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+
+[lints]
+workspace = true

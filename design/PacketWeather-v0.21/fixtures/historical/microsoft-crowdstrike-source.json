@@ -1,0 +1,18 @@
+{
+  "source_id": "historical.microsoft.2024-07-20",
+  "publisher": "Microsoft",
+  "url": "https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/",
+  "published_date": "2024-07-20",
+  "known_at": "2024-07-21T00:00:00Z",
+  "valid_until": "2024-07-22T00:00:00Z",
+  "basis": "Manual factual projection from public report inspected 2026-12-09; not a historical archive capture. Date-only cutoff conservatively assigned to following UTC day.",
+  "facts": {
+    "affected_devices_estimate": 8500000,
+    "affected_population": "Windows devices",
+    "share_upper_percent_exclusive": 1,
+    "broad_economic_societal_effects_reported": true,
+    "critical_service_dependencies_reported": true,
+    "cause": "faulty software update"
+  },
+  "scope": "enterprise"
+}

@@ -1,0 +1,61 @@
+{
+  "status": "proposed acceptance profile; hardware capabilities unverified at runtime",
+  "host": {
+    "model": "Qotom Q7500UG6-P V1.2",
+    "cpu": "Intel Core i7-7500U (expected from board label)",
+    "physical_cores": 2,
+    "threads": 4,
+    "ram_gb": 16,
+    "primary_ssd_gb": 250,
+    "secondary_visible_msata_gb": 16,
+    "os": "NixOS x86_64",
+    "encoder": "H.264 VA-API candidate",
+    "vertical_stream_enabled": false,
+    "continuous_recording": false
+  },
+  "budgets": {
+    "disk_gb_decimal": {
+      "system_and_generations": 40,
+      "intelligence": 50,
+      "historical": 40,
+      "assets": 20,
+      "scratch_and_caches": 15,
+      "logs_and_publications": 10,
+      "reserve": 75
+    },
+    "retention_days": {
+      "raw_spool_max": 1,
+      "normalized_observations_target": 90,
+      "daily_aggregates_target": 365,
+      "publication_ledger_target": 90
+    },
+    "system_memory_target_gb": 12,
+    "sustained_cpu_percent_target": 70,
+    "render_p99_ms_target": 25,
+    "missed_frame_fraction_max": 0.001,
+    "soak_hours": 72
+  },
+  "acquisition": {
+    "concurrent_global": 4,
+    "concurrent_per_origin": 1,
+    "connect_timeout_seconds": 10,
+    "small_total_timeout_seconds": 60,
+    "small_compressed_max_mib": 8,
+    "small_expanded_max_mib": 32,
+    "bulk_compressed_max_mib": 1024,
+    "bulk_expanded_max_mib": 4096,
+    "bulk_concurrent": 1,
+    "jitter_fraction": 0.1,
+    "retry_backoff_max_hours": 6,
+    "retry_attempts_per_cycle_max": 3,
+    "parser_queue_records_max": 1000,
+    "parser_memory_mib_initial": 256,
+    "excerpt_utf8_bytes_max": 4096
+  },
+  "notes": [
+    "Retention is a target bounded by rights and capacity; never evict required evidence silently.",
+    "Disk budgets are logical, not partition sizes; account for actual formatted capacity.",
+    "Bulk ingestion streams to bounded disk; chunk parsing and validate before committing; no full 4 GiB allocation.",
+    "Verify storage health, firmware, VA-API and thermal headroom before production."
+  ]
+}

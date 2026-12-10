@@ -1,0 +1,6 @@
+[Unit]
+Description=Broadcast station
+Wants=station-broker.service station-parser.service station-newsroom.service station-playout.service station-transmitter.service
+
+[Install]
+WantedBy=multi-user.target

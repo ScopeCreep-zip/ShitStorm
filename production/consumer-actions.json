@@ -1,0 +1,78 @@
+{
+  "version": "1",
+  "library_id": "consumer-actions-1",
+  "note": "Reviewed consumer advisory categories and the action the station gives for each (products.json consumer: 'approved consumer advisory', binding 'category, reviewed action, attribution; scoped impact'). An advisory is tagged with the first category whose issuer list names its registry source, one of whose terms appears in its title on whole-word boundaries (case-insensitive, punctuation as word breaks), and none of whose exclusions does. Titles only: summaries mention neighbouring products too often to scope a consumer action. Advisories that match nothing stay in the general advisory view and the ledger.",
+  "categories": [
+    {
+      "category": "Windows",
+      "issuers": ["msrc"],
+      "terms": ["windows"],
+      "exclusions": [
+        "windows server",
+        "server",
+        "exchange",
+        "sharepoint",
+        "sql",
+        "azure",
+        "kubernetes",
+        "iscsi",
+        "hyper v",
+        "active directory",
+        "kerberos",
+        "ldap",
+        "dhcp",
+        "routing and remote access",
+        "remote desktop gateway",
+        "admin center",
+        "defender for identity",
+        "host guardian"
+      ],
+      "action": "Install the latest Windows updates from Settings, then restart."
+    },
+    {
+      "category": "Web browser",
+      "issuers": ["msrc", "ncsc", "jpcert", "cert_cc"],
+      "terms": ["chromium", "google chrome", "microsoft edge", "firefox", "safari"],
+      "exclusions": ["webview", "electron"],
+      "action": "Update your web browser and restart it."
+    },
+    {
+      "category": "Microsoft Office",
+      "issuers": ["msrc", "jpcert"],
+      "terms": [
+        "microsoft office",
+        "office word",
+        "office excel",
+        "office outlook",
+        "office powerpoint",
+        "microsoft word",
+        "microsoft excel",
+        "microsoft outlook",
+        "microsoft powerpoint"
+      ],
+      "exclusions": ["sharepoint", "office online server", "exchange", "server"],
+      "action": "Update Microsoft Office from any Office app: File, Account, Update Options."
+    },
+    {
+      "category": "PDF reader",
+      "issuers": ["jpcert", "ncsc", "cert_cc"],
+      "terms": ["adobe acrobat", "acrobat reader", "adobe reader"],
+      "exclusions": [],
+      "action": "Update Adobe Acrobat Reader from its Help menu."
+    },
+    {
+      "category": "Phone or tablet",
+      "issuers": ["ncsc", "jpcert", "cert_cc"],
+      "terms": ["iphone", "ipad", "ipados", "apple ios", "android"],
+      "exclusions": ["cisco", "ios xe", "ios xr", "android studio"],
+      "action": "Install the latest system update on your phone or tablet."
+    },
+    {
+      "category": "Home router",
+      "issuers": ["cert_pl", "cert_cc", "jpcert", "ncsc"],
+      "terms": ["router", "routers", "wi fi router", "wireless router"],
+      "exclusions": ["enterprise", "industrial", "cisco", "juniper", "core router"],
+      "action": "Check the router maker's website or app for a firmware update and install it."
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Approved publication provenance projection (draft)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "publication_id",
+    "revision",
+    "policy_version",
+    "assessment_time",
+    "claims"
+  ],
+  "properties": {
+    "publication_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "policy_version": {
+      "const": "0.12"
+    },
+    "assessment_time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "claims": {
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id",
+          "text",
+          "kind",
+          "evidence_ids",
+          "credits",
+          "verification_status",
+          "derived_by"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "kind": {
+            "enum": [
+              "external",
+              "derived",
+              "local"
+            ]
+          },
+          "evidence_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 128
+          },
+          "credits": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_id",
+                "display_name",
+                "spoken_name",
+                "evidence_id",
+                "evidence_time",
+                "retrospective"
+              ],
+              "properties": {
+                "source_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "spoken_name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "evidence_id": {
+                  "type": "string"
+                },
+                "evidence_time": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "retrospective": {
+                  "type": "boolean"
+                },
+                "public_url": {
+                  "type": "string",
+                  "pattern": "^https://",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "verification_status": {
+            "enum": [
+              "confirmed",
+              "attributed",
+              "disputed",
+              "derived",
+              "local"
+            ]
+          },
+          "derived_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "external",
+                    "derived"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "evidence_ids": {
+                  "minItems": 1
+                },
+                "credits": {
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "derived"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "derived_by": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

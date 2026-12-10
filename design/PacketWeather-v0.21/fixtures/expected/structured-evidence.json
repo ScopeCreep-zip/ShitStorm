@@ -1,0 +1,177 @@
+{
+  "vector": {
+    "version": 1,
+    "event_id": "CVE-2099-9001",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2026-12-09T03:00:00Z",
+    "conflicts": {
+      "conditions": false,
+      "outlook": false,
+      "preparedness": false,
+      "strategic": false
+    },
+    "predicates": {
+      "coverage_complete": null,
+      "review_no_broad_harm": null,
+      "observed_harm": null,
+      "recovery": null,
+      "research": null,
+      "credible_hazard": {
+        "evidence_ids": [
+          "401326270932673811c6eb9af29eceb46ab27bd1de7d592db1cdeaf393191c11"
+        ],
+        "known_at": "2026-12-09T03:00:00Z",
+        "valid_until": "2026-12-10T00:00:00Z"
+      },
+      "confirmed_activity": null,
+      "official_warning": null
+    },
+    "dimensions": {
+      "technical_harm": {
+        "potential": [],
+        "realized": []
+      },
+      "direct_reach": {
+        "potential": [],
+        "realized": []
+      },
+      "indirect_reach": {
+        "potential": [],
+        "realized": []
+      },
+      "human_consequences": {
+        "potential": [],
+        "realized": []
+      },
+      "functional_criticality": {
+        "potential": [],
+        "realized": []
+      },
+      "physical_consequences": {
+        "potential": [],
+        "realized": []
+      },
+      "economic_consequences": {
+        "potential": [],
+        "realized": []
+      },
+      "strategic_consequences": {
+        "potential": [],
+        "realized": []
+      },
+      "propagation": {
+        "potential": [],
+        "realized": []
+      },
+      "persistence": {
+        "potential": [],
+        "realized": []
+      }
+    },
+    "qualified_exposure": {
+      "value": "unknown",
+      "evidence_ids": [],
+      "known_at": "2026-12-09T03:00:00Z",
+      "valid_until": "2026-12-10T03:00:00Z"
+    },
+    "practical_feasibility": {
+      "value": "unknown",
+      "evidence_ids": [],
+      "known_at": "2026-12-09T03:00:00Z",
+      "valid_until": "2026-12-10T03:00:00Z"
+    },
+    "preparedness": [],
+    "strategic": []
+  },
+  "assessment": {
+    "event_id": "CVE-2099-9001",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2026-12-09T03:00:00Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "c781503bf02105b2002bf364b4618afd202728302fd8bcd83b61c6f35183009f",
+    "preview": {
+      "current_conditions": "unknown",
+      "threat_outlook": "watch"
+    },
+    "public_label_projection": {
+      "current_conditions": "unknown",
+      "threat_outlook": "watch",
+      "authorized": false
+    },
+    "potential_severity": "unknown",
+    "realized_severity": "unknown",
+    "action_urgency": "unknown",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "insufficient_evidence",
+      "outlook": "credible_hazard"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "credible_hazard": [
+        "401326270932673811c6eb9af29eceb46ab27bd1de7d592db1cdeaf393191c11"
+      ]
+    },
+    "potential_effects": [],
+    "realized_effects": [],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "newsroom": {
+    "items": [
+      {
+        "observation_id": "bafe1da95d349c895f192c56392da7144d540275b8e3141100000e278874865f",
+        "source_id": "bleeping",
+        "at": "2026-12-09T01:00:00Z",
+        "title": "Fixture CVE-2099-9001 report",
+        "ids": [
+          "CVE-2099-9001"
+        ],
+        "negation_or_uncertainty": true,
+        "authority": "discovery_only",
+        "independence": "unknown",
+        "claim_ids": []
+      }
+    ],
+    "candidate_links": [],
+    "qualified_claims": []
+  },
+  "dependency": {
+    "potential_entities": [
+      "application"
+    ],
+    "unknown_edges": [
+      {
+        "upstream": "library",
+        "downstream": "unverified",
+        "relationship": "software",
+        "evidence_ids": [
+          "fixture-edge"
+        ],
+        "known_at": "2026-12-08T00:00:00Z",
+        "valid_until": "2026-12-10T00:00:00Z",
+        "applicability": "unknown"
+      }
+    ],
+    "truncated": false,
+    "evidence_ids": [
+      "fixture-edge"
+    ],
+    "realized_population": null
+  },
+  "baseline": {
+    "state": "observed",
+    "n": 8,
+    "median": 3.0,
+    "mad": 1.0,
+    "robust_z": 4.0469384999999996,
+    "delta": 6.0,
+    "severity": null
+  }
+}

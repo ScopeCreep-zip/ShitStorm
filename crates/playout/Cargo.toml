@@ -1,0 +1,12 @@
+[package]
+name = "station-playout"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+station-contracts.workspace = true
+
+[lints]
+workspace = true

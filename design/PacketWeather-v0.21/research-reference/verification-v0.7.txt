@@ -1,0 +1,2 @@
+11 legacy fixtures, 9 revised fixtures, 27 media-invariance checks passed
+Synthetic only; historical calibration not executed.

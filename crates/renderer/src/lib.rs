@@ -1,0 +1,555 @@
+//! The compositor: draws a `BlockPlan` to opaque 1920x1080 RGBA frames on
+//! the CPU.
+//!
+//! All files are read once in `Renderer::new`; `draw` touches no file and no
+//! network. The static layers of a page (background, chrome, body text,
+//! footer) are rendered once into an off-screen buffer and cached; each frame
+//! copies the cached page and adds only what moves: the scene wipe, the
+//! ticker crawl, the clock, the alert or correction strip and the caption
+//! band. With `reduced_motion` set in `config/station.json` scenes cut
+//! instead of wiping and the ticker pages instead of crawling.
+//!
+//! Layout (see design/PacketWeather-v0.14/04-production.md): title band y54-150, content panel
+//! from y174, caption band above the lower display line, ticker y920-1026,
+//! everything inside the 5% title-safe area x96-1824.
+//!
+//! Look (05-assets-audio.md, references R01-R13): a WeatherSTAR 4000 style
+//! frame composed natively at 1920x1080. Orange-to-brown heading field with
+//! the station bug at the left and the clock on a blue field at the right,
+//! deep blue recessed content panel with a square bevel, orange-brown frame
+//! sides, and a blue lower display line.
+
+pub mod assets;
+pub mod canvas;
+mod caption;
+mod layout;
+pub mod map;
+mod pages;
+mod strip;
+pub mod text;
+mod ticker;
+pub mod validate;
+
+use std::collections::HashMap;
+use std::collections::hash_map::DefaultHasher;
+use std::fmt::{self, Write as _};
+use std::fs;
+use std::hash::Hasher;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+use station_contracts::media::{FRAME_BYTES, FRAME_HEIGHT, FRAME_WIDTH};
+use station_contracts::scene::{BlockPlan, Page, PageBody};
+use station_products::time;
+
+use assets::Icon;
+use canvas::{CREAM, GOLD, LOWER_BLUE, Painter, Rgb, TITLE_YELLOW, WHITE};
+use map::WorldMap;
+use text::{Face, Fonts};
+use ticker::TickerStrip;
+
+pub use layout::Layout;
+pub use pages::cg::upper;
+pub use pages::{current_status, outlook_status, source_state};
+pub use strip::{active_alert, active_correction};
+
+pub const WIDTH: usize = FRAME_WIDTH as usize;
+pub const HEIGHT: usize = FRAME_HEIGHT as usize;
+
+/// Title-safe area: 5% inset.
+pub const SAFE_LEFT: i32 = 96;
+pub const SAFE_RIGHT: i32 = 1824;
+pub const TITLE_TOP: i32 = 54;
+pub const TITLE_BOTTOM: i32 = 150;
+/// Content panel. It stops short of y884 so the caption band has its own
+/// space and never covers page content or credits.
+pub const PANEL_TOP: i32 = 174;
+pub const PANEL_BOTTOM: i32 = 808;
+/// Correction strip (z80): over the foot of the panel, below the footer's
+/// first line and above the caption band.
+pub const STRIP_TOP: i32 = 760;
+pub const STRIP_BOTTOM: i32 = 800;
+pub const CAPTION_TOP: i32 = 816;
+pub const CAPTION_BOTTOM: i32 = 912;
+pub const TICKER_TOP: i32 = 920;
+pub const TICKER_BOTTOM: i32 = 1026;
+
+/// Clock box at the right of the title band, on the blue clock field. (The
+/// station bug is at the left of the heading field since v0.14.)
+pub const BUG_LEFT: i32 = 1476;
+
+/// A scene opens with a left-to-right wipe from the previous scene.
+pub const WIPE_FRAMES: u64 = 12;
+/// Ticker crawl speed in pixels per frame.
+pub const TICKER_SPEED: u64 = 5;
+
+pub(crate) const TICKER_BAND: Rgb = LOWER_BLUE;
+const PAGE_CACHE: usize = 4;
+
+#[derive(Debug)]
+pub enum RenderError {
+    Io(PathBuf, std::io::Error),
+    Parse(PathBuf, serde_json::Error),
+    Invalid(PathBuf, String),
+}
+
+impl fmt::Display for RenderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RenderError::Io(path, err) => write!(f, "{}: {err}", path.display()),
+            RenderError::Parse(path, err) => write!(f, "{}: {err}", path.display()),
+            RenderError::Invalid(path, why) => write!(f, "{}: {why}", path.display()),
+        }
+    }
+}
+
+impl std::error::Error for RenderError {}
+
+#[derive(Debug, Deserialize)]
+struct StationFile {
+    name: String,
+    tagline: String,
+    timezone: String,
+    /// Cuts instead of wipes and a paged ticker instead of a crawl.
+    #[serde(default)]
+    reduced_motion: bool,
+}
+
+/// On-air identity, read from `config/station.json`.
+#[derive(Debug, Clone)]
+pub struct Identity {
+    pub name: String,
+    pub tagline: String,
+    /// The configured zone the clock shows, with its abbreviation.
+    pub zone: time::Zone,
+}
+
+struct CachedPage {
+    key: u64,
+    last_used: u64,
+    data: Vec<u8>,
+}
+
+pub struct Renderer {
+    identity: Identity,
+    fonts: Fonts,
+    world_map: Option<WorldMap>,
+    icons: HashMap<String, Icon>,
+    product_icons: HashMap<String, String>,
+    fps: u64,
+    background: Vec<u8>,
+    pages: Vec<CachedPage>,
+    ticker: Option<TickerStrip>,
+    strip: Option<strip::CorrectionStrip>,
+    uses: u64,
+    pages_rendered: u64,
+    warnings: Vec<String>,
+    reduced_motion: bool,
+    caption_overflows: u64,
+}
+
+/// What page templates need besides the painter.
+pub(crate) struct PageContext<'a> {
+    pub identity: &'a Identity,
+    pub icons: &'a HashMap<String, Icon>,
+    pub product_icons: &'a HashMap<String, String>,
+    /// Country outlines for map pages; `None` means text tables.
+    pub map: Option<&'a WorldMap>,
+    /// Frames per second, for turning page frames into clock times.
+    pub fps: u64,
+    /// A correction strip covers the footer's second line on this page.
+    pub correction_strip: bool,
+}
+
+/// Hashes a `Debug` rendering without building the string.
+struct HashWriter(DefaultHasher);
+
+impl fmt::Write for HashWriter {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        self.0.write(s.as_bytes());
+        Ok(())
+    }
+}
+
+fn find_span<T>(items: &[T], frame: u64, span: impl Fn(&T) -> (u64, u64)) -> Option<usize> {
+    if items.is_empty() {
+        return None;
+    }
+    let found = items.iter().position(|item| {
+        let (start, end) = span(item);
+        frame >= start && frame < end
+    });
+    // Outside every span: hold the nearest end rather than draw nothing.
+    Some(found.unwrap_or(if frame < span(&items[0]).0 {
+        0
+    } else {
+        items.len() - 1
+    }))
+}
+
+impl Renderer {
+    /// Load the station identity, fonts and icons from the configuration
+    /// root. Only a missing or invalid `config/station.json` is an error;
+    /// missing fonts or icons degrade to the text-only look and are reported
+    /// by `warnings`.
+    pub fn new(config_dir: impl AsRef<Path>) -> Result<Self, RenderError> {
+        let root = config_dir.as_ref();
+        let station_path = root.join(station_products::STATION_PATH);
+        let text = fs::read_to_string(&station_path)
+            .map_err(|e| RenderError::Io(station_path.clone(), e))?;
+        let station: StationFile =
+            serde_json::from_str(&text).map_err(|e| RenderError::Parse(station_path.clone(), e))?;
+        if text::clean(&station.name).is_empty() {
+            return Err(RenderError::Invalid(
+                station_path,
+                "station name is empty".into(),
+            ));
+        }
+
+        let zone = time::Zone::named(&station.timezone)
+            .map_err(|why| RenderError::Invalid(station_path.clone(), why))?;
+        let loaded = assets::load(root);
+        let warnings = loaded.warnings;
+        let identity = Identity {
+            name: text::clean(&station.name),
+            tagline: text::clean(&station.tagline),
+            zone,
+        };
+        let fps = frame_rate(root);
+        Ok(Self {
+            identity,
+            fonts: Fonts::new(loaded.primary_font, loaded.accent_font)
+                .with_display(loaded.display_font),
+            world_map: loaded.world_map,
+            icons: loaded.icons,
+            product_icons: loaded.product_icons,
+            fps,
+            reduced_motion: station.reduced_motion,
+            caption_overflows: 0,
+            background: pages::background(),
+            pages: Vec::new(),
+            ticker: None,
+            strip: None,
+            uses: 0,
+            pages_rendered: 0,
+            warnings,
+        })
+    }
+
+    /// The full-bleed background every frame is drawn on: top strip,
+    /// heading field, frame sides and the lower display line. Nothing else
+    /// is drawn outside the title-safe area, except the bulletin's red field.
+    pub fn background(&self) -> &[u8] {
+        &self.background
+    }
+
+    /// Problems found while loading assets (hash mismatch, missing file...).
+    pub fn warnings(&self) -> &[String] {
+        &self.warnings
+    }
+
+    pub fn identity(&self) -> &Identity {
+        &self.identity
+    }
+
+    pub fn icon_count(&self) -> usize {
+        self.icons.len()
+    }
+
+    pub fn has_licensed_fonts(&self) -> bool {
+        self.fonts.has_primary()
+    }
+
+    /// Whether the display face loaded.
+    pub fn has_display_font(&self) -> bool {
+        self.fonts.has_display()
+    }
+
+    /// Whether the hash-checked world map loaded. Without it, radar and
+    /// regional pages are text tables.
+    pub fn has_map(&self) -> bool {
+        self.world_map.is_some()
+    }
+
+    /// Frame pixel of a longitude and latitude on the world radar map, for
+    /// structural tests. `None` without a map.
+    pub fn world_map_pixel(&self, lon: f32, lat: f32) -> Option<(f32, f32)> {
+        let map = self.world_map.as_ref()?;
+        let view = pages::world_view(map);
+        Some(view.frame(map.units(lon, lat)))
+    }
+
+    /// How many of `page`'s items its template draws at the minimum type
+    /// sizes of 04 "Graphics composition" (body 42 px, nothing below
+    /// 30 px). Items beyond this are not drawn; the page footer shows a
+    /// "continued" count instead. The product compiler can use this to size
+    /// its pages so that nothing is left over.
+    pub fn page_capacity(&mut self, template: &str, page: &Page) -> usize {
+        pages::capacity(&mut self.fonts, self.world_map.as_ref(), template, page)
+    }
+
+    /// The smallest type size, in pixels, drawn since the renderer was
+    /// created (`None` before any text). For the minimum-size test.
+    pub fn smallest_text_px(&self) -> Option<f32> {
+        self.fonts.smallest_drawn()
+    }
+
+    /// How many static pages have been rendered (cache misses) so far.
+    pub fn pages_rendered(&self) -> u64 {
+        self.pages_rendered
+    }
+
+    /// Draw the frame at `frame_in_block` of `plan` into `out`, which must
+    /// hold `FRAME_BYTES`. `now_unix` is the wall clock shown on screen.
+    /// The whole buffer is always written and fully opaque.
+    pub fn draw(
+        &mut self,
+        plan: &BlockPlan,
+        frame_in_block: u64,
+        caption: Option<&str>,
+        now_unix: i64,
+        out: &mut [u8],
+    ) {
+        if out.len() < FRAME_BYTES {
+            // Not a frame buffer; leave it opaque black rather than panic.
+            for px in out.chunks_exact_mut(4) {
+                px.copy_from_slice(&[0, 0, 0, 255]);
+            }
+            return;
+        }
+        let out = &mut out[..FRAME_BYTES];
+        self.uses += 1;
+
+        let located = find_span(&plan.scenes, frame_in_block, |s| {
+            (s.start_frame, s.end_frame)
+        })
+        .and_then(|scene_index| {
+            let pages = &plan.scenes[scene_index].pages;
+            find_span(pages, frame_in_block, |p| (p.start_frame, p.end_frame))
+                .map(|p| (scene_index, p))
+        });
+
+        let block_frames = plan.scenes.last().map_or(0, |s| s.end_frame);
+        let absolute = plan
+            .block_index
+            .wrapping_mul(block_frames)
+            .wrapping_add(frame_in_block);
+        let routine = located
+            .is_some_and(|(scene, page)| strip_allowed(&plan.scenes[scene].pages[page].body));
+        let correction = active_correction(plan).filter(|_| routine);
+        let alert = active_alert(plan, frame_in_block, now_unix).filter(|_| routine);
+        match located {
+            None => self.slate(out),
+            Some((scene_index, page_index)) => {
+                let current = self.page(plan, scene_index, page_index);
+                let scene = &plan.scenes[scene_index];
+                let into_scene = frame_in_block.saturating_sub(scene.start_frame);
+                let wipe = !self.reduced_motion && into_scene < WIPE_FRAMES;
+                let previous = (scene_index > 0 && page_index == 0 && wipe)
+                    .then(|| plan.scenes[scene_index - 1].pages.len().checked_sub(1))
+                    .flatten()
+                    .map(|last| self.page(plan, scene_index - 1, last));
+                match previous {
+                    None => out.copy_from_slice(&self.pages[current].data),
+                    Some(previous) => {
+                        // Left-to-right wipe with a hard edge.
+                        let split =
+                            (WIDTH as u64 * (into_scene + 1) / (WIPE_FRAMES + 1)) as usize * 4;
+                        let (new, old) = (&self.pages[current].data, &self.pages[previous].data);
+                        for (row, line) in out.chunks_exact_mut(WIDTH * 4).enumerate() {
+                            let at = row * WIDTH * 4;
+                            line[..split].copy_from_slice(&new[at..at + split]);
+                            line[split..].copy_from_slice(&old[at + split..at + WIDTH * 4]);
+                        }
+                    }
+                }
+            }
+        }
+
+        self.draw_ticker(plan, absolute, out);
+        self.draw_clock(now_unix, out);
+        if correction.is_some() || alert.is_some() {
+            self.draw_strip(correction, alert, absolute, out);
+        }
+        if let Some(caption) = caption {
+            self.draw_caption(caption, out);
+        }
+    }
+
+    /// Index of the cached static page, rendering it on a miss.
+    fn page(&mut self, plan: &BlockPlan, scene_index: usize, page_index: usize) -> usize {
+        let scene = &plan.scenes[scene_index];
+        let page = &scene.pages[page_index];
+        // The footer makes room for a strip that is on screen during any
+        // part of the page.
+        let correction_strip = strip_allowed(&page.body)
+            && (active_correction(plan).is_some()
+                || plan
+                    .alert
+                    .as_ref()
+                    .is_some_and(|a| a.from_frame < page.end_frame));
+        let mut hasher = HashWriter(DefaultHasher::new());
+        // Everything the static layers depend on.
+        let _ = write!(
+            hasher,
+            "{}|{}|{}|{}|{:?}|{}|{}|{}|{:?}",
+            correction_strip,
+            plan.block_start_unix,
+            scene.product_id,
+            scene.template,
+            scene.fallback,
+            page_index,
+            scene.pages.len(),
+            self.identity.name,
+            scene.pages[page_index],
+        );
+        let key = hasher.0.finish();
+        if let Some(index) = self.pages.iter().position(|p| p.key == key) {
+            self.pages[index].last_used = self.uses;
+            return index;
+        }
+
+        let index = if self.pages.len() < PAGE_CACHE {
+            self.pages.push(CachedPage {
+                key,
+                last_used: self.uses,
+                data: vec![0; FRAME_BYTES],
+            });
+            self.pages.len() - 1
+        } else {
+            let oldest = (0..self.pages.len())
+                .min_by_key(|i| self.pages[*i].last_used)
+                .unwrap_or(0);
+            self.pages[oldest].key = key;
+            self.pages[oldest].last_used = self.uses;
+            oldest
+        };
+        let mut data = std::mem::take(&mut self.pages[index].data);
+        data.copy_from_slice(&self.background);
+        {
+            let context = PageContext {
+                identity: &self.identity,
+                icons: &self.icons,
+                product_icons: &self.product_icons,
+                map: self.world_map.as_ref(),
+                fps: self.fps,
+                correction_strip,
+            };
+            let mut painter = Painter::new(&mut data, WIDTH, HEIGHT, &mut self.fonts);
+            pages::render(&mut painter, &context, plan, scene_index, page_index);
+        }
+        self.pages[index].data = data;
+        self.pages_rendered += 1;
+        index
+    }
+
+    /// A plan with nothing to show: station name on the standard chrome.
+    fn slate(&mut self, out: &mut [u8]) {
+        out.copy_from_slice(&self.background);
+        let context = PageContext {
+            identity: &self.identity,
+            icons: &self.icons,
+            product_icons: &self.product_icons,
+            map: self.world_map.as_ref(),
+            fps: self.fps,
+            correction_strip: false,
+        };
+        let mut painter = Painter::new(out, WIDTH, HEIGHT, &mut self.fonts);
+        pages::chrome(&mut painter, &context, &self.identity.name);
+    }
+
+    /// Two right-aligned lines on the clock field, as in R02-R09: time with
+    /// its zone, then weekday, day and month.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "clock field coordinates fit the 1920x1080 frame"
+    )]
+    fn draw_clock(&mut self, now_unix: i64, out: &mut [u8]) {
+        let (local, zone) = self.identity.zone.local(now_unix);
+        let time_line = format!("{} {zone}", time::clock_hms(local));
+        let date_line = clock_date(local);
+        let mut painter = Painter::new(out, WIDTH, HEIGHT, &mut self.fonts);
+        painter.set_clip(BUG_LEFT, TITLE_TOP, SAFE_RIGHT, TITLE_BOTTOM);
+        let right = (SAFE_RIGHT - 12) as f32;
+        painter.text_right(
+            Face::Display,
+            &time_line,
+            right,
+            (TITLE_TOP + 42) as f32,
+            44.0,
+            WHITE,
+        );
+        painter.text_right(
+            Face::Display,
+            &date_line,
+            right,
+            (TITLE_TOP + 84) as f32,
+            36.0,
+            WHITE,
+        );
+    }
+}
+
+/// Routine pages carry the correction strip; the correction page itself
+/// and the full-screen bulletin (z90) do not.
+fn strip_allowed(body: &PageBody) -> bool {
+    !matches!(
+        body,
+        PageBody::Correction { .. } | PageBody::Bulletin { .. }
+    )
+}
+
+/// The clock's frame rate from `production/flavors.json`; 30 if unreadable.
+fn frame_rate(root: &Path) -> u64 {
+    #[derive(Deserialize)]
+    struct Clock {
+        fps: u64,
+    }
+    fs::read_to_string(root.join(station_contracts::FLAVORS_PATH))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Clock>(&text).ok())
+        .map_or(30, |clock| clock.fps.clamp(1, 240))
+}
+
+/// `WED 2 JAN` for the clock's second line.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the Euclidean weekday remainder is in 0..7"
+)]
+fn clock_date(unix: i64) -> String {
+    const DAYS: [&str; 7] = ["THU", "FRI", "SAT", "SUN", "MON", "TUE", "WED"];
+    let weekday = DAYS[unix.div_euclid(86_400).rem_euclid(7) as usize];
+    let date = time::day_month_year(unix).to_uppercase();
+    let day_month = date
+        .rsplit_once(' ')
+        .map_or(date.as_str(), |(head, _)| head);
+    format!("{weekday} {day_month}")
+}
+
+/// Colours used by the persistent chrome, exposed for structural tests.
+pub mod look {
+    use super::{CREAM, GOLD, Rgb, TICKER_BAND, TITLE_YELLOW};
+    pub const TICKER_BACKGROUND: Rgb = TICKER_BAND;
+    pub const TITLE_TEXT: Rgb = TITLE_YELLOW;
+    pub const BUG_TEXT: Rgb = CREAM;
+    pub const ACCENT: Rgb = GOLD;
+    /// Raised bevel at the top-left corner of the station bug.
+    pub const BUG_EDGE: Rgb = crate::canvas::BEVEL_LIGHT;
+    /// Station bug box: left, top, right, bottom.
+    pub const BUG_BOX: [i32; 4] = [
+        super::SAFE_LEFT,
+        super::TITLE_TOP,
+        crate::pages::BUG_RIGHT,
+        162,
+    ];
+}
+
+/// Encode an opaque RGBA frame as PNG.
+pub fn encode_png(frame: &[u8]) -> Option<Vec<u8>> {
+    let mut pixmap = tiny_skia::Pixmap::new(FRAME_WIDTH, FRAME_HEIGHT)?;
+    if frame.len() != pixmap.data().len() {
+        return None;
+    }
+    pixmap.data_mut().copy_from_slice(frame);
+    pixmap.encode_png().ok()
+}

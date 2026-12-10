@@ -1,0 +1,182 @@
+{
+  "synthetic": true,
+  "asset_approval": "development only",
+  "slots": [
+    {
+      "product": "station-id",
+      "start_frame": 0,
+      "end_frame": 240,
+      "start_sample": 0,
+      "end_sample": 384000,
+      "scene": {
+        "template": "brand.ident",
+        "icon": "mosaic.world",
+        "fields": {
+          "station": "PacketWeather",
+          "label": "SYNTHETIC TEST"
+        },
+        "mode": "local"
+      }
+    },
+    {
+      "product": "conditions",
+      "start_frame": 240,
+      "end_frame": 1800,
+      "start_sample": 384000,
+      "end_sample": 2880000,
+      "scene": {
+        "template": "conditions.board",
+        "icon": "mosaic.computer",
+        "fields": {
+          "potential": "severe",
+          "current_conditions": "no_widespread_harm_established",
+          "threat_outlook": "watch",
+          "action_urgency": "accelerated_migration",
+          "strategic_significance": "high"
+        },
+        "mode": "synthetic_assessment"
+      }
+    },
+    {
+      "product": "radar",
+      "start_frame": 1800,
+      "end_frame": 3600,
+      "start_sample": 2880000,
+      "end_sample": 5760000,
+      "scene": {
+        "template": "continuity.source_status",
+        "icon": "mosaic.unknown",
+        "fields": {
+          "label": "No approved fixture for radar"
+        },
+        "mode": "fallback"
+      }
+    },
+    {
+      "product": "vulnerabilities",
+      "start_frame": 3600,
+      "end_frame": 5400,
+      "start_sample": 5760000,
+      "end_sample": 8640000,
+      "scene": {
+        "template": "continuity.source_status",
+        "icon": "mosaic.unknown",
+        "fields": {
+          "label": "No approved fixture for vulnerabilities"
+        },
+        "mode": "fallback"
+      }
+    },
+    {
+      "product": "patch",
+      "start_frame": 5400,
+      "end_frame": 7200,
+      "start_sample": 8640000,
+      "end_sample": 11520000,
+      "scene": {
+        "template": "continuity.source_status",
+        "icon": "mosaic.unknown",
+        "fields": {
+          "label": "No approved fixture for patch"
+        },
+        "mode": "fallback"
+      }
+    },
+    {
+      "product": "consumer",
+      "start_frame": 7200,
+      "end_frame": 9000,
+      "start_sample": 11520000,
+      "end_sample": 14400000,
+      "scene": {
+        "template": "continuity.source_status",
+        "icon": "mosaic.unknown",
+        "fields": {
+          "label": "No approved fixture for consumer"
+        },
+        "mode": "fallback"
+      }
+    },
+    {
+      "product": "news",
+      "start_frame": 9000,
+      "end_frame": 11700,
+      "start_sample": 14400000,
+      "end_sample": 18720000,
+      "scene": {
+        "template": "continuity.source_status",
+        "icon": "mosaic.unknown",
+        "fields": {
+          "label": "No approved fixture for news"
+        },
+        "mode": "fallback"
+      }
+    },
+    {
+      "product": "feature",
+      "start_frame": 11700,
+      "end_frame": 13500,
+      "start_sample": 18720000,
+      "end_sample": 21600000,
+      "scene": {
+        "template": "continuity.source_status",
+        "icon": "mosaic.unknown",
+        "fields": {
+          "label": "No approved fixture for feature"
+        },
+        "mode": "fallback"
+      }
+    },
+    {
+      "product": "up-next",
+      "start_frame": 13500,
+      "end_frame": 14400,
+      "start_sample": 21600000,
+      "end_sample": 23040000,
+      "scene": {
+        "template": "continuity.next",
+        "icon": "mosaic.index",
+        "fields": {
+          "station": "PacketWeather",
+          "label": "SYNTHETIC TEST"
+        },
+        "mode": "local"
+      }
+    },
+    {
+      "product": "briefing",
+      "start_frame": 14400,
+      "end_frame": 17100,
+      "start_sample": 23040000,
+      "end_sample": 27360000,
+      "scene": {
+        "template": "briefing.sequence",
+        "icon": "mosaic.computer",
+        "fields": {
+          "potential": "severe",
+          "current_conditions": "no_widespread_harm_established",
+          "threat_outlook": "watch",
+          "action_urgency": "accelerated_migration",
+          "strategic_significance": "high"
+        },
+        "mode": "synthetic_assessment"
+      }
+    },
+    {
+      "product": "continuity",
+      "start_frame": 17100,
+      "end_frame": 18000,
+      "start_sample": 27360000,
+      "end_sample": 28800000,
+      "scene": {
+        "template": "continuity.card",
+        "icon": "mosaic.world",
+        "fields": {
+          "station": "PacketWeather",
+          "label": "SYNTHETIC TEST"
+        },
+        "mode": "local"
+      }
+    }
+  ]
+}

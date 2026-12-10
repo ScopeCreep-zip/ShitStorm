@@ -1,0 +1,514 @@
+{
+  "fixture_only": true,
+  "product_id": "radar",
+  "start_frame": 0,
+  "end_frame": 1800,
+  "pages": [
+    {
+      "page_index": 0,
+      "start_frame": 0,
+      "end_frame": 1800,
+      "start_sample": 0,
+      "end_sample": 2880000,
+      "product_id": "radar",
+      "template_id": "map.timeline",
+      "publication_id": "synthetic-001",
+      "revision": 1,
+      "expires_at": "2026-12-10T00:00:00Z",
+      "axis": null,
+      "phase": null,
+      "variant": "map_scope",
+      "claim_ids": [
+        "map-region",
+        "map-status"
+      ],
+      "credits": [
+        {
+          "source_id": "cve",
+          "display_name": "TEST CVE Program",
+          "spoken_name": "Test CVE Program",
+          "evidence_id": "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b",
+          "evidence_time": "2026-12-09T00:00:00Z",
+          "retrospective": false,
+          "public_url": "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest"
+        }
+      ],
+      "evidence_ids": [
+        "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+      ],
+      "nodes": [
+        {
+          "z": 0,
+          "layer": "background",
+          "op": "banded_gradient",
+          "rect": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "clip": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "lifetime": "theme",
+          "palette_from": "field_top",
+          "palette_to": "field_bottom",
+          "bands": 24
+        },
+        {
+          "z": 10,
+          "layer": "chrome",
+          "op": "bevel",
+          "rect": [
+            96,
+            54,
+            1728,
+            100
+          ],
+          "clip": [
+            96,
+            54,
+            1728,
+            100
+          ],
+          "lifetime": "template",
+          "palette": "top"
+        },
+        {
+          "z": 10,
+          "layer": "chrome",
+          "op": "bevel",
+          "rect": [
+            96,
+            170,
+            1728,
+            598
+          ],
+          "clip": [
+            96,
+            170,
+            1728,
+            598
+          ],
+          "lifetime": "template",
+          "palette": "panel"
+        },
+        {
+          "z": 10,
+          "layer": "chrome",
+          "op": "rect",
+          "rect": [
+            96,
+            780,
+            1728,
+            82
+          ],
+          "clip": [
+            96,
+            780,
+            1728,
+            82
+          ],
+          "lifetime": "template",
+          "palette": "border_dark"
+        },
+        {
+          "z": 10,
+          "layer": "chrome",
+          "op": "rect",
+          "rect": [
+            96,
+            874,
+            1728,
+            86
+          ],
+          "clip": [
+            96,
+            874,
+            1728,
+            86
+          ],
+          "lifetime": "template",
+          "palette": "border_dark"
+        },
+        {
+          "z": 10,
+          "layer": "chrome",
+          "op": "rect",
+          "rect": [
+            96,
+            972,
+            1728,
+            54
+          ],
+          "clip": [
+            96,
+            972,
+            1728,
+            54
+          ],
+          "lifetime": "template",
+          "palette": "border_dark"
+        },
+        {
+          "z": 20,
+          "layer": "content",
+          "op": "map_scope",
+          "rect": [
+            120,
+            210,
+            1110,
+            526
+          ],
+          "clip": [
+            120,
+            210,
+            1110,
+            526
+          ],
+          "lifetime": "page",
+          "map_data": {
+            "region_id": "iso3:DEU",
+            "asset_id": "map.naturalearth.local-lowres",
+            "geometry_sha256": "79d68357f1c51adca96fdc403a8eb3eeae67b4edfe1350555272d5bcf3ecddff",
+            "projection": "equirectangular",
+            "semantics": "Geographic scope only, not severity, compromise, or attack origin",
+            "credit": "Made with Natural Earth (local historical geometry; version unverified)"
+          },
+          "claim_ids": [
+            "map-region",
+            "map-status"
+          ]
+        },
+        {
+          "z": 20,
+          "layer": "content",
+          "op": "text",
+          "rect": [
+            1260,
+            210,
+            540,
+            100
+          ],
+          "clip": [
+            1260,
+            210,
+            540,
+            100
+          ],
+          "lifetime": "page",
+          "text": "Connectivity (percent) | Coverage: unknown",
+          "role": "metadata",
+          "align": "left",
+          "palette": "text",
+          "claim_ids": []
+        },
+        {
+          "z": 20,
+          "layer": "content",
+          "op": "text",
+          "rect": [
+            1260,
+            318,
+            540,
+            110
+          ],
+          "clip": [
+            1260,
+            318,
+            540,
+            110
+          ],
+          "lifetime": "page",
+          "text": "TEST: Germany",
+          "role": "secondary",
+          "align": "left",
+          "palette": "text",
+          "claim_ids": [
+            "map-region"
+          ]
+        },
+        {
+          "z": 20,
+          "layer": "content",
+          "op": "text",
+          "rect": [
+            1260,
+            436,
+            540,
+            160
+          ],
+          "clip": [
+            1260,
+            436,
+            540,
+            160
+          ],
+          "lifetime": "page",
+          "text": "TEST: Connectivity observation unavailable.",
+          "role": "body",
+          "align": "left",
+          "palette": "text",
+          "claim_ids": [
+            "map-status"
+          ]
+        },
+        {
+          "z": 20,
+          "layer": "content",
+          "op": "text",
+          "rect": [
+            1260,
+            608,
+            540,
+            128
+          ],
+          "clip": [
+            1260,
+            608,
+            540,
+            128
+          ],
+          "lifetime": "page",
+          "text": "Yellow outline: scope only. Other regions unassessed.",
+          "role": "metadata",
+          "align": "left",
+          "palette": "text",
+          "claim_ids": []
+        },
+        {
+          "z": 40,
+          "layer": "title_and_provenance",
+          "op": "text",
+          "rect": [
+            112,
+            72,
+            1260,
+            68
+          ],
+          "clip": [
+            112,
+            72,
+            1260,
+            68
+          ],
+          "lifetime": "page",
+          "text": "INTERNET RADAR",
+          "role": "headline",
+          "align": "left",
+          "palette": "accent",
+          "claim_ids": []
+        },
+        {
+          "z": 40,
+          "layer": "title_and_provenance",
+          "op": "text",
+          "rect": [
+            112,
+            786,
+            1690,
+            34
+          ],
+          "clip": [
+            112,
+            786,
+            1690,
+            34
+          ],
+          "lifetime": "page",
+          "text": "TEST CVE Program | 2026-12-09",
+          "role": "metadata",
+          "align": "left",
+          "palette": "text",
+          "claim_ids": [
+            "map-region",
+            "map-status"
+          ]
+        },
+        {
+          "z": 40,
+          "layer": "title_and_provenance",
+          "op": "text",
+          "rect": [
+            112,
+            822,
+            1690,
+            34
+          ],
+          "clip": [
+            112,
+            822,
+            1690,
+            34
+          ],
+          "lifetime": "page",
+          "text": "Made with Natural Earth (local historical geometry; version unverified)",
+          "role": "metadata",
+          "align": "left",
+          "palette": "text",
+          "claim_ids": []
+        },
+        {
+          "z": 60,
+          "layer": "station_bug_clock",
+          "op": "text",
+          "rect": [
+            108,
+            980,
+            340,
+            40
+          ],
+          "clip": [
+            108,
+            980,
+            340,
+            40
+          ],
+          "lifetime": "station",
+          "text": "PACKETWEATHER",
+          "role": "ticker",
+          "align": "left",
+          "palette": "text",
+          "claim_ids": []
+        },
+        {
+          "z": 60,
+          "layer": "station_bug_clock",
+          "op": "clock",
+          "rect": [
+            1400,
+            72,
+            400,
+            68
+          ],
+          "clip": [
+            1400,
+            72,
+            400,
+            68
+          ],
+          "lifetime": "station",
+          "clock_format": "HH:MM UTC",
+          "role": "secondary",
+          "refresh_frames": 30
+        },
+        {
+          "z": 70,
+          "layer": "lower_display_line",
+          "op": "crawl",
+          "rect": [
+            468,
+            980,
+            1336,
+            40
+          ],
+          "clip": [
+            468,
+            980,
+            1336,
+            40
+          ],
+          "lifetime": "station",
+          "text": "TEST ONLY \u2022 NO LIVE DATA",
+          "role": "ticker",
+          "pixels_per_second": 90,
+          "gap_px": 96,
+          "claim_ids": []
+        },
+        {
+          "z": 75,
+          "layer": "captions",
+          "op": "reserved",
+          "rect": [
+            96,
+            874,
+            1728,
+            86
+          ],
+          "clip": [
+            96,
+            874,
+            1728,
+            86
+          ],
+          "lifetime": "speech_cue"
+        }
+      ],
+      "transition": {
+        "kind": "cut",
+        "frames": 0,
+        "swap_at_frame": 0
+      },
+      "narration": {
+        "product_id": "radar",
+        "page_index": 0,
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "claim_ids": [
+          "map-region",
+          "map-status"
+        ],
+        "speech_parts": [
+          {
+            "template_id": "radar.intro",
+            "caption_text": "Now, a look at internet connectivity.",
+            "claim_ids": [],
+            "evidence_ids": [],
+            "spoken_text": "Now, a look at internet connectivity."
+          },
+          {
+            "template_id": "claim.attributed-verbatim",
+            "caption_text": "According to Test CVE Program on December nine, twenty twenty six, the following information was reported. TEST: Germany",
+            "claim_ids": [
+              "map-region"
+            ],
+            "evidence_ids": [
+              "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+            ],
+            "spoken_text": "According to Test C V E Program on December nine, twenty twenty six, the following information was reported. TEST: Germany"
+          },
+          {
+            "template_id": "claim.attributed-verbatim",
+            "caption_text": "According to Test CVE Program on December nine, twenty twenty six, the following information was reported. TEST: Connectivity observation unavailable.",
+            "claim_ids": [
+              "map-status"
+            ],
+            "evidence_ids": [
+              "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+            ],
+            "spoken_text": "According to Test C V E Program on December nine, twenty twenty six, the following information was reported. TEST: Connectivity observation unavailable."
+          }
+        ],
+        "template_version": 1,
+        "pronunciation_version": 1,
+        "allowed_start_sample": 12000,
+        "allowed_end_sample": 2868000,
+        "estimated_samples": 1110400,
+        "estimated_fit": true,
+        "actual_samples": null,
+        "approved_voice": null,
+        "mode": "silence",
+        "reason": "unapproved_voice_and_unmeasured_audio",
+        "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+      },
+      "music": {
+        "mode": "silence",
+        "reason": "no_approved_recordings",
+        "start_sample": 0,
+        "end_sample": 2880000,
+        "asset_id": null
+      },
+      "fixture_only": true,
+      "scene_digest": "e86a07e8b16a1882cd5fd8a9293e348d8d8fb6714d306de7bb59a9a9f9668f2f"
+    }
+  ],
+  "deferred_claim_ids": [],
+  "artwork_approved": false,
+  "voice_approved": false,
+  "maps_approved": false,
+  "actual_rendered_frames": 0,
+  "actual_synthesized_samples": 0
+}

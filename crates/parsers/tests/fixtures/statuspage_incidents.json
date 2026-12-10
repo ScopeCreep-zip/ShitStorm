@@ -1,0 +1,10 @@
+{
+  "page": {"id": "wyvgptkd90hm", "name": "Example", "url": "https://status.example.org", "time_zone": "Etc/UTC", "updated_at": "2026-12-09T18:01:02.345Z"},
+  "incidents": [
+    {"id": "aaaa1111bbbb", "name": "Registry read errors", "status": "investigating", "impact": "critical", "created_at": "2026-12-09T17:00:00.000Z", "started_at": "2026-12-09T17:00:00.000Z", "updated_at": "2026-12-09T17:05:00.000Z", "monitoring_at": null, "resolved_at": null, "shortlink": "https://stspg.io/1", "page_id": "wyvgptkd90hm", "incident_updates": [], "components": [{"id": "c1", "name": "Package installation"}]},
+    {"id": "cccc2222dddd", "name": "Website slow", "status": "resolved", "impact": "none", "created_at": "2026-12-07T10:00:00.000Z", "started_at": "2026-12-07T10:00:00.000Z", "updated_at": "2026-12-07T12:00:00.000Z", "monitoring_at": "2026-12-07T11:00:00.000Z", "resolved_at": "2026-12-07T12:00:00.000Z", "shortlink": "https://stspg.io/2", "page_id": "wyvgptkd90hm", "incident_updates": [], "components": []},
+    {"id": "eeee3333ffff", "name": "Publish failures", "status": "postmortem", "impact": "major", "created_at": "2026-12-05T10:00:00.000Z", "started_at": "2026-12-05T10:00:00.000Z", "updated_at": "2026-12-08T09:00:00.000Z", "monitoring_at": null, "resolved_at": "2026-12-05T13:00:00.000Z", "shortlink": "https://stspg.io/3", "page_id": "wyvgptkd90hm", "incident_updates": [], "components": []},
+    {"id": "gggg4444hhhh", "name": "Old incident", "status": "resolved", "impact": "minor", "created_at": "2026-10-01T10:00:00.000Z", "started_at": "2026-10-01T10:00:00.000Z", "updated_at": "2026-10-01T12:00:00.000Z", "monitoring_at": null, "resolved_at": "2026-10-01T12:00:00.000Z", "shortlink": "https://stspg.io/4", "page_id": "wyvgptkd90hm", "incident_updates": [], "components": []},
+    {"id": "iiii5555jjjj", "name": "Something new", "status": "triaging", "impact": "severe", "created_at": "2026-12-09T16:00:00.000Z", "started_at": null, "updated_at": "2026-12-09T16:10:00.000Z", "monitoring_at": null, "resolved_at": null, "shortlink": "https://stspg.io/5", "page_id": "wyvgptkd90hm", "incident_updates": [], "components": []}
+  ]
+}

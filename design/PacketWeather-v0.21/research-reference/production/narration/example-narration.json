@@ -1,0 +1,153 @@
+{
+  "synthetic": true,
+  "sample_rate": 48000,
+  "cues": [
+    {
+      "product": "station-id",
+      "scene_start_sample": 0,
+      "scene_end_sample": 384000,
+      "template_ids": [
+        "station-id.ident"
+      ],
+      "caption_text": "You are watching PacketWeather. Your forecast for a connected world.",
+      "speech_text": "You are watching PacketWeather. Your forecast for a connected world.",
+      "estimated_samples": 261333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "7ed25cf71461a19cbd0b43ff0af3ac714d2745b6a62bc32c1949028758a2100f"
+    },
+    {
+      "product": "conditions",
+      "scene_start_sample": 384000,
+      "scene_end_sample": 2880000,
+      "template_ids": [
+        "conditions.intro",
+        "conditions.no_harm",
+        "conditions.strategic"
+      ],
+      "caption_text": "Here are your current cyber conditions. Widespread harm has not been established in the available observations. This development has significant strategic implications.",
+      "speech_text": "Here are your current cyber conditions. Widespread harm has not been established in the available observations. This development has significant strategic implications.",
+      "estimated_samples": 517333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "1a4f698e94178cde3f2987153604712d2fbbcf7047e5db45a2620ac9d94e7bcf"
+    },
+    {
+      "product": "radar",
+      "scene_start_sample": 2880000,
+      "scene_end_sample": 5760000,
+      "template_ids": [
+        "fallback.unavailable"
+      ],
+      "caption_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "speech_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "estimated_samples": 389333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "744ccc3b25055a20a6b55fcb4453d484de6bf8c45ebcde6c9fb7c964d0859573"
+    },
+    {
+      "product": "vulnerabilities",
+      "scene_start_sample": 5760000,
+      "scene_end_sample": 8640000,
+      "template_ids": [
+        "fallback.unavailable"
+      ],
+      "caption_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "speech_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "estimated_samples": 389333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "744ccc3b25055a20a6b55fcb4453d484de6bf8c45ebcde6c9fb7c964d0859573"
+    },
+    {
+      "product": "patch",
+      "scene_start_sample": 8640000,
+      "scene_end_sample": 11520000,
+      "template_ids": [
+        "fallback.unavailable"
+      ],
+      "caption_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "speech_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "estimated_samples": 389333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "744ccc3b25055a20a6b55fcb4453d484de6bf8c45ebcde6c9fb7c964d0859573"
+    },
+    {
+      "product": "consumer",
+      "scene_start_sample": 11520000,
+      "scene_end_sample": 14400000,
+      "template_ids": [
+        "fallback.unavailable"
+      ],
+      "caption_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "speech_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "estimated_samples": 389333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "744ccc3b25055a20a6b55fcb4453d484de6bf8c45ebcde6c9fb7c964d0859573"
+    },
+    {
+      "product": "news",
+      "scene_start_sample": 14400000,
+      "scene_end_sample": 18720000,
+      "template_ids": [
+        "fallback.unavailable"
+      ],
+      "caption_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "speech_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "estimated_samples": 389333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "744ccc3b25055a20a6b55fcb4453d484de6bf8c45ebcde6c9fb7c964d0859573"
+    },
+    {
+      "product": "feature",
+      "scene_start_sample": 18720000,
+      "scene_end_sample": 21600000,
+      "template_ids": [
+        "fallback.unavailable"
+      ],
+      "caption_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "speech_text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "estimated_samples": 389333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "744ccc3b25055a20a6b55fcb4453d484de6bf8c45ebcde6c9fb7c964d0859573"
+    },
+    {
+      "product": "up-next",
+      "scene_start_sample": 21600000,
+      "scene_end_sample": 23040000,
+      "template_ids": [
+        "up-next.briefing"
+      ],
+      "caption_text": "Stay tuned for Security on the Eights.",
+      "speech_text": "Stay tuned for Security on the Eights.",
+      "estimated_samples": 197333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "fe74a68d18ca8987556545208441a7cba60a989a6e383cde47d4232fa2ab90c3"
+    },
+    {
+      "product": "briefing",
+      "scene_start_sample": 23040000,
+      "scene_end_sample": 27360000,
+      "template_ids": [
+        "briefing.intro",
+        "conditions.no_harm",
+        "conditions.strategic"
+      ],
+      "caption_text": "And now, Security on the Eights. Widespread harm has not been established in the available observations. This development has significant strategic implications.",
+      "speech_text": "And now, Security on the Eights. Widespread harm has not been established in the available observations. This development has significant strategic implications.",
+      "estimated_samples": 517333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "b8820659386096bafb2c77be32955c94752adaa5d53d90689c0a5f365729b800"
+    },
+    {
+      "product": "continuity",
+      "scene_start_sample": 27360000,
+      "scene_end_sample": 28800000,
+      "template_ids": [
+        "continuity.ident"
+      ],
+      "caption_text": "You are watching PacketWeather.",
+      "speech_text": "You are watching PacketWeather.",
+      "estimated_samples": 133333,
+      "status": "awaiting_synthesis",
+      "text_sha256": "e0bbe2323ee5751ed134d708d3a031c6394654211bd2457a7e8d3dcaaf987ae7"
+    }
+  ]
+}

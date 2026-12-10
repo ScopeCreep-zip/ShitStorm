@@ -1,0 +1,1021 @@
+{
+  "xz-utils": {
+    "event_id": "xz-utils",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2024-03-29T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "aeb6324a100cd4807503a9da40b42c0226365096fb86a45765eb8da8fe22985a",
+    "preview": {
+      "current_conditions": "unknown",
+      "threat_outlook": "watch"
+    },
+    "public_label_projection": {
+      "current_conditions": "unknown",
+      "threat_outlook": "watch",
+      "authorized": false
+    },
+    "potential_severity": "severe",
+    "realized_severity": "unknown",
+    "action_urgency": "immediate",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [
+      "xz-utils:action"
+    ],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "insufficient_evidence",
+      "outlook": "credible_hazard"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "research": [
+        "fixture:xz-utils:research"
+      ],
+      "credible_hazard": [
+        "fixture:xz-utils:credible_hazard"
+      ]
+    },
+    "potential_effects": [
+      {
+        "dimension": "technical_harm",
+        "effect": "systemwide_loss_of_control",
+        "grade": "severe",
+        "claim_id": "fixture:xz-utils:potential:technical_harm:0",
+        "evidence_ids": [
+          "fixture:xz-utils:potential:technical_harm:0"
+        ],
+        "known_at": "2024-03-29T00:00:00Z",
+        "valid_from": "2024-03-29T00:00:00Z",
+        "valid_until": "2024-03-30T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Conditional potential loss of control in affected context.",
+        "quantity": null
+      }
+    ],
+    "realized_effects": [],
+    "exposure_established": true,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "log4shell": {
+    "event_id": "log4shell",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2021-12-22T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "4818181420c53e1b6a6c50c24f8282981ad4bdf87e568de343b5849065e52216",
+    "preview": {
+      "current_conditions": "unknown",
+      "threat_outlook": "severe_threat_warning"
+    },
+    "public_label_projection": {
+      "current_conditions": "unknown",
+      "threat_outlook": "scoped_warning",
+      "authorized": false
+    },
+    "potential_severity": "severe",
+    "realized_severity": "unknown",
+    "action_urgency": "immediate",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [
+      "log4shell:action"
+    ],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "insufficient_evidence",
+      "outlook": "qualified_exposure_feasibility_consequence_and_activity"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "credible_hazard": [
+        "fixture:log4shell:credible_hazard"
+      ],
+      "confirmed_activity": [
+        "fixture:log4shell:confirmed_activity"
+      ],
+      "official_warning": [
+        "fixture:log4shell:official_warning"
+      ]
+    },
+    "potential_effects": [
+      {
+        "dimension": "technical_harm",
+        "effect": "systemwide_loss_of_control",
+        "grade": "severe",
+        "claim_id": "fixture:log4shell:potential:technical_harm:0",
+        "evidence_ids": [
+          "fixture:log4shell:potential:technical_harm:0"
+        ],
+        "known_at": "2021-12-22T00:00:00Z",
+        "valid_from": "2021-12-22T00:00:00Z",
+        "valid_until": "2021-12-23T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Severe control loss possible in vulnerable deployments.",
+        "quantity": null
+      }
+    ],
+    "realized_effects": [],
+    "exposure_established": true,
+    "feasibility_established": true,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "heartbleed": {
+    "event_id": "heartbleed",
+    "scope": "internet_infrastructure",
+    "region_id": null,
+    "as_of": "2014-04-07T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "0b95b88a8727d8cb87de1ce53b4710830bd53e7d19ef4881566d8617e14b6ecd",
+    "preview": {
+      "current_conditions": "unknown",
+      "threat_outlook": "watch"
+    },
+    "public_label_projection": {
+      "current_conditions": "unknown",
+      "threat_outlook": "watch",
+      "authorized": false
+    },
+    "potential_severity": "severe",
+    "realized_severity": "unknown",
+    "action_urgency": "immediate",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [
+      "heartbleed:action"
+    ],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "insufficient_evidence",
+      "outlook": "credible_hazard"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "research": [
+        "fixture:heartbleed:research"
+      ],
+      "credible_hazard": [
+        "fixture:heartbleed:credible_hazard"
+      ]
+    },
+    "potential_effects": [
+      {
+        "dimension": "technical_harm",
+        "effect": "widespread_sensitive_information_loss",
+        "grade": "severe",
+        "claim_id": "fixture:heartbleed:potential:technical_harm:0",
+        "evidence_ids": [
+          "fixture:heartbleed:potential:technical_harm:0"
+        ],
+        "known_at": "2014-04-07T00:00:00Z",
+        "valid_from": "2014-04-07T00:00:00Z",
+        "valid_until": "2014-04-08T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Potential sensitive-information loss over broad affected server population.",
+        "quantity": null
+      }
+    ],
+    "realized_effects": [],
+    "exposure_established": true,
+    "feasibility_established": true,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "crowdstrike": {
+    "event_id": "crowdstrike",
+    "scope": "critical_infrastructure",
+    "region_id": null,
+    "as_of": "2024-07-20T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "9b01c318144ac86ec91f2ba02a84d31043e6e8ce310bed03a04051c13def7f05",
+    "preview": {
+      "current_conditions": "severe_observed",
+      "threat_outlook": "unknown"
+    },
+    "public_label_projection": {
+      "current_conditions": "localized_incident",
+      "threat_outlook": "unknown",
+      "authorized": false
+    },
+    "potential_severity": "unknown",
+    "realized_severity": "severe",
+    "action_urgency": "immediate",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [
+      "crowdstrike:action"
+    ],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "affirmative_current_severe_consequence",
+      "outlook": "insufficient_evidence"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "observed_harm": [
+        "fixture:crowdstrike:observed_harm"
+      ]
+    },
+    "potential_effects": [],
+    "realized_effects": [
+      {
+        "dimension": "functional_criticality",
+        "effect": "major_systemic_service_loss",
+        "grade": "severe",
+        "claim_id": "fixture:crowdstrike:realized:functional_criticality:0",
+        "evidence_ids": [
+          "fixture:crowdstrike:realized:functional_criticality:0"
+        ],
+        "known_at": "2024-07-20T00:00:00Z",
+        "valid_from": "2024-07-20T00:00:00Z",
+        "valid_until": "2024-07-21T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Reported widespread interruption of critical enterprise services.",
+        "quantity": null
+      },
+      {
+        "dimension": "economic_consequences",
+        "effect": "documented_cross_sector_economic_disruption",
+        "grade": "severe",
+        "claim_id": "fixture:crowdstrike:realized:economic_consequences:0",
+        "evidence_ids": [
+          "fixture:crowdstrike:realized:economic_consequences:0"
+        ],
+        "known_at": "2024-07-20T00:00:00Z",
+        "valid_from": "2024-07-20T00:00:00Z",
+        "valid_until": "2024-07-21T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Reported broad societal and economic disruption.",
+        "quantity": null
+      }
+    ],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "wannacry-nhs": {
+    "event_id": "wannacry-nhs",
+    "scope": "critical_infrastructure",
+    "region_id": null,
+    "as_of": "2017-10-27T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "e4885484676904dc607ba577a3a400b538c72f3184316180dae102967cf5c2be",
+    "preview": {
+      "current_conditions": "severe_observed",
+      "threat_outlook": "unknown"
+    },
+    "public_label_projection": {
+      "current_conditions": "localized_incident",
+      "threat_outlook": "unknown",
+      "authorized": false
+    },
+    "potential_severity": "unknown",
+    "realized_severity": "severe",
+    "action_urgency": "unknown",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "affirmative_current_severe_consequence",
+      "outlook": "insufficient_evidence"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "observed_harm": [
+        "fixture:wannacry-nhs:observed_harm"
+      ]
+    },
+    "potential_effects": [],
+    "realized_effects": [
+      {
+        "dimension": "functional_criticality",
+        "effect": "major_essential_function_loss",
+        "grade": "severe",
+        "claim_id": "fixture:wannacry-nhs:realized:functional_criticality:0",
+        "evidence_ids": [
+          "fixture:wannacry-nhs:realized:functional_criticality:0"
+        ],
+        "known_at": "2017-10-27T00:00:00Z",
+        "valid_from": "2017-10-27T00:00:00Z",
+        "valid_until": "2017-10-28T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Healthcare interruption, cancellations and patient diversions.",
+        "quantity": null
+      }
+    ],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "exchange-2021": {
+    "event_id": "exchange-2021",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2021-03-02T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "8b6e3e95db6307e03953a8a692ec200dc94135b3ff484d18841442825adcf4e8",
+    "preview": {
+      "current_conditions": "unknown",
+      "threat_outlook": "scoped_warning"
+    },
+    "public_label_projection": {
+      "current_conditions": "unknown",
+      "threat_outlook": "scoped_warning",
+      "authorized": false
+    },
+    "potential_severity": "material",
+    "realized_severity": "unknown",
+    "action_urgency": "immediate",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [
+      "exchange-2021:action"
+    ],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "insufficient_evidence",
+      "outlook": "confirmed_activity"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "credible_hazard": [
+        "fixture:exchange-2021:credible_hazard"
+      ],
+      "confirmed_activity": [
+        "fixture:exchange-2021:confirmed_activity"
+      ]
+    },
+    "potential_effects": [
+      {
+        "dimension": "technical_harm",
+        "effect": "material_confidentiality_integrity_or_availability_loss",
+        "grade": "material",
+        "claim_id": "fixture:exchange-2021:potential:technical_harm:0",
+        "evidence_ids": [
+          "fixture:exchange-2021:potential:technical_harm:0"
+        ],
+        "known_at": "2021-03-02T00:00:00Z",
+        "valid_from": "2021-03-02T00:00:00Z",
+        "valid_until": "2021-03-03T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Compromise potential in affected enterprise environments.",
+        "quantity": null
+      }
+    ],
+    "realized_effects": [],
+    "exposure_established": true,
+    "feasibility_established": true,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "solarwinds": {
+    "event_id": "solarwinds",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2021-05-25T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "a52629091423493a282a05bf90ae17b606ed932cb8c1534624f2bcb93ed29d5b",
+    "preview": {
+      "current_conditions": "localized_incident",
+      "threat_outlook": "unknown"
+    },
+    "public_label_projection": {
+      "current_conditions": "localized_incident",
+      "threat_outlook": "unknown",
+      "authorized": false
+    },
+    "potential_severity": "severe",
+    "realized_severity": "material",
+    "action_urgency": "unknown",
+    "strategic_significance": "high",
+    "preparedness_claim_ids": [],
+    "strategic_claim_ids": [
+      "solarwinds:strategic"
+    ],
+    "reason": {
+      "conditions": "observed_harm",
+      "outlook": "insufficient_evidence"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "observed_harm": [
+        "fixture:solarwinds:observed_harm"
+      ]
+    },
+    "potential_effects": [
+      {
+        "dimension": "technical_harm",
+        "effect": "systemwide_loss_of_control",
+        "grade": "severe",
+        "claim_id": "fixture:solarwinds:potential:technical_harm:0",
+        "evidence_ids": [
+          "fixture:solarwinds:potential:technical_harm:0"
+        ],
+        "known_at": "2021-05-25T00:00:00Z",
+        "valid_from": "2021-05-25T00:00:00Z",
+        "valid_until": "2021-05-26T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Potential control loss in selected environments.",
+        "quantity": null
+      }
+    ],
+    "realized_effects": [
+      {
+        "dimension": "technical_harm",
+        "effect": "material_confidentiality_integrity_or_availability_loss",
+        "grade": "material",
+        "claim_id": "fixture:solarwinds:realized:technical_harm:0",
+        "evidence_ids": [
+          "fixture:solarwinds:realized:technical_harm:0"
+        ],
+        "known_at": "2021-05-25T00:00:00Z",
+        "valid_from": "2021-05-25T00:00:00Z",
+        "valid_until": "2021-05-26T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Subsequent intrusion of selected organizations.",
+        "quantity": null
+      }
+    ],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "equifax": {
+    "event_id": "equifax",
+    "scope": "consumer",
+    "region_id": null,
+    "as_of": "2019-07-22T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "189ec2670da8cdb516767d1b2108e7ea9322ef6a14af4cd49bb776b0603babac",
+    "preview": {
+      "current_conditions": "severe_observed",
+      "threat_outlook": "unknown"
+    },
+    "public_label_projection": {
+      "current_conditions": "localized_incident",
+      "threat_outlook": "unknown",
+      "authorized": false
+    },
+    "potential_severity": "unknown",
+    "realized_severity": "severe",
+    "action_urgency": "unknown",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "affirmative_current_severe_consequence",
+      "outlook": "insufficient_evidence"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "observed_harm": [
+        "fixture:equifax:observed_harm"
+      ]
+    },
+    "potential_effects": [],
+    "realized_effects": [
+      {
+        "dimension": "human_consequences",
+        "effect": "documented_large_population_sensitive_exposure",
+        "grade": "severe",
+        "claim_id": "fixture:equifax:realized:human_consequences:0",
+        "evidence_ids": [
+          "fixture:equifax:realized:human_consequences:0"
+        ],
+        "known_at": "2019-07-22T00:00:00Z",
+        "valid_from": "2019-07-22T00:00:00Z",
+        "valid_until": "2019-07-23T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Sensitive personal data exposure, approximate affected people.",
+        "quantity": {
+          "lower": 147000000,
+          "upper": 147000000,
+          "unit": "people",
+          "population_definition": "Approximate people affected per FTC",
+          "denominator": null,
+          "denominator_unit": null
+        }
+      }
+    ],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "moveit": {
+    "event_id": "moveit",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2023-06-07T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "732951726dba0577ea6039dfb7cf35eb6421fae539c12c1f0b4d94e8c7482db8",
+    "preview": {
+      "current_conditions": "localized_incident",
+      "threat_outlook": "severe_threat_warning"
+    },
+    "public_label_projection": {
+      "current_conditions": "localized_incident",
+      "threat_outlook": "scoped_warning",
+      "authorized": false
+    },
+    "potential_severity": "severe",
+    "realized_severity": "material",
+    "action_urgency": "immediate",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [
+      "moveit:action"
+    ],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "observed_harm",
+      "outlook": "qualified_exposure_feasibility_consequence_and_activity"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "observed_harm": [
+        "fixture:moveit:observed_harm"
+      ],
+      "credible_hazard": [
+        "fixture:moveit:credible_hazard"
+      ],
+      "confirmed_activity": [
+        "fixture:moveit:confirmed_activity"
+      ],
+      "official_warning": [
+        "fixture:moveit:official_warning"
+      ]
+    },
+    "potential_effects": [
+      {
+        "dimension": "technical_harm",
+        "effect": "widespread_sensitive_information_loss",
+        "grade": "severe",
+        "claim_id": "fixture:moveit:potential:technical_harm:0",
+        "evidence_ids": [
+          "fixture:moveit:potential:technical_harm:0"
+        ],
+        "known_at": "2023-06-07T00:00:00Z",
+        "valid_from": "2023-06-07T00:00:00Z",
+        "valid_until": "2023-06-08T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Potential exposure of sensitive data across affected data-custody deployments.",
+        "quantity": null
+      }
+    ],
+    "realized_effects": [
+      {
+        "dimension": "technical_harm",
+        "effect": "material_confidentiality_integrity_or_availability_loss",
+        "grade": "material",
+        "claim_id": "fixture:moveit:realized:technical_harm:0",
+        "evidence_ids": [
+          "fixture:moveit:realized:technical_harm:0"
+        ],
+        "known_at": "2023-06-07T00:00:00Z",
+        "valid_from": "2023-06-07T00:00:00Z",
+        "valid_until": "2023-06-08T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Documented data theft from affected deployments.",
+        "quantity": null
+      }
+    ],
+    "exposure_established": true,
+    "feasibility_established": true,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "stuxnet": {
+    "event_id": "stuxnet",
+    "scope": "critical_infrastructure",
+    "region_id": null,
+    "as_of": "2010-09-30T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "0eddb3f240b1c9db960c49542815431e3813dc700b39fb097d08cdb04bc5eb74",
+    "preview": {
+      "current_conditions": "severe_observed",
+      "threat_outlook": "unknown"
+    },
+    "public_label_projection": {
+      "current_conditions": "localized_incident",
+      "threat_outlook": "unknown",
+      "authorized": false
+    },
+    "potential_severity": "severe",
+    "realized_severity": "severe",
+    "action_urgency": "unknown",
+    "strategic_significance": "high",
+    "preparedness_claim_ids": [],
+    "strategic_claim_ids": [
+      "stuxnet:strategic"
+    ],
+    "reason": {
+      "conditions": "affirmative_current_severe_consequence",
+      "outlook": "insufficient_evidence"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "observed_harm": [
+        "fixture:stuxnet:observed_harm"
+      ]
+    },
+    "potential_effects": [
+      {
+        "dimension": "physical_consequences",
+        "effect": "documented_equipment_damage_or_safety_system_loss",
+        "grade": "severe",
+        "claim_id": "fixture:stuxnet:potential:physical_consequences:0",
+        "evidence_ids": [
+          "fixture:stuxnet:potential:physical_consequences:0"
+        ],
+        "known_at": "2010-09-30T00:00:00Z",
+        "valid_from": "2010-09-30T00:00:00Z",
+        "valid_until": "2010-10-01T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Potential physical process damage.",
+        "quantity": null
+      }
+    ],
+    "realized_effects": [
+      {
+        "dimension": "physical_consequences",
+        "effect": "documented_equipment_damage_or_safety_system_loss",
+        "grade": "severe",
+        "claim_id": "fixture:stuxnet:realized:physical_consequences:0",
+        "evidence_ids": [
+          "fixture:stuxnet:realized:physical_consequences:0"
+        ],
+        "known_at": "2010-09-30T00:00:00Z",
+        "valid_from": "2010-09-30T00:00:00Z",
+        "valid_until": "2010-10-01T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Historical research case of actual physical damage, exact count unknown.",
+        "quantity": null
+      }
+    ],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "industroyer-2016": {
+    "event_id": "industroyer-2016",
+    "scope": "critical_infrastructure",
+    "region_id": "UA",
+    "as_of": "2016-12-31T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "cd5880962d6ea8fe04cae5ed90790b0a4542819127a351b3644f3e379c3353d9",
+    "preview": {
+      "current_conditions": "severe_observed",
+      "threat_outlook": "unknown"
+    },
+    "public_label_projection": {
+      "current_conditions": "localized_incident",
+      "threat_outlook": "unknown",
+      "authorized": false
+    },
+    "potential_severity": "unknown",
+    "realized_severity": "severe",
+    "action_urgency": "unknown",
+    "strategic_significance": "high",
+    "preparedness_claim_ids": [],
+    "strategic_claim_ids": [
+      "industroyer-2016:strategic"
+    ],
+    "reason": {
+      "conditions": "affirmative_current_severe_consequence",
+      "outlook": "insufficient_evidence"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "observed_harm": [
+        "fixture:industroyer-2016:observed_harm"
+      ]
+    },
+    "potential_effects": [],
+    "realized_effects": [
+      {
+        "dimension": "functional_criticality",
+        "effect": "major_essential_function_loss",
+        "grade": "severe",
+        "claim_id": "fixture:industroyer-2016:realized:functional_criticality:0",
+        "evidence_ids": [
+          "fixture:industroyer-2016:realized:functional_criticality:0"
+        ],
+        "known_at": "2016-12-31T00:00:00Z",
+        "valid_from": "2016-12-31T00:00:00Z",
+        "valid_until": "2017-01-01T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Regional electricity outage.",
+        "quantity": null
+      }
+    ],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "industroyer2-2022": {
+    "event_id": "industroyer2-2022",
+    "scope": "critical_infrastructure",
+    "region_id": "UA",
+    "as_of": "2022-04-12T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "f388487e1fa3a481c48f79d615a0f784696053ea91564cffa956abdac858ebfd",
+    "preview": {
+      "current_conditions": "unknown",
+      "threat_outlook": "scoped_warning"
+    },
+    "public_label_projection": {
+      "current_conditions": "unknown",
+      "threat_outlook": "scoped_warning",
+      "authorized": false
+    },
+    "potential_severity": "severe",
+    "realized_severity": "unknown",
+    "action_urgency": "immediate",
+    "strategic_significance": "high",
+    "preparedness_claim_ids": [
+      "industroyer2-2022:action"
+    ],
+    "strategic_claim_ids": [
+      "industroyer2-2022:strategic"
+    ],
+    "reason": {
+      "conditions": "insufficient_evidence",
+      "outlook": "confirmed_activity"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "credible_hazard": [
+        "fixture:industroyer2-2022:credible_hazard"
+      ],
+      "confirmed_activity": [
+        "fixture:industroyer2-2022:confirmed_activity"
+      ]
+    },
+    "potential_effects": [
+      {
+        "dimension": "functional_criticality",
+        "effect": "major_essential_function_loss",
+        "grade": "severe",
+        "claim_id": "fixture:industroyer2-2022:potential:functional_criticality:0",
+        "evidence_ids": [
+          "fixture:industroyer2-2022:potential:functional_criticality:0"
+        ],
+        "known_at": "2022-04-12T00:00:00Z",
+        "valid_from": "2022-04-12T00:00:00Z",
+        "valid_until": "2022-04-13T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Potential power interruption if intended operation succeeds.",
+        "quantity": null
+      }
+    ],
+    "realized_effects": [],
+    "exposure_established": true,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "crypto-lattice": {
+    "event_id": "crypto-lattice",
+    "scope": "emerging_technology",
+    "region_id": null,
+    "as_of": "2026-12-09T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "353d8fc300bef6c3ff2d10aaa24167dea053db6349e727cdb746023f87de8597",
+    "preview": {
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "research_advisory"
+    },
+    "public_label_projection": {
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "research_advisory",
+      "authorized": false
+    },
+    "potential_severity": "unknown",
+    "realized_severity": "unknown",
+    "action_urgency": "accelerated",
+    "strategic_significance": "high",
+    "preparedness_claim_ids": [
+      "crypto-lattice:action"
+    ],
+    "strategic_claim_ids": [
+      "crypto-lattice:strategic"
+    ],
+    "reason": {
+      "conditions": "review_no_broad_harm",
+      "outlook": "research"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "review_no_broad_harm": [
+        "fixture:crypto-lattice:review_no_broad_harm"
+      ],
+      "research": [
+        "fixture:crypto-lattice:research"
+      ]
+    },
+    "potential_effects": [],
+    "realized_effects": [],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "crypto-undisclosed": {
+    "event_id": "crypto-undisclosed",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2026-12-09T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "1b9a76dc21ec0d096ddca8547baed7932c42b545a3463ba0c5561d00401778f6",
+    "preview": {
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "watch"
+    },
+    "public_label_projection": {
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "watch",
+      "authorized": false
+    },
+    "potential_severity": "severe",
+    "realized_severity": "unknown",
+    "action_urgency": "accelerated",
+    "strategic_significance": "high",
+    "preparedness_claim_ids": [
+      "crypto-undisclosed:action"
+    ],
+    "strategic_claim_ids": [
+      "crypto-undisclosed:strategic"
+    ],
+    "reason": {
+      "conditions": "review_no_broad_harm",
+      "outlook": "credible_hazard"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "review_no_broad_harm": [
+        "fixture:crypto-undisclosed:review_no_broad_harm"
+      ],
+      "credible_hazard": [
+        "fixture:crypto-undisclosed:credible_hazard"
+      ]
+    },
+    "potential_effects": [
+      {
+        "dimension": "technical_harm",
+        "effect": "systemic_trust_failure",
+        "grade": "severe",
+        "claim_id": "fixture:crypto-undisclosed:potential:technical_harm:0",
+        "evidence_ids": [
+          "fixture:crypto-undisclosed:potential:technical_harm:0"
+        ],
+        "known_at": "2026-12-09T00:00:00Z",
+        "valid_from": "2026-12-09T00:00:00Z",
+        "valid_until": "2026-12-10T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Potential systemic consequence, not evidence that cryptography has been broken in practice.",
+        "quantity": null
+      }
+    ],
+    "realized_effects": [],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "routine-patch-cycle": {
+    "event_id": "routine-patch-cycle",
+    "scope": "consumer",
+    "region_id": null,
+    "as_of": "2026-12-09T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "70fc0f764f1400e81ba18ce9a165a4b58ac76db84065586e2e8e74f3b4ba32be",
+    "preview": {
+      "current_conditions": "no_new_reports",
+      "threat_outlook": "unknown"
+    },
+    "public_label_projection": {
+      "current_conditions": "no_new_reports",
+      "threat_outlook": "unknown",
+      "authorized": false
+    },
+    "potential_severity": "unknown",
+    "realized_severity": "unknown",
+    "action_urgency": "routine",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [
+      "routine-patch-cycle:action"
+    ],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "coverage_complete",
+      "outlook": "insufficient_evidence"
+    },
+    "coverage": "complete",
+    "predicate_evidence": {
+      "coverage_complete": [
+        "fixture:routine-patch-cycle:coverage_complete"
+      ]
+    },
+    "potential_effects": [],
+    "realized_effects": [],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "stale-data": {
+    "event_id": "stale-data",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2026-12-09T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "57d8275d4ece06166ce17cf0a01fbc21d7165cbd58f1a7995772ba3f435b3427",
+    "preview": {
+      "current_conditions": "unknown",
+      "threat_outlook": "unknown"
+    },
+    "public_label_projection": {
+      "current_conditions": "unknown",
+      "threat_outlook": "unknown",
+      "authorized": false
+    },
+    "potential_severity": "unknown",
+    "realized_severity": "unknown",
+    "action_urgency": "unknown",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "insufficient_evidence",
+      "outlook": "insufficient_evidence"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {},
+    "potential_effects": [],
+    "realized_effects": [],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "recovery-of-one-incident": {
+    "event_id": "recovery-of-one-incident",
+    "scope": "critical_infrastructure",
+    "region_id": null,
+    "as_of": "2024-07-20T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "d47568cbdad8086abe4d154ae988b53730a066b252c8ccaa73f64256cfc4d61a",
+    "preview": {
+      "current_conditions": "recovering",
+      "threat_outlook": "unknown"
+    },
+    "public_label_projection": {
+      "current_conditions": "recovering",
+      "threat_outlook": "unknown",
+      "authorized": false
+    },
+    "potential_severity": "unknown",
+    "realized_severity": "unknown",
+    "action_urgency": "unknown",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "recovery",
+      "outlook": "insufficient_evidence"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "recovery": [
+        "fixture:recovery-of-one-incident:recovery"
+      ]
+    },
+    "potential_effects": [],
+    "realized_effects": [],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  }
+}

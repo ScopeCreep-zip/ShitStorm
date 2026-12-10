@@ -1,0 +1,1079 @@
+{
+  "station-id": [
+    {
+      "id": "station-id.ident",
+      "text": "You are watching {station}. {tagline}",
+      "fields": [
+        "station",
+        "tagline"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "station-id.hour",
+      "text": "This is {station}, with cybersecurity conditions around the clock.",
+      "fields": [
+        "station"
+      ],
+      "attribution": "station"
+    }
+  ],
+  "conditions": [
+    {
+      "id": "conditions.intro",
+      "text": "And now, your current cyber conditions.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "conditions.no_harm",
+      "text": "{station}'s assessment, based on observations from {sources}: widespread harm has not been established for {scope}.",
+      "fields": [
+        "station",
+        "sources",
+        "scope"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "conditions.localized",
+      "text": "{station}'s assessment, based on observations from {sources}: localized incidents affecting {scope}.",
+      "fields": [
+        "station",
+        "sources",
+        "scope"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "conditions.severe",
+      "text": "{station}'s assessment, based on observations from {sources}: severe disruption has been documented for {scope}.",
+      "fields": [
+        "station",
+        "sources",
+        "scope"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "conditions.unknown",
+      "text": "There is not enough current evidence to assess {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "conditions.watch",
+      "text": "{station}'s assessment, based on observations from {sources}: a threat watch is in effect for {scope}.",
+      "fields": [
+        "station",
+        "sources",
+        "scope"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "conditions.migration",
+      "text": "Accelerated cryptographic migration is advised by {source}.",
+      "fields": [
+        "source"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "conditions.strategic",
+      "text": "{station} assesses that this development has significant strategic implications.",
+      "fields": [
+        "station"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.no_new_reports",
+      "text": "{station} has no new reports for {scope} in monitored sources.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.no_harm_short",
+      "text": "{station} assesses that widespread harm has not been established for {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.localized_short",
+      "text": "{station} assesses localized incidents affecting {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.severe_short",
+      "text": "{station} assesses that severe disruption has been documented for {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.recovering",
+      "text": "{station}'s assessment, based on observations from {sources}: recovery from an earlier disruption for {scope}.",
+      "fields": [
+        "station",
+        "sources",
+        "scope"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "conditions.recovering_short",
+      "text": "{station} assesses recovery from an earlier disruption for {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.research_advisory",
+      "text": "{station}'s assessment, based on observations from {sources}: a research advisory is in effect for {scope}.",
+      "fields": [
+        "station",
+        "sources",
+        "scope"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "conditions.research_advisory_short",
+      "text": "{station} has a research advisory in effect for {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.watch_short",
+      "text": "{station} has a threat watch in effect for {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.scoped_warning",
+      "text": "{station}'s assessment, based on observations from {sources}: a scoped threat warning is in effect for {scope}.",
+      "fields": [
+        "station",
+        "sources",
+        "scope"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "conditions.scoped_warning_short",
+      "text": "{station} has a scoped threat warning in effect for {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.severe_warning",
+      "text": "{station}'s assessment, based on observations from {sources}: a severe threat warning is in effect for {scope}.",
+      "fields": [
+        "station",
+        "sources",
+        "scope"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "conditions.severe_warning_short",
+      "text": "{station} has a severe threat warning in effect for {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.severe_cont",
+      "text": "Severe disruption has been documented for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "conditions.localized_cont",
+      "text": "Localized incidents are affecting {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "conditions.localized_one",
+      "text": "{station}'s assessment, based on observations from {sources}: a localized incident affecting {scope}.",
+      "fields": [
+        "station",
+        "sources",
+        "scope"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "conditions.localized_one_short",
+      "text": "{station} assesses a localized incident affecting {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "conditions.localized_one_cont",
+      "text": "A localized incident is affecting {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "conditions.recovering_cont",
+      "text": "Recovery from an earlier disruption is under way for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "conditions.no_harm_cont",
+      "text": "Widespread harm has not been established for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "conditions.watch_cont",
+      "text": "A threat watch is in effect for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "conditions.research_advisory_cont",
+      "text": "A research advisory is in effect for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "conditions.scoped_warning_cont",
+      "text": "A scoped threat warning is in effect for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "conditions.severe_warning_cont",
+      "text": "A severe threat warning is in effect for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    }
+  ],
+  "radar": [
+    {
+      "id": "radar.intro",
+      "text": "Now, a look at internet connectivity.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "radar.outage",
+      "text": "Connectivity observations from {source} indicate reduced connectivity in {region}.",
+      "fields": [
+        "source",
+        "region"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "radar.recovery",
+      "text": "Connectivity observations from {source} indicate recovery in {region}.",
+      "fields": [
+        "source",
+        "region"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "radar.unknown",
+      "text": "Current connectivity measurements are unavailable for {region}.",
+      "fields": [
+        "region"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "radar.none",
+      "text": "{station} has no new connectivity outage reports in monitored sources.",
+      "fields": [
+        "station"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "radar.provider_incident",
+      "text": "According to {source}, {provider} reports a service disruption that it rates as {severity}.",
+      "fields": [
+        "source",
+        "provider",
+        "severity"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "radar.provider_recovering",
+      "text": "According to {source}, {provider} reports that a fix is in place and that it is monitoring recovery.",
+      "fields": [
+        "source",
+        "provider"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "radar.provider_resolved",
+      "text": "According to {source}, {provider} reports that its service incident is resolved.",
+      "fields": [
+        "source",
+        "provider"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "radar.provider_incident_direct",
+      "text": "{source} reports a service disruption that it rates as {severity}.",
+      "fields": [
+        "source",
+        "severity"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "radar.provider_recovering_direct",
+      "text": "{source} reports that a fix is in place and that it is monitoring recovery.",
+      "fields": [
+        "source"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "radar.provider_resolved_direct",
+      "text": "{source} reports that its service incident is resolved.",
+      "fields": [
+        "source"
+      ],
+      "attribution": "source"
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "id": "vulnerabilities.intro",
+      "text": "Here is the vulnerability board.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "vulnerabilities.kev",
+      "text": "According to {source}, {cve} was added to the known exploited vulnerabilities catalog on {date}.",
+      "fields": [
+        "source",
+        "cve",
+        "date"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "vulnerabilities.severity",
+      "text": "The technical severity score published by {source} is {score} out of ten.",
+      "fields": [
+        "source",
+        "score"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "vulnerabilities.epss",
+      "text": "According to {source}, the estimated probability of exploitation in the next thirty days is {percent} percent.",
+      "fields": [
+        "source",
+        "percent"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "vulnerabilities.ransomware",
+      "text": "{source} lists known use of this vulnerability in ransomware campaigns.",
+      "fields": [
+        "source"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "vulnerabilities.deadline",
+      "text": "The remediation deadline published by {source} is {date}.",
+      "fields": [
+        "source",
+        "date"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "vulnerabilities.fix_available",
+      "text": "According to {source}, a fix is available.",
+      "fields": [
+        "source"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "vulnerabilities.kev_product",
+      "text": "According to {source}, {cve}, affecting {product}, was added to the known exploited vulnerabilities catalog on {date}.",
+      "fields": [
+        "source",
+        "cve",
+        "product",
+        "date"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "vulnerabilities.affected",
+      "text": "According to {source}, {cve} affects {product}.",
+      "fields": [
+        "source",
+        "cve",
+        "product"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "vulnerabilities.epss_lead",
+      "text": "According to {source}, the estimated probability that {cve} will be exploited in the next thirty days is {percent} percent.",
+      "fields": [
+        "source",
+        "cve",
+        "percent"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "vulnerabilities.severity_lead",
+      "text": "{source} rates the technical severity of {cve} at {score} out of ten.",
+      "fields": [
+        "source",
+        "cve",
+        "score"
+      ],
+      "attribution": "source"
+    }
+  ],
+  "patch": [
+    {
+      "id": "patch.intro",
+      "text": "Now, your patch outlook.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "patch.deadline",
+      "text": "The remediation deadline published by {source} is {date}.",
+      "fields": [
+        "source",
+        "date"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "patch.unknown",
+      "text": "Patch availability has not been established. Consult the vendor advisory.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "patch.package_fixed",
+      "text": "According to {source}, {product}, a {ecosystem}, is fixed in version {version}.",
+      "fields": [
+        "source",
+        "product",
+        "ecosystem",
+        "version"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "patch.package_advisory",
+      "text": "{source} has published a security advisory for {product}, a {ecosystem}.",
+      "fields": [
+        "source",
+        "product",
+        "ecosystem"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "patch.fixed",
+      "text": "According to {source}, {product} is fixed in version {version}.",
+      "fields": [
+        "source",
+        "product",
+        "version"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "patch.advisory",
+      "text": "{source} has published a security advisory for {product}.",
+      "fields": [
+        "source",
+        "product"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "patch.kev",
+      "text": "{source} has set a remediation deadline of {date} for {cve} in {product}.",
+      "fields": [
+        "source",
+        "date",
+        "cve",
+        "product"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "patch.kev_short",
+      "text": "{source} has set a remediation deadline of {date} for {cve}.",
+      "fields": [
+        "source",
+        "date",
+        "cve"
+      ],
+      "attribution": "source"
+    }
+  ],
+  "consumer": [
+    {
+      "id": "consumer.intro",
+      "text": "Here is your consumer security advisory.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "consumer.phishing",
+      "text": "Verify unexpected requests through a separate trusted channel.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "consumer.update",
+      "text": "Install security updates from the official software provider.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "consumer.scope",
+      "text": "This advisory applies to {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "consumer.advisory_cve",
+      "text": "{source} issued a security advisory covering {cve}.",
+      "fields": [
+        "source",
+        "cve"
+      ],
+      "attribution": "source"
+    }
+  ],
+  "news": [
+    {
+      "id": "news.intro",
+      "text": "And now, the cybersecurity news desk.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "news.report",
+      "text": "{source} reports a security incident involving {organization}.",
+      "fields": [
+        "source",
+        "organization"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "news.confirmed",
+      "text": "{source} has confirmed a service disruption affecting {scope}.",
+      "fields": [
+        "source",
+        "scope"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "news.unverified",
+      "text": "The reported extent of the incident has not been independently established.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "news.cve",
+      "text": "{source} reports on {cve}.",
+      "fields": [
+        "source",
+        "cve"
+      ],
+      "attribution": "source"
+    }
+  ],
+  "feature": [
+    {
+      "id": "feature.intro",
+      "text": "Next, a closer look at developments in cybersecurity.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "feature.strategic",
+      "text": "Now, your strategic outlook.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "feature.research",
+      "text": "The findings may have long term implications. Practical compromise has not been established.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "feature.strategic_potential",
+      "text": "{station} assesses potential strategic significance for {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "feature.strategic_realized",
+      "text": "{station} assesses realized strategic significance for {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    }
+  ],
+  "up-next": [
+    {
+      "id": "up-next.briefing",
+      "text": "Stay tuned for Security on the 8s.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "up-next.next",
+      "text": "Coming up, your next security briefing.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "up-next.intro",
+      "text": "Coming up next on {station}.",
+      "fields": [
+        "station"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "up-next.first",
+      "text": "First, {title}.",
+      "fields": [
+        "title"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "up-next.then",
+      "text": "Then, {title}.",
+      "fields": [
+        "title"
+      ],
+      "attribution": "none"
+    }
+  ],
+  "briefing": [
+    {
+      "id": "briefing.intro",
+      "text": "This is Security on the 8s.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "briefing.scope",
+      "text": "Here are the latest approved observations for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "briefing.no_harm",
+      "text": "{station} assesses that widespread harm has not been established in the available observations.",
+      "fields": [
+        "station"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "briefing.conditions",
+      "text": "First, your current cyber conditions.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "briefing.vulnerabilities",
+      "text": "Next, the vulnerability board.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "briefing.advisories",
+      "text": "Next, the latest official advisories.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "briefing.recap",
+      "text": "Once again, your current cyber conditions.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "briefing.action_cve",
+      "text": "{source} has set a remediation deadline of {date} for {cve}; apply the vendor's update or mitigation before then.",
+      "fields": [
+        "source",
+        "date",
+        "cve"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "briefing.action_product",
+      "text": "{source} has set a remediation deadline of {date} for {product}; apply the vendor's update or mitigation before then.",
+      "fields": [
+        "source",
+        "date",
+        "product"
+      ],
+      "attribution": "source"
+    }
+  ],
+  "continuity": [
+    {
+      "id": "continuity.ident",
+      "text": "You are watching {station}.",
+      "fields": [
+        "station"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "continuity.return",
+      "text": "Your next cybersecurity forecast is coming up.",
+      "fields": [],
+      "attribution": "none"
+    }
+  ],
+  "media": [
+    {
+      "id": "media.intro",
+      "text": "Here is a look at cybersecurity coverage in the news.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "media.share",
+      "text": "Media coverage measured by {source}: {topic} accounted for {percent} percent of monitored news coverage.",
+      "fields": [
+        "source",
+        "topic",
+        "percent"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "media.caveat",
+      "text": "News coverage is not a measure of technical severity.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "media.unavailable",
+      "text": "Media coverage measurements for {topic} are unavailable.",
+      "fields": [
+        "topic"
+      ],
+      "attribution": "none"
+    }
+  ],
+  "trends": [
+    {
+      "id": "trends.intro",
+      "text": "Now, a look at recent trends.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "trends.kev",
+      "text": "According to {source}, the known exploited vulnerabilities catalog recorded {count} additions during the last {days} days.",
+      "fields": [
+        "source",
+        "count",
+        "days"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "trends.caveat",
+      "text": "Catalog additions do not represent the number of attacks.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "trends.previous",
+      "text": "{source} recorded {count} additions in the {days} days before that.",
+      "fields": [
+        "source",
+        "count",
+        "days"
+      ],
+      "attribution": "source"
+    }
+  ],
+  "regional": [
+    {
+      "id": "regional.intro",
+      "text": "Here are your regional internet conditions.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "regional.observed",
+      "text": "Connectivity observations from {source} indicate disruption in {region}.",
+      "fields": [
+        "source",
+        "region"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "regional.unknown",
+      "text": "There are insufficient current measurements for {region}.",
+      "fields": [
+        "region"
+      ],
+      "attribution": "none"
+    }
+  ],
+  "education": [
+    {
+      "id": "education.intro",
+      "text": "Here is your security tip.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "education.password",
+      "text": "Use a unique password for each account and enable multifactor authentication where available.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "education.verify",
+      "text": "Check the source of unexpected requests before responding.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "education.tip",
+      "text": "{text}",
+      "fields": [
+        "text"
+      ],
+      "attribution": "none"
+    }
+  ],
+  "bulletin": [
+    {
+      "id": "bulletin.intro",
+      "text": "A {station} security bulletin follows.",
+      "fields": [
+        "station"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "bulletin.warning",
+      "text": "According to an advisory from {source}, confirmed exploitation has been reported for {product}.",
+      "fields": [
+        "source",
+        "product"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "bulletin.action",
+      "text": "{source} advises: {action}.",
+      "fields": [
+        "source",
+        "action"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "bulletin.disruption",
+      "text": "{station}'s assessment is that severe disruption has been documented in {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "bulletin.issued",
+      "text": "{source} issued a security bulletin for {scope}.",
+      "fields": [
+        "source",
+        "scope"
+      ],
+      "attribution": "source"
+    }
+  ],
+  "correction": [
+    {
+      "id": "correction.intro",
+      "text": "A correction to an earlier {station} report.",
+      "fields": [
+        "station"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "correction.withdraw",
+      "text": "{station} has withdrawn its earlier assessment for {scope}.",
+      "fields": [
+        "station",
+        "scope"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "correction.revised",
+      "text": "Updated information is available from {source}.",
+      "fields": [
+        "source"
+      ],
+      "attribution": "source"
+    },
+    {
+      "id": "correction.withdrawn_statement",
+      "text": "{station} has withdrawn this earlier statement: {withdrawn}.",
+      "fields": [
+        "station",
+        "withdrawn"
+      ],
+      "attribution": "station"
+    },
+    {
+      "id": "correction.replacement",
+      "text": "{station}'s corrected statement is: {replacement}.",
+      "fields": [
+        "station",
+        "replacement"
+      ],
+      "attribution": "station"
+    }
+  ],
+  "fallback": [
+    {
+      "id": "fallback.unavailable",
+      "text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "fallback.stale",
+      "text": "The latest observations are out of date. Current conditions cannot be established.",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "fallback.silent",
+      "text": "",
+      "fields": [],
+      "attribution": "none"
+    },
+    {
+      "id": "fallback.product_unavailable",
+      "text": "Current approved information for {product} is unavailable.",
+      "fields": [
+        "product"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "fallback.sources",
+      "text": "{count} of {total} monitored sources are reporting current data.",
+      "fields": [
+        "count",
+        "total"
+      ],
+      "attribution": "none"
+    },
+    {
+      "id": "fallback.no_items",
+      "text": "{station} has no new reports for this segment in monitored sources.",
+      "fields": [
+        "station"
+      ],
+      "attribution": "station"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+[package]
+name = "station-products"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+station-contracts.workspace = true
+station-playout.workspace = true
+# Time zone rules for the on-air clock. The database is compiled in
+# (jiff-tzdb, pinned by Cargo.lock), so nothing reads the host zoneinfo.
+jiff = { version = "=0.2.24", default-features = false, features = [
+  "std",
+  "tzdb-bundle-always",
+] }
+
+[lints]
+workspace = true

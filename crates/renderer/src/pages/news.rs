@@ -1,0 +1,169 @@
+use super::cg::{Block, LEADING, TEXT_WIDTH, draw_lines, flow, upper};
+use super::chrome::{DOT, LEFT, RIGHT, SECONDARY_PX, TOP, day_month};
+use crate::assets::Icon;
+use crate::canvas::{CREAM, Painter, TITLE_YELLOW, WHITE};
+use crate::text::Face::Display;
+use crate::text::Fonts;
+use station_contracts::publication::{AdvisoryItem, NewsItem};
+use station_contracts::scene::Page;
+use station_products::time;
+
+/// First baseline of a text page.
+const FIRST: f32 = TOP + 50.0;
+/// Room kept at the top right for the small period illustration (R14).
+const ICON_ROOM: f32 = 110.0;
+const ICON_SCALE: usize = 3;
+
+/// The issuing source, when the page names exactly one; with several, each
+/// item's source is not known here and the footer lists them all.
+fn single_source(page: &Page) -> Option<String> {
+    match page.credits.as_slice() {
+        [one] => Some(crate::text::clean(one)),
+        _ => None,
+    }
+}
+
+fn when(unix: Option<i64>) -> String {
+    unix.map_or_else(
+        || "TIME NOT STATED".to_string(),
+        |t| format!("{} {}", time::clock_hm(t), upper(&day_month(t))),
+    )
+}
+
+/// Heading line: identifier, issuing source and date, as published.
+fn heading(id: Option<&str>, source: Option<&str>, unix: Option<i64>) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(id) = id {
+        parts.push(id.to_string());
+    }
+    if let Some(source) = source {
+        parts.push(source.to_string());
+    }
+    parts.push(when(unix));
+    parts.join(DOT)
+}
+
+/// The text with its CVE identifiers in brackets, whole.
+fn with_ids(text: &str, ids: &[String]) -> String {
+    if ids.is_empty() {
+        text.to_string()
+    } else {
+        format!("{text} ({})", ids.join(", "))
+    }
+}
+
+fn advisory_blocks(items: &[AdvisoryItem], page: &Page) -> Vec<Block> {
+    let source = single_source(page);
+    items
+        .iter()
+        .map(|item| Block {
+            text: with_ids(&item.title, &item.cve_ids),
+            heading: heading(
+                Some(&item.advisory_id),
+                source.as_deref(),
+                item.published_unix,
+            ),
+            heading_color: TITLE_YELLOW,
+            text_color: WHITE,
+        })
+        .collect()
+}
+
+fn news_blocks(items: &[NewsItem], page: &Page) -> Vec<Block> {
+    let source = single_source(page);
+    items
+        .iter()
+        .map(|item| Block {
+            text: with_ids(&item.title, &item.cve_ids),
+            heading: heading(None, source.as_deref(), item.published_unix),
+            heading_color: TITLE_YELLOW,
+            text_color: WHITE,
+        })
+        .collect()
+}
+
+pub(super) fn advisories_fitted(fonts: &mut Fonts, items: &[AdvisoryItem], page: &Page) -> usize {
+    flow(
+        fonts,
+        &advisory_blocks(items, page),
+        FIRST,
+        TEXT_WIDTH - ICON_ROOM,
+    )
+    .1
+}
+
+pub(super) fn news_fitted(fonts: &mut Fonts, items: &[NewsItem], page: &Page) -> usize {
+    flow(fonts, &news_blocks(items, page), FIRST, TEXT_WIDTH).1
+}
+
+/// The small period illustration at the top right (R14).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "loaded sprites are at most 256px per side at scale three"
+)]
+fn period_icon(p: &mut Painter, icon: Option<&Icon>) {
+    if let Some(icon) = icon {
+        let x = RIGHT as i32 - (icon.width * ICON_SCALE) as i32;
+        p.icon(icon, x, TOP as i32 + 8, ICON_SCALE);
+    }
+}
+
+/// Plain-language advisories (R08, R14): a heading line with identifier,
+/// issuing source and date, then the advisory in fixed-leading upper-case
+/// text, a half line between items.
+pub(super) fn advisories(
+    p: &mut Painter,
+    items: &[AdvisoryItem],
+    page: &Page,
+    icon: Option<&Icon>,
+) {
+    period_icon(p, icon);
+    let (lines, _) = flow(
+        p.fonts,
+        &advisory_blocks(items, page),
+        FIRST,
+        TEXT_WIDTH - ICON_ROOM,
+    );
+    draw_lines(p, &lines, LEFT);
+}
+
+/// Text-led brief (R08, R04): source and time in the heading line.
+pub(super) fn news(p: &mut Painter, items: &[NewsItem], page: &Page) {
+    let (lines, _) = flow(p.fonts, &news_blocks(items, page), FIRST, TEXT_WIDTH);
+    draw_lines(p, &lines, LEFT);
+}
+
+/// Reviewed guidance as a plain-language text page (R08), with a small
+/// period illustration (R14).
+pub(super) fn tip(p: &mut Painter, heading: &str, text: &str, icon: Option<&Icon>) {
+    period_icon(p, icon);
+    let room = TEXT_WIDTH - ICON_ROOM;
+    let heading = upper(heading);
+    let (head, _) = p.fonts.wrap(Display, &heading, SECONDARY_PX, &[room], 2);
+    let mut y = FIRST + 6.0;
+    for line in &head {
+        p.text(Display, line, LEFT, y, SECONDARY_PX, TITLE_YELLOW);
+        y += 58.0;
+    }
+    let block = [Block {
+        heading: String::new(),
+        heading_color: CREAM,
+        text: text.to_string(),
+        text_color: WHITE,
+    }];
+    let (lines, _) = flow(p.fonts, &block, y + LEADING / 2.0, TEXT_WIDTH);
+    draw_lines(p, &lines, LEFT);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::heading;
+
+    #[test]
+    fn heading_line_keeps_the_identifier_as_published() {
+        let line = heading(Some("ex-cert-2099-004"), Some("Example CERT"), None);
+        assert!(line.starts_with("ex-cert-2099-004"), "{line}");
+        assert!(line.ends_with("TIME NOT STATED"), "{line}");
+    }
+}

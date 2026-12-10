@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "status": "reviewed local guidance; generic defensive advice, not sourced claims about current events",
+  "tips": [
+    {
+      "id": "updates-automatic",
+      "audiences": ["consumer", "education", "continuity"],
+      "heading": "Keep software up to date",
+      "text": "Turn on automatic updates for your phone, computer, browser and apps. Most attacks on home devices use flaws that already have a fix available."
+    },
+    {
+      "id": "mfa",
+      "audiences": ["consumer", "education", "continuity"],
+      "heading": "Add a second sign-in step",
+      "text": "Turn on multi-factor authentication for email, banking and social accounts. An authenticator app or a security key is stronger than codes sent by text message."
+    },
+    {
+      "id": "password-manager",
+      "audiences": ["consumer", "education", "continuity"],
+      "heading": "Use a password manager",
+      "text": "A password manager creates and remembers a long, different password for every account, so one stolen password cannot unlock the others."
+    },
+    {
+      "id": "phishing-pause",
+      "audiences": ["consumer", "education", "continuity"],
+      "heading": "Pause before you click",
+      "text": "Unexpected messages that demand urgent action are a common trick. Go to the site or app yourself instead of following a link, and check requests for money by another channel."
+    },
+    {
+      "id": "backups",
+      "audiences": ["consumer", "education", "continuity"],
+      "heading": "Back up what matters",
+      "text": "Keep at least one backup that is offline or separate from your main device, and test that you can restore from it. Backups limit the damage from ransomware, theft and hardware failure."
+    },
+    {
+      "id": "router",
+      "audiences": ["consumer", "education"],
+      "heading": "Look after your home router",
+      "text": "Change the router's default administrator password, install firmware updates, and replace equipment the manufacturer no longer supports."
+    },
+    {
+      "id": "official-sources",
+      "audiences": ["consumer", "continuity"],
+      "heading": "Install from official sources",
+      "text": "Get apps and updates from the official app store or the maker's own website. Be wary of pop-ups and attachments that ask you to install something."
+    },
+    {
+      "id": "account-alerts",
+      "audiences": ["consumer", "continuity"],
+      "heading": "Watch your accounts",
+      "text": "Turn on sign-in and payment alerts where they are offered. If you see activity you do not recognise, change the password and contact the provider through its official channel."
+    },
+    {
+      "id": "end-of-support",
+      "audiences": ["consumer", "education"],
+      "heading": "Retire unsupported devices",
+      "text": "Devices and software that no longer receive security updates stay exposed to known flaws. Plan to replace or isolate them."
+    },
+    {
+      "id": "report-phishing",
+      "audiences": ["consumer", "education", "continuity"],
+      "heading": "Report suspicious messages",
+      "text": "Use the report-phishing option in your mail or messaging app, or your organisation's reporting address. Reports help providers block the same message for others."
+    },
+    {
+      "id": "patch-prioritise",
+      "audiences": ["education"],
+      "heading": "Prioritise known-exploited flaws",
+      "text": "When time is short, fix vulnerabilities with confirmed exploitation and internet-facing systems first. Severity scores alone do not show what is being attacked."
+    },
+    {
+      "id": "asset-inventory",
+      "audiences": ["education"],
+      "heading": "Know what you run",
+      "text": "Keep a current inventory of devices, software and internet-facing services. You cannot patch or monitor what you do not know you have."
+    },
+    {
+      "id": "least-privilege",
+      "audiences": ["education"],
+      "heading": "Limit administrator access",
+      "text": "Use ordinary accounts for daily work and keep administrator rights for the tasks that need them. Fewer privileges mean less damage when an account is compromised."
+    },
+    {
+      "id": "incident-plan",
+      "audiences": ["education"],
+      "heading": "Rehearse your response",
+      "text": "Write down who to call and what to do first if systems are compromised, keep a copy offline, and practise it. A rehearsed plan shortens recovery."
+    },
+    {
+      "id": "exposed-services",
+      "audiences": ["education"],
+      "heading": "Reduce what faces the internet",
+      "text": "Close remote-access services you do not need, and put the rest behind a VPN or gateway with multi-factor authentication."
+    },
+    {
+      "id": "dependency-updates",
+      "audiences": ["education"],
+      "heading": "Track your dependencies",
+      "text": "Software projects inherit flaws from the libraries they use. Pin versions, review updates, and subscribe to security advisories for the packages you depend on."
+    },
+    {
+      "id": "no-report-not-all-clear",
+      "audiences": ["education", "continuity"],
+      "heading": "No report is not an all-clear",
+      "text": "When this station shows no new reports, it means our sources have published nothing new. It does not mean systems are safe. Keep up routine updates and backups."
+    },
+    {
+      "id": "logs",
+      "audiences": ["education"],
+      "heading": "Keep logs you can use",
+      "text": "Record sign-ins and administrative changes, store the logs away from the systems they describe, and keep them long enough to investigate an incident."
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+[
+  {
+    "id": "font.primary",
+    "category": "font",
+    "family": "IBM Plex Sans Condensed",
+    "style": "Bold",
+    "path": "assets/fonts/ibm-plex-sans-condensed/IBMPlexSansCondensed-Bold.ttf",
+    "sha256": "b65492d86cdd5cd9d43d2671b55d5d36fec36859fc8b08bc6aba78e441d6c849",
+    "license": "SIL Open Font License 1.1",
+    "license_path": "assets/fonts/ibm-plex-sans-condensed/OFL.txt",
+    "author": "IBM Corp. (Mike Abbink, Bold Monday)",
+    "source": "https://github.com/google/fonts/blob/main/ofl/ibmplexsanscondensed/IBMPlexSansCondensed-Bold.ttf",
+    "provenance": "Downloaded 2026-12-09 from raw.githubusercontent.com/google/fonts (main), upstream https://github.com/googlefonts/plex; Reserved Font Name \"Plex\"; file unmodified",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "font.primary.license",
+    "category": "license",
+    "path": "assets/fonts/ibm-plex-sans-condensed/OFL.txt",
+    "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+    "license": "SIL Open Font License 1.1",
+    "author": "IBM Corp.",
+    "source": "https://github.com/google/fonts/blob/main/ofl/ibmplexsanscondensed/OFL.txt",
+    "provenance": "Downloaded 2026-12-09 with the font file",
+    "status": "licence notice; must ship with the font"
+  },
+  {
+    "id": "font.accent",
+    "category": "font",
+    "family": "VT323",
+    "style": "Regular",
+    "path": "assets/fonts/vt323/VT323-Regular.ttf",
+    "sha256": "cf4de751ada78ceac033dbe16a687742939995b77bc2a052ae17a4957958594d",
+    "license": "SIL Open Font License 1.1",
+    "license_path": "assets/fonts/vt323/OFL.txt",
+    "author": "The VT323 Project Authors (Peter Hull)",
+    "source": "https://github.com/google/fonts/blob/main/ofl/vt323/VT323-Regular.ttf",
+    "provenance": "Downloaded 2026-12-09 from raw.githubusercontent.com/google/fonts (main), upstream https://github.com/phoikoi/VT323; file unmodified",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "font.accent.license",
+    "category": "license",
+    "path": "assets/fonts/vt323/OFL.txt",
+    "sha256": "27d9af34210253e7ca1251fbace86c6f65b40031d6ce1a75493a1b2093631298",
+    "license": "SIL Open Font License 1.1",
+    "author": "The VT323 Project Authors",
+    "source": "https://github.com/google/fonts/blob/main/ofl/vt323/OFL.txt",
+    "provenance": "Downloaded 2026-12-09 with the font file",
+    "status": "licence notice; must ship with the font"
+  },
+  {
+    "id": "font.display",
+    "category": "font",
+    "family": "Barlow Semi Condensed",
+    "style": "SemiBold",
+    "path": "assets/fonts/barlow-semi-condensed/BarlowSemiCondensed-SemiBold.ttf",
+    "sha256": "bd299f4bc5b44d30be8d42e9bad3a5df7d66af1cd55d0ed72a8b8916360a1424",
+    "license": "SIL Open Font License 1.1",
+    "license_path": "assets/fonts/barlow-semi-condensed/OFL.txt",
+    "author": "The Barlow Project Authors (Jeremy Tribby)",
+    "source": "https://github.com/google/fonts/blob/main/ofl/barlowsemicondensed/BarlowSemiCondensed-SemiBold.ttf",
+    "provenance": "Downloaded 2026-12-09 from raw.githubusercontent.com/google/fonts (main; last change to the file 89f5431ff0db41bd2fe3f7ba21a723a01622428b), upstream https://github.com/jpt/barlow; file unmodified",
+    "status": "acquired; narrow broadcast face for titles, headings, tables, clock and lower line (v0.14 art direction)"
+  },
+  {
+    "id": "font.display.license",
+    "category": "license",
+    "path": "assets/fonts/barlow-semi-condensed/OFL.txt",
+    "sha256": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f",
+    "license": "SIL Open Font License 1.1",
+    "author": "The Barlow Project Authors",
+    "source": "https://github.com/google/fonts/blob/main/ofl/barlowsemicondensed/OFL.txt",
+    "provenance": "Downloaded 2026-12-09 with the font file",
+    "status": "licence notice; must ship with the font"
+  }
+]

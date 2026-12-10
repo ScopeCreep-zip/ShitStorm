@@ -1,0 +1,156 @@
+[
+  {
+    "id": "headline_research",
+    "input": {
+      "realization": "research",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 6
+    },
+    "expected": {
+      "potential": "severe",
+      "condition": "research_advisory"
+    }
+  },
+  {
+    "id": "narrow_exploitation",
+    "input": {
+      "realization": "confirmed_exploitation",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 2
+    },
+    "expected": {
+      "potential": "moderate",
+      "condition": "scoped_warning"
+    }
+  },
+  {
+    "id": "broad_exploitation",
+    "input": {
+      "realization": "confirmed_exploitation",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 5,
+      "potential_exposure": "broad"
+    },
+    "expected": {
+      "potential": "severe",
+      "condition": "severe_threat_warning"
+    }
+  },
+  {
+    "id": "limited_realized",
+    "input": {
+      "realization": "observed_harm",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 6,
+      "observed_magnitude": "material",
+      "observed_reach": 1
+    },
+    "expected": {
+      "potential": "severe",
+      "condition": "localized_incident"
+    }
+  },
+  {
+    "id": "nonmalicious_outage",
+    "input": {
+      "realization": "observed_harm",
+      "current_evidence": "sufficient",
+      "potential_magnitude": null,
+      "potential_reach": null,
+      "observed_magnitude": "severe",
+      "observed_reach": 5,
+      "observed_exposure": "broad"
+    },
+    "expected": {
+      "potential": "unknown",
+      "condition": "severe_observed"
+    }
+  },
+  {
+    "id": "essential_service",
+    "input": {
+      "realization": "observed_harm",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 2,
+      "observed_magnitude": "severe",
+      "observed_reach": 2,
+      "observed_essential": true
+    },
+    "expected": {
+      "potential": "moderate",
+      "condition": "severe_observed"
+    }
+  },
+  {
+    "id": "stale",
+    "input": {
+      "realization": "confirmed_exploitation",
+      "current_evidence": "stale",
+      "potential_magnitude": "severe",
+      "potential_reach": 5
+    },
+    "expected": {
+      "potential": "severe",
+      "condition": "unknown"
+    }
+  },
+  {
+    "id": "missing",
+    "input": {
+      "realization": "none",
+      "current_evidence": "sufficient",
+      "potential_magnitude": null,
+      "potential_reach": null
+    },
+    "expected": {
+      "potential": "unknown",
+      "condition": "unknown"
+    }
+  },
+  {
+    "id": "fresh_no_reports",
+    "input": {
+      "realization": "none",
+      "current_evidence": "sufficient",
+      "potential_magnitude": null,
+      "potential_reach": null,
+      "coverage_current": true
+    },
+    "expected": {
+      "potential": "unknown",
+      "condition": "no_new_reports"
+    }
+  },
+  {
+    "id": "watch",
+    "input": {
+      "realization": "indicators",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 3
+    },
+    "expected": {
+      "potential": "moderate",
+      "condition": "watch"
+    }
+  },
+  {
+    "id": "unknown_realized_scope",
+    "input": {
+      "realization": "observed_harm",
+      "current_evidence": "sufficient",
+      "potential_magnitude": "severe",
+      "potential_reach": 5,
+      "observed_magnitude": "severe"
+    },
+    "expected": {
+      "potential": "severe",
+      "condition": "unknown"
+    }
+  }
+]

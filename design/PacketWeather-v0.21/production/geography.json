@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "asset_manifest": "assets/maps/naturalearth-local/manifest.json",
+  "projection": "equirectangular",
+  "extent_lon_lat": [-180, -90, 180, 90],
+  "aspect_ratio": [2, 1],
+  "region_identifier": "iso3:AAA (exact uppercase ISO3 in bundled data)",
+  "unmapped_policy": "text fallback; never infer coordinates from a report or use ambiguous country aliases",
+  "land_rgb": "#9ba1a5",
+  "water_rgb": "#274d8c",
+  "border_rgb": "#464d59",
+  "selected_region_rgb": "#e4d45e",
+  "selected_region_semantics": "Geographic scope only, not severity, compromise, or attack origin",
+  "missing_policy": "All nonselected areas are unassessed. A selected area with missing telemetry remains explicitly unknown; never infer safety.",
+  "credit": "Made with Natural Earth (local historical geometry; version unverified)",
+  "production_approval": false,
+  "fixture_only": true
+}
