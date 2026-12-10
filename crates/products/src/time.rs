@@ -106,6 +106,14 @@ pub fn day_month_year(unix: i64) -> String {
     format!("{d} {} {y}", MONTHS[(m - 1) as usize])
 }
 
+/// `9 Dec` from `2026-12-09`, as the text pages date things; `None` for a
+/// malformed date.
+#[must_use]
+pub fn day_month(iso: &str) -> Option<String> {
+    let (_, m, d) = ymd(iso_day(iso)? * 86_400);
+    Some(format!("{d} {}", MONTHS[(m - 1) as usize]))
+}
+
 /// `14:05 UTC 2 Jan`
 #[must_use]
 pub fn stamp(unix: i64) -> String {

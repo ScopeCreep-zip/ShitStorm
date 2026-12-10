@@ -198,3 +198,34 @@ fn a_layout_contract_that_differs_from_the_drawn_geometry_is_refused() {
     assert!(why.contains("region `captions`"), "{why}");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Opaque pixels of `path` whose colour is not a grey (the subject's
+/// screen, globe, band or ink), and all opaque pixels.
+fn coloured_pixels(path: &std::path::Path) -> (usize, usize) {
+    let image = tiny_skia::Pixmap::load_png(path).unwrap();
+    let opaque: Vec<_> = image.pixels().iter().filter(|p| p.alpha() == 255).collect();
+    let coloured = opaque
+        .iter()
+        .filter(|p| {
+            let rgb = [p.red(), p.green(), p.blue()];
+            rgb.iter().max().unwrap() - rgb.iter().min().unwrap() > 40
+        })
+        .count();
+    (coloured, opaque.len())
+}
+
+#[test]
+fn fog_veils_the_tech_subject_and_never_replaces_it() {
+    let sky = root().join("assets/sky");
+    for subject in ["computer", "world"] {
+        let (plain, _) = coloured_pixels(&sky.join(format!("blend-{subject}-plain-96.png")));
+        for frame in ["", "-f1", "-f2", "-f3"] {
+            let name = format!("blend-{subject}-fog-96{frame}.png");
+            let (fog, opaque) = coloured_pixels(&sky.join(&name));
+            // The subject keeps most of its colour under the haze, and the
+            // haze is still there: the icon is not the plain subject.
+            assert!(2 * fog >= plain, "{name}: {fog} of {plain} subject pixels");
+            assert!(fog < opaque * 9 / 10, "{name}: no haze over the subject");
+        }
+    }
+}

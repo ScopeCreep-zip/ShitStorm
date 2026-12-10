@@ -3,12 +3,12 @@
 //! exists, so the scene shows its fallback instead.
 
 use station_contracts::publication::{
-    AdvisoryItem, CorrectionItem, CurrentCondition, IncidentItem, IncidentPhase, NewsItem,
-    OutageItem, ScopeAssessment, StrategicSignificance, ThreatOutlook, VulnerabilityCard,
+    CorrectionItem, CurrentCondition, IncidentItem, IncidentPhase, OutageItem, ScopeAssessment,
+    StrategicSignificance, ThreatOutlook, VulnerabilityCard,
 };
 use station_contracts::scene::{ForecastLine, LocalForecast, PageBody};
 
-use crate::limits::{LIMITS, geographic, significance};
+use crate::limits::{LIMITS, geographic, significance, stands_out};
 use crate::rotation::rotate;
 use crate::sourced::{Credits, Sourced, eligible, has_credit};
 use crate::{Compiler, Draft, time};
@@ -84,6 +84,50 @@ pub(crate) fn forecast_part(
     part
 }
 
+/// `rows` in pages of at most `per_page`, `lead` first on the first. Each
+/// page opens with the first row left (scope order) and takes, one at a
+/// time, the row that adds the fewest credit names not yet on it (ties in
+/// scope order).
+fn pages_by_sources(
+    publication: &station_contracts::publication::Publication,
+    lead: Option<ScopeAssessment>,
+    mut rows: Vec<ScopeAssessment>,
+    per_page: usize,
+) -> Vec<Vec<ScopeAssessment>> {
+    let names = |row: &ScopeAssessment| -> Vec<String> {
+        row.credit_ids
+            .iter()
+            .filter_map(|id| publication.credit(id))
+            .map(|c| c.display_name.clone())
+            .collect()
+    };
+    let mut pages = Vec::new();
+    let mut opener = lead;
+    while let Some(first) = opener
+        .take()
+        .or_else(|| (!rows.is_empty()).then(|| rows.remove(0)))
+    {
+        let mut on: Vec<String> = names(&first);
+        let mut page = vec![first];
+        while page.len() < per_page.max(1) && !rows.is_empty() {
+            let added =
+                |row: &ScopeAssessment| names(row).iter().filter(|n| !on.contains(n)).count();
+            let best = (0..rows.len())
+                .min_by_key(|&i| added(&rows[i]))
+                .unwrap_or(0);
+            let row = rows.remove(best);
+            for name in names(&row) {
+                if !on.contains(&name) {
+                    on.push(name);
+                }
+            }
+            page.push(row);
+        }
+        pages.push(page);
+    }
+    pages
+}
+
 impl Compiler<'_> {
     pub(crate) fn list<T: Sourced + Clone>(
         &self,
@@ -119,8 +163,15 @@ impl Compiler<'_> {
         rows.iter().any(stated).then_some(rows)
     }
 
-    /// The most significant audience alone on the first page, then the
-    /// others in scope order, a few per page.
+    /// The board: an audience with an observed condition or a warning
+    /// alone on the first page; when none stands out, the most significant
+    /// leads the first page. The others follow a few per page, each page
+    /// filled with the audiences that add the fewest sources to its
+    /// credits, so a page's credits fit its footer instead of the page
+    /// splitting in two. A lead page of its own, or a split, costs the
+    /// slot a page of at least 10 s, and six audiences on more than five
+    /// pages cannot air in the 52 s conditions slot (docs/08 "Conditions
+    /// board").
     pub(crate) fn conditions(&self, title: &str) -> Option<Vec<Draft>> {
         let mut rows = self.condition_rows()?;
         let lead = rows
@@ -128,25 +179,50 @@ impl Compiler<'_> {
             .enumerate()
             .max_by_key(|(i, r)| (significance(r), std::cmp::Reverse(*i)))
             .map_or(0, |(i, _)| i);
-        let first: Vec<ScopeAssessment> = rows
-            .drain(lead..(lead + LIMITS.condition_lead_rows).min(rows.len()))
+        let first = rows.remove(lead);
+        let alone = stands_out(&first);
+        Some(self.board(title, first, rows, alone))
+    }
+
+    /// The board's pages: `lead` alone on the first when `alone`, else
+    /// first on the first shared page; `rest` (in scope order) after it.
+    pub(crate) fn board(
+        &self,
+        title: &str,
+        lead: ScopeAssessment,
+        rest: Vec<ScopeAssessment>,
+        alone: bool,
+    ) -> Vec<Draft> {
+        let Some(publication) = self.live else {
+            return Vec::new();
+        };
+        let (mut pages, lead) = if alone {
+            (vec![vec![lead]], None)
+        } else {
+            (Vec::new(), Some(lead))
+        };
+        pages.extend(pages_by_sources(
+            publication,
+            lead,
+            rest,
+            LIMITS.condition_rows,
+        ));
+        let mut drafts: Vec<Draft> = pages
+            .into_iter()
+            .map(|rows| {
+                let credits = Credits::of(publication, &rows);
+                Draft::sourced(title, PageBody::Conditions { rows }, credits)
+            })
             .collect();
-        let body = |rows| PageBody::Conditions { rows };
-        let mut drafts = self.list(title, &first, LIMITS.condition_lead_rows, body)?;
-        drafts.extend(
-            self.list(title, &rows, LIMITS.condition_rows, body)
-                .unwrap_or_default(),
-        );
         // A page of only unknown audiences, beside the sourced ones, is the
         // station's own statement of what it cannot see, valid as long as
         // the publication.
-        let publication = self.live?;
         for draft in drafts.iter_mut().filter(|d| d.credits.display.is_empty()) {
             draft.credits.display = vec![self.station.name.clone()];
             draft.credits.spoken = vec![self.station.name.clone()];
             draft.credits.expires = Some(publication.valid_until_unix);
         }
-        Some(drafts)
+        drafts
     }
 
     /// Strategic outlook: only scopes with an attributed strategic
@@ -242,52 +318,6 @@ impl Compiler<'_> {
         Some(drafts)
     }
 
-    pub(crate) fn advisory_items(&self) -> Vec<AdvisoryItem> {
-        let Some(publication) = self.live else {
-            return Vec::new();
-        };
-        let mut items = eligible(publication, &publication.views.advisories);
-        items.sort_by(|a, b| {
-            b.published_unix
-                .cmp(&a.published_unix)
-                .then(a.advisory_id.cmp(&b.advisory_id))
-        });
-        for item in &mut items {
-            item.display = crate::display::advisory(publication, item);
-        }
-        items
-    }
-
-    pub(crate) fn advisories(&self, title: &str) -> Option<Vec<Draft>> {
-        let items = self.rotated(self.advisory_items());
-        self.list(title, &items, LIMITS.advisories, |items| {
-            PageBody::Advisories { items }
-        })
-    }
-
-    pub(crate) fn news_items(&self) -> Vec<NewsItem> {
-        let Some(publication) = self.live else {
-            return Vec::new();
-        };
-        let mut items = eligible(publication, &publication.views.news);
-        items.sort_by(|a, b| {
-            b.published_unix
-                .cmp(&a.published_unix)
-                .then(a.story_id.cmp(&b.story_id))
-        });
-        for item in &mut items {
-            item.display = crate::display::news(publication, item);
-        }
-        items
-    }
-
-    pub(crate) fn headlines(&self, title: &str) -> Option<Vec<Draft>> {
-        let items = self.rotated(self.news_items());
-        self.list(title, &items, LIMITS.headlines, |items| PageBody::News {
-            items,
-        })
-    }
-
     pub(crate) fn incident_items(&self) -> Vec<IncidentItem> {
         let Some(publication) = self.live else {
             return Vec::new();
@@ -366,9 +396,24 @@ impl Compiler<'_> {
         if incidents.is_empty() {
             return self.calm_radar(title, outages);
         }
-        self.list(title, &incidents, LIMITS.incidents, |items| {
+        let mut drafts = self.list(title, &incidents, LIMITS.incidents, |items| {
             PageBody::Incidents { items }
-        })
+        })?;
+        // Measured outages air beside the provider incidents, on the map,
+        // credited to the measurement alone: the incidents' band has no
+        // place for them, and they are not a calm statement here.
+        let measured: Vec<OutageItem> = self
+            .rotated(outages)
+            .into_iter()
+            .filter(|o| geographic(&o.entity_type))
+            .collect();
+        drafts.extend(
+            self.list(title, &measured, LIMITS.outages, |items| {
+                PageBody::Outages { items }
+            })
+            .unwrap_or_default(),
+        );
+        Some(drafts)
     }
 
     pub(crate) fn media(&self, title: &str) -> Option<Vec<Draft>> {
@@ -476,7 +521,13 @@ impl Compiler<'_> {
         let Some(publication) = self.live else {
             return Vec::new();
         };
-        let mut items = eligible(publication, &publication.views.corrections);
+        // As the newsroom airs them: never a raw CVSS vector, and not a
+        // correction that, without one, changes nothing (docs/08
+        // "Corrections cover aired claims").
+        let mut items: Vec<CorrectionItem> = eligible(publication, &publication.views.corrections)
+            .iter()
+            .filter_map(CorrectionItem::aired_form)
+            .collect();
         items.sort_by(|a, b| {
             b.issued_unix
                 .cmp(&a.issued_unix)

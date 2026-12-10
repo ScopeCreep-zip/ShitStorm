@@ -146,7 +146,8 @@ pub(super) const CALM_ROWS: usize = 2;
 
 /// The calm radar's statement. With nothing measured the page's credits
 /// are the monitors that report nothing; with measured signals it names
-/// the measurement and how many places it marks.
+/// the measurement and how many places it marks, and says calm only when
+/// monitors beside the measurement credit the page.
 fn calm_line(credits: &[String], measured: &[OutageItem]) -> String {
     if measured.is_empty() {
         return upper(&format!(
@@ -173,10 +174,16 @@ fn calm_line(credits: &[String], measured: &[OutageItem]) -> String {
         (false, 1) => "area",
         (false, _) => "areas",
     };
-    upper(&format!(
-        "Calm: no provider outages. {} {verb} connectivity drops in {n} {place}.",
+    // Calm is the monitors' statement: a page credited to the measurement
+    // alone (beside provider incidents on their own page) states only it.
+    let measurement = format!(
+        "{} {verb} connectivity drops in {n} {place}.",
         joined(&names)
-    ))
+    );
+    if credits.iter().all(|c| names.contains(c)) {
+        return upper(&measurement);
+    }
+    upper(&format!("Calm: no provider outages. {measurement}"))
 }
 
 /// Footer note of a calm radar page.

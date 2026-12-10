@@ -7,7 +7,7 @@
 
 use super::common::{assert_only_forecast_lines_wait, root};
 use station_contracts::Design;
-use station_contracts::publication::Publication;
+use station_contracts::publication::{Publication, Scope, ScopeAssessment};
 use station_contracts::scene::{BlockPlan, PageBody};
 use station_playout::compile_block;
 use station_products::{Station, compile, local_forecast};
@@ -105,29 +105,43 @@ fn the_live_local_forecast_names_every_audience_and_says_when() {
 }
 
 #[test]
-fn the_conditions_slot_airs_the_forecast_then_the_board() {
+fn the_conditions_slot_airs_the_whole_board_and_forecast_lines_in_the_time_left() {
     let plan = live_plan();
     let conditions = plan
         .scenes
         .iter()
         .find(|s| s.product_id == "conditions")
         .unwrap();
-    let kinds: Vec<&str> = conditions
+    // The board takes its time first: every audience airs, on at most two
+    // pages when none stands out (docs/08 "Conditions board").
+    let boards: Vec<&Vec<ScopeAssessment>> = conditions
         .pages
         .iter()
-        .map(|p| match p.body {
-            PageBody::LocalForecast { .. } => "forecast",
-            PageBody::Conditions { .. } => "board",
-            _ => "other",
+        .filter_map(|p| match &p.body {
+            PageBody::Conditions { rows } => Some(rows),
+            _ => None,
         })
         .collect();
-    // What holds now leads; the board's lead page always airs
-    // after them, so a line without time is refused, never the board.
-    let board = kinds.iter().position(|k| *k == "board");
-    assert!(board.is_some_and(|b| b > 0), "{kinds:?}");
+    assert!(boards.len() <= 2, "{boards:?}");
+    for scope in Scope::ALL {
+        assert!(
+            boards
+                .iter()
+                .any(|rows| rows.iter().any(|r| r.scope == scope)),
+            "{scope:?} is off the board"
+        );
+    }
+    // Forecast lines take only what the board leaves, ahead of it; each
+    // one without time is refused by name, never dropped.
+    let first_board = conditions
+        .pages
+        .iter()
+        .position(|p| matches!(p.body, PageBody::Conditions { .. }))
+        .unwrap();
     assert!(
-        kinds[..board.unwrap()].iter().all(|k| *k == "forecast"),
-        "{kinds:?}"
+        conditions.pages[..first_board]
+            .iter()
+            .all(|p| matches!(p.body, PageBody::LocalForecast { .. }))
     );
     assert_only_forecast_lines_wait(&plan);
 }

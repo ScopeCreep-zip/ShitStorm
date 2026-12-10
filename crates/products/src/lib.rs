@@ -26,6 +26,7 @@ mod draft;
 mod editorial_tests;
 mod feature;
 mod forecast;
+mod headlines;
 mod limits;
 mod pack;
 mod present;

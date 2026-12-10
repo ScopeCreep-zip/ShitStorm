@@ -310,3 +310,107 @@ fn a_tampered_or_missing_map_falls_back_to_the_text_table() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Pixels of `color` in the frame rectangle spanned by two map points.
+fn color_between(
+    renderer: &Renderer,
+    frame: &[u8],
+    (west, south): (f32, f32),
+    (east, north): (f32, f32),
+    color: [u8; 3],
+) -> usize {
+    let (x0, y1) = projected_pixel(renderer, west, south);
+    let (x1, y0) = projected_pixel(renderer, east, north);
+    (y0..=y1)
+        .flat_map(|y| (x0..=x1).map(move |x| (x, y)))
+        .filter(|&(x, y)| pixel(frame, x, y) == color)
+        .count()
+}
+
+#[test]
+fn a_measured_country_outage_is_marked_on_the_map() {
+    let mut renderer = renderer();
+    let mut tunisia = outage("TN", "country", "Tunisia", true);
+    tunisia.started_unix = None;
+    tunisia.measured_by = Some("IODA".into());
+    let marked = frame(
+        &mut renderer,
+        &map_plan(vec![tunisia], "map.timeline"),
+        150,
+        None,
+        NOW,
+    );
+    let calm = frame(
+        &mut renderer,
+        &map_plan(vec![], "map.timeline"),
+        150,
+        None,
+        NOW,
+    );
+    dump("map-measured-tn", &marked);
+    let (sw, ne) = ((7.5, 30.0), (11.6, 37.6));
+    assert_eq!(color_between(&renderer, &calm, sw, ne, ONGOING_FILL), 0);
+    assert!(
+        color_between(&renderer, &marked, sw, ne, ONGOING_FILL) > 40,
+        "Tunisia carries no mark"
+    );
+}
+
+/// The lowest frame row holding `color` inside the panel.
+fn lowest_row(frame: &[u8], color: [u8; 3]) -> i32 {
+    (PANEL_TOP..PANEL_BOTTOM)
+        .rev()
+        .find(|&y| {
+            (SAFE_LEFT..SAFE_RIGHT).any(|x| {
+                #[expect(clippy::cast_sign_loss, reason = "frame coordinates are positive")]
+                let at = pixel(frame, x as usize, y as usize);
+                at == color
+            })
+        })
+        .unwrap()
+}
+
+#[test]
+fn the_band_of_reports_sits_below_the_whole_map_not_over_it() {
+    let mut renderer = renderer();
+    let mut plan = map_plan(vec![], "map.timeline");
+    plan.scenes[0].pages[0].body = PageBody::Incidents {
+        items: vec![
+            incident("Example Cloud", IncidentPhase::Resolved),
+            incident("Example CDN", IncidentPhase::Resolved),
+        ],
+    };
+    let out = frame(&mut renderer, &plan, 150, None, NOW);
+    dump("map-incidents-band-below", &out);
+    // The band's lettering starts below the last row of map water: no
+    // part of the map is drawn under the band.
+    let water = lowest_row(&out, MAP_WATER);
+    let band_top = (PANEL_TOP..PANEL_BOTTOM)
+        .find(|&y| y > water && ink(&out, SAFE_LEFT + 8, SAFE_RIGHT - 8, y, y + 1) > 0)
+        .unwrap();
+    assert!(band_ink(&out) > 4000, "the band lists the incidents");
+    assert!(
+        ink(
+            &out,
+            SAFE_LEFT + 8,
+            SAFE_RIGHT - 8,
+            band_top,
+            PANEL_BOTTOM - 8
+        ) > 4000,
+        "the band is below the map"
+    );
+    // The whole world is fitted: land reaches the foot of the map
+    // (Tierra del Fuego, 55 S, against the view's 57 S edge).
+    let land = lowest_row(&out, MAP_LAND);
+    let top_water = (PANEL_TOP..PANEL_BOTTOM)
+        .find(|&y| {
+            #[expect(clippy::cast_sign_loss, reason = "frame coordinates are positive")]
+            let at = pixel(&out, (SAFE_LEFT + 4) as usize, y as usize);
+            at == MAP_WATER
+        })
+        .unwrap();
+    assert!(
+        water - land < (water - top_water) / 20,
+        "southern land is cut: land ends at {land}, the map at {water}"
+    );
+}

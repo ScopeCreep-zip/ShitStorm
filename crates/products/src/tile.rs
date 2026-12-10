@@ -13,7 +13,7 @@
 //! refused by name, to the product's own pages (`pack`).
 
 use station_contracts::Fallback;
-use station_contracts::publication::Credit;
+use station_contracts::publication::{Credit, Scope, ScopeAssessment};
 use station_contracts::scene::{Page, PageBody, RejectedPage};
 
 use crate::pack::is_forecast;
@@ -88,6 +88,97 @@ impl Compiler<'_> {
             .collect()
     }
 
+    /// Fit the whole conditions board into what the slot leaves after the
+    /// pages before it, each board page's need cut in proportion, never
+    /// below the product's minimum page time. The board's narration drops
+    /// its supporting sentences and its opener for time before any lead
+    /// (narration `Class`), so a shorter page still airs every audience,
+    /// where a page pushed off the slot would take audiences off the air.
+    ///
+    /// When even the minimum page times do not fit (a bulletin took part
+    /// of the slot) and the lead audience has a page of its own, the board
+    /// is laid out again with the lead first on a shared page, and `true`
+    /// asks for the needs to be measured again.
+    fn share_board(
+        &self,
+        info: SceneInfo<'_>,
+        drafts: &mut Vec<Draft>,
+        needs: &mut [u64],
+        (slot, may_merge): (u64, bool),
+    ) -> bool {
+        let is_board = |d: &Draft| matches!(d.body, PageBody::Conditions { .. });
+        let Some(first) = drafts.iter().position(is_board) else {
+            return false;
+        };
+        let last = first + drafts[first..].iter().take_while(|d| is_board(d)).count();
+        let room = slot.saturating_sub(needs[..first].iter().sum());
+        let total: u64 = needs[first..last].iter().sum();
+        if total <= room {
+            return false;
+        }
+        let floor = self.min_frames(info.product_id);
+        if may_merge && (last - first) as u64 * floor > room && self.merge_lead(drafts, first, last)
+        {
+            return true;
+        }
+        let wanted = needs[first..last].to_vec();
+        // Pages whose share falls below the minimum keep the minimum; the
+        // rest share what is left in proportion, until no share falls short.
+        let mut floored = vec![false; wanted.len()];
+        loop {
+            let at_floor = floored.iter().filter(|f| **f).count() as u64;
+            let left = room.saturating_sub(at_floor * floor);
+            let free: u64 = wanted
+                .iter()
+                .zip(&floored)
+                .filter(|(_, f)| !**f)
+                .map(|(w, _)| *w)
+                .sum();
+            let share = |w: u64| {
+                u64::try_from(u128::from(w) * u128::from(left) / u128::from(free.max(1)))
+                    .unwrap_or(w)
+            };
+            let mut changed = false;
+            for (w, f) in wanted.iter().zip(&mut floored) {
+                if !*f && share(*w) < floor {
+                    *f = true;
+                    changed = true;
+                }
+            }
+            if !changed {
+                for ((need, w), f) in needs[first..last].iter_mut().zip(&wanted).zip(&floored) {
+                    *need = if *f { floor } else { share(*w) };
+                }
+                return false;
+            }
+        }
+    }
+
+    /// Lay the board in `drafts[first..last]` out again with its lone lead
+    /// audience first on a shared page; `false` when the lead shares a
+    /// page already, or doing so would not save a page.
+    fn merge_lead(&self, drafts: &mut Vec<Draft>, first: usize, last: usize) -> bool {
+        let mut rows: Vec<ScopeAssessment> = drafts[first..last]
+            .iter()
+            .flat_map(|d| match &d.body {
+                PageBody::Conditions { rows } => rows.clone(),
+                _ => Vec::new(),
+            })
+            .collect();
+        let lone = matches!(&drafts[first].body, PageBody::Conditions { rows } if rows.len() == 1);
+        if !lone || rows.is_empty() {
+            return false;
+        }
+        let lead = rows.remove(0);
+        rows.sort_by_key(|r| Scope::ALL.iter().position(|s| *s == r.scope));
+        let board = self.board(&drafts[first].title, lead, rows, false);
+        if board.len() >= last - first {
+            return false;
+        }
+        drafts.splice(first..last, board);
+        true
+    }
+
     /// Frames of the pages `place` keeps from `needs` in a slot of `slot`
     /// frames: those that fit in order, and always the first.
     fn kept_need(slot: u64, needs: &[u64]) -> u64 {
@@ -153,11 +244,12 @@ impl Compiler<'_> {
         drafts: Vec<Draft>,
     ) -> Vec<Page> {
         let mut drafts = self.pack(info, drafts);
+        let mut merged = false;
         for _ in 0..MAX_ROUNDS {
             if drafts.is_empty() {
                 return Vec::new();
             }
-            let needs = self.needs(info, &drafts);
+            let mut needs = self.needs(info, &drafts);
             let slot = end.saturating_sub(start);
             // Leading forecast pages leave room for the product's lead page
             // (the first that is not a forecast) and the whole conditions board (its audiences do not rotate
@@ -173,11 +265,18 @@ impl Compiler<'_> {
                     .iter()
                     .take_while(|d| matches!(d.body, PageBody::Conditions { .. }))
                     .count();
-                let kept = Self::kept_need(slot, &needs[own..=own + board]);
+                // The whole board, not only the pages that fit: a board
+                // page pushed off the slot is an audience off the air.
+                let kept = needs[own..=own + board].iter().sum::<u64>();
                 if needs[..own].iter().sum::<u64>() + kept > slot {
                     self.refuse_last_line(info, &mut drafts, last);
                     continue;
                 }
+            }
+            // Once only: a page the presenter then splits must not undo it.
+            if self.share_board(info, &mut drafts, &mut needs, (slot, !merged)) {
+                merged = true;
+                continue;
             }
             let pages = Self::place(start, end, &drafts, &needs);
             let Some((index, reasons)) = self.refused(info, &pages) else {

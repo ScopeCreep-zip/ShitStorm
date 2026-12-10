@@ -1,9 +1,14 @@
 //! The caption band (04 z75): approved narration text, burned in above the
-//! lower display line. Narration splits captions into parts with the same
-//! measurement (`Renderer::caption_fits`, through
-//! `station_narration::CaptionFit`), so every part fits the band's two
-//! lines at its real pixel width. A caption that does not fit is a bug
-//! upstream: it is never shortened or marked with an ellipsis here.
+//! lower display line, inside its reserved `captions` region and nowhere
+//! else. Narration splits captions into parts with the same measurement
+//! (`Renderer::caption_fits`, through `station_narration::CaptionFit`), so
+//! every part fits the band's line at its real pixel width. A caption that
+//! does not fit is a bug upstream: it is never shortened or marked with an
+//! ellipsis here.
+//!
+//! One line, not two (docs/08 C12 "Caption band"): two 36 px lines filled
+//! the 86 px region to within a few pixels of its border, and on air the
+//! box read as running into the credits band and the lower display line.
 
 use crate::canvas::{BLACK, PALE_BLUE, Painter, WHITE};
 use crate::text::Fonts;
@@ -12,14 +17,13 @@ use crate::{CAPTION_BOTTOM, CAPTION_TOP, HEIGHT, Renderer, SAFE_LEFT, SAFE_RIGHT
 /// Caption type: the ticker size, in the condensed text face.
 pub const CAPTION_PX: f32 = crate::geometry::TICKER_PX;
 /// Lines the band shows at once.
-pub const CAPTION_LINES: usize = 2;
+pub const CAPTION_LINES: usize = 1;
 /// Usable line width: the title-safe width less the band's padding.
 #[expect(
     clippy::cast_precision_loss,
     reason = "the title-safe width is 1728 pixels"
 )]
 pub const CAPTION_WIDTH: f32 = (SAFE_RIGHT - SAFE_LEFT - 64) as f32;
-const LINE_PITCH: f32 = 40.0;
 
 /// The band's lines for `text`, and whether it fits them.
 pub(crate) fn layout(fonts: &mut Fonts, text: &str) -> (Vec<String>, bool) {
@@ -32,7 +36,7 @@ pub(crate) fn layout(fonts: &mut Fonts, text: &str) -> (Vec<String>, bool) {
 }
 
 impl Renderer {
-    /// Whether `text` fits the caption band's two lines whole.
+    /// Whether `text` fits the caption band's line whole.
     pub fn caption_fits(&mut self, text: &str) -> bool {
         layout(&mut self.fonts, text).1
     }
@@ -45,7 +49,7 @@ impl Renderer {
 
     #[expect(
         clippy::cast_precision_loss,
-        reason = "caption coordinates fit the 1920x1080 frame and text wraps to at most two lines"
+        reason = "caption coordinates fit the 1920x1080 frame"
     )]
     pub(crate) fn draw_caption(&mut self, caption: &str, out: &mut [u8]) {
         let (lines, fits) = layout(&mut self.fonts, caption);
@@ -71,20 +75,9 @@ impl Renderer {
             PALE_BLUE,
         );
         let center = (SAFE_LEFT + SAFE_RIGHT) as f32 / 2.0;
-        let first = if lines.len() < 2 {
-            CAPTION_TOP as f32 + 52.0
-        } else {
-            CAPTION_TOP as f32 + 32.0
-        };
-        for (index, line) in lines.iter().enumerate() {
+        for line in &lines {
             let x = center - painter.measure(line, CAPTION_PX) / 2.0;
-            painter.text_flat(
-                line,
-                x,
-                first + index as f32 * LINE_PITCH,
-                CAPTION_PX,
-                WHITE,
-            );
+            painter.text_flat(line, x, CAPTION_TOP as f32 + 52.0, CAPTION_PX, WHITE);
         }
     }
 }

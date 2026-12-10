@@ -368,6 +368,30 @@ pub fn differences(layouts: &Layouts) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// Rows of `a` and `b` apart: negative when they overlap.
+    const fn vertical_gap(a: Region, b: Region) -> i32 {
+        let (top, bottom) = if a[1] <= b[1] { (a, b) } else { (b, a) };
+        bottom[1] - (top[1] + top[3])
+    }
+
+    #[test]
+    fn the_caption_band_overlaps_no_other_region() {
+        // The lower display line's band runs full bleed from LDL_BAND_TOP.
+        let ldl: Region = [0, LDL_BAND_TOP, 1920, 1080 - LDL_BAND_TOP];
+        for (name, other) in [
+            ("title", TITLE),
+            ("body", BODY),
+            ("strip", STRIP),
+            ("credits", CREDITS),
+            ("ticker", TICKER),
+            ("ticker text", TICKER_TEXT),
+            ("lower display line band", ldl),
+        ] {
+            let gap = vertical_gap(CAPTIONS, other);
+            assert!(gap >= 6, "captions are {gap} px from {name}");
+        }
+    }
+
     #[test]
     fn page_nodes_are_in_layer_order_and_inside_the_frame() {
         let nodes = page_nodes(Kind::Routine, 2);

@@ -90,10 +90,13 @@ fn board(p: &mut Painter, items: &[PatchItem]) {
 /// the period line (docs/08 C12 "Page budgets").
 const CVES_PER_ROW: usize = 3;
 
-fn cve_rows(fonts: &mut Fonts, ids: &[String]) -> Vec<String> {
-    if ids.is_empty() {
+fn cve_rows(fonts: &mut Fonts, item: &PatchItem) -> Vec<String> {
+    if item.cve_ids.is_empty() {
         return vec!["NO CVES LISTED".to_string()];
     }
+    // The advisory identifier heads the page; a CVE that is the same
+    // identifier is not said twice.
+    let ids = item.cve_ids.iter().filter(|id| **id != item.advisory_id);
     let mut rows: Vec<Vec<&str>> = Vec::new();
     for id in ids {
         let fits = rows.last().is_some_and(|row| {
@@ -109,55 +112,103 @@ fn cve_rows(fonts: &mut Fonts, ids: &[String]) -> Vec<String> {
 }
 
 /// Lines of a detail page: identifier and deadline, the product (at most
-/// two lines), the fixed version and the CVE rows.
+/// two lines), the fix or action, the recommendations and the CVE rows.
 const PRODUCT_LINES: usize = 2;
 
 fn detail_lines(fonts: &mut Fonts, item: &PatchItem) -> usize {
     1 + cell_rows(fonts, &what(item), RIGHT - LEFT).min(PRODUCT_LINES)
-        + 1
+        + usize::from(remedy(item).is_some())
         + guidance(item).len()
-        + cve_rows(fonts, &item.cve_ids).len()
+        + cve_rows(fonts, item).len()
 }
 
-/// Who the issuer's recommendation binds ("REQUIRED: US FEDERAL
-/// AGENCIES"), then what it recommends to every other organization
-/// ("RECOMMENDED: ALL ORGANIZATIONS"), each its own line.
+/// The fix line: the fixed version when one is published, otherwise what
+/// the issuer asks ("APPLY VENDOR MITIGATIONS"), otherwise nothing; never
+/// a "NOT STATED" version.
+enum Remedy<'a> {
+    Fixed(&'a str),
+    Action(&'a str),
+}
+
+fn remedy(item: &PatchItem) -> Option<Remedy<'_>> {
+    if let Some(version) = item.fixed_version.as_deref() {
+        return Some(Remedy::Fixed(version));
+    }
+    item.recommendation
+        .iter()
+        .chain(&item.organization_recommendation)
+        .find_map(|r| r.display_action.as_deref())
+        .map(Remedy::Action)
+}
+
+/// `2026-12-10` as "10 DEC"; `None` for anything else.
+fn day_month(date: &str) -> Option<String> {
+    const MONTHS: [&str; 12] = [
+        "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    ];
+    let mut parts = date.split('-');
+    let (_, month, day) = (parts.next()?, parts.next()?, parts.next()?);
+    let month = MONTHS.get(month.parse::<usize>().ok()?.checked_sub(1)?)?;
+    Some(format!("{} {month}", day.parse::<u8>().ok()?))
+}
+
+/// Who a recommendation addresses, short enough to share its line: the
+/// KEV population (U.S. federal civilian agencies, BOD 26-04) as "US
+/// AGENCIES", the issuer's recommendation to every other organization as
+/// "ALL ORGANIZATIONS", any other population as published.
+fn addressee(r: &Recommendation, everyone: bool) -> Option<String> {
+    let population = r.affected_population.as_deref();
+    if population.is_some_and(|p| p.to_ascii_lowercase().starts_with("u.s. federal")) {
+        Some("US AGENCIES".to_string())
+    } else if everyone {
+        Some("ALL ORGANIZATIONS".to_string())
+    } else {
+        population.map(|p| upper(&crate::text::clean(p)))
+    }
+}
+
+/// Each recommendation as one readable line: who, what is asked of them
+/// and by when ("US AGENCIES: REQUIRED BY 10 DEC", "ALL ORGANIZATIONS:
+/// RECOMMENDED"), dropping the date, then naming the issuer instead of
+/// the population, when a longer form exceeds the period line.
 fn guidance(item: &PatchItem) -> Vec<String> {
-    let line = |r: &Recommendation, everyone: Option<&str>| {
+    let line = |r: &Recommendation, everyone: bool| {
         let word = match r.obligation {
             Obligation::Requirement => "REQUIRED",
             Obligation::Policy => "POLICY",
             Obligation::Recommendation => "RECOMMENDED",
             Obligation::Unknown => "GUIDANCE",
         };
-        let who = r
-            .affected_population
-            .as_deref()
-            .map(upper)
-            .or(everyone.map(str::to_string));
-        // A population unstated, or too long for one line, is named by its
-        // issuer; the narration says it whole.
-        match who.map(|who| format!("{word}: {who}")) {
-            Some(line) if line.chars().count() <= super::item::MAX_CHARS => line,
-            _ => format!("{word} BY {}", upper(&crate::text::clean(&r.issuer))),
-        }
+        let by = r.deadline.as_deref().and_then(day_month);
+        let who = addressee(r, everyone);
+        let candidates = [
+            who.as_ref()
+                .zip(by.as_ref())
+                .map(|(who, by)| format!("{who}: {word} BY {by}")),
+            who.as_ref().map(|who| format!("{who}: {word}")),
+        ];
+        candidates
+            .into_iter()
+            .flatten()
+            .find(|line| line.chars().count() <= super::item::MAX_CHARS)
+            .unwrap_or_else(|| format!("{word} BY {}", upper(&crate::text::clean(&r.issuer))))
     };
     item.recommendation
         .iter()
-        .map(|r| line(r, None))
+        .map(|r| line(r, false))
         .chain(
             item.organization_recommendation
                 .iter()
-                .map(|r| line(r, Some("ALL ORGANIZATIONS"))),
+                .map(|r| line(r, true)),
         )
         .collect()
 }
 
 /// One fix in the period lettering (R02 at R08's size): the advisory
 /// identifier with its deadline, the product as published, the fixed
-/// version, who the recommendations bind, and the CVEs. Publication time
-/// and the recommendations' actions are spoken, not drawn (docs/08 C12
-/// "Page budgets").
+/// version or the issuer's action, who the recommendations bind and by
+/// when, and any further CVEs. Publication time is spoken, not drawn
+/// (docs/08 C12 "Page budgets").
 fn detail(p: &mut Painter, item: &PatchItem) {
     let px = PERIOD.px;
     let room = RIGHT - LEFT;
@@ -174,14 +225,22 @@ fn detail(p: &mut Painter, item: &PatchItem) {
         p.text(&text, LEFT, period_line(line), px, WHITE);
         line += 1;
     }
-    let fixed = item.fixed_version.as_deref().unwrap_or("NOT STATED");
-    period_pair(p, "Fixed", fixed, period_line(line));
-    line += 1;
+    match remedy(item) {
+        Some(Remedy::Fixed(version)) => {
+            period_pair(p, "Fixed", version, period_line(line));
+            line += 1;
+        }
+        Some(Remedy::Action(action)) => {
+            p.text_whole(&upper(action), LEFT, period_line(line), px, room, CREAM);
+            line += 1;
+        }
+        None => {}
+    }
     for text in guidance(item) {
         p.text_whole(&text, LEFT, period_line(line), px, room, GOLD);
         line += 1;
     }
-    for (index, row) in cve_rows(p.fonts, &item.cve_ids).iter().enumerate() {
+    for (index, row) in cve_rows(p.fonts, item).iter().enumerate() {
         p.text(row, LEFT, period_line(line + index), px, CREAM);
     }
 }

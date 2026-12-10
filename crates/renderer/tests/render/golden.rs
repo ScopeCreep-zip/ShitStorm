@@ -126,7 +126,10 @@ fn variants(live: &Publication) -> [Publication; 3] {
     [scoped, stale, overflow]
 }
 
-/// The forecast pages leading conditions (Local) and patch (Extended).
+/// The forecast pages leading the patch slot: the Local Forecast's lines
+/// ahead, then the Extended Forecast. In the fixture block the conditions
+/// board takes its whole slot, so its now-lines are refused by name there
+/// (docs/08 "Conditions board").
 fn add_forecasts(out: &mut Vec<Golden>, block: &BlockPlan) {
     let local = |b: &PageBody| matches!(b, PageBody::LocalForecast { .. });
     let extended = |b: &PageBody| matches!(b, PageBody::ExtendedForecast { .. });
@@ -134,7 +137,7 @@ fn add_forecasts(out: &mut Vec<Golden>, block: &BlockPlan) {
         out,
         "local-forecast",
         block,
-        page_frame(block, "conditions", local, false),
+        page_frame(block, "patch", local, false),
     );
     add(
         out,

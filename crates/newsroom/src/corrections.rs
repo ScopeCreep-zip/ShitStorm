@@ -115,18 +115,19 @@ impl<'a> Deriver<'a> {
                         .filter(|version| Some(*version) == cvss["version"].as_str())
                         .map(|version| (c, version))
                 })
-                && (Some(c.score) != cvss["score"].as_f64()
-                    || c.vector.as_deref() != cvss["vector"].as_str())
+                && let Some(aired) = cvss["score"].as_f64()
+                // CVSS gives scores to one decimal, so any revision moves
+                // the score by at least 0.1.
+                && (c.score - aired).abs() >= 0.05
             {
+                // The aired claim is the base score; a vector (its temporal
+                // metrics included) never aired, so it is neither corrected
+                // nor said (docs/08 "Corrections cover aired claims").
                 self.evidence.insert(o.id);
                 evidence = evidence.max(evidence_time(o));
                 changes.push((
-                    format!("CVSS {version} {} ({})", cvss["score"], cvss["vector"]),
-                    format!(
-                        "CVSS {version} {} ({})",
-                        c.score,
-                        c.vector.as_deref().unwrap_or("no vector")
-                    ),
+                    format!("CVSS {version} base score {aired}"),
+                    format!("CVSS {version} base score {}", c.score),
                 ));
             }
         }
@@ -320,8 +321,11 @@ impl<'a> Deriver<'a> {
         shown.truncate(rules::MAX_CORRECTIONS);
         let mut items = Vec::new();
         for c in shown {
+            let Some(item) = c.item.aired_form() else {
+                continue;
+            };
             self.keep(c.credits.clone());
-            items.push(c.item.clone());
+            items.push(item);
         }
         (items, new)
     }

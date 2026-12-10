@@ -368,6 +368,60 @@ pub fn kev_recommendation_summary(issuer: &str, product: &str) -> String {
     format!("{issuer} strongly recommends every organization using {product} apply the fix.")
 }
 
+/// CISA's catalog phrasings of a required action, by their opening words,
+/// and the screen line each is shown as. The line restates the opening
+/// verb and object; the conditions after it ("or discontinue use of the
+/// product if mitigations are unavailable") are the issuer's whole action,
+/// kept in `Recommendation::action`.
+const KEV_ACTION_SCREEN: [(&str, &str); 7] = [
+    (
+        "apply mitigations per vendor instructions",
+        "APPLY VENDOR MITIGATIONS",
+    ),
+    (
+        "apply mitigations in accordance with vendor instructions",
+        "APPLY VENDOR MITIGATIONS",
+    ),
+    (
+        "apply updates per vendor instructions",
+        "APPLY VENDOR UPDATES",
+    ),
+    (
+        "apply updates in accordance with vendor instructions",
+        "APPLY VENDOR UPDATES",
+    ),
+    (
+        "apply patches per vendor instructions",
+        "APPLY VENDOR PATCHES",
+    ),
+    (
+        "apply remediations or mitigations per vendor instructions",
+        "APPLY VENDOR REMEDIATIONS",
+    ),
+    (
+        "the impacted product is end-of-life",
+        "DISCONTINUE USE OF THE PRODUCT",
+    ),
+];
+
+/// The screen line of a KEV required action (`KEV_ACTION_SCREEN`); `None`
+/// for a phrasing the table does not hold, which is then not shown in
+/// short.
+pub fn kev_action_screen(action: &str) -> Option<String> {
+    let words = action
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    KEV_ACTION_SCREEN.iter().find_map(|(opening, screen)| {
+        let rest = words.strip_prefix(opening)?;
+        rest.chars()
+            .next()
+            .is_none_or(|c| !c.is_alphanumeric())
+            .then(|| (*screen).to_string())
+    })
+}
+
 /// The station's grade of a KEV due date from CISA's own timeline (docs/08
 /// "Action urgency"): due within 3 days of listing is immediate, within 14
 /// accelerated, later routine. `None` when either date is unreadable or the
@@ -404,4 +458,33 @@ pub fn month_day(date: &str, short: bool) -> Option<String> {
     let month = MONTHS.get(month.parse::<usize>().ok()?.checked_sub(1)?)?;
     let month = if short { &month[..3] } else { month };
     Some(format!("{month} {}", day.parse::<u8>().ok()?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::kev_action_screen;
+
+    #[test]
+    fn a_catalog_action_is_shown_by_its_opening_words_or_not_at_all() {
+        // The live Exchange Server entry of 10 December 2026.
+        let live = "Apply mitigations in accordance with vendor instructions, ensuring \
+                    compliance with CISA's BOD 26-04 guidance. Follow applicable BOD 26-04 \
+                    guidance for cloud services or discontinue use of the product.";
+        assert_eq!(
+            kev_action_screen(live).as_deref(),
+            Some("APPLY VENDOR MITIGATIONS")
+        );
+        assert_eq!(
+            kev_action_screen("Apply  updates per vendor\ninstructions.").as_deref(),
+            Some("APPLY VENDOR UPDATES")
+        );
+        assert_eq!(
+            kev_action_screen("Apply updates per vendor instructionsets"),
+            None
+        );
+        assert_eq!(
+            kev_action_screen("Restrict network access to the service."),
+            None
+        );
+    }
 }

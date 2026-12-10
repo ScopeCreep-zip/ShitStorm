@@ -202,6 +202,18 @@ def bars(c, rows, ramp, frame):
                 c.put(x + offset, y + t, tone(ramp, shade))
 
 
+def haze_over(c, rows, frame):
+    """`bars` of haze that let the subject show through: over a subject
+    cell the haze tone is mixed half and half with it, over empty cells it
+    is drawn as it is."""
+    under = dict(c.cells)
+    bars(c, rows, HAZE, frame)
+    for key, color in list(c.cells.items()):
+        below = under.get(key)
+        if below is not None and color != below:
+            c.cells[key] = tuple(round((v + b) / 2) for v, b in zip(color, below))
+
+
 def cloud_at(c, ramp, cx, cy, s, band=None):
     """`cloud`'s four lobes scaled by `s` about (cx, cy), for a blend's
     weather layer; `band` rows are offsets from cy in scaled cells."""
@@ -385,15 +397,16 @@ def blend(name, sky):
         if sky is None:
             subject(c, name, 4, 4, 40)
         elif sky == "fog":
-            # The subject veiled behind dense haze, so unknown never reads
-            # as the plain or calm art.
+            # Fog veils the subject; it never replaces it (the subject
+            # stays legible between and through thin haze bands). The
+            # muted subject and the bands keep unknown from reading as the
+            # plain or calm art.
             subject(c, name, 6, 6, 36)
             for key, color in c.cells.items():
-                c.cells[key] = tuple(round(v * 0.35 + m * 0.65) for v, m in zip(color, VEIL))
-            bars(
+                c.cells[key] = tuple(round(v * 0.7 + m * 0.3) for v, m in zip(color, VEIL))
+            haze_over(
                 c,
-                ((5, 3, 41, 4), (12, 8, 46, 4), (19, 1, 39, 4), (26, 7, 47, 4), (33, 2, 42, 4), (40, 9, 45, 4)),
-                HAZE,
+                ((9, 2, 30, 2), (16, 14, 45, 2), (23, 3, 36, 2), (30, 12, 46, 2), (37, 1, 32, 2)),
                 frame,
             )
         else:

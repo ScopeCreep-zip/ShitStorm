@@ -68,9 +68,16 @@ pub(super) fn incidents_units(ctx: &mut Ctx<'_>, page: &Page, items: &[IncidentI
 }
 
 pub(super) fn outage_units(ctx: &mut Ctx<'_>, page: &Page, product_id: &str, items: &[OutageItem]) {
-    // With no reported outage the radar is calm; its measured signals stay
-    // on screen, since "scattered trouble" would contradict the calm.
-    let calm = items.iter().all(|i| i.measured_by.is_some());
+    // With no reported outage and monitors crediting the page, the radar
+    // is calm; its measured signals stay on screen, since "scattered
+    // trouble" would contradict the calm. A page credited to the
+    // measurement alone (beside provider incidents) says what it measures.
+    let measured: Vec<&str> = items
+        .iter()
+        .filter_map(|i| i.measured_by.as_deref())
+        .collect();
+    let monitored = page.credits.iter().any(|c| !measured.contains(&c.as_str()));
+    let calm = measured.len() == items.len() && (monitored || items.is_empty());
     if calm && product_id == "radar" {
         ctx.say_one(Class::Lead, "radar.none", vec![]);
         return;

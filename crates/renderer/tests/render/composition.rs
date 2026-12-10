@@ -9,8 +9,8 @@ use station_renderer::canvas::LOOP_TICKS;
 use station_renderer::ticker::{self, Mode};
 use station_renderer::{
     CAPTION_BOTTOM, CAPTION_TOP, CLOCK_LEFT, CREDITS_BOTTOM, CREDITS_TOP, PANEL_BOTTOM, PANEL_TOP,
-    SAFE_LEFT, SAFE_RIGHT, TICKER_BOTTOM, TICKER_PIXELS_PER_SECOND, TICKER_TOP, TITLE_BOTTOM,
-    TITLE_TOP, WIDTH, active_correction, current_status, outlook_status,
+    SAFE_LEFT, SAFE_RIGHT, STRIP_BOTTOM, STRIP_TOP, TICKER_BOTTOM, TICKER_PIXELS_PER_SECOND,
+    TICKER_TOP, TITLE_BOTTOM, TITLE_TOP, WIDTH, active_correction, current_status, outlook_status,
 };
 
 #[test]
@@ -344,8 +344,15 @@ fn an_overflowing_caption_stops_debug_builds() {
 fn pages_change_by_a_cut_never_mixing_two_pages() {
     let plan = fixture_plan(0, true);
     let mut renderer = renderer();
-    // Title, body and credits; the clock is held by a fixed wall time.
-    let page = |f: &[u8]| region(f, SAFE_LEFT, SAFE_RIGHT, TITLE_TOP, CREDITS_BOTTOM);
+    // Title, body and credits; the clock is held by a fixed wall time. The
+    // correction strip is the block's overlay, not the page: it moves on
+    // its own clock (a long statement pans).
+    let page = |f: &[u8]| {
+        [
+            region(f, SAFE_LEFT, SAFE_RIGHT, TITLE_TOP, STRIP_TOP),
+            region(f, SAFE_LEFT, SAFE_RIGHT, STRIP_BOTTOM, CREDITS_BOTTOM),
+        ]
+    };
     let start = later_page_start(&plan);
     let old = page(&frame(&mut renderer, &plan, start - 1, None, NOW));
     let first = page(&frame(&mut renderer, &plan, start, None, NOW));

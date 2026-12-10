@@ -27,19 +27,20 @@ fn outage(name: &str, measured: bool) -> OutageItem {
     }
 }
 
-fn said(items: Vec<OutageItem>) -> Vec<String> {
+/// The captions of a radar page of `items` credited to `credits`.
+fn said_with(items: Vec<OutageItem>, credits: &[&str]) -> Vec<String> {
     let e = env();
-    let scenes = vec![scene(
-        "radar",
-        0,
-        60,
-        PageBody::Outages { items },
-        &["ioda"],
-    )];
+    let scenes = vec![scene("radar", 0, 60, PageBody::Outages { items }, credits)];
     let p = plan(scenes.clone());
     let cues = run(&e, scenes);
     check_invariants(&e, &p, &cues);
     captions(&cues)
+}
+
+/// A calm radar: the monitors that report nothing credit the page beside
+/// the measurement.
+fn said(items: Vec<OutageItem>) -> Vec<String> {
+    said_with(items, &["status", "ioda"])
 }
 
 #[test]
@@ -60,4 +61,15 @@ fn beside_a_reported_outage_a_measured_drop_is_said() {
         "{text:?}"
     );
     assert!(text.iter().any(|t| t.contains("Sylvania")), "{text:?}");
+}
+
+#[test]
+fn a_page_credited_to_the_measurement_alone_says_what_it_measures() {
+    // Beside provider incidents on their own page, no monitor states calm.
+    let text = said_with(vec![outage("Freedonia", true)], &["ioda"]);
+    assert!(
+        !text.iter().any(|t| t.starts_with("Calm on the radar")),
+        "{text:?}"
+    );
+    assert!(text.iter().any(|t| t.contains("Freedonia")), "{text:?}");
 }

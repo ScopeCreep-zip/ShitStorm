@@ -1,7 +1,8 @@
 //! Caption parts and their timing.
 //!
 //! The caption band (04 "Graphics composition": z75, above the lower display
-//! line) holds two lines of the caption face. Whether a text fits is decided
+//! line) holds one line of the caption face (docs/08 "Caption band").
+//! Whether a text fits is decided
 //! by the renderer's own font measurement, passed in as a `CaptionFit`, so
 //! the narration compiler and the band agree to the pixel. A caption that
 //! does not fit is split into the fewest consecutive parts that do, broken
@@ -18,7 +19,7 @@ use station_contracts::scene::{CaptionPart, SpeechCue};
 
 use crate::timebase::Timebase;
 
-/// Whether caption text fits the caption band (two lines at the band's real
+/// Whether caption text fits the caption band (one line at the band's real
 /// pixel width). The renderer implements this with its font measurement.
 pub trait CaptionFit {
     fn fits(&mut self, text: &str) -> bool;

@@ -22,7 +22,7 @@ fn mid(plan: &BlockPlan, scene: usize, page: usize) -> u64 {
     page.start_frame + (page.end_frame - page.start_frame) / 2
 }
 
-fn card(index: usize) -> VulnerabilityCard {
+pub(super) fn card(index: usize) -> VulnerabilityCard {
     VulnerabilityCard {
         cve_id: format!("CVE-2099-{:04}", 1000 + index),
         vendor: Some("Example Corp".into()),

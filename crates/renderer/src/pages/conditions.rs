@@ -1,5 +1,7 @@
 use super::cg::{PERIOD, big_row, body_bottom, upper};
-use super::chrome::{BODY_PX, HEADING_INK, LEFT, META_PX, RIGHT, TOP, day_month, thousands};
+use super::chrome::{
+    BODY_PX, HEADING_INK, LEFT, META_PX, RIGHT, SMALL_PX, TOP, day_month, thousands,
+};
 use super::forecast::SKY_PX;
 use crate::PageContext;
 use crate::assets::Icon;
@@ -202,6 +204,9 @@ fn evidence_value(row: &ScopeAssessment) -> String {
     }
 }
 
+/// Room the outlook's 48 px blend takes left of its value.
+const OUTLOOK_ART: f32 = 56.0;
+
 /// One audience (R02): the observed condition word large over its
 /// integer-scaled illustration, and six measurement rows of a short label
 /// and value. The audience is named in the title's context line.
@@ -256,8 +261,19 @@ fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
     if let Some(reports) = &reports {
         rows.push(("Reports", reports.clone()));
     }
-    rows.push(("Outlook", String::new()));
-    rows.push(("", upper(outlook)));
+    // The outlook and its 48 px blend share the label's row when they fit
+    // beside it (R02 sets label and value on one row); a long outlook
+    // takes the row below, right-aligned, rather than being cut.
+    let outlook = upper(outlook);
+    let beside = value_room(p, "Outlook") - OUTLOOK_ART;
+    let outlook_index = if p.fonts.width(&outlook, px) <= beside {
+        rows.push(("Outlook", outlook));
+        rows.len() - 1
+    } else {
+        rows.push(("Outlook", String::new()));
+        rows.push(("", outlook));
+        rows.len() - 1
+    };
     rows.push(("Action", action_value(p, row)));
     if reports.is_none() {
         rows.push((
@@ -266,7 +282,6 @@ fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
         ));
     }
     rows.push(("As of", evidence_value(row)));
-    let outlook_index = rows.iter().position(|(label, _)| label.is_empty());
     for (index, (label, value)) in rows.iter().enumerate() {
         let baseline = big_row(index) - 34.0;
         let end = p.text(&upper(label), MEASURE_LEFT, baseline, px, CREAM);
@@ -278,8 +293,8 @@ fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
             super::item::PITCH
         };
         let room = RIGHT - end - gutter;
-        let room = if Some(index) == outlook_index {
-            room - 56.0
+        let room = if index == outlook_index {
+            room - OUTLOOK_ART
         } else {
             room
         };
@@ -287,7 +302,7 @@ fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
             continue;
         }
         let left = p.text_right(value, RIGHT, baseline, px, WHITE);
-        if Some(index) == outlook_index {
+        if index == outlook_index {
             // The outlook's own blend at 48 px, its mark when the art is
             // missing.
             let style = ForecastLexicon::builtin()
@@ -351,15 +366,15 @@ fn panel(p: &mut Painter, context: &PageContext, row: &ScopeAssessment, index: u
     let center = left + width / 2.0;
     let room = width - 40.0;
 
+    // The audience on one row: "CRITICAL INFRASTRUCTURE" steps down to the
+    // credits' 36 px role rather than wrapping, since two rows of 42 px
+    // lettering between the panel top and the icon collide.
     let scope = upper(row.scope.label());
-    let (lines, _) = p.fonts.wrap(&scope, BODY_PX, &[room], 2);
-    let first = if lines.len() > 1 {
-        PANEL_TOP + 46.0
-    } else {
-        PANEL_TOP + 64.0
-    };
-    for (n, line) in lines.iter().enumerate() {
-        p.text_center(line, center, first + n as f32 * 44.0, BODY_PX, TITLE_YELLOW);
+    let px = p
+        .fit(&scope, &[BODY_PX, SMALL_PX], room)
+        .unwrap_or(SMALL_PX);
+    if p.fits_whole(&scope, px, room) {
+        p.text_center(&scope, center, PANEL_TOP + 64.0, px, TITLE_YELLOW);
     }
     let (label, shape, color) = current_status(row.current);
     // The 96 px sky icon at its own size fills the room between the

@@ -327,10 +327,12 @@ impl Builder<'_> {
                 ));
             }
             if let (Some(score), Some(version)) = (c.cvss_score, &c.cvss_version) {
+                // The vector stays in the claim's value; a statement says
+                // the score in words (docs/08 "Corrections cover aired
+                // claims").
                 parts.push(format!(
-                    "CVSS {version} base score {score} from {} ({})",
-                    opt(c.cvss_issuer.as_deref()),
-                    opt(c.cvss_vector.as_deref())
+                    "CVSS {version} base score {score} from {}",
+                    opt(c.cvss_issuer.as_deref())
                 ));
             }
             if let Some(p) = c.epss_probability {

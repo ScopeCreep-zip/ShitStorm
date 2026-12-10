@@ -7,7 +7,7 @@ use super::common::{
 use station_contracts::publication::{KevDay, KevTrend, NewsItem, Scope};
 use station_contracts::scene::{AlertNotice, PageBody};
 use station_products::PageCheck;
-use station_renderer::canvas::ALERT_RED;
+use station_renderer::canvas::{ALERT_RED, WHITE};
 use station_renderer::{
     CAPTION_BOTTOM, CAPTION_TOP, PANEL_BOTTOM, Renderer, SAFE_LEFT, SAFE_RIGHT, STRIP_BOTTOM,
     STRIP_TOP, TICKER_BOTTOM, TICKER_TOP, TITLE_TOP, WIDTH,
@@ -94,6 +94,92 @@ fn alert_strip_shows_from_its_frame_with_its_scope_and_never_over_captions() {
     // An expired notice is not shown.
     let expired = frame(&mut renderer, &plan, shown.0, None, NOW + 3600);
     assert!(!red_at(&expired));
+}
+
+#[test]
+fn the_caption_draws_only_inside_its_band_and_clear_of_its_border() {
+    let mut renderer = renderer();
+    // The longest caption the band takes: one more word does not fit.
+    let mut caption = String::from("An");
+    while renderer.caption_fits(&format!("{caption} exploitation")) {
+        caption.push_str(" exploitation");
+    }
+    assert!(!renderer.caption_fits(&format!("{caption} watch on CVE-2099-0001.")));
+    let plan = fixture_plan(0, true);
+    let at = 100;
+    let bare = frame(&mut renderer, &plan, at, None, NOW);
+    let shown = frame(&mut renderer, &plan, at, Some(&caption), NOW);
+    let mut lettering = (i32::MAX, i32::MIN);
+    for (index, (a, b)) in bare.chunks(4).zip(shown.chunks(4)).enumerate() {
+        if a == b {
+            continue;
+        }
+        let (x, y) = (
+            i32::try_from(index % WIDTH).unwrap(),
+            i32::try_from(index / WIDTH).unwrap(),
+        );
+        assert!(
+            (SAFE_LEFT..SAFE_RIGHT).contains(&x) && (CAPTION_TOP..CAPTION_BOTTOM).contains(&y),
+            "the caption drew at {x},{y}, outside its band"
+        );
+        if b[..3] == WHITE {
+            lettering = (lettering.0.min(y), lettering.1.max(y));
+        }
+    }
+    let (top, bottom) = lettering;
+    assert!(
+        top >= CAPTION_TOP + 12 && bottom < CAPTION_BOTTOM - 12,
+        "caption lettering spans rows {top}-{bottom} of the {CAPTION_TOP}-{CAPTION_BOTTOM} band"
+    );
+}
+
+/// A statement wider than the strip is one part that moves left a few
+/// pixels a frame until its end shows; it is never cut into line-sized
+/// fragments that replace each other.
+#[test]
+fn a_long_correction_statement_moves_whole_and_is_not_cut_into_parts() {
+    let mut renderer = renderer();
+    let mut plan = fixture_plan(0, true);
+    let long = "CVE-2099-0001: CVSS 3.1 9.8 (CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C), \
+                as published by Example CNA (synthetic) on 2 January 2099 for Example Gateway";
+    for page in plan.scenes.iter_mut().flat_map(|s| &mut s.pages) {
+        if let PageBody::Correction { item } = &mut page.body {
+            item.withdrawn = long.into();
+        }
+    }
+    let routine = plan
+        .scenes
+        .iter()
+        .flat_map(|s| &s.pages)
+        .find(|p| !matches!(p.body, PageBody::Correction { .. } | PageBody::Ident { .. }))
+        .unwrap()
+        .start_frame;
+    let x0 = SAFE_LEFT + 400;
+    let mut column = |f: u64, shift: i32| {
+        let out = frame(&mut renderer, &plan, f, None, NOW);
+        region(
+            &out,
+            x0 + shift,
+            SAFE_RIGHT - 40 + shift,
+            STRIP_TOP + 4,
+            STRIP_BOTTOM - 6,
+        )
+    };
+    // Find a frame where the strip is moving.
+    let mut moving = None;
+    for f in (routine..routine + 30 * 30).step_by(10) {
+        if column(f, 0) != column(f + 1, 0) {
+            moving = Some(f);
+            break;
+        }
+    }
+    let moving = moving.expect("the long statement moves");
+    // One frame later the same line stands 4 px further left (120 px/s
+    // at 30 fps): the statement continues, it is not replaced.
+    assert!(
+        column(moving + 1, 0) == column(moving, 4),
+        "the strip jumped to another fragment"
+    );
 }
 
 fn check(renderer: &mut Renderer, title: &str, body: PageBody, credits: &[&str]) -> Vec<String> {

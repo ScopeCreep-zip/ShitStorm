@@ -2,7 +2,7 @@ use super::cg::{
     CELL, PERIOD, TABLE_ROWS, big_row, cell, cell_rows, period_line, period_lines, period_pair,
 };
 use super::chrome::{LEFT, META_PX, RIGHT, column_header};
-use crate::canvas::{CREAM, GOLD, Painter, Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE};
+use crate::canvas::{CREAM, GOLD, PALE_BLUE, Painter, Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE};
 use crate::text::Fonts;
 use station_contracts::publication::VulnerabilityCard;
 
@@ -62,9 +62,34 @@ fn mark_key(p: &mut Painter) {
     );
 }
 
-/// Rows a card takes on the board: its identifier, then its product.
+/// The board's severity cell: "CVSS 9.8", "CVSS 10"; `None` without a
+/// score (the detail page says UNKNOWN).
+fn score_cell(card: &VulnerabilityCard) -> Option<String> {
+    cvss_score(card).map(|score| {
+        if score >= 10.0 {
+            "CVSS 10".to_string()
+        } else {
+            format!("CVSS {score:.1}")
+        }
+    })
+}
+
+/// Whether the score is right-aligned on the product's last row (one
+/// blank cell after the product) or needs a row of its own.
+fn score_on_product_row(fonts: &mut Fonts, card: &VulnerabilityCard) -> bool {
+    let Some(score) = score_cell(card) else {
+        return true;
+    };
+    let lines = cell(fonts, &product(card), RIGHT - LEFT, PRODUCT_ROWS);
+    let last = lines.last().map_or(0.0, |l| fonts.width(l, PERIOD.px));
+    LEFT + last + super::item::PITCH + fonts.width(&score, PERIOD.px) <= RIGHT
+}
+
+/// Rows a card takes on the board: its identifier, its product, and a row
+/// for its score when the product's last row has no room for it.
 fn card_rows(fonts: &mut Fonts, card: &VulnerabilityCard) -> usize {
     1 + cell_rows(fonts, &product(card), RIGHT - LEFT).min(PRODUCT_ROWS)
+        + usize::from(!score_on_product_row(fonts, card))
 }
 
 /// Cards of a board page whose rows fit the table; one card is its detail
@@ -87,7 +112,10 @@ pub(super) fn fitted(fonts: &mut Fonts, cards: &[VulnerabilityCard]) -> usize {
 
 /// The board in the period lettering (R04 at R08's size): each entry's
 /// identifier in yellow with its marks and KEV due date, its product on
-/// the rows below. CVSS is on the entry's detail page.
+/// the rows below with its CVSS score ("CVSS 9.8") right-aligned on the
+/// product's last row, or on a row of its own when the product leaves no
+/// room. A card with no score has no cell; its detail page says UNKNOWN.
+/// EPSS is not drawn beside a KEV listing (see `measurements`).
 fn board(p: &mut Painter, cards: &[VulnerabilityCard]) {
     let px = PERIOD.px;
     column_header(p, &[("CVE AND PRODUCT", LEFT), ("KEV DUE", -RIGHT)]);
@@ -107,9 +135,16 @@ fn board(p: &mut Painter, cards: &[VulnerabilityCard]) {
         }
         let due = card.kev_due_date.as_deref().unwrap_or("NONE");
         p.text_right(due, RIGHT, y, px, CREAM);
+        let beside = score_on_product_row(p.fonts, card);
         for line in cell(p.fonts, &product(card), RIGHT - LEFT, PRODUCT_ROWS) {
             index += 1;
             p.text(&line, LEFT, big_row(index), px, WHITE);
+        }
+        if let Some(score) = score_cell(card) {
+            if !beside {
+                index += 1;
+            }
+            p.text_right(&score, RIGHT, big_row(index), px, PALE_BLUE);
         }
         index += 1;
     }
@@ -217,12 +252,10 @@ fn detail(p: &mut Painter, card: &VulnerabilityCard) {
         line += 1;
     }
     let rows = measurements(card);
+    // No legend mark beside a label: "LISTED" says it, and a mark flush
+    // against "KEV" read as a broken character.
     for (index, (label, value)) in rows.iter().enumerate() {
-        let baseline = period_line(line + index);
-        let pair = period_pair(p, label, value, baseline);
-        if let (0, Some((end, _)), Some(_)) = (index, pair, &card.kev_date_added) {
-            p.shape(Shape::Square, end + 24.0, baseline - 22.0, 18.0, GOLD);
-        }
+        period_pair(p, label, value, period_line(line + index));
     }
 }
 

@@ -314,6 +314,7 @@ impl<'a> Deriver<'a> {
             affected_population: None,
             action: None,
             summary: None,
+            display_action: None,
             deadline: None,
             obligation: Obligation::Recommendation,
             // A vendor fix with no deadline: routine (docs/08 "Action
@@ -357,6 +358,7 @@ impl<'a> Deriver<'a> {
             // Whole: the observation already bounds it (1,000 characters),
             // and a cut sentence is not the issuer's action.
             action: Some(sanitize(&k.required_action, KEV_ACTION_MAX)).filter(|t| !t.is_empty()),
+            display_action: rules::kev_action_screen(&k.required_action),
             deadline: k.due_date.clone(),
             obligation: Obligation::Requirement,
             urgency: rules::kev_urgency(&k.date_added, k.due_date.as_deref()),

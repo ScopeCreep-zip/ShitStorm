@@ -117,8 +117,46 @@ fn a_revised_cvss_score_from_the_same_issuer_is_corrected() {
         &[record("cve", "CVE-2026-0001", 7.2, t + 5 * MINUTE)],
     );
     assert_eq!(new.len(), 1, "{new:?}");
-    assert!(new[0].withdrawn.contains("9.8"), "{}", new[0].withdrawn);
-    assert!(new[0].replacement.as_deref().unwrap().contains("7.2"));
+    // The aired claim in words; the vector never aired and is not said.
+    assert_eq!(new[0].withdrawn, "CVE-2026-0001: CVSS 3.1 base score 9.8");
+    assert_eq!(
+        new[0].replacement.as_deref(),
+        Some("CVE-2026-0001: CVSS 3.1 base score 7.2")
+    );
+}
+
+#[test]
+fn a_revised_vector_under_the_same_score_is_not_a_correction() {
+    // The live case of 10 December 2026: the temporal metric E:U became
+    // E:F while the aired 9.8 stood.
+    let t = now();
+    let with_vector = |vector: &str, at: i64| {
+        let o = record("cve", "CVE-2026-0001", 9.8, at);
+        let Payload::Vulnerability(mut v) = o.payload else {
+            unreachable!("a CVE record")
+        };
+        v.severity[0].vector = Some(vector.into());
+        published(
+            obs(
+                "cve",
+                "CVE-2026-0001",
+                at + MINUTE,
+                Payload::Vulnerability(v),
+            ),
+            at,
+        )
+    };
+    let base = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
+    let new = corrected(
+        "vector-revised",
+        &["kev", "cve"],
+        &[with_vector(&format!("{base}/E:U/RL:O/RC:C"), t - DAY)],
+        &[with_vector(
+            &format!("{base}/E:F/RL:O/RC:C"),
+            t + 5 * MINUTE,
+        )],
+    );
+    assert!(new.is_empty(), "{new:?}");
 }
 
 #[test]

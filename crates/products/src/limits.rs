@@ -82,6 +82,13 @@ pub(crate) fn significance(row: &ScopeAssessment) -> (u8, u8) {
     (current, outlook)
 }
 
+/// Whether one audience's assessment earns the board's lead page: a
+/// condition observed beyond "no new reports", or a warning.
+pub(crate) fn stands_out(row: &ScopeAssessment) -> bool {
+    let (current, outlook) = significance(row);
+    current > 0 || outlook >= 3
+}
+
 /// Whether an outage names a place the map can mark (a country, or a region
 /// of one), as the renderer's radar map decides; networks are listed.
 pub(crate) fn geographic(entity_type: &str) -> bool {

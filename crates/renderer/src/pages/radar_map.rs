@@ -1,8 +1,10 @@
 //! Radar and regional map pages (R05, R07): the map fills the body in
 //! every live case. Places are marked on it; reports without a location
 //! (provider incidents, network outages) and the sources of an unknown
-//! page are listed in a band along the bottom of the map, never placed on
-//! a country (docs/08 "Radar").
+//! page are listed in a band below the map, never placed on a country and
+//! never drawn over the map (docs/08 "Radar"). The map is fitted whole to
+//! the room left above the band and the correction strip, so no land is
+//! hidden under either.
 
 use super::cg::upper;
 use super::chrome::{
@@ -122,18 +124,20 @@ pub(super) fn map_page(
     if context.correction_strip {
         p.raise = super::chrome::STRIP_RAISE;
     }
-    let (note, more) = match &page.body {
+    let (note, more, area) = match &page.body {
         PageBody::Outages { items } if calm_page(items) || on_map(world, items) > 0 => {
-            outages_on_map(p, world, items, &page.credits, regional)
+            let area = map_area(p, 0);
+            let (note, more) = outages_on_map(p, world, area, items, &page.credits, regional);
+            (note, more, area)
         }
         PageBody::Outages { items } => {
-            map::draw(p, world, &world_view(world), &[]);
             let rows: Vec<BandRow> = items.iter().map(outage_row).collect();
+            let area = map_area(p, rows.len());
+            map::draw(p, world, &world_view_in(world, area), &[]);
             band(p, ["NETWORK OUTAGES (NO LOCATION)", "CODE", "UTC"], &rows);
-            ("Network outages: no place to mark on the map.", None)
+            ("Network outages: no place to mark on the map.", None, area)
         }
         PageBody::Incidents { items } => {
-            map::draw(p, world, &world_view(world), &[]);
             let rows: Vec<BandRow> = items
                 .iter()
                 .map(|item| {
@@ -148,6 +152,8 @@ pub(super) fn map_page(
                     }
                 })
                 .collect();
+            let area = map_area(p, rows.len());
+            map::draw(p, world, &world_view_in(world, area), &[]);
             band(
                 p,
                 [
@@ -157,19 +163,21 @@ pub(super) fn map_page(
                 ],
                 &rows,
             );
-            ("Provider reports: no place to mark on the map.", None)
+            ("Provider reports: no place to mark on the map.", None, area)
         }
         PageBody::SourceStatus {
             product_title,
             sources,
         } => {
-            map::draw(p, world, &world_view(world), &[]);
+            // With no source registered the band is one line of text.
+            let area = map_area(p, sources.len().max(1));
+            map::draw(p, world, &world_view_in(world, area), &[]);
             unknown(p, product_title, sources);
-            ("Unknown is not the same as safe.", None)
+            ("Unknown is not the same as safe.", None, area)
         }
         _ => return,
     };
-    let [mx, my, _, mh] = MAP_RECT;
+    let [mx, my, _, mh] = area;
     #[expect(
         clippy::cast_precision_loss,
         reason = "frame coordinates below 1920 are exact in f32"
@@ -189,6 +197,7 @@ pub(super) fn map_page(
 fn outages_on_map(
     p: &mut Painter,
     world: &WorldMap,
+    area: [i32; 4],
     items: &[OutageItem],
     credits: &[String],
     regional: bool,
@@ -206,12 +215,12 @@ fn outages_on_map(
     }
     // A regional page with nothing to zoom to is the calm world.
     let view = if regional && !marks.is_empty() {
-        zoomed(world, &marks)
+        zoomed(world, area, &marks)
     } else {
-        world_view(world)
+        world_view_in(world, area)
     };
     map::draw(p, world, &view, &marks);
-    labels(p, world, &view, &placed);
+    labels(p, world, &view, area, &placed);
     let [mx, my, mw, _] = MAP_RECT;
     let calm_map = calm_page(items);
     #[expect(
@@ -229,7 +238,7 @@ fn outages_on_map(
         );
     }
     if marks.iter().any(|(_, m)| *m == Mark::Measured) {
-        measured_key(p);
+        measured_key(p, area);
     }
     let hidden = items.len() - placed.len();
     if hidden > 0 {
@@ -274,15 +283,44 @@ fn outage_row(item: &OutageItem) -> BandRow {
     }
 }
 
-/// Top of the band: `rows` rows and a heading line above the map credit,
-/// and above a correction strip when one is up.
+/// Space between the map and the band, and under the band.
+const BAND_MARGIN: i32 = 8;
+
+/// Top of the band: a heading line and `rows` rows at the foot of the
+/// panel, above a correction strip when one is up.
 #[expect(
     clippy::cast_precision_loss,
-    reason = "row counts are at most BAND_ROWS and coordinates below 1080"
+    reason = "coordinates below 1080 are exact in f32"
 )]
 fn band_top(p: &Painter, rows: usize) -> f32 {
     let [_, my, _, mh] = MAP_RECT;
-    (my + mh) as f32 - 52.0 - rows as f32 * BAND_PITCH - 44.0 - p.raise
+    (my + mh - BAND_MARGIN) as f32 - p.raise - band_height(rows.min(BAND_ROWS))
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "row counts are at most BAND_ROWS"
+)]
+fn band_height(rows: usize) -> f32 {
+    44.0 + rows as f32 * BAND_PITCH + 12.0
+}
+
+/// Where the map is drawn: the content clip above the correction strip,
+/// and above the band when the page lists `band_rows` reports without a
+/// location.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "the raise and band top are whole pixels inside the panel"
+)]
+fn map_area(p: &Painter, band_rows: usize) -> [i32; 4] {
+    let [mx, my, mw, mh] = MAP_RECT;
+    let bottom = if band_rows == 0 {
+        (my + mh) as f32 - p.raise
+    } else {
+        band_top(p, band_rows) - BAND_MARGIN as f32
+    };
+    [mx, my, mw, bottom as i32 - my]
 }
 
 /// The band of reports without a location along the bottom of the map:
@@ -297,7 +335,7 @@ fn band(p: &mut Painter, [heading, third, right]: [&str; 3], rows: &[BandRow]) {
     let shown = rows.len().min(BAND_ROWS);
     let [mx, _, mw, _] = MAP_RECT;
     let top = band_top(p, shown);
-    let bottom = top + 44.0 + shown as f32 * BAND_PITCH + 12.0;
+    let bottom = top + band_height(shown);
     p.rect(mx + 8, top as i32, mw - 16, (bottom - top) as i32, PANEL_LO);
     let header = top + 34.0;
     for (label, x) in [
@@ -380,7 +418,14 @@ fn unknown(p: &mut Painter, product_title: &str, sources: &[SourceRow]) {
         })
         .collect();
     if rows.is_empty() {
-        let y = band_top(p, 0) + 34.0;
+        let top = band_top(p, 1);
+        let [mx, _, mw, _] = MAP_RECT;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the band is placed at whole pixels inside the map rectangle"
+        )]
+        p.rect(mx + 8, top as i32, mw - 16, band_height(1) as i32, PANEL_LO);
+        let y = top + 34.0;
         p.text(
             "NO SOURCE IS REGISTERED FOR THIS SEGMENT.",
             LEFT,
@@ -426,9 +471,9 @@ fn legend(p: &mut Painter) {
     clippy::cast_precision_loss,
     reason = "the key is placed at whole pixels inside the map rectangle"
 )]
-fn measured_key(p: &mut Painter) {
+fn measured_key(p: &mut Painter, area: [i32; 4]) {
     const LABEL: &str = "MEASURED DROP";
-    let [mx, my, mw, mh] = MAP_RECT;
+    let [mx, my, mw, mh] = area;
     let baseline = (my + mh - 16) as f32;
     let right = (mx + mw - 16) as f32;
     let x = right - p.measure(LABEL, META_PX) - 36.0;
@@ -442,19 +487,26 @@ fn measured_key(p: &mut Painter) {
     p.text_right(LABEL, right, baseline, META_PX, WHITE);
 }
 
-/// The radar's whole-world view (R05), without the high Arctic.
+/// The radar's whole-world view (R05) across the whole content clip.
 pub(crate) fn world_view(world: &WorldMap) -> View {
+    world_view_in(world, MAP_RECT)
+}
+
+/// The whole world without the high Arctic, fitted whole into `rect`:
+/// the window keeps the map's aspect, so the world is scaled to the
+/// rectangle's height when it is the tighter side and centred in water.
+fn world_view_in(world: &WorldMap, rect: [i32; 4]) -> View {
     let top = (world.lat_max - WORLD_NORTH).max(0.0) * world.units_per_degree;
     let bottom = top + (WORLD_NORTH - WORLD_SOUTH) * world.units_per_degree;
     View::window(
         world,
-        MAP_RECT,
+        rect,
         [0.0, top, world.width, bottom.min(world.height)],
     )
 }
 
 /// The regional feature zooms to the marked countries (R07).
-fn zoomed(world: &WorldMap, marks: &[(usize, Mark)]) -> View {
+fn zoomed(world: &WorldMap, rect: [i32; 4], marks: &[(usize, Mark)]) -> View {
     // Each country counts only near its label point, so overseas
     // territories (French Guiana for France) do not pull the view away.
     let reach = (25.0 * world.units_per_degree, 15.0 * world.units_per_degree);
@@ -476,7 +528,7 @@ fn zoomed(world: &WorldMap, marks: &[(usize, Mark)]) -> View {
     let half_h = ((window[3] - window[1]) / 2.0 + pad).max(10.0 * world.units_per_degree);
     View::window(
         world,
-        MAP_RECT,
+        rect,
         [cx - half_w, cy - half_h, cx + half_w, cy + half_h],
     )
 }
@@ -488,9 +540,15 @@ fn zoomed(world: &WorldMap, marks: &[(usize, Mark)]) -> View {
     clippy::cast_precision_loss,
     reason = "labels are positioned within the map rectangle on the 1920x1080 frame"
 )]
-fn labels(p: &mut Painter, world: &WorldMap, view: &View, placed: &[(&OutageItem, usize, Mark)]) {
+fn labels(
+    p: &mut Painter,
+    world: &WorldMap,
+    view: &View,
+    area: [i32; 4],
+    placed: &[(&OutageItem, usize, Mark)],
+) {
     const NAME_PX: f32 = 36.0;
-    let [mx, my, mw, mh] = MAP_RECT;
+    let [mx, my, mw, mh] = area;
     let (left, top, right, bottom) = (
         mx as f32 + 8.0,
         my as f32 + 40.0,

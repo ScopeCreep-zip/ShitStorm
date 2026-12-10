@@ -51,7 +51,9 @@ fn publication(news: usize) -> Publication {
         views.news.push(NewsItem {
             display: None,
             story_id: format!("story-{i:02}"),
-            title: format!("Synthetic headline {i} {}", "word ".repeat(30)),
+            // Long enough that not every headline fits the slot, short
+            // enough for the page's five headline lines.
+            title: format!("Synthetic headline {i} {}", "word ".repeat(18)),
             cve_ids: vec![],
             published_unix: Some(NOW - 600 - i64::try_from(i).unwrap()),
             credit_ids: vec!["news".into()],
@@ -231,7 +233,8 @@ fn pages_carry_provenance_and_local_pages_none() {
         .find(|p| matches!(p.body, PageBody::News { .. }))
         .expect("news page");
     assert_eq!(page.credit_ids, ["news"]);
-    assert_eq!(page.evidence_ids, ["news:story-00", "news:story-01"]);
+    // One headline a page, as the renderer's news page draws.
+    assert_eq!(page.evidence_ids, ["news:story-00"]);
     assert_eq!(page.expires_unix, Some(NOW + 7200));
     let ident = &scene(&aired, "station-id").pages[0];
     assert!(ident.credit_ids.is_empty() && ident.evidence_ids.is_empty());
@@ -248,9 +251,12 @@ fn news_ids(plan: &BlockPlan) -> Vec<String> {
 
 #[test]
 fn recently_aired_records_rotate_behind_fresh_ones() {
-    let publication = publication(12);
+    // More than twice the headlines one slot airs, so a second slot can
+    // be filled from those the first left out.
+    const N: usize = 20;
+    let publication = publication(N);
     let first = news_ids(&plan_with(BLOCK, &publication, &AiredHistory::default()));
-    assert!(!first.is_empty() && first.len() < 12, "{first:?}");
+    assert!(!first.is_empty() && 2 * first.len() <= N, "{first:?}");
 
     // Everything that aired 10 minutes ago waits behind what did not.
     let mut history = AiredHistory::default();
@@ -263,7 +269,7 @@ fn recently_aired_records_rotate_behind_fresh_ones() {
     // Once everything has aired inside the cooldown, the least recently
     // aired comes back first.
     let mut history = AiredHistory::default();
-    for (n, id) in (0..12).map(|i| format!("news:story-{i:02}")).enumerate() {
+    for (n, id) in (0..N).map(|i| format!("news:story-{i:02}")).enumerate() {
         history.record(&id, NOW - 1000 + i64::try_from(n).unwrap());
     }
     let third = news_ids(&plan_with(BLOCK, &publication, &history));

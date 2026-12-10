@@ -118,14 +118,25 @@ impl Compiler<'_> {
         }
     }
 
-    /// Refuse every line of the forecast drafts the slot had no time for.
+    /// Refuse every line of the forecast drafts, and every conditions
+    /// board page, the slot had no time for: neither rotates to a later
+    /// block as a record does, so neither may vanish unlogged.
     pub(crate) fn refuse_unplaced(&mut self, info: SceneInfo<'_>, drafts: &[Draft]) {
         for draft in drafts {
-            if let PageBody::LocalForecast { forecast } = &draft.body {
-                for (_, line) in lines_of(forecast) {
-                    let reason = "the slot ends before this forecast line".to_string();
-                    self.refuse_line(info, line, vec![reason]);
+            match &draft.body {
+                PageBody::LocalForecast { forecast } => {
+                    for (_, line) in lines_of(forecast) {
+                        let reason = "the slot ends before this forecast line".to_string();
+                        self.refuse_line(info, line, vec![reason]);
+                    }
                 }
+                PageBody::Conditions { .. } => self.rejected.push(RejectedPage {
+                    product_id: info.product_id.to_string(),
+                    title: draft.title.clone(),
+                    evidence_ids: draft.credits.evidence.clone(),
+                    reasons: vec!["the slot ends before this board page".to_string()],
+                }),
+                _ => {}
             }
         }
     }

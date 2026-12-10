@@ -207,7 +207,8 @@ fn sheet(args: &Args) -> Result<(), String> {
         if set == "live" {
             // The moving layers: a caption, and the first frame of a page
             // (a cut).
-            let caption = "Synthetic caption: this is the approved narration text for the page, shown in a band above the ticker.";
+            let caption =
+                "Synthetic caption: the approved narration text for the page, in the band.";
             let conditions = plan.scenes.get(1).map_or(0, |s| s.start_frame);
             studio.save(
                 &plan,
@@ -243,7 +244,8 @@ fn bench(args: &Args) -> Result<(), String> {
     let total = plan.scenes.last().map_or(0, |s| s.end_frame);
     let frames = usize::try_from(args.frames.unwrap_or(total).min(total).max(1))
         .map_err(|_| "benchmark frame count exceeds this platform's index range")?;
-    let caption = "Synthetic caption for timing: the approved narration text for this page, long enough to wrap onto a second line of the band.";
+    let caption =
+        "Synthetic caption for timing: the approved narration text, as wide as the band takes.";
 
     let mut buffer = vec![0u8; FRAME_BYTES];
     let mut times = Vec::with_capacity(frames);

@@ -597,9 +597,14 @@ impl<'a> Deriver<'a> {
                     entity_type: entity_type(code, x.observed_impact.as_deref(), measured).into(),
                     entity_code: text(code),
                     entity_name: text(&x.title),
+                    // A measured source's figures (IODA's unbounded scores,
+                    // its datasource medians and window) are telemetry, not
+                    // a scope a viewer can read: left out, never aired
+                    // (docs/08 "Corrections cover aired claims").
                     scope: x
                         .observed_impact
                         .as_deref()
+                        .filter(|_| !measured)
                         .map(text)
                         .filter(|s| !s.is_empty()),
                     cause: x.cause.as_deref().map(text).filter(|s| !s.is_empty()),

@@ -65,7 +65,7 @@ impl Compiler<'_> {
         let Some(publication) = self.live else {
             return Vec::new();
         };
-        let advisories = self.advisory_items();
+        let advisories: Vec<_> = self.advisory_items().into_iter().map(|(a, _)| a).collect();
         let mut items: Vec<ConsumerItem> = publication
             .views
             .consumer_advisories

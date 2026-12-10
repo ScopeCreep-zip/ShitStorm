@@ -115,7 +115,10 @@ impl Compiler<'_> {
                 // repeats the board's lead audience, as after a board page.
                 PageBody::LocalForecast { .. } if conditions.is_empty() => {
                     let lead = self.conditions("").and_then(first);
-                    if let Some(PageBody::Conditions { rows }) = lead.map(|d| d.body) {
+                    // The lead audience is first on the board's first page,
+                    // whether alone or beside others.
+                    if let Some(PageBody::Conditions { mut rows }) = lead.map(|d| d.body) {
+                        rows.truncate(1);
                         for row in &rows {
                             credits.add(publication, row);
                         }

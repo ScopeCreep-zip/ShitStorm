@@ -130,7 +130,7 @@ impl Compiler<'_> {
             out.push(entries(&statement, &sources(credits)));
         }
 
-        for item in self.news_items().into_iter().take(LIMITS.ticker_headlines) {
+        for (item, _) in self.news_items().into_iter().take(LIMITS.ticker_headlines) {
             let credits = sources(Credits::of(publication, std::slice::from_ref(&item)));
             let title = item.title.trim();
             // A brief that names every outlet it credits, in one entry, is

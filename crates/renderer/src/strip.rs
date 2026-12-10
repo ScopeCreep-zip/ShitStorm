@@ -6,13 +6,18 @@
 //! force.
 //!
 //! A correction names the earlier, withdrawn claim and the corrected one in
-//! words; an alert names its scope, headline and issuer. Text that does not
-//! fit one line is split into whole-line parts shown in turn, each for the
-//! minimum page time, so nothing is cut; with both a correction and an
-//! alert their lines alternate in one cycle. The parts are rendered once per
-//! notice; a frame only copies one in. An alert shows from its plan's
-//! `from_frame`, so a notice in a plan swapped in mid-block is on screen at
-//! the next frame boundary.
+//! words; an alert names its scope, headline and issuer. Each part is one
+//! whole statement ("WAS: ...", "NOW: ...", the alert), shown for at least
+//! the minimum page time; a statement is never broken into line-sized
+//! fragments shown seconds apart (docs/08 C12 "Correction strip"). A
+//! statement wider than the strip is held at its start, moved left at a
+//! reading pace until its end is in view, and held again, so it is read
+//! whole and nothing is cut; under reduced motion it is paged as whole
+//! lines instead, as the lower display line is. With both a correction and an alert their
+//! statements alternate in one cycle. The parts are rendered once per
+//! notice; a frame only copies a window of one in. An alert shows from its
+//! plan's `from_frame`, so a notice in a plan swapped in mid-block is on
+//! screen at the next frame boundary.
 
 use crate::canvas::{ALERT_RED, CREAM, GOLD, INK, Painter, Rgb, WHITE};
 use crate::pages::cg::upper;
@@ -25,18 +30,42 @@ use std::hash::{Hash, Hasher};
 const STRIP_LEFT: usize = SAFE_LEFT as usize + 8;
 const STRIP_WIDTH: usize = (SAFE_RIGHT - SAFE_LEFT) as usize - 16;
 const STRIP_HEIGHT: usize = (STRIP_BOTTOM - STRIP_TOP) as usize;
-const STRIP_PX: f32 = 30.0;
+/// The credits band's 36 px role: the strip is read at the same distance.
+const STRIP_PX: f32 = crate::geometry::TICKER_PX;
 const CORRECTION_TAG: &str = "CORRECTION";
 const ALERT_TAG: &str = "ALERT";
-/// Each part stays on screen for the minimum page time (04 §4).
+/// Each part stays on screen for at least the minimum page time (04 §4).
 const PART_SECONDS: u64 = 6;
-/// Lines per statement. Statements are bounded by the publication contract;
-/// this only keeps a malformed one from allocating without limit.
-const MAX_LINES: usize = 32;
+/// A statement wider than the strip is still at its start and at its end
+/// for this long, and moves at `PAN_PX_PER_SECOND` between.
+const HOLD_SECONDS: u64 = 2;
+const PAN_PX_PER_SECOND: u64 = 120;
+/// Widest statement drawn, in pixels. Statements are bounded by the
+/// publication contract; this only keeps a malformed one from allocating
+/// without limit.
+const MAX_TEXT_WIDTH: f32 = 16_000.0;
+/// Lines a statement is paged into under reduced motion, with the same
+/// bound.
+const MAX_PAGED_LINES: usize = 32;
+/// Cream kept clear at the strip's right end.
+const EDGE: usize = 24;
+
+/// One statement drawn whole: the strip's tag and field, and the text on a
+/// line as wide as it needs.
+struct Part {
+    /// The strip as it stands at the part's start, `STRIP_WIDTH` wide.
+    head: Vec<u8>,
+    /// The text column's whole line, `text_width` wide.
+    text: Vec<u8>,
+    text_width: usize,
+    frames: u64,
+}
 
 pub(super) struct CorrectionStrip {
     key: u64,
-    parts: Vec<Vec<u8>>,
+    parts: Vec<Part>,
+    /// Where the text column starts in the strip.
+    column: usize,
 }
 
 /// The correction a block carries, if any: the strip is on screen for the
@@ -70,7 +99,7 @@ impl Renderer {
     /// Copy the current strip part into the frame.
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "the part index is reduced modulo the part count, which is a usize"
+        reason = "the pan offset is clamped to the statement's width, a usize"
     )]
     pub(super) fn draw_strip(
         &mut self,
@@ -100,12 +129,30 @@ impl Renderer {
         let Some(strip) = self.strip.as_ref().filter(|s| !s.parts.is_empty()) else {
             return;
         };
-        let part = (absolute_frame / (PART_SECONDS * self.fps.max(1))) % strip.parts.len() as u64;
-        let data = &strip.parts[part as usize];
+        let cycle: u64 = strip.parts.iter().map(|p| p.frames).sum();
+        let mut at_frame = absolute_frame % cycle.max(1);
+        let Some(part) = strip.parts.iter().find(|p| {
+            let here = at_frame < p.frames;
+            if !here {
+                at_frame -= p.frames;
+            }
+            here
+        }) else {
+            return;
+        };
+        let fps = self.fps.max(1);
+        let room = STRIP_WIDTH - strip.column - EDGE;
+        let overflow = part.text_width.saturating_sub(room);
+        let moving = at_frame.saturating_sub(HOLD_SECONDS * fps);
+        let offset = ((moving * PAN_PX_PER_SECOND / fps) as usize).min(overflow);
         for row in 0..STRIP_HEIGHT {
-            let src = &data[row * STRIP_WIDTH * 4..][..STRIP_WIDTH * 4];
             let at = ((STRIP_TOP as usize + row) * WIDTH + STRIP_LEFT) * 4;
-            out[at..at + STRIP_WIDTH * 4].copy_from_slice(src);
+            let line = &mut out[at..at + STRIP_WIDTH * 4];
+            line.copy_from_slice(&part.head[row * STRIP_WIDTH * 4..][..STRIP_WIDTH * 4]);
+            if overflow > 0 {
+                let src = &part.text[(row * part.text_width + offset) * 4..][..room * 4];
+                line[strip.column * 4..][..room * 4].copy_from_slice(src);
+            }
         }
     }
 
@@ -118,6 +165,10 @@ impl Renderer {
         widest.ceil() + 40.0
     }
 
+    /// One line per statement; under reduced motion, which never moves
+    /// the strip, a statement wider than the strip is paged instead, as
+    /// the lower display line is: its whole lines in turn, broken between
+    /// words.
     #[expect(clippy::cast_precision_loss, reason = "the strip is 1712 pixels wide")]
     fn strip_lines(
         &mut self,
@@ -125,12 +176,18 @@ impl Renderer {
         (field, ink): (Rgb, Rgb),
         statements: &[String],
     ) -> Vec<Line> {
-        let room = STRIP_WIDTH as f32 - self.tag_width() - 32.0;
+        let room = (STRIP_WIDTH - EDGE) as f32 - self.tag_width() - 20.0;
         let mut lines = Vec::new();
         for statement in statements {
             let statement = upper(&text::clean(statement));
-            let (wrapped, _) = self.fonts.wrap(&statement, STRIP_PX, &[room], MAX_LINES);
-            lines.extend(wrapped.into_iter().map(|text| Line {
+            let texts = if self.reduced_motion {
+                self.fonts
+                    .wrap(&statement, STRIP_PX, &[room], MAX_PAGED_LINES)
+                    .0
+            } else {
+                vec![statement]
+            };
+            lines.extend(texts.into_iter().map(|text| Line {
                 tag,
                 field,
                 ink,
@@ -144,7 +201,8 @@ impl Renderer {
         clippy::cast_possible_truncation,
         clippy::cast_possible_wrap,
         clippy::cast_precision_loss,
-        reason = "the strip is 1712x40 pixels and the positive tag width rounds to whole pixels"
+        clippy::cast_sign_loss,
+        reason = "the strip is 1712x40 pixels; tag and text widths are positive and below MAX_TEXT_WIDTH"
     )]
     fn build_strip(
         &mut self,
@@ -185,19 +243,40 @@ impl Renderer {
             lines.extend(next_a);
         }
         let tag_width = self.tag_width();
+        let column = tag_width as usize + 20;
+        let room = STRIP_WIDTH - column - EDGE;
+        let fps = self.fps.max(1);
+        let h = STRIP_HEIGHT as i32;
+        let baseline = h as f32 / 2.0 + STRIP_PX * 0.35;
         let mut parts = Vec::with_capacity(lines.len());
         for line in &lines {
-            let mut data = vec![0u8; STRIP_WIDTH * STRIP_HEIGHT * 4];
-            let mut p = Painter::new(&mut data, STRIP_WIDTH, STRIP_HEIGHT, &mut self.fonts);
-            let (w, h) = (STRIP_WIDTH as i32, STRIP_HEIGHT as i32);
+            let mut head = vec![0u8; STRIP_WIDTH * STRIP_HEIGHT * 4];
+            let mut p = Painter::new(&mut head, STRIP_WIDTH, STRIP_HEIGHT, &mut self.fonts);
+            let w = STRIP_WIDTH as i32;
             p.rect(0, 0, w, h, CREAM);
             p.rect(0, 0, tag_width as i32, h, line.field);
             p.rect(0, h - 3, w, 3, line.field);
-            let baseline = h as f32 / 2.0 + STRIP_PX * 0.35;
             p.text_flat(line.tag, 20.0, baseline, STRIP_PX, line.ink);
-            p.text_flat(&line.text, tag_width + 20.0, baseline, STRIP_PX, INK);
-            parts.push(data);
+            p.text_flat(&line.text, column as f32, baseline, STRIP_PX, INK);
+            // Lettering never runs to the strip's edge.
+            p.rect(w - EDGE as i32, 0, EDGE as i32, h - 3, CREAM);
+            let width = self.fonts.width(&line.text, STRIP_PX).min(MAX_TEXT_WIDTH);
+            let text_width = (width.ceil() as usize).max(room);
+            let mut text = vec![0u8; text_width * STRIP_HEIGHT * 4];
+            let mut p = Painter::new(&mut text, text_width, STRIP_HEIGHT, &mut self.fonts);
+            p.rect(0, 0, text_width as i32, h, CREAM);
+            p.rect(0, h - 3, text_width as i32, 3, line.field);
+            p.text_flat(&line.text, 0.0, baseline, STRIP_PX, INK);
+            let overflow = (text_width - room) as u64;
+            let pan = overflow.div_ceil(PAN_PX_PER_SECOND) * fps;
+            let frames = (2 * HOLD_SECONDS * fps + pan).max(PART_SECONDS * fps);
+            parts.push(Part {
+                head,
+                text,
+                text_width,
+                frames,
+            });
         }
-        CorrectionStrip { key, parts }
+        CorrectionStrip { key, parts, column }
     }
 }

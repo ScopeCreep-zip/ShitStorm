@@ -53,11 +53,11 @@ fn text_items_carry_a_short_form_from_their_typed_fields() {
             }
             PageBody::News { items } => {
                 for n in items {
+                    // The headline whole: a single outlet is named by the
+                    // page's kicker, so no outlet line follows it.
                     let shown = n.display.as_deref().unwrap();
-                    assert!(
-                        fits(shown, 4) && shown.starts_with("REPORTED BY"),
-                        "{shown:?}"
-                    );
+                    assert!(fits(shown, 5), "{shown:?}");
+                    assert_eq!(shown.replace('\n', " "), n.title.to_uppercase());
                     news += 1;
                 }
             }
