@@ -51,7 +51,7 @@ impl Lexicon {
                 .cmp(&a.0.chars().count())
                 .then(a.0.cmp(&b.0))
         });
-        let digest = format!("{:x}", Sha256::digest(bytes));
+        let digest = station_contracts::observation::lower_hex(&Sha256::digest(bytes));
         Ok(Lexicon {
             version: file.version,
             locale: file.locale,

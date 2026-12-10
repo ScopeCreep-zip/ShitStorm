@@ -233,13 +233,12 @@ impl Catalog {
         if !errors.is_empty() {
             return Err(errors);
         }
-        let digest = format!(
-            "{:x}",
-            Sha256::new()
+        let digest = station_contracts::observation::lower_hex(
+            &Sha256::new()
                 .chain_update(bytes)
                 .chain_update(vocabulary_bytes)
                 .chain_update(SHIPPED_FORECAST_LEXICON)
-                .finalize()
+                .finalize(),
         );
         Ok(Catalog {
             templates,

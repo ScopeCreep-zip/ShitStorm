@@ -41,7 +41,16 @@ fn newest_zip(root: &Path) -> Result<PathBuf, String> {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    hex(&Sha256::digest(bytes))
+}
+
+/// Lower-case hexadecimal; sha2 0.11 digests no longer format with `{:x}`.
+pub fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    bytes.iter().fold(String::new(), |mut hex, b| {
+        let _ = write!(hex, "{b:02x}");
+        hex
+    })
 }
 
 fn unzip(args: &[&str]) -> Result<Vec<u8>, String> {

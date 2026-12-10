@@ -11,8 +11,8 @@ station-contracts.workspace = true
 # Pure-Rust decoders and hashing only (all Apache-2.0 / MIT).
 hound = "3.5.1"
 claxon = "0.4.3"
-sha2 = "0.10.9"
-symphonia = { version = "0.5.4", default-features = false, features = ["mp3"] }
+sha2 = "0.11.3"
+symphonia = { version = "0.6.1", default-features = false, features = ["mp3"] }
 
 [lints]
 workspace = true

@@ -146,7 +146,10 @@ impl StreamKey {
 
     fn from_checked(value: Zeroizing<String>) -> Self {
         let digest = Sha256::digest(value.as_bytes());
-        let fingerprint = format!("{digest:x}")[..8].to_owned();
+        let fingerprint = format!(
+            "{:08x}",
+            u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]])
+        );
         Self { value, fingerprint }
     }
 

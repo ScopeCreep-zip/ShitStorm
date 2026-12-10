@@ -9,10 +9,10 @@ description = "Repository guardrails beyond what cargo provides: `cargo xtask ch
 workspace = true
 
 [dependencies]
-syn = { version = "2", features = ["full", "parsing", "printing", "visit"] }
+syn = { version = "3.0.10", features = ["full", "parsing", "printing", "visit"] }
 quote = "1"
 # span-locations gives line numbers. Resolver 2+ keeps this normal-dependency
 # feature out of the proc-macro build graph, so derive macros are unaffected.
 proc-macro2 = { version = "1", features = ["span-locations"] }
-sha2 = "0.10"
-toml = "0.8"
+sha2 = "0.11.3"
+toml = "1.2.3"

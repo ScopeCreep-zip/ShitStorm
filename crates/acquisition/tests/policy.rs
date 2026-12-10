@@ -56,7 +56,7 @@ fn read_receipt(state: &TempDir, source_id: &str) -> (Receipt, Vec<u8>) {
 
 fn sha256_hex(data: &[u8]) -> String {
     use sha2::Digest;
-    format!("{:x}", sha2::Sha256::digest(data))
+    station_contracts::observation::lower_hex(&sha2::Sha256::digest(data))
 }
 
 fn gzip(data: &[u8]) -> Vec<u8> {

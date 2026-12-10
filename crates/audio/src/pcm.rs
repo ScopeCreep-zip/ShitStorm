@@ -149,13 +149,12 @@ pub fn probe_bytes(bytes: &[u8]) -> Result<Probe, DecodeError> {
 
 /// Decode an MP3 stream with symphonia, bounded by `max_frames`.
 fn decode_mp3(bytes: &[u8], max_frames: u64) -> Result<RawAudio, DecodeError> {
-    use symphonia::core::audio::SampleBuffer;
-    use symphonia::core::codecs::DecoderOptions;
+    use symphonia::core::codecs::audio::AudioDecoderOptions;
     use symphonia::core::errors::Error;
-    use symphonia::core::formats::FormatOptions;
+    use symphonia::core::formats::probe::Hint;
+    use symphonia::core::formats::{FormatOptions, TrackType};
     use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions};
     use symphonia::core::meta::MetadataOptions;
-    use symphonia::core::probe::Hint;
 
     let malformed = |e: Error| DecodeError::Malformed(e.to_string());
     let mss = MediaSourceStream::new(
@@ -164,31 +163,36 @@ fn decode_mp3(bytes: &[u8], max_frames: u64) -> Result<RawAudio, DecodeError> {
     );
     let mut hint = Hint::new();
     hint.with_extension("mp3");
-    let probed = symphonia::default::get_probe()
-        .format(
+    let mut format = symphonia::default::get_probe()
+        .probe(
             &hint,
             mss,
-            &FormatOptions::default(),
-            &MetadataOptions::default(),
+            FormatOptions::default(),
+            MetadataOptions::default(),
         )
         .map_err(malformed)?;
-    let mut format = probed.format;
     let track = format
-        .default_track()
+        .default_track(TrackType::Audio)
         .ok_or_else(|| DecodeError::Malformed("no audio track".into()))?;
     let track_id = track.id;
+    let params = track
+        .codec_params
+        .as_ref()
+        .and_then(|params| params.audio())
+        .ok_or_else(|| DecodeError::Malformed("no audio codec parameters".into()))?;
     let mut decoder = symphonia::default::get_codecs()
-        .make(&track.codec_params, &DecoderOptions::default())
+        .make_audio_decoder(params, &AudioDecoderOptions::default())
         .map_err(malformed)?;
     let mut samples = Vec::new();
     let (mut rate, mut channels) = (0u32, 0u16);
     loop {
         let packet = match format.next_packet() {
-            Ok(packet) => packet,
+            Ok(Some(packet)) => packet,
+            Ok(None) => break,
             Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
             Err(e) => return Err(malformed(e)),
         };
-        if packet.track_id() != track_id {
+        if packet.track_id != track_id {
             continue;
         }
         let decoded = match decoder.decode(&packet) {
@@ -197,23 +201,21 @@ fn decode_mp3(bytes: &[u8], max_frames: u64) -> Result<RawAudio, DecodeError> {
             Err(Error::DecodeError(_)) => continue,
             Err(e) => return Err(malformed(e)),
         };
-        let spec = *decoded.spec();
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "Symphonia represents channels as a bitset with at most 32 set bits"
-        )]
-        let ch = spec.channels.count() as u16;
+        let spec = decoded.spec();
+        let count = spec.channels().count();
+        let ch = u16::try_from(count)
+            .map_err(|_| DecodeError::UnsupportedFormat(format!("{count} channels")))?;
         if rate == 0 {
-            check_stream(spec.rate, u32::from(ch))?;
-            (rate, channels) = (spec.rate, ch);
-        } else if (rate, channels) != (spec.rate, ch) {
+            check_stream(spec.rate(), u32::from(ch))?;
+            (rate, channels) = (spec.rate(), ch);
+        } else if (rate, channels) != (spec.rate(), ch) {
             return Err(DecodeError::UnsupportedFormat(
                 "stream parameters change mid-file".into(),
             ));
         }
-        let mut buf = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
-        buf.copy_interleaved_ref(decoded);
-        samples.extend_from_slice(buf.samples());
+        let start = samples.len();
+        samples.resize(start + decoded.samples_interleaved(), 0.0f32);
+        decoded.copy_to_slice_interleaved(&mut samples[start..]);
         if (samples.len() / channels as usize) as u64 > max_frames {
             return Err(DecodeError::TooLong);
         }

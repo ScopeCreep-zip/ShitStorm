@@ -735,7 +735,7 @@ fn drain(
         out.write_all(&buf[..n])
             .map_err(|e| FetchError::new(FailureKind::Io, format!("spool write: {}", e.kind())))?;
     }
-    let sha256 = format!("{:x}", hasher.finalize());
+    let sha256 = station_contracts::observation::lower_hex(&hasher.finalize());
     Ok((sha256, total))
 }
 

@@ -263,9 +263,9 @@
       "checksum_evidence_url": "https://docs.rs/crate/arti/1.8.0/source/Cargo.lock",
       "station": {
         "selected_crate": "rusqlite",
-        "locked_version": "0.43.0",
-        "locked_checksum": "f172c4812a19b26d1c23cdb0070e69db335503dfa378b910eb857386e5b8beba",
-        "latest_stable": "0.43.0",
+        "locked_version": "0.44.0",
+        "locked_checksum": "18c59678a9392184cbb205d0b162dd5a96950101ed44679c7afbe676dd6e2cb9",
+        "latest_stable": "0.44.0",
         "behind_latest": false,
         "used_by": [
           "station-newsroom"
@@ -286,10 +286,10 @@
       "checksum_evidence_url": "https://github.com/rust-bitcoin/rust-bitcoin-maintainer-tools/blob/master/Cargo.lock",
       "station": {
         "selected_crate": "sha2",
-        "locked_version": "0.10.9",
-        "locked_checksum": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283",
+        "locked_version": "0.11.3",
+        "locked_checksum": "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c",
         "latest_stable": "0.11.3",
-        "behind_latest": true,
+        "behind_latest": false,
         "used_by": [
           "station-acquisition",
           "station-audio",
@@ -319,10 +319,10 @@
       "checksum_evidence_url": "https://android.googlesource.com/platform/packages/services/display_safety/+/refs/heads/android17-release/Cargo.lock",
       "station": {
         "selected_crate": "tiny-skia",
-        "locked_version": "0.11.4",
-        "locked_checksum": "83d13394d44dae3207b52a326c0c85a8bf87f1541f23b0d143811088497b09ab",
+        "locked_version": "0.12.0",
+        "locked_checksum": "47ffee5eaaf5527f630fb0e356b90ebdec84d5d18d937c5e440350f88c5a91ea",
         "latest_stable": "0.12.0",
-        "behind_latest": true,
+        "behind_latest": false,
         "used_by": [
           "station-renderer"
         ]
@@ -508,7 +508,7 @@
   ],
   "station": {
     "note": "What this repository actually resolves (docs/08 \"v0.21 conformance\" C7). The station tracks the newest stable release of every dependency and resource; the pins above are minimums. Versions and checksums come from Cargo.lock and flake.lock; latest_stable from crates.io and GitHub on checked_date. No checksum here was verified against downloaded bytes beyond what Cargo and Nix verify on fetch.",
-    "checked_date": "2026-12-09",
+    "checked_date": "2026-12-10",
     "cargo_lock": "Cargo.lock",
     "rustc": {
       "locked": "1.100.1",
@@ -573,10 +573,10 @@
       },
       {
         "name": "jiff",
-        "locked_version": "0.2.24",
-        "locked_checksum": "f00b5dbd620d61dfdcb6007c9c1f6054ebd75319f163d886a9055cec1155073d",
+        "locked_version": "1.1.1",
+        "locked_checksum": "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec",
         "latest_stable": "1.1.1",
-        "behind_latest": true,
+        "behind_latest": false,
         "used_by": [
           "station-products"
         ]
@@ -647,30 +647,30 @@
       },
       {
         "name": "symphonia",
-        "locked_version": "0.5.5",
-        "locked_checksum": "5773a4c030a19d9bfaa090f49746ff35c75dfddfa700df7a5939d5e076a57039",
+        "locked_version": "0.6.1",
+        "locked_checksum": "a7edef6a96b696d4e0cab5ee9ebb7ca155ed95f30a6b45bbb8b97d2727f02424",
         "latest_stable": "0.6.1",
-        "behind_latest": true,
+        "behind_latest": false,
         "used_by": [
           "station-audio"
         ]
       },
       {
         "name": "syn",
-        "locked_version": "2.0.119",
-        "locked_checksum": "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297",
+        "locked_version": "3.0.10",
+        "locked_checksum": "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79",
         "latest_stable": "3.0.10",
-        "behind_latest": true,
+        "behind_latest": false,
         "used_by": [
           "xtask"
         ]
       },
       {
         "name": "toml",
-        "locked_version": "0.8.23",
-        "locked_checksum": "dc1beb996b9d83529a9e75c17a1686767d148d70663143c7854d8b4a09ced362",
+        "locked_version": "1.2.3+spec-1.1.0",
+        "locked_checksum": "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073",
         "latest_stable": "1.2.3+spec-1.1.0",
-        "behind_latest": true,
+        "behind_latest": false,
         "used_by": [
           "xtask"
         ]

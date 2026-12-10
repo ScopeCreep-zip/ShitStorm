@@ -168,7 +168,7 @@ pub struct Library {
 
 #[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    station_contracts::observation::lower_hex(&Sha256::digest(bytes))
 }
 
 fn credit_line(t: &CatalogTrack) -> String {

@@ -17,8 +17,8 @@ station-products = { path = "../products" }
 # Admission sizes pages by their narration and narration splits captions
 # with the band measurement here; narration never depends on the renderer.
 station-narration = { path = "../narration" }
-sha2 = "0.10.9"
-tiny-skia = { version = "0.11.4", default-features = false, features = [
+sha2 = "0.11.3"
+tiny-skia = { version = "0.12.0", default-features = false, features = [
   "std",
   "simd",
   "png-format",
@@ -26,7 +26,7 @@ tiny-skia = { version = "0.11.4", default-features = false, features = [
 
 [dev-dependencies]
 # Golden frames are read and written as PNG.
-tiny-skia = { version = "0.11.4", default-features = false, features = [
+tiny-skia = { version = "0.12.0", default-features = false, features = [
   "std",
   "png-format",
 ] }

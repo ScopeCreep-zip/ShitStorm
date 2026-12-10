@@ -185,7 +185,7 @@ pub fn cache_key(spoken: &str, p: &KeyParams) -> String {
         h.update((field.len() as u64).to_be_bytes());
         h.update(field.as_bytes());
     }
-    format!("{:x}", h.finalize())
+    station_contracts::observation::lower_hex(&h.finalize())
 }
 
 fn is_key(s: &str) -> bool {
@@ -291,7 +291,7 @@ fn sha256_file(path: &Path) -> std::io::Result<String> {
         }
         h.update(&buf[..n]);
     }
-    Ok(format!("{:x}", h.finalize()))
+    Ok(station_contracts::observation::lower_hex(&h.finalize()))
 }
 
 struct Engine {

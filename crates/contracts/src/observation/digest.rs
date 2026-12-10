@@ -59,7 +59,19 @@ fn write(value: &Value, out: &mut String) {
 
 #[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    lower_hex(&Sha256::digest(bytes))
+}
+
+/// `bytes` as lower-case hexadecimal, two digits a byte. sha2 0.11 digests
+/// no longer format themselves with `{:x}`.
+#[must_use]
+pub fn lower_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut hex = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(hex, "{byte:02x}");
+    }
+    hex
 }
 
 /// The content id of `obs`, whatever its `digest` field holds.

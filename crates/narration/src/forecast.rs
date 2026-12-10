@@ -499,7 +499,7 @@ impl ForecastLexicon {
             unknown_reasons,
             version: file.version,
             rule_id: file.rule_id,
-            digest: format!("{:x}", Sha256::digest(bytes)),
+            digest: station_contracts::observation::lower_hex(&Sha256::digest(bytes)),
             styles,
             current,
             outlook,

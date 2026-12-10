@@ -47,8 +47,7 @@ impl Collector {
             return;
         }
         let digest = Sha256::digest(tokens.join(" ").as_bytes());
-        let hash = format!("{digest:x}");
-        let hash = hash[..16].to_owned();
+        let hash = crate::design::hex(&digest[..8]);
         self.bodies
             .push((hash, name.to_string(), name.span().start().line));
     }

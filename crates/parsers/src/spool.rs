@@ -63,7 +63,7 @@ fn hash_file(file: &mut File) -> io::Result<(String, u64)> {
         total += n as u64;
     }
     file.seek(io::SeekFrom::Start(0))?;
-    let hex = format!("{:x}", hasher.finalize());
+    let hex = station_contracts::observation::lower_hex(&hasher.finalize());
     Ok((hex, total))
 }
 

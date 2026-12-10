@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 mod digest;
 mod validate;
 
-pub use digest::{canonical_json, content_digest, sha256_hex};
+pub use digest::{canonical_json, content_digest, lower_hex, sha256_hex};
 pub use validate::{ObservationError, is_cve, is_date, validate};
 
 pub const OBSERVATION_SCHEMA_VERSION: u32 = 2;
