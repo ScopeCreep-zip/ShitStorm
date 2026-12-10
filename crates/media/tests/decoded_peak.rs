@@ -96,6 +96,7 @@ fn decoded_aac_true_peak_stays_under_the_policy_ceiling() {
         .args(["-ch_layout", "stereo", "-i"])
         .arg(&raw)
         .args(["-c:a", "aac", "-profile:a", "aac_low", "-b:a", &bitrate])
+        .args(["-aac_is", "0"])
         .arg(&encoded)
         .status()
         .unwrap();

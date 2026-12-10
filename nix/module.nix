@@ -48,7 +48,7 @@ let
     path:
     path == null
     || (cleanPath path && builtins.match "[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*" path != null);
-  ffmpeg = lib.getExe pkgs.ffmpeg;
+  ffmpeg = lib.getExe (import ./ffmpeg.nix { inherit pkgs; });
   ttsEngine = lib.getExe cfg.ttsEngine;
 
   # What each unit reads and writes comes from nix/state-access.nix; resource

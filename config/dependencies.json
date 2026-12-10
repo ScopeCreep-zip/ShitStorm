@@ -531,6 +531,12 @@
       "behind_latest": false,
       "program": "piper-tts"
     },
+    "ffmpeg": {
+      "locked": "9.1 (nix/ffmpeg.nix: nixpkgs ffmpeg expression with version 9.1, n9.1 tag hash sha256-XK9nk9wqoINbMqjTE6dWm4E5b3wmke4vsqeHshgu6UQ=; the locked nixpkgs has 9.0.2)",
+      "latest_stable": "9.1 \"Gauss\" (2026-11-20; ffmpeg.org, checked 2026-12-10)",
+      "behind_latest": false,
+      "note": "encoder passes -aac_is 0 since 9.1 (docs/08 Playout notes, Decoded true peak)"
+    },
     "additional_direct_crates": [
       {
         "name": "bytes",

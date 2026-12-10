@@ -145,7 +145,7 @@
               rustfmt
               clippy
               pkg-config
-              ffmpeg
+              (import ./nix/ffmpeg.nix { inherit pkgs; })
               sqlite
               # tools/verify-design.sh: the design package's Python checks.
               (python3.withPackages (

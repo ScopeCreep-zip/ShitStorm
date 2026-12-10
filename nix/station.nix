@@ -54,7 +54,7 @@ pkgs.rustPlatform.buildRustPackage {
   # The encode-chain tests run station-playout against the FFmpeg the module
   # uses; the supervision tests find encoder children with pgrep.
   nativeCheckInputs = [
-    pkgs.ffmpeg
+    (import ./ffmpeg.nix { inherit pkgs; })
     pkgs.procps
   ];
   # A supervision test expects false(1) in /usr/bin or /bin, which the build

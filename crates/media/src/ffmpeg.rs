@@ -131,7 +131,6 @@ impl FfmpegConfig {
         let gop = self.gop_frames.to_string();
         let mut args: Vec<OsString> = Vec::new();
         let mut push = |items: &[&str]| args.extend(items.iter().map(OsString::from));
-
         push(&[
             "-nostdin",
             "-hide_banner",
@@ -231,6 +230,7 @@ impl FfmpegConfig {
             "cfr",
         ]);
         push(&["-c:a", "aac", "-profile:a", "aac_low", "-b:a", &audio_k]);
+        push(&["-aac_is", "0"]); // FFmpeg 9.1 overshoots -2 dBTP with it (docs/08)
         push(&["-ar", &self.sample_rate.to_string(), "-ac", "2"]);
         push(&[
             "-f",

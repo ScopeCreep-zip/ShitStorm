@@ -62,6 +62,6 @@
     };
 
     system.autoUpgrade.enable = false;
-    environment.systemPackages = [ pkgs.ffmpeg ];
+    environment.systemPackages = [ (import ./ffmpeg.nix { inherit pkgs; }) ];
   };
 }

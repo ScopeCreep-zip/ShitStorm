@@ -44,6 +44,7 @@ fn x264_arguments_follow_the_transmission_profile() {
     assert_eq!(value_of(&args, "-sc_threshold"), "0");
     assert_eq!(value_of(&args, "-c:a"), "aac");
     assert_eq!(value_of(&args, "-b:a"), "160k");
+    assert_eq!(value_of(&args, "-aac_is"), "0");
     assert_eq!(value_of(&args, "-f"), "rawvideo");
     for flag in ["-color_primaries", "-color_trc", "-colorspace"] {
         assert_eq!(value_of(&args, flag), "bt709", "{flag}");
