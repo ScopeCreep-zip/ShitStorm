@@ -699,10 +699,10 @@
     "resources": [
       {
         "id": "natural-earth",
-        "locked": "natural-earth-vector commit 9380cca83db5 (assets/maps/manifest.json)",
-        "latest_stable": "v5.1.2 (2022-05-13)",
-        "behind_latest": true,
-        "note": "the pinned commit is 4 commits behind the v5.1.2 tag"
+        "locked": "natural-earth-vector v5.1.2, tag commit f1890d9f152c (assets/maps/manifest.json)",
+        "latest_stable": "v5.1.2 (2022-05-13; GitHub releases/latest, checked 2026-12-10)",
+        "behind_latest": false,
+        "note": "re-pinned from 9380cca83db5 (v5.1.1); ne_110m_admin_0_countries.geojson is byte-identical at both (sha256 6866c877...)"
       },
       {
         "id": "spleen",

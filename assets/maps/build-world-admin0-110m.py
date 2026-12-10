@@ -4,7 +4,7 @@
 Offline build step, not loaded by the station. Input is the unmodified
 Natural Earth 1:110m Admin 0 - Countries GeoJSON (public domain):
 
-  https://raw.githubusercontent.com/nvkelso/natural-earth-vector/9380cca83db5f9aef52d5e762765100745f84b27/geojson/ne_110m_admin_0_countries.geojson
+  https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_110m_admin_0_countries.geojson
   sha256 6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f
 
 Output: equirectangular (plate carree) coordinates quantised to tenths of a
@@ -25,7 +25,7 @@ import sys
 
 SOURCE_URL = (
     "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/"
-    "9380cca83db5f9aef52d5e762765100745f84b27/geojson/ne_110m_admin_0_countries.geojson"
+    "f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_110m_admin_0_countries.geojson"
 )
 SOURCE_SHA256 = "6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f"
 LON_MIN, LON_MAX, LAT_MIN, LAT_MAX = -180, 180, -57, 85
