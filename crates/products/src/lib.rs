@@ -20,12 +20,14 @@
 mod bulletin;
 mod calm;
 mod consumer;
+mod display;
 mod draft;
 #[cfg(test)]
 mod editorial_tests;
 mod feature;
 mod forecast;
 mod limits;
+mod pack;
 mod present;
 mod rotation;
 mod scenes;
@@ -38,7 +40,7 @@ pub mod time;
 mod views;
 pub use draft::needs_credit;
 pub(crate) use draft::{Draft, body_words};
-use views::lead;
+use views::{Horizon, lead};
 
 use station_contracts::publication::{PUBLICATION_SCHEMA_VERSION, Publication};
 use station_contracts::scene::{BlockPlan, Page, PageBody, RejectedPage, Scene, UpNextEntry};
@@ -214,6 +216,9 @@ pub fn check_plan(plan: &BlockPlan, rundown: &Rundown) -> Result<(), Vec<String>
     }
 }
 
+/// Slots Up next leaves out.
+const NOT_PROGRAMMES: [&str; 2] = ["station-id", "continuity"];
+
 struct Compiler<'a> {
     design: &'a Design,
     station: &'a Station,
@@ -283,6 +288,7 @@ impl Compiler<'_> {
                 PageBody::Tip {
                     heading: self.station.name.clone(),
                     text: self.station.tagline.clone(),
+                    display: None,
                 },
             )];
         }
@@ -308,6 +314,7 @@ impl Compiler<'_> {
                 PageBody::Tip {
                     heading: tip.heading.clone(),
                     text: tip.text.clone(),
+                    display: Some(tip.display.clone()),
                 },
             ));
         }
@@ -335,16 +342,21 @@ impl Compiler<'_> {
         reason = "Up-next offsets cover at most the validated 600-second broadcast block"
     )]
     fn up_next(&self, cue: &Cue) -> Draft {
+        // The station ID and continuity slots are the station's own
+        // interstitials, not programmes a viewer tunes in for.
+        let listed = |c: &&Cue| !NOT_PROGRAMMES.contains(&c.product_id.as_str());
         let later = self
             .rundown
             .cues
             .iter()
+            .filter(listed)
             .filter(|c| c.start_frame > cue.start_frame)
             .map(|c| (self.cue_title(c, false), c.start_frame - cue.start_frame));
         let wrapped = self
             .rundown
             .cues
             .iter()
+            .filter(listed)
             .filter(|c| c.start_frame <= cue.start_frame)
             .map(|c| {
                 (
@@ -462,10 +474,17 @@ impl Compiler<'_> {
 
         let built = match cue.product_id.as_str() {
             "station-id" => Built::Local(vec![self.ident()]),
-            "conditions" => Built::Data(lead(self.local_forecast(), self.conditions(&title))),
+            "conditions" => Built::Data(lead(
+                self.local_forecast(Horizon::Now),
+                self.conditions(&title),
+            )),
             "radar" => Built::Data(self.radar(&title, false)),
             "vulnerabilities" => Built::Data(self.vulnerabilities(&title)),
-            "patch" => Built::Data(lead(self.extended_forecast(), self.patches(&title))),
+            "patch" => {
+                let mut forecast = self.local_forecast(Horizon::Ahead);
+                forecast.extend(self.extended_forecast());
+                Built::Data(lead(forecast, self.patches(&title)))
+            }
             "consumer" => Built::Data(self.consumer_advisories(&title)),
             "news" => Built::Data(self.headlines(&title)),
             "up-next" => Built::Local(vec![self.up_next(cue)]),

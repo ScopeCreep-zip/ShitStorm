@@ -39,8 +39,10 @@ impl Compiler<'_> {
         };
         let mut credits = Credits::default();
         for row in rows {
+            // The quiet condition's own credits: the fresh required
+            // monitors, not the row's outlook sources.
             let ids: Vec<String> = row
-                .credit_ids
+                .current_credit_ids
                 .iter()
                 .filter(|id| {
                     publication

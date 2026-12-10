@@ -428,6 +428,14 @@
      "cve@1796870515~6ec6cb39",
      "msrc@1796832000~8f648450"
     ],
+    "current_credit_ids": [
+     "cve@1796870515~6ec6cb39",
+     "msrc@1796832000~8f648450"
+    ],
+    "outlook_credit_ids": [
+     "cve@1796870515~6ec6cb39",
+     "msrc@1796832000~8f648450"
+    ],
     "overflow_credit_ids": []
    },
    {
@@ -442,6 +450,12 @@
     "outlook_event_count": 11,
     "evidence_unix": 1796893266,
     "credit_ids": [
+     "kev@1796847387"
+    ],
+    "current_credit_ids": [
+     "kev@1796847387"
+    ],
+    "outlook_credit_ids": [
      "kev@1796847387"
     ],
     "overflow_credit_ids": [
@@ -463,6 +477,14 @@
      "cve@1796839200~f4777e2e",
      "ubuntu@1796874397~6b4f8373"
     ],
+    "current_credit_ids": [
+     "cve@1796839200~f4777e2e",
+     "ubuntu@1796874397~6b4f8373"
+    ],
+    "outlook_credit_ids": [
+     "cve@1796839200~f4777e2e",
+     "ubuntu@1796874397~6b4f8373"
+    ],
     "overflow_credit_ids": [
      "github_advisories@1796867307~677ac0a6"
     ]
@@ -479,6 +501,8 @@
     "outlook_event_count": 0,
     "evidence_unix": null,
     "credit_ids": [],
+    "current_credit_ids": [],
+    "outlook_credit_ids": [],
     "overflow_credit_ids": []
    },
    {
@@ -496,6 +520,14 @@
      "cloudflare_status@1796893266",
      "kev@1796847387"
     ],
+    "current_credit_ids": [
+     "cloudflare_status@1796893266",
+     "kev@1796847387"
+    ],
+    "outlook_credit_ids": [
+     "cloudflare_status@1796893266",
+     "kev@1796847387"
+    ],
     "overflow_credit_ids": []
    },
    {
@@ -510,6 +542,8 @@
     "outlook_event_count": 0,
     "evidence_unix": null,
     "credit_ids": [],
+    "current_credit_ids": [],
+    "outlook_credit_ids": [],
     "overflow_credit_ids": []
    }
   ],

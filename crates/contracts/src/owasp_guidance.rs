@@ -107,7 +107,30 @@ pub struct GuidanceCategory {
     pub terms: Vec<String>,
     /// Phrases that cancel a term match.
     pub exclusions: Vec<String>,
+    /// CVSS attack-vector values (`N`, `A`, `L`, `P`) the category's
+    /// guidance needs; empty for none. A card whose vector states none of
+    /// them, or that has no vector, is outside the category.
+    pub attack_vector: Vec<String>,
+    /// CVSS user-interaction values (`N`; 3.1 `R`; 4.0 `P`, `A`), as above.
+    pub user_interaction: Vec<String>,
     pub guidance: Vec<GuidanceEntry>,
+}
+
+impl GuidanceCategory {
+    /// Whether a card with CVSS `vector` meets the category's attack-vector
+    /// and user-interaction conditions.
+    #[must_use]
+    pub fn applies_to_vector(&self, vector: Option<&str>) -> bool {
+        let metric = |name: &str| {
+            vector?
+                .split('/')
+                .find_map(|m| m.strip_prefix(name)?.strip_prefix(':'))
+        };
+        let meets = |allowed: &[String], name: &str| {
+            allowed.is_empty() || metric(name).is_some_and(|v| allowed.iter().any(|a| a == v))
+        };
+        meets(&self.attack_vector, "AV") && meets(&self.user_interaction, "UI")
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -329,6 +352,17 @@ impl OwaspGuidance {
             if c.guidance.is_empty() || phrases.clone().any(|t| tokens(t).is_empty()) {
                 return Err(invalid(format!(
                     "category {}: no guidance, or an empty phrase",
+                    c.id
+                )));
+            }
+            let known = |list: &[String], values: &[&str]| {
+                list.iter().all(|v| values.contains(&v.as_str()))
+            };
+            if !known(&c.attack_vector, &["N", "A", "L", "P"])
+                || !known(&c.user_interaction, &["N", "R", "P", "A"])
+            {
+                return Err(invalid(format!(
+                    "category {}: an attack_vector or user_interaction value is not a CVSS value",
                     c.id
                 )));
             }

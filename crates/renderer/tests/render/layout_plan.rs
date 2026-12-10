@@ -12,9 +12,7 @@ use super::common::root;
 use serde_json::Value;
 use station_contracts::Design;
 use station_contracts::layouts::Region;
-use station_renderer::geometry::{
-    BODY, BULLETIN_FIELD, CONTENT_CLIP, Kind, Op, WIPE_FRAMES, WIPE_SWAP, page_nodes,
-};
+use station_renderer::geometry::{BODY, BULLETIN_FIELD, CONTENT_CLIP, Kind, Op, page_nodes};
 use std::collections::BTreeSet;
 use std::fs;
 
@@ -49,18 +47,18 @@ const STATION_FRAME: [((u64, &str, &str, Region), &str); 7] = [
     ),
     (
         (70, "lower_display_line", "crawl", [468, 980, 1336, 40]),
-        "the crawl takes the whole lower display line once the bug moved to the heading",
+        "the lower display line's lettering takes the whole line once the bug moved to the heading, at 36 px capitals inside the band's top rule",
     ),
 ];
 
 /// Our nodes that the station draws differently, matched to the entries
-/// above: the title text, the bug, the clock and the full-width crawl (the
-/// bug no longer takes the left of the lower display line).
+/// above: the title text, the bug, the clock and the full-width lower
+/// display line (the bug no longer takes its left).
 const STATION_NODES: [(&str, &str, Region); 4] = [
     ("title_and_provenance", "text", [360, 54, 1012, 100]),
     ("station_bug_clock", "text", [96, 54, 236, 100]),
     ("station_bug_clock", "clock", [1400, 54, 424, 100]),
-    ("lower_display_line", "crawl", [96, 980, 1728, 40]),
+    ("lower_display_line", "crawl", [96, 975, 1728, 51]),
 ];
 
 fn rect(node: &Value) -> Region {
@@ -182,22 +180,16 @@ fn every_product_page_matches_the_reference_draw_plan() {
                 };
                 assert!(inside(rect(n), field), "{at}: {n} outside {field:?}");
             }
-            // Pages of a wipe recipe open with the 15-frame wipe, swapping at
-            // frame 7, except at the block's first frame.
-            let transition = &page["transition"];
-            let start = page["start_frame"].as_u64().unwrap();
-            let wipes = start > 0 && design.layouts.transition_frames(&product_id) > 0;
-            if wipes {
-                assert_eq!(transition["kind"], "wipe", "{at}");
-                assert_eq!(transition["frames"].as_u64(), Some(WIPE_FRAMES), "{at}");
-                assert_eq!(
-                    transition["swap_at_frame"].as_u64(),
-                    Some(start + WIPE_SWAP),
-                    "{at}"
-                );
-            } else {
-                assert_eq!(transition["kind"], "cut", "{at}");
-            }
+            // The reference opens pages of a wipe recipe with a 15-frame
+            // wipe and cuts elsewhere; the station cuts on every page, as
+            // the WeatherSTAR 4000 did from 20 February 1991 (docs/08
+            // C12). A reference page with any other transition would be a
+            // new difference to decide.
+            let transition = page["transition"]["kind"].as_str();
+            assert!(
+                matches!(transition, Some("cut" | "wipe")),
+                "{at}: transition {transition:?}"
+            );
             pages += 1;
         }
         products.insert(product_id);

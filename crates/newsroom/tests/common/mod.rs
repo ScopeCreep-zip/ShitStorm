@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::Path;
 
+use station_contracts::extension::{ComponentState, ComponentStatus, Facts};
 use station_contracts::observation::*;
 use station_contracts::publication::{Scope, ScopeAssessment};
 use station_newsroom::Config;
@@ -27,6 +28,7 @@ pub const SOURCES: &[(&str, &str, &str, &str)] = &[
     ("msrc", "advisory discovery", "Microsoft MSRC", "microsoft"),
     ("vendor_b", "advisory discovery", "Vendor B", "vendor_b"),
     ("cisa", "advisory discovery", "CISA", "cisa"),
+    ("cert_pl", "advisory discovery", "CERT Polska", "cert_pl"),
     (
         "cloudflare_status",
         "service impact",
@@ -42,8 +44,15 @@ pub fn config(live: &[&str]) -> Config {
     let sources: Vec<_> = SOURCES
         .iter()
         .map(|(id, role, name, group)| {
+            // The status pages here are Statuspage providers: their
+            // incidents state component status (docs/08 "No new reports").
+            let adapter = if *role == "service impact" {
+                "statuspage"
+            } else {
+                ""
+            };
             serde_json::json!({
-                "id": id, "role": role, "poll_minutes": 30,
+                "id": id, "role": role, "adapter": adapter, "poll_minutes": 30,
                 "live_enabled": live.contains(id),
                 "attribution": {"display_name": name, "spoken_name": name, "publisher_group": group}
             })
@@ -205,24 +214,66 @@ pub fn fix(source: &str, cve: &str, fixed: Option<&str>, at: i64) -> Observation
     )
 }
 
-pub fn snapshot(observations: &[Observation], as_of: i64) -> Snapshot {
+/// Each component of a status incident in the stated status.
+pub fn components(o: &Observation, status: ComponentStatus) -> Vec<Facts> {
+    let Payload::Outage(s) = &o.payload else {
+        return Vec::new();
+    };
+    vec![Facts::Components {
+        components: s
+            .components
+            .iter()
+            .map(|name| ComponentState {
+                name: name.clone(),
+                status,
+            })
+            .collect(),
+    }]
+}
+
+/// A snapshot of `observations`. A status-page incident states a partial
+/// outage of its components (the provider-stated harm every incident
+/// fixture stands for) unless `facts` gives its record other sidecars,
+/// none included.
+pub fn snapshot_with(
+    observations: &[Observation],
+    facts: &[(&str, Vec<Facts>)],
+    as_of: i64,
+) -> Snapshot {
     let rows = observations
         .iter()
         .zip(1..)
         .map(|(o, id)| {
             let received = parse_rfc3339(&o.received_at).unwrap();
+            let stated = facts
+                .iter()
+                .find(|(record, _)| *record == o.record_id)
+                .map(|(_, f)| f.clone());
+            let status_page = SOURCES
+                .iter()
+                .any(|(id, role, _, _)| *id == o.source_id && *role == "service impact");
             StoredObservation {
                 id,
                 first_received: received,
                 last_received: received,
                 superseded: false,
                 tombstone: false,
-                facts: Vec::new(),
+                facts: stated.unwrap_or_else(|| {
+                    if status_page {
+                        components(o, ComponentStatus::PartialOutage)
+                    } else {
+                        Vec::new()
+                    }
+                }),
                 obs: o.clone(),
             }
         })
         .collect();
     Snapshot::new(rows, as_of)
+}
+
+pub fn snapshot(observations: &[Observation], as_of: i64) -> Snapshot {
+    snapshot_with(observations, &[], as_of)
 }
 
 pub fn derive_from(cfg: &Config, observations: &[Observation], as_of: i64) -> Derived {

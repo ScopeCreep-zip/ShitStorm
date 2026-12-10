@@ -242,7 +242,7 @@ fn evidence_phrases_fill_their_slots() {
         .fill(&[("percent", "34"), ("subject", "Ping Identity PingIDM")]);
     assert_eq!(
         epss,
-        "a 34 percent chance of exploitation for Ping Identity PingIDM over the next 30 days"
+        "FIRST estimates a 34 percent chance of exploitation activity for Ping Identity PingIDM in the next 30 days"
     );
     assert!(!epss.contains('{'));
 }

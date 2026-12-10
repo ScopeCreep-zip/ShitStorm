@@ -20,6 +20,7 @@ pub(super) fn page(start: u64, end: u64, title: &str) -> Page {
         end_frame: end,
         title: title.into(),
         body: PageBody::Tip {
+            display: None,
             heading: "h".into(),
             text: "t".into(),
         },
@@ -237,22 +238,18 @@ fn each_page_is_recorded_once_with_what_actually_aired() {
 }
 
 #[test]
-fn the_music_credit_shows_at_track_start_and_every_five_minutes() {
+fn the_music_credit_follows_the_track_on_air() {
     let credit = Arc::new(super::MusicCredit::default());
-    let mut view = super::CreditView::new(Arc::clone(&credit), 48_000);
-    assert!(!view.due(1_000), "nothing published yet");
-    let start = 10 * 48_000;
-    credit.publish(start, "title", "\"Title\" by Artist (CC BY 4.0)");
-    let at = |s: u64| start + s * 48_000;
-    assert!(view.due(at(0)));
+    let mut view = super::CreditView::new(Arc::clone(&credit));
+    assert!(view.track().is_none(), "nothing published yet");
+    credit.publish("title", "\"Title\" by Artist (CC BY 4.0)");
+    let (first, id, text) = view.track().unwrap();
     assert_eq!(
-        view.track().map(|(_, id, text)| (id, text)),
-        Some(("title", "Music: \"Title\" by Artist (CC BY 4.0)"))
+        (id, text),
+        ("title", "Music: \"Title\" by Artist (CC BY 4.0)")
     );
-    assert!(view.due(at(9)));
-    assert!(!view.due(at(10)));
-    assert!(!view.due(at(299)));
-    assert!(view.due(at(300)));
-    assert!(!view.due(at(310)));
-    assert!(!view.due(start - 1), "before the track");
+    credit.publish("next", "\"Next\" by Artist (CC BY 4.0)");
+    let (second, id, _) = view.track().unwrap();
+    assert_eq!(id, "next");
+    assert_ne!(first, second, "a new track is a new version");
 }

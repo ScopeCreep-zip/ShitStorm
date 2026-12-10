@@ -44,7 +44,7 @@ fn item(
     let shown = std::iter::once(title)
         .chain(body.iter().copied())
         .chain(actions.iter().copied());
-    Some(ConsumerItem {
+    let mut item = ConsumerItem {
         advisory_id: advisory.advisory_id.clone(),
         title: title.text.clone(),
         body: body.iter().map(|c| c.text.clone()).collect(),
@@ -53,7 +53,10 @@ fn item(
         published_unix: advisory.published_unix,
         credit_ids: credit_ids(shown),
         issuer_credit_ids: title.credit_ids.clone(),
-    })
+        display: None,
+    };
+    item.display = crate::display::consumer(publication, advisory, &item);
+    Some(item)
 }
 
 impl Compiler<'_> {

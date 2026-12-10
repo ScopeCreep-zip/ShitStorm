@@ -20,8 +20,10 @@ pub(super) fn renderer() -> Renderer {
     assert!(renderer.warnings().is_empty(), "{:?}", renderer.warnings());
     assert!(renderer.has_font());
     assert!(renderer.has_map());
-    // The 20 Mosaic sprites and the 16 sky icons (8 classes, 48 and 96 px).
-    assert_eq!(renderer.icon_count(), 36);
+    // The 20 Mosaic sprites; 40 sky icons (8 classes at 48 px, and at
+    // 96 px a four-frame loop each); 280 blends (the same for each of 7
+    // subjects under each sky) and 18 plain subjects (9 at 48 and 96 px).
+    assert_eq!(renderer.icon_count(), 358);
     renderer
 }
 
@@ -47,18 +49,44 @@ pub(super) fn fixture_plan(block_offset: u64, live: bool) -> BlockPlan {
         rundown.block_start_unix.cast_signed(),
         &mut layout,
     );
-    assert!(plan.rejected.is_empty(), "{:?}", plan.rejected);
+    assert_only_forecast_lines_wait(&plan);
     plan
 }
 
-/// Start frame of the first page that opens with the wipe: a later page of
-/// a scene whose product's recipe motion is `wipe`.
-pub(super) fn wipe_page_start(plan: &BlockPlan) -> u64 {
-    let design = Design::load(&root()).unwrap();
+/// Nothing is refused but forecast lines the slot has no time for beside
+/// the product's own pages (docs/08 "Local Forecast by axis"): the
+/// fixture's forecast says more than a 52 s conditions slot holds.
+pub(super) fn assert_only_forecast_lines_wait(plan: &BlockPlan) {
+    assert!(
+        plan.rejected
+            .iter()
+            .all(|r| r.title.starts_with("Local Forecast: ")
+                && r.reasons == ["no time in the slot before the product's own pages"]),
+        "{:?}",
+        plan.rejected
+    );
+}
+
+/// A renderer with `reduced_motion` set: still lines, no icon loops.
+pub(super) fn reduced_motion_renderer() -> Renderer {
+    let dir = scratch("reduced-motion");
+    std::fs::write(
+        dir.join("config/station.json"),
+        r#"{"name":"Test Station","tagline":"Synthetic.","timezone":"UTC","reduced_motion":true}"#,
+    )
+    .unwrap();
+    let renderer = Renderer::new(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    renderer
+}
+
+/// Start frame of the first page change inside a scene: the second page of
+/// the first multi-page scene.
+pub(super) fn later_page_start(plan: &BlockPlan) -> u64 {
     plan.scenes
         .iter()
-        .find(|s| s.pages.len() > 1 && design.layouts.transition_frames(&s.product_id) > 0)
-        .expect("a multi-page scene of a wipe product")
+        .find(|s| s.pages.len() > 1)
+        .expect("a multi-page scene")
         .pages[1]
         .start_frame
 }

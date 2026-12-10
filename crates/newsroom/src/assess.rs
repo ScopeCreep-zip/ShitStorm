@@ -13,11 +13,16 @@ use station_contracts::publication::{
 use crate::config::Config;
 use crate::derive::{Deriver, KevState, SourceState};
 use crate::impact::station::{self, Predicate, ScopeLabels};
-use crate::resolver::{self, Candidate, Domain, credit_for_source, evidence_time};
+use crate::resolver::{self, Candidate, Domain, evidence_time};
 use crate::rules::{self, SourceClass};
+use crate::status::CurrentEvents;
 use crate::store::StoredObservation;
 use crate::timeutil::{day_of, parse_date};
 use crate::vulns::RecommendationInput;
+
+mod credits;
+
+use credits::outlook_expiry;
 
 /// The policy gate for derived severe labels. The rules below never produce
 /// a severe state; this is the single place that would stop one regardless.
@@ -64,6 +69,7 @@ struct Labels<'a> {
     outlook: ThreatOutlook,
     outlook_count: u32,
     outlook_evidence: Vec<&'a StoredObservation>,
+    outlook_valid_until_unix: Option<i64>,
 }
 
 pub fn gate_outlook(cfg: &Config, o: ThreatOutlook) -> ThreatOutlook {
@@ -79,17 +85,19 @@ type Flagged<'a> = Vec<(Vec<Scope>, String, &'a StoredObservation)>;
 /// Inputs to the CICM assessment. There is deliberately no media field: the
 /// classifier cannot see coverage volume.
 pub(crate) struct ClassifierInputs<'a> {
-    /// (scopes, evidence, recovering?) for provider incidents and outages.
+    /// (scopes, evidence, recovering?) for provider incidents and outages
+    /// that establish harm, and incidents in their monitoring phase.
     pub current_events: Vec<(Vec<Scope>, &'a StoredObservation, bool)>,
+    /// Provider disruptions that establish no harm: each provider's own
+    /// statement, which keeps its scopes from "no new reports".
+    pub reported: Vec<(Vec<Scope>, &'a StoredObservation)>,
     /// Open incidents no longer confirmed by their provider.
     pub unconfirmed: Vec<Vec<Scope>>,
-    /// Current confirmed exploitation (SSVC "active") or official scoped
-    /// threat evidence (an allow-listed bulletin and its stated scope).
+    /// Official scoped threat evidence: an allow-listed bulletin and the
+    /// audience its issuer addresses.
     pub warnings: Flagged<'a>,
-    /// SSVC proof-of-concept with automatable + total impact.
-    pub watches: Flagged<'a>,
-    /// Catalogued exploitation: recent KEV additions. Only from a present,
-    /// fresh catalog.
+    /// Catalogued exploitation: recent KEV additions. Only from a present
+    /// catalog snapshot inside its evidence-rules window.
     pub kev_watches: Flagged<'a>,
     /// New CVE records and advisories.
     pub research: Flagged<'a>,
@@ -107,20 +115,19 @@ impl<'a> Deriver<'a> {
     pub(crate) fn classifier_inputs(
         &self,
         kev: &KevState<'a>,
-        current_events: Vec<(Vec<Scope>, &'a StoredObservation, bool)>,
-        unconfirmed: Vec<Vec<Scope>>,
+        events: CurrentEvents<'a>,
         bulletins: Flagged<'a>,
         recommendations: Vec<RecommendationInput<'a>>,
     ) -> ClassifierInputs<'a> {
         let mut inputs = ClassifierInputs {
-            current_events,
-            unconfirmed,
+            current_events: events.harm,
+            reported: events.reported,
+            unconfirmed: events.unconfirmed,
             warnings: bulletins,
-            watches: Vec::new(),
             kev_watches: Vec::new(),
             research: Vec::new(),
             recommendations,
-            kev_known: kev.source_id.is_some() && kev.fresh,
+            kev_known: kev.source_id.is_some() && kev.snapshot_valid,
         };
         // KEV documents known exploitation, not onset or continuing activity
         // (03 "Evidence and decision rules"): a recent addition is a watch.
@@ -139,7 +146,11 @@ impl<'a> Deriver<'a> {
         for &o in &self.live {
             match &o.obs.payload {
                 Payload::Vulnerability(v) => {
-                    let time = Self::item_time(o);
+                    // An undated record never counts: its receipt time says
+                    // nothing about its age (02 "Freshness and completeness").
+                    let Some(time) = Self::dated_time(o) else {
+                        continue;
+                    };
                     if time > self.as_of + rules::CLOCK_SKEW
                         || self.as_of - time > rules::OUTLOOK_RECORD_WINDOW
                     {
@@ -188,14 +199,21 @@ impl<'a> Deriver<'a> {
         inputs
     }
 
-    /// Enabled sources that monitor `scope` for realized consequences.
+    /// The scope's required-source set (03 "Complete coverage requires a
+    /// defined required-source set"; docs/08 "No new reports"): the enabled
+    /// status providers mapped to it whose adapter can establish observed
+    /// harm. Measurement-only sources can never raise a scope and are not
+    /// members; with no member the scope is not covered.
     fn monitors(&self, scope: Scope) -> Vec<(String, SourceState)> {
         self.states
             .iter()
-            .filter(|(id, state)| match state.class {
-                SourceClass::ServiceStatus => rules::status_provider_scopes(id).contains(&scope),
-                SourceClass::Outage => rules::OUTAGE_SOURCE_SCOPES.contains(&scope),
-                _ => false,
+            .filter(|(id, state)| {
+                state.class == SourceClass::ServiceStatus
+                    && rules::status_provider_scopes(id).contains(&scope)
+                    && self
+                        .cfg
+                        .source(id)
+                        .is_some_and(|s| rules::reports_component_status(&s.adapter))
             })
             .map(|(id, state)| (id.clone(), *state))
             .collect()
@@ -215,12 +233,30 @@ impl<'a> Deriver<'a> {
                     .collect()
             };
             let (disruptions, recovering) = (events(false), events(true));
+            let reported: Vec<&'a StoredObservation> = inputs
+                .reported
+                .iter()
+                .filter(|(s, _)| s.contains(&scope))
+                .map(|(_, o)| *o)
+                .collect();
             let feeding = self.monitors(scope);
             let monitoring_fresh = !feeding.is_empty()
                 && feeding
                     .iter()
                     .all(|(_, s)| s.freshness == Freshness::Current);
             let held = inputs.unconfirmed.iter().any(|s| s.contains(&scope));
+            // Fresh required sources and no event: complete coverage. A
+            // provider's statement that establishes no harm is still a
+            // report, so the station's reviewed rule says "no widespread
+            // harm established" instead of "no new reports" (docs/08 "No
+            // new reports").
+            let quiet =
+                (monitoring_fresh && !held && disruptions.is_empty() && recovering.is_empty())
+                    .then_some(if reported.is_empty() {
+                        Predicate::CoverageComplete
+                    } else {
+                        Predicate::ReviewNoBroadHarm
+                    });
             let Labels {
                 current,
                 current_conflict,
@@ -228,28 +264,27 @@ impl<'a> Deriver<'a> {
                 outlook,
                 outlook_count,
                 outlook_evidence,
-            } = self.labels(
-                inputs,
-                scope,
-                disruptions,
-                recovering,
-                monitoring_fresh && !held,
-                held,
-            );
+                outlook_valid_until_unix,
+            } = self.labels(inputs, scope, disruptions, recovering, quiet, held);
             let current = gate_current(self.cfg, current);
             let unknown_reason = (current == CurrentCondition::Unknown)
                 .then(|| unknown_reason(held, current_conflict, &feeding))
                 .flatten();
+            let current_evidence = if current == CurrentCondition::NoWidespreadHarmEstablished {
+                reported
+            } else {
+                current_evidence
+            };
 
             // -- action urgency: dated guidance that applies to the scope
             let guidance: Vec<_> = inputs
                 .recommendations
                 .iter()
-                .filter(|(s, _, _)| s.contains(&scope))
+                .filter(|(s, _, _, _)| s.contains(&scope))
                 .collect();
             let action_urgency = if guidance
                 .iter()
-                .any(|(_, ob, _)| *ob == Obligation::Requirement)
+                .any(|(_, ob, _, _)| *ob == Obligation::Requirement)
             {
                 ActionUrgency::Required
             } else if guidance.is_empty() {
@@ -257,79 +292,72 @@ impl<'a> Deriver<'a> {
             } else {
                 ActionUrgency::Recommended
             };
+            let urgency_grade = guidance.iter().filter_map(|(_, _, u, _)| *u).max();
 
-            // -- credits: share the display allowance between the outputs
-            let each = if !current_evidence.is_empty() && !outlook_evidence.is_empty() {
-                1
-            } else {
-                usize::MAX
-            };
-            let mut credit_ids = Vec::new();
-            let mut overflow_credit_ids = Vec::new();
+            // -- credits: each output names only its own evidence, at most
+            // the display allowance each (02 "Choose at most two credits
+            // per claim"); the row lists them together
+            let max = self.cfg.provenance.max_display_credits;
             let key = format!("conditions:{}", scope_key(scope));
-            let current_candidates: Vec<_> = current_evidence
-                .iter()
-                .map(|&o| Candidate {
-                    priority: 0,
-                    domain: match o.obs.payload {
-                        Payload::Outage(_) => Domain::Connectivity,
-                        _ => Domain::ServiceImpact,
-                    },
-                    obs: o,
-                })
-                .collect();
-            let outlook_candidates: Vec<_> = outlook_evidence
-                .iter()
-                .map(|&o| Candidate {
-                    priority: 0,
-                    domain: match o.obs.payload {
-                        Payload::Advisory(_) => Domain::Attributed,
-                        _ => Domain::KnownExploitation,
-                    },
-                    obs: o,
-                })
-                .collect();
-            for candidates in [&current_candidates, &outlook_candidates] {
-                if let Some(c) = self.credit(&key, candidates, each) {
-                    credit_ids.extend(c.ids);
-                    overflow_credit_ids.extend(c.overflow);
-                }
-            }
-            let room = self
-                .cfg
-                .provenance
-                .max_display_credits
-                .saturating_sub(credit_ids.len());
-            if room > 0 {
-                let urgency_candidates: Vec<_> = guidance
-                    .iter()
-                    .map(|(_, ob, o)| Candidate {
-                        priority: u8::from(*ob != Obligation::Requirement),
-                        domain: match o.obs.payload {
-                            Payload::Kev(_) => Domain::KnownExploitation,
-                            _ => Domain::AffectedVersions,
-                        },
+            let candidates = |list: &[&'a StoredObservation], domain: fn(&Payload) -> Domain| {
+                list.iter()
+                    .map(|&o| Candidate {
+                        priority: 0,
+                        domain: domain(&o.obs.payload),
                         obs: o,
                     })
-                    .collect();
-                if let Some(c) = self.credit(&key, &urgency_candidates, room) {
-                    credit_ids.extend(c.ids);
+                    .collect::<Vec<_>>()
+            };
+            let current_candidates = candidates(&current_evidence, |p| match p {
+                Payload::Outage(_) => Domain::Connectivity,
+                _ => Domain::ServiceImpact,
+            });
+            let outlook_candidates = candidates(&outlook_evidence, |p| match p {
+                Payload::Advisory(_) => Domain::Attributed,
+                _ => Domain::KnownExploitation,
+            });
+            let urgency_candidates: Vec<_> = guidance
+                .iter()
+                .map(|(_, ob, _, o)| Candidate {
+                    priority: u8::from(*ob != Obligation::Requirement),
+                    domain: match o.obs.payload {
+                        Payload::Kev(_) => Domain::KnownExploitation,
+                        _ => Domain::AffectedVersions,
+                    },
+                    obs: o,
+                })
+                .collect();
+            let mut overflow_credit_ids = Vec::new();
+            let mut axis = |d: &mut Self, list: &[Candidate<'a>]| -> Vec<String> {
+                d.credit(&key, list, max).map_or_else(Vec::new, |c| {
                     overflow_credit_ids.extend(c.overflow);
-                }
-            }
+                    c.ids
+                })
+            };
+            let mut current_credit_ids = axis(self, &current_candidates);
+            let outlook_credit_ids = axis(self, &outlook_candidates);
+            let urgency_credit_ids = axis(self, &urgency_candidates);
             let mut evidence_unix = current_evidence
                 .iter()
                 .chain(outlook_evidence.iter())
                 .filter_map(|o| evidence_time(o))
                 .max();
-            if current == CurrentCondition::NoNewReports {
-                evidence_unix = evidence_unix.max(self.credit_monitors(&feeding, &mut credit_ids));
+            // A quiet condition rests on its fresh required sources too,
+            // each named once: a provider already credited for its report
+            // is not credited again for its fetch.
+            if quiet.is_some() && current != CurrentCondition::Unknown {
+                let room = max.saturating_sub(current_credit_ids.len());
+                let (ids, newest) = self.credit_monitors(&key, &feeding, &current_evidence, room);
+                evidence_unix = evidence_unix.max(newest);
+                current_credit_ids.extend(ids);
             }
-            credit_ids.sort();
-            credit_ids.dedup();
-            overflow_credit_ids.sort();
-            overflow_credit_ids.dedup();
-            overflow_credit_ids.retain(|id| !credit_ids.contains(id));
+            let provider_reports = self.provider_reports(current, &current_evidence);
+            let axes = [
+                &current_credit_ids,
+                &outlook_credit_ids,
+                &urgency_credit_ids,
+            ];
+            let credit_ids = credits::row_credits(axes, max, &mut overflow_credit_ids);
             out.push(ScopeAssessment {
                 scope,
                 current,
@@ -348,6 +376,12 @@ impl<'a> Deriver<'a> {
                 evidence_unix,
                 credit_ids,
                 overflow_credit_ids,
+                current_credit_ids,
+                outlook_credit_ids,
+                urgency_credit_ids,
+                urgency_grade,
+                outlook_valid_until_unix,
+                provider_reports,
             });
         }
         out
@@ -356,15 +390,16 @@ impl<'a> Deriver<'a> {
     /// The scope's labels from the rule table, per event (03;
     /// impact-policy `decision_order`, `aggregate`), with the evidence of
     /// the current condition and of the outlook and the outlook's event
-    /// count. `coverage` is fresh monitoring with no open incident gone
-    /// quiet; `held` is such an incident.
+    /// count. `quiet` is the coverage predicate when the scope's required
+    /// sources are fresh with no event and no open incident gone quiet;
+    /// `held` is such an incident.
     fn labels(
         &self,
         inputs: &ClassifierInputs<'a>,
         scope: Scope,
         disruptions: Vec<&'a StoredObservation>,
         recovering: Vec<&'a StoredObservation>,
-        coverage: bool,
+        quiet: Option<Predicate>,
         held: bool,
     ) -> Labels<'a> {
         // -- the rule table, per event (03; impact-policy decision_order)
@@ -377,14 +412,8 @@ impl<'a> Deriver<'a> {
                 events.push((format!("{tag}:{}", o.evidence_id()), p, o.evidence_id()));
             }
         }
-        // Fresh monitoring with no current event is complete coverage;
-        // an open incident gone quiet is not.
-        if disruptions.is_empty() && recovering.is_empty() && coverage {
-            events.push((
-                "coverage".into(),
-                Predicate::CoverageComplete,
-                "monitoring".into(),
-            ));
+        if let Some(p) = quiet {
+            events.push(("coverage".into(), p, "monitoring".into()));
         }
         let outlook_events = outlook_events(inputs, scope);
         for (id, p, o) in &outlook_events {
@@ -418,59 +447,23 @@ impl<'a> Deriver<'a> {
             ThreatOutlook::ResearchAdvisory => Some(Predicate::Research),
             _ => None,
         };
-        let outlook_evidence: Vec<&'a StoredObservation> = outlook_events
+        let held_up: Vec<(Predicate, &'a StoredObservation)> = outlook_events
             .iter()
             .filter(|(_, p, _)| Some(*p) == top)
-            .map(|(_, _, o)| *o)
+            .map(|(_, p, o)| (*p, *o))
             .collect();
-        let outlook_count = u32::try_from(labels.outlook_events).unwrap_or(u32::MAX);
         Labels {
             current,
             current_conflict: labels.current_conflict,
             current_evidence,
             outlook,
-            outlook_count,
-            outlook_evidence,
+            outlook_count: u32::try_from(labels.outlook_events).unwrap_or(u32::MAX),
+            outlook_valid_until_unix: held_up
+                .iter()
+                .filter_map(|(p, o)| outlook_expiry(*p, o))
+                .max(),
+            outlook_evidence: held_up.into_iter().map(|(_, o)| o).collect(),
         }
-    }
-
-    /// "No new reports" rests on fresh monitoring: credit the monitors, with
-    /// their last accepted fetch as the time. Returns the newest such time.
-    fn credit_monitors(
-        &mut self,
-        feeding: &[(String, SourceState)],
-        credit_ids: &mut Vec<String>,
-    ) -> Option<i64> {
-        let mut monitors = feeding.to_vec();
-        monitors.sort_by_key(|(id, _)| {
-            let rank = self
-                .cfg
-                .authority_rank("service_impact", id)
-                .min(self.cfg.authority_rank("connectivity", id));
-            (rank, id.clone())
-        });
-        let mut groups = BTreeSet::new();
-        let room = self
-            .cfg
-            .provenance
-            .max_display_credits
-            .saturating_sub(credit_ids.len());
-        let mut credits = Vec::new();
-        let mut newest = None;
-        for (id, state) in monitors {
-            let Some(source) = self.cfg.source(&id) else {
-                continue;
-            };
-            if credits.len() < room
-                && groups.insert(source.attribution.publisher_group.clone())
-                && let Some(c) = credit_for_source(self.cfg, &id, state.last_fetched)
-            {
-                credits.push(c);
-            }
-            newest = newest.max(state.last_fetched);
-        }
-        credit_ids.extend(self.keep(credits));
-        newest
     }
 }
 
@@ -492,14 +485,13 @@ fn outlook_events<'a>(
 ) -> Vec<(String, Predicate, &'a StoredObservation)> {
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
-    let lists: [(&Flagged<'a>, Predicate, &str, bool); 4] = [
+    let lists: [(&Flagged<'a>, Predicate, &str, bool); 3] = [
         (
             &inputs.warnings,
             Predicate::OfficialWarning,
             "warning",
             true,
         ),
-        (&inputs.watches, Predicate::CredibleHazard, "hazard", true),
         (
             &inputs.kev_watches,
             Predicate::CredibleHazard,

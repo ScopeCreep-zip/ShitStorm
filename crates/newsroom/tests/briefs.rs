@@ -290,3 +290,77 @@ fn hedged_or_negated_reports_stay_discovery_only_with_the_cue() {
     );
     assert_eq!(d.views.briefs.len(), 1, "{:?}", d.rejected);
 }
+
+/// The live desk of 2026-12-10 merged BleepingComputer's report of a fix
+/// for printing faults caused by the November updates into "Patch news
+/// for Microsoft: new security updates, reported by BleepingComputer, The
+/// Record and BBC News", and the page credits left BBC News out.
+#[test]
+fn a_merged_brief_credits_every_outlet_it_names_and_no_fault_fix() {
+    let cfg = config(&["kev", "msrc", "vendor_b", "cisa", "github_status"]);
+    let t = now();
+    let d = derive_from(
+        &cfg,
+        &[
+            kev("CVE-2026-0001", t - 3 * DAY, t - 10 * MINUTE, None),
+            news(
+                "vendor_b",
+                "fault",
+                "Acme fixes printing issues triggered by security updates",
+                t - HOUR,
+            ),
+            news("msrc", "a", "Acme patches 60 vulnerabilities", t - 2 * HOUR),
+            news("cisa", "b", "Acme ships security updates", t - 3 * HOUR),
+            news("github_status", "c", "Acme security updates", t - 4 * HOUR),
+        ],
+        t,
+    );
+    assert_eq!(d.views.news.len(), 1, "{:?}", d.rejected);
+    let item = &d.views.news[0];
+    let name = |id: &String| {
+        d.credits
+            .iter()
+            .find(|c| &c.id == id)
+            .map(|c| c.display_name.clone())
+            .unwrap()
+    };
+    assert!(
+        item.title
+            .starts_with("Patch news for Acme: new security updates, reported by "),
+        "{} {:?}",
+        item.title,
+        d.rejected
+    );
+    // Two outlets named, both among the shown credits; the third counted
+    // and in the overflow; the fault fix neither named nor credited.
+    assert_eq!(item.credit_ids.len(), 2);
+    for id in &item.credit_ids {
+        assert!(
+            item.title.contains(&name(id)),
+            "{} lacks {}",
+            item.title,
+            name(id)
+        );
+    }
+    assert!(
+        item.title.ends_with(" and 1 other outlet."),
+        "{}",
+        item.title
+    );
+    assert_eq!(item.overflow_credit_ids.len(), 1);
+    assert!(!item.title.contains("Vendor B"), "{}", item.title);
+    assert!(
+        item.credit_ids
+            .iter()
+            .chain(&item.overflow_credit_ids)
+            .all(|id| !id.starts_with("vendor_b")),
+        "{item:?}"
+    );
+    assert!(
+        d.rejected
+            .iter()
+            .any(|(id, why)| id.starts_with("vendor_b:") && why == "discovery_only:no_template"),
+        "{:?}",
+        d.rejected
+    );
+}

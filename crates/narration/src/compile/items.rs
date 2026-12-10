@@ -68,8 +68,13 @@ fn card_lead(ctx: &mut Ctx<'_>, card: &VulnerabilityCard, cve: &Slot) -> Option<
             return Some(Lead::Affected);
         }
     }
+    // A catalogued CVE is known exploited: a probability of exploitation
+    // is not said beside it (docs/08 "EPSS").
     let epss = ctx.claim_sources(&ids, Claim::Probability, true);
-    if let (Some(src), Some(p)) = (&epss, card.epss_probability.and_then(format::percent)) {
+    let percent = card.epss_probability.and_then(format::percent);
+    if card.kev_date_added.is_none()
+        && let (Some(src), Some(p)) = (&epss, percent)
+    {
         let slots = vec![("source", src.slot()), ("cve", cve.clone()), ("percent", p)];
         if ctx.say_one(Class::Lead, "vulnerabilities.epss_lead", slots) {
             return Some(Lead::Probability);
@@ -120,9 +125,10 @@ pub(super) fn vulnerabilities_units(
         }
         let ids: [&[String]; 2] = [&card.credit_ids, &card.overflow_credit_ids];
         if let Some(kev) = ctx.claim_sources(&ids, Claim::KnownExploitation, true) {
-            if let Some(d) = card.kev_due_date.as_deref().and_then(|d| ctx.date(d)) {
+            let due = card.kev_due_date.as_deref();
+            if let Some((d, id)) = due.and_then(|d| ctx.deadline(d, "vulnerabilities.deadline")) {
                 let slots = vec![("source", kev.slot()), ("date", d)];
-                ctx.say_one(Class::Supporting, "vulnerabilities.deadline", slots);
+                ctx.say_one(Class::Supporting, &id, slots);
             }
             if card.known_ransomware_use == Some(true) {
                 let slots = vec![("source", kev.slot())];
@@ -141,6 +147,7 @@ pub(super) fn vulnerabilities_units(
             ctx.say_one(Class::Supporting, "vulnerabilities.action", slots);
         }
         if lead != Lead::Probability
+            && card.kev_date_added.is_none()
             && let (Some(src), Some(p)) = (
                 ctx.claim_sources(&ids, Claim::Probability, true),
                 card.epss_probability.and_then(format::percent),
@@ -219,20 +226,21 @@ pub(super) fn patches_units(ctx: &mut Ctx<'_>, scene: &Scene, items: &[PatchItem
     };
     for item in items.iter().filter(|i| details || !alone(i)) {
         let kev = ctx.claim_sources(&[&item.credit_ids], Claim::KnownExploitation, true);
-        let deadline = item.deadline.as_deref().and_then(|d| ctx.date(d));
+        let deadline = |ctx: &Ctx<'_>, id: &str| ctx.deadline(item.deadline.as_deref()?, id);
         if let Some(issuer) = ctx.other_sources(&item.credit_ids, &[Claim::KnownExploitation]) {
             if advisory_lead(ctx, item, &issuer)
                 && details
-                && let (Some(k), Some(d)) = (kev, deadline)
+                && let (Some(k), Some((d, id))) = (kev, deadline(ctx, "patch.deadline"))
             {
                 let slots = vec![("source", k.slot()), ("date", d)];
-                ctx.say_one(Class::Supporting, "patch.deadline", slots);
+                ctx.say_one(Class::Supporting, &id, slots);
             }
         } else {
             // A catalog entry with no vendor advisory: its deadline is the item.
             let cve = item.cve_ids.iter().find_map(|c| format::cve(c));
             let product = vendor_product(ctx, Some(&item.vendor), Some(&item.product));
-            if let (Some(k), Some(d), Some(c), Some(p)) = (kev, deadline, cve, product) {
+            let due = deadline(ctx, "patch.kev");
+            if let (Some(k), Some((d, id)), Some(c), Some(p)) = (kev, due, cve, product) {
                 let slots = vec![
                     ("source", k.slot()),
                     ("date", d),
@@ -240,10 +248,8 @@ pub(super) fn patches_units(ctx: &mut Ctx<'_>, scene: &Scene, items: &[PatchItem
                     ("product", p),
                 ];
                 let short = slots[..3].to_vec();
-                ctx.say(
-                    Class::Lead,
-                    &[("patch.kev", slots), ("patch.kev_short", short)],
-                );
+                let short_id = id.replacen("patch.kev", "patch.kev_short", 1);
+                ctx.say(Class::Lead, &[(&id, slots), (&short_id, short)]);
             }
         }
     }
@@ -256,18 +262,19 @@ pub(super) fn patches_units(ctx: &mut Ctx<'_>, scene: &Scene, items: &[PatchItem
 /// to the authority that set it, and the reviewed instruction.
 pub(super) fn action_units(ctx: &mut Ctx<'_>, items: &[PatchItem]) {
     for item in items {
-        let (Some(src), Some(date)) = (
+        let (Some(src), Some((date, cve_id))) = (
             ctx.claim_sources(&[&item.credit_ids], Claim::KnownExploitation, true),
-            item.deadline.as_deref().and_then(|d| ctx.date(d)),
+            (item.deadline.as_deref()).and_then(|d| ctx.deadline(d, "briefing.action_cve")),
         ) else {
             continue;
         };
+        let product_id = cve_id.replacen("action_cve", "action_product", 1);
         let base = vec![("source", src.slot()), ("date", date)];
         let mut alts: Vec<Fill<'_>> = Vec::new();
         if let Some(cve) = item.cve_ids.iter().find_map(|c| format::cve(c)) {
             let mut with = base.clone();
             with.push(("cve", cve));
-            alts.push(("briefing.action_cve", with));
+            alts.push((&cve_id, with));
         }
         let product = match ctx.catalog.vocabulary.ecosystem(&item.vendor) {
             Some(_) => ctx.text(&item.product, NAME_CHARS),
@@ -276,7 +283,7 @@ pub(super) fn action_units(ctx: &mut Ctx<'_>, items: &[PatchItem]) {
         if let Some(p) = product {
             let mut with = base;
             with.push(("product", p));
-            alts.push(("briefing.action_product", with));
+            alts.push((&product_id, with));
         }
         ctx.say(Class::Lead, &alts);
     }

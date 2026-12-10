@@ -30,8 +30,6 @@ pub struct PageLimits {
     pub source_rows: usize,
     pub tips_per_scene: usize,
     pub corrections_per_block: usize,
-    /// Local Forecast lines on one page.
-    pub forecast_lines: usize,
     pub ticker_entries: usize,
     pub ticker_entry_chars: usize,
     pub ticker_kev: usize,
@@ -57,9 +55,6 @@ pub const LIMITS: PageLimits = PageLimits {
     source_rows: 5,
     tips_per_scene: 4,
     corrections_per_block: 2,
-    // About 20 s of reading at 150 words a minute, so the forecast leads
-    // the 52 s conditions slot and the board keeps the rest.
-    forecast_lines: 4,
     ticker_entries: 12,
     ticker_entry_chars: 160,
     ticker_kev: 4,

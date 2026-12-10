@@ -2,13 +2,18 @@
 //! the `norm` denominator (all monitored articles) per interval.
 //!
 //! One registry source is one fixed query, so `query_id` is the source id.
-//! The bin width is taken from the spacing of the bins themselves. Bins with a
-//! zero denominator are skipped, as is a final bin whose interval had not
-//! closed when the response was retrieved.
+//! The bin width is the stated `query_details.date_resolution` ("15m").
+//! The live API leaves bins out (2026-12-10: two 15-minute bins for a
+//! 24-hour span), so with a stated width every bin is its own interval
+//! and a missing one is unreported, never a zero count; without one the
+//! width is the bins' own even spacing. Bins with a zero denominator are
+//! skipped, as is a final bin whose interval had not closed when the
+//! response was retrieved.
 
 use serde::Deserialize;
 use serde_json::Value;
 use station_contracts::observation::{Media, Payload};
+use time::{Duration, OffsetDateTime};
 
 use super::json;
 use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
@@ -19,7 +24,33 @@ const INDEX: &str = "gdelt-doc-2.0";
 
 #[derive(Deserialize)]
 struct Document {
+    #[serde(default)]
+    query_details: Option<QueryDetails>,
     timeline: Vec<Series>,
+}
+
+#[derive(Deserialize)]
+struct QueryDetails {
+    #[serde(default)]
+    date_resolution: Option<String>,
+}
+
+/// Seconds in a stated resolution: a whole number of minutes, hours or
+/// days ("15m", "1h", "1d").
+fn resolution(text: &str) -> Result<Duration, ParseError> {
+    let bad = || ParseError::new("invalid_field", "date_resolution is not <n>m, <n>h or <n>d");
+    let (n, unit) = text.split_at(text.len().saturating_sub(1));
+    let n: i64 = n.parse().map_err(|_| bad())?;
+    let unit = match unit {
+        "m" => 60,
+        "h" => 3600,
+        "d" => 86_400,
+        _ => return Err(bad()),
+    };
+    if !(1..=366).contains(&n) {
+        return Err(bad());
+    }
+    Ok(Duration::seconds(n * unit))
 }
 
 #[derive(Deserialize)]
@@ -83,9 +114,15 @@ pub fn parse(
             format!("{} bins", bins.len()),
         ));
     }
-    if bins.len() < 2 {
+    let stated = doc
+        .query_details
+        .as_ref()
+        .and_then(|q| q.date_resolution.as_deref())
+        .map(resolution)
+        .transpose()?;
+    if bins.is_empty() || (stated.is_none() && bins.len() < 2) {
         return Err(ParseError::malformed(
-            "fewer than two bins; interval width unknown",
+            "too few bins for a stated or measured interval width",
         ));
     }
     let retrieved = timefmt::parse(&receipt.retrieved_at)
@@ -103,9 +140,18 @@ pub fn parse(
         }
         starts.push(t);
     }
-    let width = starts[1] - starts[0];
-    if starts.windows(2).any(|w| w[1] - w[0] != width) {
-        return Err(ParseError::malformed("bins are not evenly spaced"));
+    // Without a stated width there are at least two bins (checked above).
+    let width = stated.unwrap_or_else(|| starts[1] - starts[0]);
+    let off_grid = |w: &[OffsetDateTime]| {
+        let gap = w[1] - w[0];
+        if stated.is_some() {
+            gap.whole_seconds() % width.whole_seconds() != 0 || gap <= Duration::ZERO
+        } else {
+            gap != width
+        }
+    };
+    if starts.windows(2).any(off_grid) {
+        return Err(ParseError::malformed("bins are off the interval grid"));
     }
 
     let mut out = Vec::new();

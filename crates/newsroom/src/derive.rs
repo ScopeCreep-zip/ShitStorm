@@ -121,6 +121,8 @@ pub(crate) struct SourceState {
     /// Newest evidence received or body accepted from the source. A 304 or
     /// unchanged body does not move it.
     pub last_fetched: Option<i64>,
+    /// The source's last answer, a 304 or unchanged body included.
+    pub last_contact: Option<i64>,
 }
 
 pub(crate) struct KevState<'a> {
@@ -129,6 +131,10 @@ pub(crate) struct KevState<'a> {
     pub members: BTreeMap<String, &'a StoredObservation>,
     pub complete: bool,
     pub fresh: bool,
+    /// The catalog was fetched, or confirmed unchanged, within its
+    /// evidence-rules window (`kev` `fresh_hours`): what KEV hazards and
+    /// KEV guidance stand on (docs/08 "KEV hazard window").
+    pub snapshot_valid: bool,
     pub snapshot_unix: Option<i64>,
 }
 
@@ -210,6 +216,7 @@ impl<'a> Deriver<'a> {
                     class: rules::class_for_role(&source.role),
                     freshness,
                     last_fetched,
+                    last_contact,
                 },
             );
         }
@@ -292,6 +299,7 @@ impl<'a> Deriver<'a> {
                 members: BTreeMap::new(),
                 complete: false,
                 fresh: false,
+                snapshot_valid: false,
                 snapshot_unix: None,
             };
         };
@@ -316,6 +324,11 @@ impl<'a> Deriver<'a> {
             members,
             complete,
             fresh: self.fresh(primary),
+            snapshot_valid: self
+                .states
+                .get(primary)
+                .and_then(|s| s.last_contact)
+                .is_some_and(|t| self.as_of - t < self.cfg.evidence.fresh_for("kev")),
             snapshot_unix: Some(newest),
         }
     }
@@ -648,7 +661,7 @@ impl<'a> Deriver<'a> {
             }
         }
         let mut out = Vec::new();
-        for ((_, query), by_start) in bins {
+        for ((source, query), by_start) in bins {
             if out.len() == rules::MAX_MEDIA {
                 break;
             }
@@ -672,14 +685,17 @@ impl<'a> Deriver<'a> {
             if total == 0 {
                 continue;
             }
-            let label = sanitize(&query, rules::MAX_TEXT_CHARS);
-            let Some(credited) = self.credit(&format!("media:{label}"), &candidates, 1) else {
+            let Some(topic) = crate::media_topic::media_topic(&source) else {
+                continue;
+            };
+            let query_id = sanitize(&query, rules::MAX_TEXT_CHARS);
+            let Some(credited) = self.credit(&format!("media:{query_id}"), &candidates, 1) else {
                 continue;
             };
             let credit_ids = credited.ids;
             out.push(MediaItem {
-                query_id: label.clone(),
-                label,
+                query_id,
+                label: topic.to_string(),
                 matched,
                 total,
                 window_start_unix: first,
@@ -744,7 +760,7 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
     // published list is bounded afterwards.
     let all_incidents = d.incidents();
     let rows = d.incident_rows(&all_incidents);
-    let mut current_events = rows.current_events;
+    let mut events = rows.events;
 
     let mut outage_rows = d.outage_items();
     // A measured signal may sit beside a reported outage on the radar but
@@ -752,7 +768,7 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
     // measurement prompts discovery).
     for (item, obs) in &outage_rows {
         if item.ongoing && item.measured_by.is_none() {
-            current_events.push((
+            events.harm.push((
                 rules::outage_scopes(&item.entity_type).to_vec(),
                 *obs,
                 false,
@@ -762,7 +778,7 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
     outage_rows.truncate(rules::MAX_OUTAGES);
 
     // Media is derived after, and apart from, the assessment inputs.
-    let inputs = d.classifier_inputs(&kev, current_events, rows.unconfirmed, official, guidance);
+    let inputs = d.classifier_inputs(&kev, events, official, guidance);
     let conditions = d.assess(&inputs);
     let media = d.media();
 

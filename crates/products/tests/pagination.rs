@@ -168,3 +168,28 @@ fn briefing_recap_summarises_the_parts_instead_of_repeating_one() {
         );
     }
 }
+
+/// A briefing part is one fixed page with no continuation: when the
+/// presenter cannot show its whole record set, the part keeps the leading
+/// records one page holds rather than airing a "not shown" remainder.
+#[test]
+fn a_briefing_part_keeps_only_what_one_page_shows() {
+    let publication = publication(6);
+    let mut checks = Checks {
+        max_items: Some(1),
+        ..Checks::default()
+    };
+    let plan = plan_checked(BLOCK, Some(&publication), NOW, &mut checks);
+    let briefing = scene(&plan, "briefing");
+    assert_eq!(briefing.fallback, None, "{:?}", plan.rejected);
+    let kinds: Vec<&str> = briefing.pages.iter().map(|p| kind(&p.body)).collect();
+    assert!(kinds.contains(&"vulnerabilities"), "{kinds:?}");
+    for page in &briefing.pages {
+        assert!(items_on(&page.body) <= 1, "{:?}", page.body);
+    }
+    assert!(
+        plan.rejected.iter().all(|r| r.product_id != "briefing"),
+        "halving a part is not a refusal: {:?}",
+        plan.rejected
+    );
+}

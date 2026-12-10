@@ -1,9 +1,8 @@
 //! The music credit on screen (05 "Sources and rights": periodic on-air
 //! credits). The audio thread publishes the track on air; the frame source
-//! shows its credit in the caption band when a track starts and every five
-//! minutes while no speech caption is up, and on the lower display line
-//! (the ticker) for as long as the track plays, so it appears periodically
-//! whatever the captions are doing.
+//! shows its credit on the lower display line (the ticker) for as long as
+//! the track plays. The caption box carries speech only (docs/08 "Music
+//! credit").
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -12,23 +11,17 @@ use station_contracts::scene::{AiredVariant, BlockPlan};
 
 use super::plan::Prepared;
 
-/// The caption-band credit is shown for this long when a track starts and
-/// again every `CREDIT_EVERY_SECONDS` while it plays.
-pub(super) const CREDIT_FOR_SECONDS: u64 = 10;
-pub(super) const CREDIT_EVERY_SECONDS: u64 = 300;
-
 /// The track on air, published by the audio thread.
 #[derive(Default)]
 pub(super) struct MusicCredit {
     pub version: AtomicU64,
-    pub start: AtomicU64,
     /// Track id and on-air credit (`Music: "title" by artist (licence)`).
     pub track: Mutex<(String, String)>,
 }
 
 impl MusicCredit {
     /// Publish a new track (audio thread; once per track).
-    pub fn publish(&self, start: u64, id: &str, credit: &str) {
+    pub fn publish(&self, id: &str, credit: &str) {
         let mut held = self.track.lock().unwrap();
         held.0.clear();
         held.0.push_str(id);
@@ -36,7 +29,6 @@ impl MusicCredit {
         held.1.push_str("Music: ");
         held.1.push_str(credit);
         drop(held);
-        self.start.store(start, Ordering::Relaxed);
         self.version.fetch_add(1, Ordering::Release);
     }
 }
@@ -46,21 +38,17 @@ impl MusicCredit {
 pub(super) struct CreditView {
     credit: Arc<MusicCredit>,
     seen: u64,
-    start: u64,
     track_id: String,
     text: String,
-    samples_per_second: u64,
 }
 
 impl CreditView {
-    pub fn new(credit: Arc<MusicCredit>, samples_per_second: u64) -> Self {
+    pub fn new(credit: Arc<MusicCredit>) -> Self {
         Self {
             credit,
             seen: 0,
-            start: 0,
             track_id: String::new(),
             text: String::new(),
-            samples_per_second,
         }
     }
 
@@ -69,7 +57,6 @@ impl CreditView {
         let version = self.credit.version.load(Ordering::Acquire);
         if version != self.seen {
             self.seen = version;
-            self.start = self.credit.start.load(Ordering::Relaxed);
             let held = self.credit.track.lock().unwrap();
             self.track_id.clone_from(&held.0);
             self.text.clone_from(&held.1);
@@ -78,18 +65,9 @@ impl CreditView {
     }
 
     /// The track on air: version, id and credit.
-    pub fn track(&self) -> Option<(u64, &str, &str)> {
-        (!self.text.is_empty()).then_some((self.seen, self.track_id.as_str(), self.text.as_str()))
-    }
-
-    /// Whether the caption-band credit is due at absolute sample `at`.
-    pub fn due(&mut self, at: u64) -> bool {
+    pub fn track(&mut self) -> Option<(u64, &str, &str)> {
         self.refresh();
-        at.checked_sub(self.start).is_some_and(|since| {
-            !self.text.is_empty()
-                && since / self.samples_per_second.max(1) % CREDIT_EVERY_SECONDS
-                    < CREDIT_FOR_SECONDS
-        })
+        (!self.text.is_empty()).then_some((self.seen, self.track_id.as_str(), self.text.as_str()))
     }
 }
 

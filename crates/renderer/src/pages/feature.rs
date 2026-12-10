@@ -1,4 +1,4 @@
-use super::cg::{Block, LEADING, draw_lines, flow, upper};
+use super::cg::{BODY, Block, LEADING, draw_lines, flow, upper};
 use super::chrome::{BODY_PX, LEFT, RIGHT, TOP, thousands};
 use super::conditions::outlook_status;
 use crate::canvas::{CREAM, Painter, WHITE};
@@ -50,7 +50,7 @@ fn blocks(rows: &[ScopeAssessment]) -> Vec<Block> {
 
 /// Audiences that fit the page as whole sentences.
 pub(super) fn fitted(fonts: &mut Fonts, rows: &[ScopeAssessment]) -> usize {
-    flow(fonts, &blocks(rows), FIRST, TEXT_WIDTH).1
+    flow(fonts, &blocks(rows), FIRST, TEXT_WIDTH, BODY).1
 }
 
 /// Strategic outlook (R09): a centred horizon label and restrained
@@ -63,6 +63,6 @@ pub(super) fn strategic(p: &mut Painter, rows: &[ScopeAssessment]) {
         BODY_PX,
         CREAM,
     );
-    let (lines, _) = flow(p.fonts, &blocks(rows), FIRST, TEXT_WIDTH);
+    let (lines, _, _) = flow(p.fonts, &blocks(rows), FIRST, TEXT_WIDTH, BODY);
     draw_lines(p, &lines, TEXT_LEFT);
 }

@@ -286,6 +286,7 @@ impl<'a> Deriver<'a> {
                 overflow_credit_ids: Vec::new(),
                 unconfirmed: (c.brief.basis == BriefBasis::AttributedReport)
                     .then(|| self.cfg.hedges.unconfirmed_clause.clone()),
+                display: None,
             });
             briefs.push(c.brief);
             keys.push(brief_keys);
@@ -497,7 +498,11 @@ impl<'a> Deriver<'a> {
                     key: headline_key.clone(),
                     lineage_key: headline_key.clone(),
                     predicate: "brief_headline",
-                    text: template.fill(&outlet_list(&outlets), &subject, &detail),
+                    text: template.fill(
+                        &outlet_list(&outlets, self.cfg.provenance.max_display_credits),
+                        &subject,
+                        &detail,
+                    ),
                     // No structured record backs a template brief: the page
                     // says the hedge rule's clause once (`NewsItem::unconfirmed`).
                     value: serde_json::json!({"topic": template.topic, "entity": entity,
@@ -512,12 +517,11 @@ impl<'a> Deriver<'a> {
         };
         if p.brief.basis == BriefBasis::Structured {
             let reporting = self.story_credit(&reporting_key, &story)?;
-            let names: Vec<String> = reporting
-                .ids
-                .iter()
+            let names: Vec<String> = (reporting.ids.iter().chain(&reporting.overflow))
                 .filter_map(|id| name(self, id, false))
                 .collect();
             let verb = if names.len() > 1 { "are" } else { "is" };
+            let names = [outlet_list(&names, self.cfg.provenance.max_display_credits)];
             drafts.push(ClaimDraft {
                 kind: ClaimKind::External,
                 key: reporting_key.clone(),

@@ -324,3 +324,57 @@ fn gcp_malformed_duplicate_oversized_and_hostile() {
         "nul_byte"
     );
 }
+
+/// Cloudflare's unresolved incidents as served on 2026-12-10: each
+/// incident's components carry their live status. Every one was degraded
+/// performance, which the station must not turn into an outage.
+#[test]
+fn statuspage_component_status_travels_in_a_sidecar() {
+    use station_contracts::extension::{ComponentStatus, Facts};
+    use station_parsers::Output;
+
+    let body = fixture("statuspage_unresolved_cloudflare.json");
+    let mut receipt =
+        common::receipt_for("cloudflare_status", "statuspage", "service impact", &body);
+    receipt.retrieved_at = "2026-12-10T15:01:00Z".into();
+    let out = station_parsers::parse_outputs(&body, &receipt, &Limits::default()).unwrap();
+    let mut pairs = Vec::new();
+    let mut last = None;
+    for o in out {
+        match o {
+            Output::Observation(obs) => last = Some(obs),
+            Output::Extension(ext) => {
+                let obs = last.as_ref().expect("a sidecar follows its observation");
+                assert_eq!((&ext.record_id, &ext.digest), (&obs.record_id, &obs.digest));
+                let Facts::Components { components } = ext.facts else {
+                    panic!("kind");
+                };
+                pairs.push((obs.record_id.clone(), components));
+            }
+        }
+    }
+    let beirut = &pairs.iter().find(|(id, _)| id == "fcxza02y1yhq").unwrap().1;
+    assert_eq!(beirut.len(), 1);
+    assert_eq!(beirut[0].name, "Beirut, Lebanon - (BEY)");
+    assert_eq!(beirut[0].status, ComponentStatus::DegradedPerformance);
+    assert_eq!(pairs.len(), 3);
+    assert!(
+        pairs
+            .iter()
+            .flat_map(|(_, c)| c)
+            .all(|c| !c.status.is_outage())
+    );
+
+    // A status outside the documented set is not carried; with none left
+    // there is no sidecar at all.
+    let mut v: Value = serde_json::from_slice(&body).unwrap();
+    for inc in v["incidents"].as_array_mut().unwrap() {
+        for c in inc["components"].as_array_mut().unwrap() {
+            c["status"] = json!("on_fire");
+        }
+    }
+    let body = serde_json::to_vec(&v).unwrap();
+    let out = station_parsers::parse_outputs(&body, &receipt, &Limits::default()).unwrap();
+    assert!(out.iter().all(|o| matches!(o, Output::Observation(_))));
+    assert_eq!(out.len(), 3);
+}

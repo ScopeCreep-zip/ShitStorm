@@ -9,9 +9,17 @@
 use serde::{Deserialize, Serialize};
 
 mod briefs;
+mod guidance;
 mod label;
+mod reports;
+mod series;
+mod text_items;
 pub use briefs::{BriefBasis, ConsumerAdvisory, NewsBrief};
+pub use guidance::{Obligation, Recommendation, Urgency};
 pub use label::vendor_product;
+pub use reports::ProviderReport;
+pub use series::{Freshness, KevDay, KevTrend, SourceHealth};
+pub use text_items::{AdvisoryItem, ConsumerAdvice, NewsItem};
 
 pub const PUBLICATION_SCHEMA_VERSION: u32 = 1;
 
@@ -253,6 +261,31 @@ pub struct ScopeAssessment {
     /// and the ledger.
     #[serde(default)]
     pub overflow_credit_ids: Vec<String>,
+    /// The credits (of `credit_ids` and `overflow_credit_ids`) behind the
+    /// current condition alone, so a sentence about it names only its own
+    /// sources and never the outlook's (02 "Publication, rendering and
+    /// narration"); empty when it rests on no source.
+    #[serde(default)]
+    pub current_credit_ids: Vec<String>,
+    /// The credits behind the threat outlook alone.
+    #[serde(default)]
+    pub outlook_credit_ids: Vec<String>,
+    /// The credits behind the action urgency alone.
+    #[serde(default)]
+    pub urgency_credit_ids: Vec<String>,
+    /// The station's grade of the most urgent applicable guidance; `None`
+    /// is unknown. It never moves either weather output.
+    #[serde(default)]
+    pub urgency_grade: Option<Urgency>,
+    /// When the evidence behind `outlook` stops supporting it, so a later
+    /// day shows the outlook only while it still holds (docs/08 "Extended
+    /// Forecast"); `None` with no outlook evidence.
+    #[serde(default)]
+    pub outlook_valid_until_unix: Option<i64>,
+    /// The provider statements behind a "no widespread harm established"
+    /// condition, said beside it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provider_reports: Vec<ProviderReport>,
 }
 
 impl ScopeAssessment {
@@ -272,6 +305,12 @@ impl ScopeAssessment {
             evidence_unix: None,
             credit_ids: Vec::new(),
             overflow_credit_ids: Vec::new(),
+            current_credit_ids: Vec::new(),
+            outlook_credit_ids: Vec::new(),
+            urgency_credit_ids: Vec::new(),
+            urgency_grade: None,
+            outlook_valid_until_unix: None,
+            provider_reports: Vec::new(),
         }
     }
 }
@@ -296,12 +335,19 @@ pub struct VulnerabilityCard {
     /// authority": preserve vector and version).
     #[serde(default)]
     pub cvss_vector: Option<String>,
+    /// Why `cvss_score` is `None`; `None` exactly when there is a score.
+    #[serde(default)]
+    pub cvss_unknown: Option<ScoreUnknown>,
     /// 0.0..=1.0 with the dataset date it came from.
     pub epss_probability: Option<f64>,
     pub epss_date: Option<String>,
     /// The EPSS model version the probability came from.
     #[serde(default)]
     pub epss_model_version: Option<String>,
+    /// The score's percentile among all scored CVEs on `epss_date`, 0.0..=1.0;
+    /// shown beside the probability, never alone (FIRST).
+    #[serde(default)]
+    pub epss_percentile: Option<f64>,
     /// Score on `epss_date` minus the score seven days earlier, in
     /// percentage points; `None` without both scores from one model version.
     #[serde(default)]
@@ -329,6 +375,20 @@ pub struct VulnerabilityCard {
     pub withheld: Vec<WithheldField>,
 }
 
+/// Why a card shows no CVSS score: never "N/A" for a CVE whose record
+/// was simply not held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScoreUnknown {
+    /// No CVE record for it is held yet; the station has asked the CVE
+    /// Program for it.
+    NotRetrieved,
+    /// The records held carry no CVSS score.
+    NotScored,
+    /// Credited sources give different scores (`withheld` says which).
+    Withheld,
+}
+
 /// A field the resolver withheld, and why (02 "Resolver contract", step 2).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -349,43 +409,6 @@ pub struct AttributedValue {
     pub value: String,
 }
 
-/// Whether a recommendation binds anyone (03 "Preparedness contract").
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Obligation {
-    Recommendation,
-    Policy,
-    Requirement,
-    Unknown,
-}
-
-/// A dated recommendation record behind a patch item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Recommendation {
-    /// Registry display name of the issuing source.
-    pub issuer: String,
-    /// The issuer's advisory or catalog identifier.
-    pub reference: String,
-    pub published_unix: Option<i64>,
-    /// Who the action is addressed to, when the issuer's role defines it.
-    pub affected_population: Option<String>,
-    pub action: Option<String>,
-    /// The station's short reviewed sentence for `action` (kept whole),
-    /// shown on screen in its place; built from the record's fields.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub summary: Option<String>,
-    /// `YYYY-MM-DD`.
-    pub deadline: Option<String>,
-    pub obligation: Obligation,
-    /// The issuer's earlier revision this record replaces.
-    pub supersedes: Option<String>,
-    /// After this instant the record no longer supports a current
-    /// recommendation: its evidence ages out of the newsroom's validity rule.
-    #[serde(default)]
-    pub valid_until_unix: Option<i64>,
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PatchItem {
@@ -400,48 +423,12 @@ pub struct PatchItem {
     pub credit_ids: Vec<String>,
     #[serde(default)]
     pub recommendation: Option<Recommendation>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct AdvisoryItem {
-    pub advisory_id: String,
-    pub title: String,
-    pub cve_ids: Vec<String>,
-    pub published_unix: Option<i64>,
-    pub credit_ids: Vec<String>,
-    #[serde(default)]
-    pub overflow_credit_ids: Vec<String>,
-    /// Set when the advisory matches a reviewed consumer category; only such
-    /// advisories feed the consumer product.
+    /// The issuer's recommendation to every other organization, beside a
+    /// `recommendation` that binds only its own population: a KEV due date
+    /// binds U.S. federal agencies (BOD 26-04) and CISA "strongly
+    /// recommends" the fix to all organizations (docs/08 "Action urgency").
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub consumer: Option<ConsumerAdvice>,
-}
-
-/// A reviewed consumer category and the action the station gives for it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ConsumerAdvice {
-    pub category: String,
-    pub action: String,
-}
-
-/// A news desk headline in the legacy page shape: the brief's headline
-/// claim text, so no publisher sentence airs. Kept until pages bind to
-/// `Views::briefs`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct NewsItem {
-    pub story_id: String,
-    pub title: String,
-    pub cve_ids: Vec<String>,
-    pub published_unix: Option<i64>,
-    pub credit_ids: Vec<String>,
-    #[serde(default)]
-    pub overflow_credit_ids: Vec<String>,
-    /// The hedge rule's unconfirmed clause, said once per page (caveat line).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unconfirmed: Option<String>,
+    pub organization_recommendation: Option<Recommendation>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -474,6 +461,12 @@ pub struct IncidentItem {
     pub phase: IncidentPhase,
     pub provider_severity: Option<IncidentSeverity>,
     pub components: Vec<String>,
+    /// The provider's stated status of each affected component, when its
+    /// feed gives one (Statuspage); empty is unknown. Only a partial or
+    /// major outage makes the incident observed harm (docs/08 "Provider
+    /// incidents").
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub component_states: Vec<crate::extension::ComponentState>,
     pub started_unix: Option<i64>,
     pub updated_unix: Option<i64>,
     pub credit_ids: Vec<String>,
@@ -517,28 +510,6 @@ pub struct MediaItem {
     pub credit_ids: Vec<String>,
 }
 
-/// KEV catalog additions per UTC day, oldest first, completed days only.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct KevTrend {
-    pub days: Vec<KevDay>,
-    pub last_7_days: u32,
-    pub previous_7_days: u32,
-    pub catalog_total: u32,
-    pub credit_ids: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct KevDay {
-    pub date: String,
-    pub additions: u32,
-    /// The count comes from a complete catalog retrieved after the day
-    /// ended. `false` is a gap to draw as missing, never as zero.
-    #[serde(default)]
-    pub complete: bool,
-}
-
 /// An urgent bulletin admitted by policy from an allow-listed official issuer.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -576,25 +547,4 @@ pub struct CorrectionItem {
     /// Whether, and in which revision, the statement actually aired.
     #[serde(default)]
     pub aired: crate::aired::AiredStatus,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Freshness {
-    Current,
-    Stale,
-    /// Enabled, but never fetched successfully.
-    Unavailable,
-    /// Not enabled in the registry and has never delivered anything.
-    Disabled,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SourceHealth {
-    pub source_id: String,
-    pub display_name: String,
-    pub freshness: Freshness,
-    /// Last accepted fetch; `None` when there has been none.
-    pub last_success_unix: Option<i64>,
 }

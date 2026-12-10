@@ -255,6 +255,26 @@ fn a_revised_provider_rating_is_corrected() {
     );
 }
 
+/// CERT Polska's advisory of 2026-12-08 covers the SDMC NME5410_MESH
+/// router alone; the page aired "On the radar for home routers".
+#[test]
+fn a_router_advisory_page_names_the_model_it_covers() {
+    let t = now();
+    let cfg = config(&["cert_pl"]);
+    let mut p = Pipeline::new("consumer-router");
+    let mut line: serde_json::Value =
+        serde_json::from_str(&v1_advisory("CVE-2026-141248", false, t - HOUR)).unwrap();
+    line["source_id"] = "cert_pl".into();
+    line["payload"]["title"] = "Vulnerabilities in SDMC NME5410_MESH router software".into();
+    p.deliver_lines(&[line.to_string()], t);
+    let publication = p.publish(&cfg, t);
+    let page = &publication.views.consumer_advisories[0];
+    assert_eq!(
+        publication.claim(&page.title_claim_id).unwrap().text,
+        "On the radar for the SDMC NME5410_MESH router: a security advisory from CERT Polska."
+    );
+}
+
 #[test]
 fn a_consumer_advisory_page_is_built_from_station_claims() {
     let t = now();

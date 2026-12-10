@@ -1,27 +1,34 @@
 use super::cg::HEADER;
-use crate::assets::Icon;
 
 use crate::canvas::{
-    BEVEL_DARK, BEVEL_LIGHT, BLACK, CLOCK_FIELD, CREAM, DEEP_BLUE, GOLD, GRAY, HEADING_HI,
-    HEADING_LO, LOWER_BLUE, PALE_BLUE, PANEL_HI, PANEL_LO, Painter, Rgb, SIDE_HI, SIDE_LO,
-    TITLE_YELLOW, mix,
+    BEVEL_LIGHT, BLACK, CLOCK_FIELD, CREAM, GOLD, GRAY, HEADING_FOOT, HEADING_HI, HEADING_LO,
+    LOWER_BLUE, PALE_BLUE, PANEL_HI, PANEL_LO, Painter, Rgb, SIDE_HI, SIDE_LO, TITLE_YELLOW,
+    TOP_INDIGO, mix,
 };
 use crate::geometry::{self, BUG, TITLE_TEXT};
-use crate::{FRAME_BYTES, PageContext, SAFE_LEFT, TICKER_BOTTOM, TICKER_TOP, TITLE_TOP, WIDTH};
-use station_contracts::scene::{Page, PageBody, Scene};
+use crate::{FRAME_BYTES, PageContext, SAFE_LEFT, TITLE_TOP, WIDTH};
+use station_contracts::scene::{Page, PageBody};
 use station_products::time;
 
 // Type roles from `production/layouts.json` (04 "Graphics composition").
 pub(super) const TITLE_PX: f32 = geometry::HEADLINE_PX;
+/// The forecast area named over the weather products' titles, as R03
+/// names its area ("SE Pennsylvania / Extended Forecast").
+const AREA: &str = "Cyber";
 pub(super) const PRIMARY_PX: f32 = geometry::CONDITION_PX;
 pub(super) const SECONDARY_PX: f32 = geometry::SECONDARY_PX;
 pub(super) const BODY_PX: f32 = geometry::BODY_PX;
 pub(super) const SMALL_PX: f32 = geometry::TICKER_PX;
 pub(super) const META_PX: f32 = geometry::METADATA_PX;
-/// Page titles use the 16x32 strike at three times (96 px), the largest
-/// lettering on the page as the WeatherSTAR 4000 heading; a title too
-/// long for that falls back to the 72 px headline role.
-const TITLE_SIZES: [f32; 2] = [96.0, TITLE_PX];
+/// Page titles in the condensed strike at two times (36 px capitals), one
+/// or two lines in the title band at the same size, as R02, R03, R04 and
+/// R08 set them.
+const HEADING_PX: f32 = geometry::LINE_PX;
+/// Baselines below the band's top of a two-line heading (R02, R03) and of
+/// a one-line heading centred in the band (R04, R08). The two cells
+/// overlap only by blank accent rows.
+const HEADING_BASELINES: [f32; 2] = [44.0, 94.0];
+const HEADING_SINGLE: f32 = 68.0;
 
 /// Body text area inside the content region.
 pub(super) const LEFT: f32 = 128.0;
@@ -29,8 +36,12 @@ pub(super) const RIGHT: f32 = 1792.0;
 pub(super) const TOP: f32 = 194.0;
 pub(super) const BODY_WIDTH: f32 = RIGHT - LEFT;
 /// Baselines of the two credit lines in the credits region.
-const FOOTER_LINE_1: f32 = 813.0;
-const FOOTER_LINE_2: f32 = 849.0;
+// The credits band's two lines at the 36 px role (the 6x12 strike at three
+// times, 27 px over the baseline and 9 under), each cell inside the band
+// (y780-862) and clear of the other: readable at 360 lines (docs/08 C12).
+const FOOTER_LINE_1: f32 = 809.0;
+const FOOTER_LINE_2: f32 = 850.0;
+const CREDIT_PX: f32 = SMALL_PX;
 /// How far body content ends higher while the z80 strip is on screen.
 pub(super) const STRIP_RAISE: f32 = 44.0;
 
@@ -66,18 +77,21 @@ pub(super) fn day_month(unix: i64) -> String {
         .map_or(date.clone(), |(head, _)| head.to_string())
 }
 
-pub(super) fn icon_for<'a>(
-    context: &PageContext<'a>,
-    scene: &Scene,
-    page: &Page,
-) -> Option<&'a Icon> {
-    let id = match &page.body {
-        PageBody::SourceStatus { .. } => "mosaic.unknown",
-        PageBody::Bulletin { .. } => context.product_icons.get("bulletin")?,
-        PageBody::Correction { .. } => context.product_icons.get("correction")?,
-        _ => context.product_icons.get(&scene.product_id)?,
-    };
-    context.icons.get(id)
+/// The context line over a page title (R03): the audience of a
+/// one-audience conditions page, the forecast area on the other weather
+/// products (forecasts, conditions, radar, incidents, trends), none on
+/// desk, list and station pages, whose titles stand alone as in R04 and R08.
+pub(super) fn heading_context(body: &PageBody) -> Option<&'static str> {
+    match body {
+        PageBody::Conditions { rows } if rows.len() == 1 => Some(rows[0].scope.label()),
+        PageBody::Conditions { .. }
+        | PageBody::LocalForecast { .. }
+        | PageBody::ExtendedForecast { .. }
+        | PageBody::Outages { .. }
+        | PageBody::Incidents { .. }
+        | PageBody::Trend { .. } => Some(AREA),
+        _ => None,
+    }
 }
 
 /// Station name split for the two-line bug: at spaces, or at a lower-to-
@@ -103,12 +117,14 @@ fn bug_lines(name: &str) -> Vec<String> {
 /// Persistent chrome: station bug, page title in the heading field, the
 /// clock field and the lower display line. The background (heading field,
 /// sides) is drawn once in `crate::background`.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "heading and station bug coordinates fit the 1920x1080 frame and headings wrap to two lines"
-)]
-pub(crate) fn chrome(p: &mut Painter, context: &PageContext, title: &str) {
-    chrome_until(p, context, title, (TITLE_TEXT[0] + TITLE_TEXT[2]) as f32);
+pub(crate) fn chrome(p: &mut Painter, context: &PageContext, area: Option<&str>, title: &str) {
+    chrome_until(
+        p,
+        context,
+        area,
+        title,
+        super::blend::HEADING_ICON_LEFT - 16.0,
+    );
 }
 
 /// `chrome` with the page title kept left of `title_right`, so a map
@@ -117,7 +133,13 @@ pub(crate) fn chrome(p: &mut Painter, context: &PageContext, title: &str) {
     clippy::cast_precision_loss,
     reason = "heading and station bug coordinates fit the 1920x1080 frame and headings wrap to two lines"
 )]
-pub(super) fn chrome_until(p: &mut Painter, context: &PageContext, title: &str, title_right: f32) {
+pub(super) fn chrome_until(
+    p: &mut Painter,
+    context: &PageContext,
+    area: Option<&str>,
+    title: &str,
+    title_right: f32,
+) {
     // Station bug: original identity from config/station.json, square
     // corners, raised bevel. Never a broadcaster's logo.
     let (bx, by, bw, bh) = (
@@ -161,25 +183,25 @@ pub(super) fn chrome_until(p: &mut Painter, context: &PageContext, title: &str, 
     }
 
     // Page title, mixed-case yellow lettering with outline and hard
-    // shadow, its cell inside the title band; two lines if long.
+    // shadow: the context line over the title when both fit, else the
+    // title alone on one line, or wrapped to two as R02's "Current /
+    // Conditions". A title that fits neither is recorded as cut.
     let title_left = TITLE_TEXT[0] as f32;
     let room = title_right - title_left;
-    if let Some(px) = p.fit(title, &TITLE_SIZES, room) {
-        let (ascent, descent) = p.fonts.vertical(px);
-        let slack = (TITLE_TEXT[3] as f32 - ascent - descent).max(0.0) / 2.0;
-        let top = TITLE_TEXT[1] as f32 + slack;
-        p.text(title, title_left, top + ascent, px, TITLE_YELLOW);
+    let fits = |p: &mut Painter, line: &str| p.measure(line, HEADING_PX) <= room;
+    let lines: Vec<String> = match area {
+        Some(area) if fits(p, area) && fits(p, title) => vec![area.to_string(), title.to_string()],
+        _ if fits(p, title) => vec![title.to_string()],
+        _ => p.fonts.wrap(title, HEADING_PX, &[room], 2).0,
+    };
+    let baselines: &[f32] = if lines.len() == 1 {
+        &[HEADING_SINGLE]
     } else {
-        let (lines, _) = p.fonts.wrap(title, SMALL_PX, &[room], 2);
-        for (index, line) in lines.iter().enumerate() {
-            p.text(
-                line,
-                title_left,
-                TITLE_TOP as f32 + 40.0 + index as f32 * 44.0,
-                SMALL_PX,
-                TITLE_YELLOW,
-            );
-        }
+        &HEADING_BASELINES
+    };
+    for (line, baseline) in lines.iter().zip(baselines) {
+        let y = TITLE_TOP as f32 + baseline;
+        p.text(line, title_left, y, HEADING_PX, TITLE_YELLOW);
     }
 }
 
@@ -219,37 +241,13 @@ pub(super) fn footer(
         right.push(format!("PAGE {} OF {page_count}", page_index + 1));
     }
     let right = right.join(DOT);
-    let right_line = FOOTER_LINE_2;
-    let mut right_left = RIGHT;
-    if !right.is_empty() {
-        right_left = p.text_right(&right, RIGHT, right_line, META_PX, PALE_BLUE);
-    }
-    if let Some(more) = more {
-        let gap = if right.is_empty() { 0.0 } else { 36.0 };
-        right_left = p.text_right(more, right_left - gap, right_line, META_PX, GOLD);
-    }
-    let right_width = if right_left < RIGHT {
-        RIGHT - right_left + 48.0
-    } else {
-        0.0
-    };
-    let rooms: &[f32] = &[BODY_WIDTH, BODY_WIDTH - right_width];
-    let baselines = [FOOTER_LINE_1, FOOTER_LINE_2];
     let note = note.map(crate::pages::cg::upper);
-
     let names: Vec<String> = page
         .credits
         .iter()
         .map(|c| crate::text::clean(c))
         .filter(|c| !c.is_empty())
         .collect();
-    if names.is_empty() {
-        if let Some(note) = note {
-            let line = rooms.len() - 1;
-            p.text_whole(&note, LEFT, baselines[line], META_PX, rooms[line], GRAY);
-        }
-        return;
-    }
     let prefix = match (&page.body, names.len()) {
         (PageBody::Conditions { .. }, _) => {
             format!(
@@ -260,23 +258,94 @@ pub(super) fn footer(
         (_, 1) => "SOURCE: ".to_string(),
         _ => "SOURCES: ".to_string(),
     };
-    let lines = credit_lines(p, &prefix, &names, rooms);
+    let text = FooterText {
+        right: &right,
+        more,
+        note: note.as_deref(),
+        prefix: &prefix,
+        names: &names,
+    };
+    // The 36 px role when the whole footer fits it; a longer credit list
+    // than the two short credits of 02:159 keeps the 30 px role.
+    let px = if text.fits(p, CREDIT_PX) {
+        CREDIT_PX
+    } else {
+        META_PX
+    };
+    let baselines = [FOOTER_LINE_1, FOOTER_LINE_2];
+    let mut right_left = RIGHT;
+    if !right.is_empty() {
+        right_left = p.text_right(&right, RIGHT, FOOTER_LINE_2, px, PALE_BLUE);
+    }
+    if let Some(more) = more {
+        let gap = if right.is_empty() { 0.0 } else { 36.0 };
+        right_left = p.text_right(more, right_left - gap, FOOTER_LINE_2, px, GOLD);
+    }
+    let rooms = credit_rooms(RIGHT - right_left);
+    let (lines, placed) = credit_lines(p, &prefix, &names, &rooms, px);
+    if placed < names.len() {
+        p.fonts.record.push(crate::validate::Issue::Hidden {
+            what: "credits",
+            count: names.len() - placed,
+        });
+    }
     for (index, line) in lines.iter().enumerate() {
-        p.text(line, LEFT, baselines[index], META_PX, CREAM);
+        p.text(line, LEFT, baselines[index], px, CREAM);
     }
     if lines.len() < rooms.len()
-        && let Some(note) = note
+        && let Some(note) = &note
     {
         let line = rooms.len() - 1;
-        p.text_whole(&note, LEFT, baselines[line], META_PX, rooms[line], GRAY);
+        p.text_whole(note, LEFT, baselines[line], px, rooms[line], GRAY);
     }
 }
 
-/// Whole source names over at most `rooms.len()` lines. Names are never
-/// shortened or summarised as "+N more": any that do not fit are recorded
-/// as hidden, so the page fails validation and the compiler gives the items
-/// smaller pages with fewer credits each.
-fn credit_lines(p: &mut Painter, prefix: &str, names: &[String], rooms: &[f32]) -> Vec<String> {
+/// What the credits band carries, to choose its size before drawing.
+struct FooterText<'a> {
+    right: &'a str,
+    more: Option<&'a str>,
+    note: Option<&'a str>,
+    prefix: &'a str,
+    names: &'a [String],
+}
+
+/// Room on each credits line once the right-hand run takes `right_width`.
+fn credit_rooms(right_width: f32) -> [f32; 2] {
+    let gap = if right_width > 0.0 { 48.0 } else { 0.0 };
+    [BODY_WIDTH, BODY_WIDTH - right_width - gap]
+}
+
+impl FooterText<'_> {
+    /// Whether every credit, the note and the right-hand run fit at `px`.
+    fn fits(&self, p: &mut Painter, px: f32) -> bool {
+        let mut right_width = if self.right.is_empty() {
+            0.0
+        } else {
+            p.measure(self.right, px)
+        };
+        if let Some(more) = self.more {
+            right_width += p.measure(more, px) + if self.right.is_empty() { 0.0 } else { 36.0 };
+        }
+        let rooms = credit_rooms(right_width);
+        let (lines, placed) = credit_lines(p, self.prefix, self.names, &rooms, px);
+        let note_fits = lines.len() == rooms.len()
+            || self.note.is_none_or(|note| p.measure(note, px) <= rooms[1]);
+        placed == self.names.len() && note_fits
+    }
+}
+
+/// Whole source names over at most `rooms.len()` lines, and how many were
+/// placed. Names are never shortened or summarised as "+N more": the
+/// caller records any that do not fit as hidden, so the page fails
+/// validation and the compiler gives the items smaller pages with fewer
+/// credits each.
+fn credit_lines(
+    p: &mut Painter,
+    prefix: &str,
+    names: &[String],
+    rooms: &[f32],
+    px: f32,
+) -> (Vec<String>, usize) {
     let compose = |row: &[String], index: usize| {
         let joined = row.join(", ");
         if index == 0 {
@@ -292,11 +361,11 @@ fn credit_lines(p: &mut Painter, prefix: &str, names: &[String], rooms: &[f32]) 
         let mut candidate = rows[last].clone();
         candidate.push(name.clone());
         // Room for the comma that follows when more names come.
-        if p.measure(&format!("{},", compose(&candidate, last)), META_PX) <= rooms[last] {
+        if p.measure(&format!("{},", compose(&candidate, last)), px) <= rooms[last] {
             rows[last] = candidate;
         } else if rows.len() < rooms.len()
             && !rows[last].is_empty()
-            && p.measure(&format!("{name},"), META_PX) <= rooms[rows.len()]
+            && p.measure(&format!("{name},"), px) <= rooms[rows.len()]
         {
             rows.push(vec![name.clone()]);
         } else {
@@ -304,14 +373,9 @@ fn credit_lines(p: &mut Painter, prefix: &str, names: &[String], rooms: &[f32]) 
         }
         placed += 1;
     }
-    if placed < names.len() {
-        p.fonts.record.push(crate::validate::Issue::Hidden {
-            what: "credits",
-            count: names.len() - placed,
-        });
-    }
     let count = rows.len();
-    rows.iter()
+    let lines = rows
+        .iter()
         .enumerate()
         .filter(|(_, r)| !r.is_empty())
         .map(|(i, r)| {
@@ -322,7 +386,8 @@ fn credit_lines(p: &mut Painter, prefix: &str, names: &[String], rooms: &[f32]) 
                 text
             }
         })
-        .collect()
+        .collect();
+    (lines, placed)
 }
 
 /// Stable column headings above aligned rows, as in R04. A label given a
@@ -342,12 +407,13 @@ pub(super) fn column_header(p: &mut Painter, columns: &[(&str, f32)]) {
 const HEADING_TOP: usize = 38;
 const HEADING_BOTTOM: usize = 166;
 const SLANT_TOP: f32 = 1460.0;
-const SLANT_BOTTOM: f32 = 1392.0;
+pub(super) const SLANT_BOTTOM: f32 = 1392.0;
 
-/// The frame behind every page, drawn once: deep blue top strip, the
-/// orange-to-brown heading field in hard bands with a slant into the blue
-/// clock field, orange-brown frame sides, the lower display line and a deep
-/// blue foot. Every row of the left margin is one flat colour.
+/// The frame behind every page, drawn once: the indigo top strip, the
+/// heading field in hard bands from orange through brown to purple at its
+/// foot, with a slant into the indigo clock field, frame sides from purple
+/// at the top to orange at the foot, and the lower display line (R03, R08).
+/// Every row of the left margin is one flat colour.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
@@ -356,51 +422,50 @@ const SLANT_BOTTOM: f32 = 1392.0;
 )]
 pub(crate) fn background() -> Vec<u8> {
     let mut data = vec![0u8; FRAME_BYTES];
-    let band = |top: usize, bottom: usize, row: usize, bands: usize, a: Rgb, b: Rgb| {
+    let band = |top: usize, bottom: usize, row: usize, bands: usize, stops: &[Rgb]| {
         let height = (bottom - top).div_ceil(bands);
         let index = ((row - top) / height).min(bands - 1);
-        mix(a, b, index as f32 / (bands - 1).max(1) as f32)
+        let t = index as f32 / (bands - 1).max(1) as f32 * (stops.len() - 1) as f32;
+        let from = (t.floor() as usize).min(stops.len() - 2);
+        mix(stops[from], stops[from + 1], t - from as f32)
     };
+    let ldl_top = geometry::LDL_BAND_TOP as usize;
     for (row, line) in data.chunks_exact_mut(WIDTH * 4).enumerate() {
         let (left, right, split): (Rgb, Rgb, usize) = if row < HEADING_TOP {
-            (DEEP_BLUE, DEEP_BLUE, WIDTH)
+            (TOP_INDIGO, TOP_INDIGO, WIDTH)
         } else if row < HEADING_BOTTOM {
             let t = (row - HEADING_TOP) as f32 / (HEADING_BOTTOM - HEADING_TOP) as f32;
             let slant = SLANT_TOP + (SLANT_BOTTOM - SLANT_TOP) * t;
+            let heading = [HEADING_HI, HEADING_LO, HEADING_FOOT];
             (
-                band(HEADING_TOP, HEADING_BOTTOM, row, 6, HEADING_HI, HEADING_LO),
-                band(HEADING_TOP, HEADING_BOTTOM, row, 6, CLOCK_FIELD, DEEP_BLUE),
+                band(HEADING_TOP, HEADING_BOTTOM, row, 8, &heading),
+                CLOCK_FIELD,
                 slant as usize,
             )
-        } else if row < TICKER_TOP as usize {
-            let side = band(
-                HEADING_BOTTOM,
-                TICKER_TOP as usize,
-                row,
-                14,
-                SIDE_HI,
-                SIDE_LO,
-            );
+        } else if row < ldl_top {
+            let side = band(HEADING_BOTTOM, ldl_top, row, 14, &[SIDE_HI, SIDE_LO]);
             (side, side, WIDTH)
-        } else if row < TICKER_TOP as usize + 3 {
-            // The lower display line is full bleed, with a square bevel;
-            // the crawl is drawn per frame.
+        } else if row < ldl_top + 3 {
+            // The lower display line is full bleed to the foot of the
+            // picture, as in R03 and R08, under a light rule; its lines are
+            // drawn per frame.
             (BEVEL_LIGHT, BEVEL_LIGHT, WIDTH)
-        } else if row >= TICKER_BOTTOM as usize - 3 && row < TICKER_BOTTOM as usize {
-            (BEVEL_DARK, BEVEL_DARK, WIDTH)
-        } else if row < TICKER_BOTTOM as usize {
-            (LOWER_BLUE, LOWER_BLUE, WIDTH)
         } else {
-            (DEEP_BLUE, DEEP_BLUE, WIDTH)
+            (LOWER_BLUE, LOWER_BLUE, WIDTH)
         };
         for (x, px) in line.chunks_exact_mut(4).enumerate() {
             let c = if x < split { left } else { right };
             px.copy_from_slice(&[c[0], c[1], c[2], 255]);
         }
-        // A light rule along the foot of the heading field.
+        // A dark rule along the foot of the heading field.
         if row == HEADING_BOTTOM - 2 || row == HEADING_BOTTOM - 1 {
             for px in line.chunks_exact_mut(4) {
-                px.copy_from_slice(&[HEADING_LO[0] / 2, HEADING_LO[1] / 2, HEADING_LO[2] / 2, 255]);
+                px.copy_from_slice(&[
+                    HEADING_FOOT[0] / 2,
+                    HEADING_FOOT[1] / 2,
+                    HEADING_FOOT[2] / 2,
+                    255,
+                ]);
             }
         }
     }

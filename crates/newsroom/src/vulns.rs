@@ -7,12 +7,11 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use station_contracts::extension::Facts;
-use station_contracts::observation::{Payload, RansomwareUse, Severity};
+use station_contracts::observation::{Payload, RansomwareUse};
 use station_contracts::publication::{
-    Obligation, PatchItem, Recommendation, Scope, VulnerabilityCard,
+    Obligation, PatchItem, Recommendation, Scope, Urgency, VulnerabilityCard, vendor_product,
 };
 
-use crate::claims::contest;
 use crate::derive::{Deriver, KevState, kev_ledger_item, ts};
 use crate::resolver::{Candidate, Domain, vulnerability_cves};
 use crate::rules;
@@ -22,10 +21,12 @@ use crate::util::sanitize;
 
 mod aired;
 mod fixes;
+mod score;
 
 use aired::{card_ledger_item, patch_ledger_item};
 pub(crate) use fixes::fix_statement;
 use fixes::shipper;
+pub(crate) use score::cvss_version;
 
 struct VulnerabilityEvidence<'a> {
     records: BTreeMap<String, Vec<&'a StoredObservation>>,
@@ -37,8 +38,13 @@ struct VulnerabilityEvidence<'a> {
 type PatchKey = (bool, String, Reverse<i64>, String, String);
 
 /// A dated recommendation that bears on action urgency: (scopes, obligation,
-/// evidence).
-pub(crate) type RecommendationInput<'a> = (Vec<Scope>, Obligation, &'a StoredObservation);
+/// the station's urgency grade, evidence).
+pub(crate) type RecommendationInput<'a> = (
+    Vec<Scope>,
+    Obligation,
+    Option<Urgency>,
+    &'a StoredObservation,
+);
 
 #[expect(
     clippy::cast_possible_truncation,
@@ -51,13 +57,8 @@ fn epss_sort_key(probability: f64) -> i64 {
 /// The observation schema's bound on a KEV `requiredAction`.
 const KEV_ACTION_MAX: usize = 1000;
 
-fn text(s: &str) -> Option<String> {
+pub(super) fn text(s: &str) -> Option<String> {
     Some(sanitize(s, rules::MAX_TEXT_CHARS)).filter(|t| !t.is_empty())
-}
-
-/// The CVSS version a severity entry states (`"CVSS 3.1"` -> `"3.1"`).
-pub(crate) fn cvss_version(s: &Severity) -> Option<&str> {
-    s.system.strip_prefix("CVSS ")
 }
 
 impl<'a> Deriver<'a> {
@@ -204,6 +205,7 @@ impl<'a> Deriver<'a> {
                 && let Payload::Epss(e) = &o.obs.payload
             {
                 card.epss_probability = Some(e.probability);
+                card.epss_percentile = Some(e.percentile);
                 card.epss_date = Some(e.score_date.clone());
                 card.epss_model_version = text(&e.model_version);
                 card.epss_change_7d = self.epss_change(o);
@@ -230,81 +232,6 @@ impl<'a> Deriver<'a> {
             cards.push(card);
         }
         cards
-    }
-
-    /// Vendor, product and CVSS from vulnerability records. Two sources
-    /// scoring the same CVSS version differently is a disagreement: the
-    /// score is withheld.
-    fn card_records(
-        &mut self,
-        card: &mut VulnerabilityCard,
-        candidates: &mut Vec<Candidate<'a>>,
-        recs: &[&'a StoredObservation],
-    ) {
-        let mut scored: Vec<(&'a StoredObservation, &Severity, &str)> = Vec::new();
-        for &o in recs {
-            let Payload::Vulnerability(v) = &o.obs.payload else {
-                continue;
-            };
-            if card.vendor.is_none()
-                && let Some(a) = v.affected.first()
-            {
-                card.vendor = shipper(a).and_then(text);
-                card.product = text(&a.product);
-            }
-            if let Some((c, version)) = v
-                .severity
-                .iter()
-                .find_map(|c| cvss_version(c).map(|version| (c, version)))
-                && scored
-                    .iter()
-                    .all(|(s, _, _)| s.obs.source_id != o.obs.source_id)
-            {
-                scored.push((o, c, version));
-            }
-        }
-        // Origin families scoring the first-ranked CVSS version disagree.
-        let conflict = scored.first().and_then(|(_, _, first)| {
-            let same_version: Vec<_> = scored
-                .iter()
-                .filter(|(_, _, version)| version == first)
-                .map(|(o, c, _)| (*o, c.score.to_string()))
-                .collect();
-            contest(self.cfg, &same_version)
-        });
-        match (scored.first(), conflict) {
-            (Some((_, _, version)), Some(sides)) => {
-                let version = sanitize(version, 16);
-                let field = self.withheld_field(
-                    &card.cve_id,
-                    "cvss_score",
-                    &sides,
-                    &format!("give different CVSS {version} base scores"),
-                );
-                card.withheld.push(field);
-            }
-            (Some((o, c, version)), None) => {
-                card.cvss_score = Some(c.score);
-                card.cvss_version = text(version);
-                card.cvss_issuer = text(&c.assessor);
-                card.cvss_vector = c.vector.as_deref().and_then(text);
-                candidates.push(Candidate {
-                    priority: 2,
-                    domain: Domain::Severity,
-                    obs: o,
-                });
-            }
-            (None, _) => {}
-        }
-        if card.cvss_score.is_none()
-            && let Some(&o) = recs.first()
-        {
-            candidates.push(Candidate {
-                priority: 2,
-                domain: Domain::AffectedVersions,
-                obs: o,
-            });
-        }
     }
 
     /// CISA's SSVC assessment from the highest-ranked live record that
@@ -371,6 +298,7 @@ impl<'a> Deriver<'a> {
     fn vendor_recommendation(
         &self,
         o: &StoredObservation,
+        vendor: &str,
         reference: &str,
         published_unix: Option<i64>,
     ) -> Option<Recommendation> {
@@ -388,12 +316,20 @@ impl<'a> Deriver<'a> {
             summary: None,
             deadline: None,
             obligation: Obligation::Recommendation,
+            // A vendor fix with no deadline: routine (docs/08 "Action
+            // urgency").
+            urgency: Some(Urgency::Routine),
+            audiences: rules::vendor_scopes(vendor),
             supersedes: self.superseded_revision(o),
             valid_until_unix: self.valid_until(o),
         })
     }
 
-    fn kev_recommendation(&self, kev: &'a StoredObservation) -> Option<Recommendation> {
+    /// A KEV due date's two records (docs/08 "Action urgency"): the
+    /// requirement for the agencies BOD 26-04 binds, which no station
+    /// audience is, and CISA's recommendation to every organization using
+    /// the product, whose audiences come from the reviewed vendor table.
+    fn kev_records(&self, kev: &'a StoredObservation) -> Option<(Recommendation, Recommendation)> {
         let Payload::Kev(k) = &kev.obs.payload else {
             return None;
         };
@@ -403,9 +339,17 @@ impl<'a> Deriver<'a> {
             .attribution
             .display_name
             .clone();
-        Some(Recommendation {
-            summary: Some(rules::kev_action_summary(k.due_date.as_deref(), &issuer)),
-            issuer,
+        let product = vendor_product(Some(&k.vendor), Some(&k.product)).map_or_else(
+            || k.cve.to_uppercase(),
+            |p| sanitize(&p, rules::MAX_TEXT_CHARS),
+        );
+        let requirement = Recommendation {
+            summary: Some(rules::kev_requirement_summary(
+                k.due_date.as_deref(),
+                day_of(self.as_of),
+                &issuer,
+            )),
+            issuer: issuer.clone(),
             reference: k.cve.to_uppercase(),
             // The catalog entry's own day-precision date.
             published_unix: parse_date(&k.date_added).map(|d| d * DAY),
@@ -415,8 +359,35 @@ impl<'a> Deriver<'a> {
             action: Some(sanitize(&k.required_action, KEV_ACTION_MAX)).filter(|t| !t.is_empty()),
             deadline: k.due_date.clone(),
             obligation: Obligation::Requirement,
+            urgency: rules::kev_urgency(&k.date_added, k.due_date.as_deref()),
+            audiences: Vec::new(),
             supersedes: None,
             valid_until_unix: self.valid_until(kev),
+        };
+        let organizations = Recommendation {
+            summary: Some(rules::kev_recommendation_summary(&issuer, &product)),
+            affected_population: Some(rules::kev_recommendation_population(&product)),
+            obligation: Obligation::Recommendation,
+            audiences: rules::vendor_scopes(&k.vendor),
+            ..requirement.clone()
+        };
+        Some((requirement, organizations))
+    }
+
+    /// The urgency input of a KEV entry's recommendation, while its due
+    /// date has not passed.
+    fn kev_guidance(&self, kev: &'a StoredObservation) -> Option<RecommendationInput<'a>> {
+        let Payload::Kev(k) = &kev.obs.payload else {
+            return None;
+        };
+        let due = parse_date(k.due_date.as_deref()?)?;
+        (due >= day_of(self.as_of)).then(|| {
+            (
+                rules::vendor_scopes(&k.vendor),
+                Obligation::Recommendation,
+                rules::kev_urgency(&k.date_added, k.due_date.as_deref()),
+                kev,
+            )
         })
     }
 
@@ -450,7 +421,8 @@ impl<'a> Deriver<'a> {
                 continue;
             };
             let credit_ids = credited.ids;
-            guidance.push((vec![Scope::Enterprise], Obligation::Requirement, o));
+            guidance.extend(self.kev_guidance(o));
+            let (recommendation, organization_recommendation) = self.kev_records(o).unzip();
             let item = PatchItem {
                 vendor: sanitize(&k.vendor, rules::MAX_TEXT_CHARS),
                 product: sanitize(&k.product, rules::MAX_TEXT_CHARS),
@@ -460,7 +432,8 @@ impl<'a> Deriver<'a> {
                 deadline: Some(due.clone()),
                 published_unix: None,
                 credit_ids,
-                recommendation: self.kev_recommendation(o),
+                recommendation,
+                organization_recommendation,
             };
             let key = (
                 false,
@@ -481,7 +454,9 @@ impl<'a> Deriver<'a> {
         let mut items: Vec<(PatchKey, PatchItem, Vec<String>)> = Vec::new();
         let mut guidance: Vec<RecommendationInput<'a>> = Vec::new();
         let mut covered: BTreeSet<String> = BTreeSet::new();
-        let today = day_of(self.as_of);
+        // KEV guidance stands only on a valid catalog snapshot (03: stale
+        // required evidence yields unknown).
+        let catalog = kev.snapshot_valid.then_some(&kev.members);
         let live = self.live.clone();
         for o in live {
             let Some(fix) = fix_statement(o) else {
@@ -494,7 +469,7 @@ impl<'a> Deriver<'a> {
             // The deadline is the authority's own date, credited to it.
             let mut deadline: Option<(String, &'a StoredObservation)> = None;
             for c in &fix.cves {
-                if let Some(&k) = kev.members.get(c)
+                if let Some(&k) = catalog.and_then(|m| m.get(c))
                     && let Payload::Kev(entry) = &k.obs.payload
                     && let Some(due) = &entry.due_date
                     && deadline.as_ref().is_none_or(|(d, _)| due < d)
@@ -538,16 +513,22 @@ impl<'a> Deriver<'a> {
                 // product's users; a catalog deadline is the binding record
                 // when present.
                 if published_unix.is_some() && scoped.insert(vendor.to_lowercase()) {
-                    guidance.push((rules::vendor_scopes(vendor), Obligation::Recommendation, o));
+                    guidance.push((
+                        rules::vendor_scopes(vendor),
+                        Obligation::Recommendation,
+                        Some(Urgency::Routine),
+                        o,
+                    ));
                 }
-                let recommendation = match &deadline {
-                    Some((due, k)) => {
-                        if parse_date(due).is_some_and(|d| d >= today) {
-                            guidance.push((vec![Scope::Enterprise], Obligation::Requirement, k));
-                        }
-                        self.kev_recommendation(k)
+                let (recommendation, organization_recommendation) = match &deadline {
+                    Some((_, k)) => {
+                        guidance.extend(self.kev_guidance(k));
+                        self.kev_records(k).unzip()
                     }
-                    None => self.vendor_recommendation(o, &advisory_id, published_unix),
+                    None => (
+                        self.vendor_recommendation(o, vendor, &advisory_id, published_unix),
+                        None,
+                    ),
                 };
                 let item = PatchItem {
                     vendor: sanitize(vendor, rules::MAX_TEXT_CHARS),
@@ -559,6 +540,7 @@ impl<'a> Deriver<'a> {
                     published_unix,
                     credit_ids: credited.ids,
                     recommendation,
+                    organization_recommendation,
                 };
                 let sort = (
                     item.deadline.is_none(),
@@ -574,7 +556,9 @@ impl<'a> Deriver<'a> {
                 items.push((sort, item, kev_keys));
             }
         }
-        self.kev_only_patches(kev, &covered, &mut items, &mut guidance);
+        if kev.snapshot_valid {
+            self.kev_only_patches(kev, &covered, &mut items, &mut guidance);
+        }
         items.sort_by(|a, b| a.0.cmp(&b.0));
         items.truncate(rules::MAX_PATCHES);
         let mut out = Vec::new();

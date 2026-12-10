@@ -412,6 +412,23 @@ fn declared_entries<R: Read + Seek>(reader: &mut R) -> Result<u64, ParseError> {
     Ok(u64::from_le_bytes(total))
 }
 
+/// One CVE JSON 5 record fetched by id (`cve_record`, the broker's lookup
+/// endpoint): parsed as an archive entry is, with the id it names.
+pub fn parse_record(body: &[u8], receipt: &Receipt, sink: &mut Sink<'_>) -> Result<(), ParseError> {
+    let v: Value = super::json(body)?;
+    let id = str_at(&v, &["cveMetadata", "cveId"])
+        .filter(|id| crate::sanitize::is_cve_id(id))
+        .ok_or_else(|| ParseError::malformed("record has no valid cveMetadata.cveId"))?
+        .to_string();
+    if let Some((observation, sidecars)) = record(body, &id, receipt)? {
+        sink(observation.into())?;
+        for s in sidecars {
+            sink(s)?;
+        }
+    }
+    Ok(())
+}
+
 /// A delta archive. A baseline needs a scratch file: see [`parse_archive`].
 pub fn parse<R: Read + Seek>(
     reader: R,

@@ -22,6 +22,8 @@ pub mod client;
 pub mod config;
 pub mod credentials;
 pub mod cursor;
+pub mod lookup;
+mod outcome;
 pub mod pending;
 pub mod spool;
 pub mod timeutil;

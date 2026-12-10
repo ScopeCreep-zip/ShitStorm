@@ -85,7 +85,7 @@ pub(crate) fn body_words(body: &PageBody) -> u64 {
         PageBody::News { items } => items.iter().map(Sourced::words).sum(),
         PageBody::Media { items } => items.iter().map(Sourced::words).sum(),
         PageBody::Trend { trend } => trend.words(),
-        PageBody::Tip { heading, text } => word_count(heading) + word_count(text),
+        PageBody::Tip { heading, text, .. } => word_count(heading) + word_count(text),
         PageBody::UpNext { entries } => 3 * entries.len() as u64,
         PageBody::SourceStatus { sources, .. } => 12 + 4 * sources.len() as u64,
         PageBody::Bulletin { item } => item.words(),

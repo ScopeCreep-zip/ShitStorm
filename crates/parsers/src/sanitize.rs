@@ -158,16 +158,7 @@ fn decode_entities(input: &str) -> String {
     out
 }
 
-/// `CVE-YYYY-NNNN` with 4 to 19 sequence digits, as the KEV schema bounds it.
-pub fn is_cve_id(s: &str) -> bool {
-    let b = s.as_bytes();
-    b.len() >= 13
-        && b.len() <= 28
-        && &b[..4] == b"CVE-"
-        && b[4..8].iter().all(u8::is_ascii_digit)
-        && b[8] == b'-'
-        && b[9..].iter().all(u8::is_ascii_digit)
-}
+pub use station_contracts::lookups::is_cve_id;
 
 /// Strict `CVE-\d{4}-\d{4,}` matches in free text, in order, de-duplicated,
 /// at most `max`. A match must not be glued to a preceding letter or digit,

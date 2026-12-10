@@ -1,4 +1,4 @@
-use super::cg::{BODY_BOTTOM, LEADING, upper};
+use super::cg::{BODY_BOTTOM, LEADING, PERIOD, upper};
 use super::chrome::{BODY_PX, BODY_WIDTH, DOT, HEADING_INK, LEFT, META_PX, TOP};
 use crate::canvas::{CREAM, GOLD, GRAY, INK, Painter, Shape, TITLE_YELLOW, WHITE};
 use crate::{CLOCK_LEFT, PANEL_BOTTOM, PageContext, SAFE_LEFT, SAFE_RIGHT, TITLE_TOP};
@@ -6,17 +6,18 @@ use station_contracts::publication::{BulletinItem, CorrectionItem};
 use station_contracts::scene::Page;
 use station_products::time;
 
-/// Exceptional bulletin (R06, R12): the whole picture above the lower line
-/// is a banded red field of upper-case text. At the top, in order: the
-/// statement type, the issuer, the audience and the issue time; then the
-/// headline, the action, the expiry and the "not an official alert" note.
-/// The lower line, clock and captions persist. Original station identity
-/// and wording; never an official alert's look or name.
+/// Exceptional bulletin (R06, the 4000's red screen): the whole picture
+/// above the lower line is a banded red field of a few lines in the period
+/// lettering: the station's statement and its audience, the headline and
+/// the action, then the expiry and "not an official emergency alert" while
+/// lines remain; what does not fit there is the credits band's note, as are
+/// the issuer (its credit) and the issue time (its as-of). A headline and
+/// action longer than the screen are cut and the bulletin refused, never
+/// set smaller. The lower line, clock and captions persist. Original
+/// station identity and wording; never an official alert's look or name.
 #[expect(
-    clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
-    clippy::cast_sign_loss,
-    reason = "bulletin line counts are small, clamped non-negative, and stay inside the 1080px frame"
+    reason = "the clock field's left edge is a pixel column of the 1920 px frame"
 )]
 pub(super) fn bulletin(
     p: &mut Painter,
@@ -27,90 +28,97 @@ pub(super) fn bulletin(
 ) {
     super::panels(p, &page.body);
     p.set_clip(SAFE_LEFT, TITLE_TOP, SAFE_RIGHT, PANEL_BOTTOM);
-    let top_room = CLOCK_LEFT as f32 - 28.0 - LEFT;
-
-    let statement = format!(
-        "{} CYBERSECURITY BULLETIN",
-        context.identity.name.to_uppercase()
-    );
-    let issuer = item
-        .issuer
-        .as_deref()
-        .map(crate::text::clean)
-        .filter(|i| !i.is_empty())
-        .or_else(|| {
-            let names: Vec<String> = page
-                .credits
-                .iter()
-                .map(|c| crate::text::clean(c))
-                .filter(|c| !c.is_empty())
-                .collect();
-            (!names.is_empty()).then(|| names.join(", "))
-        })
-        .map_or_else(
-            || "ISSUER NOT STATED".to_string(),
-            |i| format!("FROM {}", upper(&i)),
-        );
+    let px = PERIOD.px;
+    // The first two lines share the heading band with the clock field.
+    let top_room = CLOCK_LEFT as f32 - 8.0 - LEFT;
+    let statement = format!("{} CYBER BULLETIN", context.identity.name.to_uppercase());
     let audience = item.scope.map_or_else(
         || "AUDIENCE NOT STATED".to_string(),
         |scope| format!("FOR {}", upper(scope.label())),
     );
-    let issued = match item.issued_unix.or(page.as_of_unix) {
-        Some(unix) => format!("ISSUED {}", upper(&time::stamp(unix))),
-        None => "ISSUE TIME NOT STATED".to_string(),
-    };
-    // Header lines wrap at word boundaries; nothing in them is shortened.
-    let mut y = TITLE_TOP as f32 + 52.0;
-    for (index, line) in [statement, issuer, audience, issued].iter().enumerate() {
-        let room = if index == 0 { top_room } else { BODY_WIDTH };
-        let (lines, _) = p.fonts.wrap(line, BODY_PX, &[room], 2);
-        for line in &lines {
-            p.text(line, LEFT, y, BODY_PX, CREAM);
-            y += BULLETIN_PITCH;
+    let mut line = 0;
+    for (text, color) in [(&statement, WHITE), (&audience, TITLE_YELLOW)] {
+        let room = if line < 2 { top_room } else { BODY_WIDTH };
+        for row in p.fonts.wrap(text, px, &[room], 2).0 {
+            p.text(&row, LEFT, bulletin_line(line), px, color);
+            line += 1;
         }
     }
-    y += BULLETIN_PITCH;
-
-    let bottom = PANEL_BOTTOM as f32 - 10.0;
-    // Lines kept after the headline and action for the expiry and the note.
-    let tail = 2.0 * BULLETIN_PITCH;
-    let room_lines = |y: f32| ((bottom - tail - y) / BULLETIN_PITCH).floor().max(0.0) as usize;
-    // The headline takes every line it needs; one that does not fit the
-    // screen is recorded as cut and the bulletin is not aired.
-    let (headline, _) = p.fonts.wrap(
-        &upper(&item.headline),
-        BODY_PX,
+    let lines = LINES;
+    // The audience line states the scope the products compiler prefixes to
+    // the headline ("Scope: Enterprise."), so it is not drawn twice.
+    let headline = item
+        .scope
+        .and_then(|scope| {
+            item.headline
+                .strip_prefix(&format!("Scope: {}. ", scope.label()))
+        })
+        .unwrap_or(&item.headline);
+    let (rows, _) = p.fonts.wrap(
+        &upper(headline),
+        px,
         &[BODY_WIDTH],
-        room_lines(y).max(1),
+        lines.saturating_sub(line).max(1),
     );
-    for line in &headline {
-        p.text(line, LEFT, y, BODY_PX, WHITE);
-        y += BULLETIN_PITCH;
+    for row in &rows {
+        p.text(row, LEFT, bulletin_line(line), px, WHITE);
+        line += 1;
     }
     if let Some(action) = &item.action {
-        let label_end = p.text("ACTION:", LEFT, y, BODY_PX, TITLE_YELLOW);
-        let first = BODY_WIDTH - (label_end - LEFT) - 16.0;
-        let (lines, _) = p.fonts.wrap(
+        let label_end = p.text("ACTION:", LEFT, bulletin_line(line), px, TITLE_YELLOW);
+        // The action continues the label's run after one space (an inline
+        // label, not a column).
+        let space = p.measure(" ", px);
+        let first = BODY_WIDTH - (label_end - LEFT) - space;
+        let (rows, _) = p.fonts.wrap(
             &upper(action),
-            BODY_PX,
+            px,
             &[first, BODY_WIDTH],
-            room_lines(y).max(1),
+            lines.saturating_sub(line).max(1),
         );
-        for (index, line) in lines.iter().enumerate() {
-            let x = if index == 0 { label_end + 16.0 } else { LEFT };
-            p.text(line, x, y, BODY_PX, CREAM);
-            y += BULLETIN_PITCH;
+        for (index, row) in rows.iter().enumerate() {
+            if index == 0 {
+                p.text(
+                    &format!(" {row}"),
+                    label_end,
+                    bulletin_line(line),
+                    px,
+                    CREAM,
+                );
+            } else {
+                p.text(row, LEFT, bulletin_line(line), px, CREAM);
+            }
+            line += 1;
         }
     }
     let expires = format!("EXPIRES {}", upper(&time::stamp(item.expires_unix)));
-    p.text(&expires, LEFT, y, BODY_PX, CREAM);
-    y += BULLETIN_PITCH;
-    p.text("NOT AN OFFICIAL EMERGENCY ALERT.", LEFT, y, BODY_PX, GOLD);
-    super::chrome::footer(p, context, page, numbering, None, None);
+    let mut note = Vec::new();
+    for (text, color) in [(expires, CREAM), (NOT_OFFICIAL.to_string(), GOLD)] {
+        if line < lines && p.fonts.width(&text, px) <= BODY_WIDTH {
+            p.text(&text, LEFT, bulletin_line(line), px, color);
+            line += 1;
+        } else {
+            note.push(text);
+        }
+    }
+    let note = (!note.is_empty()).then(|| note.join(". "));
+    super::chrome::footer(p, context, page, numbering, note.as_deref(), None);
     p.clear_clip();
 }
 
-const BULLETIN_PITCH: f32 = 56.0;
+const NOT_OFFICIAL: &str = "NOT AN OFFICIAL EMERGENCY ALERT.";
+
+/// Period lines on the red field: from the heading band to the panel foot
+/// at the period leading.
+const LINES: usize = 9;
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "bulletin line indices are below LINES"
+)]
+fn bulletin_line(index: usize) -> f32 {
+    TITLE_TOP as f32 + 60.0 + index as f32 * PERIOD.leading
+}
 
 /// Correction text page (R06 text, R11 strip): a cream strip names the
 /// correction and its issue time; the withdrawn and corrected statements

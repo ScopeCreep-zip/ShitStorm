@@ -169,7 +169,6 @@ fn the_record_carries_versions_speech_music_and_substitutions() {
                 "local-forecast",
                 "Music: \"Local Forecast\" by Kevin MacLeod",
             )),
-            credit_in_caption: frame == 200,
             credit_in_ticker: true,
         };
         assert!(
@@ -190,7 +189,7 @@ fn the_record_carries_versions_speech_music_and_substitutions() {
     assert_eq!(page.music.len(), 1);
     let music = &page.music[0];
     assert_eq!(music.track_id, "local-forecast");
-    assert!(music.credit_in_caption && music.credit_in_ticker);
+    assert!(music.credit_in_ticker);
 }
 
 #[test]

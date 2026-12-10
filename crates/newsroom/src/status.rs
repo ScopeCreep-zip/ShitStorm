@@ -11,10 +11,18 @@
 //! hours without a statement it leaves current conditions and is recorded
 //! as a stale open incident the provider never resolved. Silence is not a
 //! recovery either way.
+//!
+//! An open incident is observed harm only when the provider states a
+//! partial or major outage of an affected component (Atlassian: "completely
+//! broken for a subset of customers", "completely unavailable"). One with
+//! only degraded performance, or no component status at all, is the
+//! provider's own attributed statement: it sets no condition, but a scope
+//! it concerns cannot say "no new reports" (docs/08 "Provider incidents").
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
+use station_contracts::extension::{ComponentState, Facts};
 use station_contracts::observation::{IncidentState, Outage, Payload};
 use station_contracts::publication::{IncidentItem, IncidentPhase, IncidentSeverity, Scope};
 
@@ -59,8 +67,16 @@ pub(crate) struct Incident<'a> {
 pub(crate) struct IncidentRows<'a> {
     /// Displayable items with their ledger rows, ranked and bounded.
     pub items: Vec<(IncidentItem, LedgerItem)>,
-    /// (scopes, evidence, recovering?) for every confirmed open incident.
-    pub current_events: Vec<(Vec<Scope>, &'a StoredObservation, bool)>,
+    pub events: CurrentEvents<'a>,
+}
+
+/// What the classifier reads of current conditions.
+pub(crate) struct CurrentEvents<'a> {
+    /// (scopes, evidence, recovering?) for every confirmed open incident
+    /// that establishes harm, and every one in its monitoring phase.
+    pub harm: Vec<(Vec<Scope>, &'a StoredObservation, bool)>,
+    /// (scopes, evidence) for confirmed disruptions that establish no harm.
+    pub reported: Vec<(Vec<Scope>, &'a StoredObservation)>,
     /// Scopes of open incidents that are no longer confirmed.
     pub unconfirmed: Vec<Vec<Scope>>,
 }
@@ -127,6 +143,7 @@ impl<'a> Deriver<'a> {
     ) -> IncidentRows<'a> {
         let mut rows = Vec::new();
         let mut current_events = Vec::new();
+        let mut reported = Vec::new();
         let mut unconfirmed = Vec::new();
         for ((source_id, _), incident) in all {
             let s = incident.status;
@@ -173,6 +190,7 @@ impl<'a> Deriver<'a> {
                 obs: incident.obs,
             }];
             let text = |t: &str| sanitize(t, rules::MAX_TEXT_CHARS);
+            let component_states = component_states(incident.obs);
             let key = format!("incident:{provider}:{}", text(&s.incident_id));
             let Some(credited) = self.credit(&key, &candidates, usize::MAX) else {
                 continue;
@@ -190,13 +208,28 @@ impl<'a> Deriver<'a> {
                     .filter(|c| !c.is_empty())
                     .take(8)
                     .collect(),
+                component_states: component_states
+                    .iter()
+                    .map(|c| ComponentState {
+                        name: text(&c.name),
+                        status: c.status,
+                    })
+                    .filter(|c| !c.name.is_empty())
+                    .take(8)
+                    .collect(),
                 started_unix: ts(incident.obs.obs.event_at.as_deref()),
                 updated_unix: incident.updated,
                 credit_ids: credited.ids,
                 overflow_credit_ids: credited.overflow,
             };
-            if phase != IncidentPhase::Resolved {
-                current_events.push((scopes, incident.obs, phase == IncidentPhase::Recovering));
+            let harm = component_states.iter().any(|c| c.status.is_outage());
+            match phase {
+                IncidentPhase::Disruption if harm => {
+                    current_events.push((scopes, incident.obs, false));
+                }
+                IncidentPhase::Disruption => reported.push((scopes, incident.obs)),
+                IncidentPhase::Recovering => current_events.push((scopes, incident.obs, true)),
+                IncidentPhase::Resolved => {}
             }
             let phase_rank = match phase {
                 IncidentPhase::Disruption => 0u8,
@@ -226,8 +259,23 @@ impl<'a> Deriver<'a> {
         rows.truncate(rules::MAX_INCIDENTS);
         IncidentRows {
             items: rows.into_iter().map(|(_, i, l)| (i, l)).collect(),
-            current_events,
-            unconfirmed,
+            events: CurrentEvents {
+                harm: current_events,
+                reported,
+                unconfirmed,
+            },
         }
     }
+}
+
+/// The provider's stated component statuses for this revision; empty when
+/// its feed states none.
+fn component_states(o: &StoredObservation) -> &[ComponentState] {
+    o.facts
+        .iter()
+        .find_map(|f| match f {
+            Facts::Components { components } => Some(components.as_slice()),
+            _ => None,
+        })
+        .unwrap_or_default()
 }

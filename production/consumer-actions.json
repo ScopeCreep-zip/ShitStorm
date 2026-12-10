@@ -1,7 +1,7 @@
 {
-  "version": "2",
-  "library_id": "consumer-actions-2",
-  "note": "Reviewed consumer advisory categories and the action the station gives for each (products.json consumer: 'approved consumer advisory', binding 'category, reviewed action, attribution; scoped impact'). An advisory is tagged with the first category whose issuer list names its registry source, one of whose terms appears in its title on whole-word boundaries (case-insensitive, punctuation as word breaks), and none of whose exclusions does. Titles only: summaries mention neighbouring products too often to scope a consumer action. Advisories that match nothing stay in the general advisory view and the ledger. Version 2: `subject` is how the station names the category's devices or software on air (\"On the radar for home routers: a security advisory from CERT Polska.\"); the issuer's own title is never shown.",
+  "version": "3",
+  "library_id": "consumer-actions-3",
+  "note": "Reviewed consumer advisory categories and the action the station gives for each (products.json consumer: 'approved consumer advisory', binding 'category, reviewed action, attribution; scoped impact'). An advisory is tagged with the first category whose issuer list names its registry source, one of whose terms appears in its title on whole-word boundaries (case-insensitive, punctuation as word breaks), and none of whose exclusions does. Titles only: summaries mention neighbouring products too often to scope a consumer action. Advisories that match nothing stay in the general advisory view and the ledger. Version 2: `subject` is how the station names the category's devices or software on air (\"On the radar for home routers: a security advisory from CERT Polska.\"); the issuer's own title is never shown. `name_model` (Home router): when the title names a model (the words before the category term, back to \"in\", \"for\", \"of\" or punctuation, one of them with a digit), the page names that model instead of the whole category (\"On the radar for the SDMC NME5410_MESH router: a security advisory from CERT Polska.\"), so owners of other routers are not told to act; the model is an identifier taken from the title, not its wording. Version 3: `model_action` (Home router) is the action for the model a title names, with `{model}` for it, so the page tells that product's owners what to do rather than giving every router owner the category's action. `display_action` is the action's one-line screen form (upper case, at most 32 characters; docs/08 \"Display forms\"); the spoken action stays whole.",
   "categories": [
     {
       "category": "Windows",
@@ -28,7 +28,8 @@
         "defender for identity",
         "host guardian"
       ],
-      "action": "Install the latest Windows updates from Settings, then restart."
+      "action": "Install the latest Windows updates from Settings, then restart.",
+      "display_action": "INSTALL WINDOWS UPDATES"
     },
     {
       "category": "Web browser",
@@ -36,7 +37,8 @@
       "issuers": ["msrc", "ncsc", "jpcert", "cert_cc"],
       "terms": ["chromium", "google chrome", "microsoft edge", "firefox", "safari"],
       "exclusions": ["webview", "electron"],
-      "action": "Update your web browser and restart it."
+      "action": "Update your web browser and restart it.",
+      "display_action": "UPDATE YOUR WEB BROWSER"
     },
     {
       "category": "Microsoft Office",
@@ -54,7 +56,8 @@
         "microsoft powerpoint"
       ],
       "exclusions": ["sharepoint", "office online server", "exchange", "server"],
-      "action": "Update Microsoft Office from any Office app: File, Account, Update Options."
+      "action": "Update Microsoft Office from any Office app: File, Account, Update Options.",
+      "display_action": "UPDATE MICROSOFT OFFICE"
     },
     {
       "category": "PDF reader",
@@ -62,7 +65,8 @@
       "issuers": ["jpcert", "ncsc", "cert_cc"],
       "terms": ["adobe acrobat", "acrobat reader", "adobe reader"],
       "exclusions": [],
-      "action": "Update Adobe Acrobat Reader from its Help menu."
+      "action": "Update Adobe Acrobat Reader from its Help menu.",
+      "display_action": "UPDATE ACROBAT READER"
     },
     {
       "category": "Phone or tablet",
@@ -70,7 +74,8 @@
       "issuers": ["ncsc", "jpcert", "cert_cc"],
       "terms": ["iphone", "ipad", "ipados", "apple ios", "android"],
       "exclusions": ["cisco", "ios xe", "ios xr", "android studio"],
-      "action": "Install the latest system update on your phone or tablet."
+      "action": "Install the latest system update on your phone or tablet.",
+      "display_action": "INSTALL THE SYSTEM UPDATE"
     },
     {
       "category": "Home router",
@@ -78,7 +83,10 @@
       "issuers": ["cert_pl", "cert_cc", "jpcert", "ncsc"],
       "terms": ["router", "routers", "wi fi router", "wireless router"],
       "exclusions": ["enterprise", "industrial", "cisco", "juniper", "core router"],
-      "action": "Check the router maker's website or app for a firmware update and install it."
+      "action": "Check the router maker's website or app for a firmware update and install it.",
+      "display_action": "CHECK FOR ROUTER FIRMWARE",
+      "name_model": true,
+      "model_action": "Check the maker's website or app for a firmware update for the {model} and install it."
     }
   ]
 }

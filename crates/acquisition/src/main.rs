@@ -13,7 +13,8 @@ const USAGE: &str =
 
 commands:
   run                   poll enabled sources until <state>/control/stop exists
-  once [--source <id>]  run one cycle (or one named source), then exit
+  once [--source <id>]  run one cycle and the wanted record lookups (or one
+                        named source), then exit
   list                  show every registry source and whether it would be fetched
 
 options:
@@ -123,7 +124,11 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let reports = broker.run_cycle(timeutil::now(), only.as_deref());
+    let now = timeutil::now();
+    let mut reports = broker.run_cycle(now, only.as_deref());
+    if only.is_none() {
+        reports.extend(broker.run_lookups(now));
+    }
     let mut failed = false;
     for r in &reports {
         let text = match &r.outcome {

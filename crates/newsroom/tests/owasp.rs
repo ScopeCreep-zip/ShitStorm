@@ -54,11 +54,16 @@ fn action<'p>(p: &'p Publication, cve: &str) -> Option<(&'p PublishedClaim, &'p 
 }
 
 #[test]
-fn a_developer_tool_card_gets_its_weakness_line_credited_to_owasp() {
+fn a_package_card_gets_its_weakness_line_credited_to_owasp() {
     let cfg = config(&["kev", "cve"]);
     let t = now();
     let entry = kev_from("GitLab", "CVE-2026-2000", t);
-    let rec = record("cve", "CVE-2026-2000", 8.1, t - DAY);
+    // A package in an ecosystem: developers build with it.
+    let mut rec = record("cve", "CVE-2026-2000", 8.1, t - DAY);
+    if let Payload::Vulnerability(v) = &mut rec.payload {
+        v.affected[0].ecosystem = Some("npm".into());
+    }
+    let rec = seal(rec);
     let mut p = Pipeline::new("owasp-developer");
     p.deliver_lines(
         &[
@@ -96,48 +101,70 @@ fn a_developer_tool_card_gets_its_weakness_line_credited_to_owasp() {
     );
 }
 
+/// A vendor product's CWE line is advice to its vendor's developers, and a
+/// virtual patch fits only a server an attacker reaches directly (the
+/// live board of 2026-12-10 gave injection advice to .NET Framework users
+/// and a virtual patch for a local kernel race).
 #[test]
-fn an_enterprise_kev_card_gets_its_weakness_line_or_the_catalog_category_and_gaps_get_nothing() {
+fn an_enterprise_kev_card_gets_virtual_patching_only_for_a_reachable_server() {
     let cfg = config(&["kev", "cve"]);
     let t = now();
-    let entry = kev_from("Acme", "CVE-2026-2001", t);
-    let gap_only = kev_from("Acme", "CVE-2026-2004", t);
-    let rec = record("cve", "CVE-2026-2002", 6.0, t - DAY);
+    let server = kev_from("Acme", "CVE-2026-2001", t);
+    let mut server_rec = record("cve", "CVE-2026-2001", 9.8, t - DAY);
+    let local = kev_from("Acme", "CVE-2026-2004", t);
+    let mut local_rec = record("cve", "CVE-2026-2004", 7.8, t - DAY);
+    for (o, vector) in [
+        (
+            &mut server_rec,
+            "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        ),
+        (
+            &mut local_rec,
+            "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+        ),
+    ] {
+        if let Payload::Vulnerability(v) = &mut o.payload {
+            v.severity[0].vector = Some(vector.into());
+        }
+        *o = seal(o.clone());
+    }
+    let unscored = kev_from("Acme", "CVE-2026-2005", t);
+    let gap = record("cve", "CVE-2026-2002", 6.0, t - DAY);
     let mut p = Pipeline::new("owasp-enterprise");
     p.deliver_lines(
         &[
-            line(&entry),
-            weaknesses(&entry, &["CWE-254", "CWE-89"]),
-            line(&gap_only),
-            weaknesses(&gap_only, &["CWE-254"]),
-            line(&rec),
-            weaknesses(&rec, &["CWE-254"]),
+            line(&server),
+            weaknesses(&server, &["CWE-254", "CWE-89"]),
+            line(&server_rec),
+            line(&local),
+            weaknesses(&local, &["CWE-362"]),
+            line(&local_rec),
+            line(&unscored),
+            weaknesses(&unscored, &["CWE-89"]),
+            line(&gap),
+            weaknesses(&gap, &["CWE-254"]),
         ],
         t - HOUR,
     );
     let publication = p.publish(&cfg, t);
-    // The first CWE with guidance gives its line, although the card's scope
-    // is enterprise and the entry's audience developer.
+    // Network, no user action: the virtual patch, never the SQL injection
+    // advice only the vendor's developers could follow.
     let (_, credit) = action(&publication, "CVE-2026-2001").unwrap();
-    assert_eq!(
-        credit.advisory_id.as_deref(),
-        Some("SQL Injection Prevention Cheat Sheet")
-    );
-    // No CWE with guidance: the known-exploited category's line.
-    let (_, credit) = action(&publication, "CVE-2026-2004").unwrap();
     assert_eq!(
         credit.advisory_id.as_deref(),
         Some("Virtual Patching Cheat Sheet")
     );
-    // Only a gap, no category: no action line at all.
-    assert!(action(&publication, "CVE-2026-2002").is_none());
-    let card = publication
-        .views
-        .vulnerabilities
-        .iter()
-        .find(|c| c.cve_id == "CVE-2026-2002")
-        .unwrap();
-    assert_eq!(card.action_claim_id, None);
+    // A local flaw, a card with no vector, and a gap: no line at all.
+    for cve in ["CVE-2026-2004", "CVE-2026-2005", "CVE-2026-2002"] {
+        assert!(action(&publication, cve).is_none(), "{cve}");
+        let card = publication
+            .views
+            .vulnerabilities
+            .iter()
+            .find(|c| c.cve_id == cve)
+            .unwrap();
+        assert_eq!(card.action_claim_id, None, "{cve}");
+    }
 }
 
 #[test]

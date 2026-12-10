@@ -332,6 +332,20 @@ pub fn date(s: &str, current_year: u32) -> Option<Slot> {
     })
 }
 
+/// Days since the Unix epoch of an ISO date (`2026-12-10`).
+#[must_use]
+pub fn day_number(s: &str) -> Option<i64> {
+    // Days-from-civil (Howard Hinnant's algorithm).
+    let (y, m, d) = parse_date(s)?;
+    let y = i64::from(y) - i64::from(m <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let m = i64::from(m);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + i64::from(d) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe - 719_468)
+}
+
 /// Calendar year (UTC) of a Unix time.
 #[must_use]
 pub fn year_of_unix(unix: u64) -> u32 {

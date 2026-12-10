@@ -67,7 +67,7 @@ fn tampered_or_unsafe_assets_are_refused() {
     .unwrap();
     let intact = Renderer::new(&dir).unwrap();
     assert!(intact.warnings().is_empty(), "{:?}", intact.warnings());
-    assert_eq!(intact.icon_count(), 36);
+    assert_eq!(intact.icon_count(), 358);
 
     // One flipped byte in a font strike, a sky icon and a Mosaic sprite.
     let font = dir.join("assets/fonts/spleen/spleen-12x24.bdf");
@@ -98,7 +98,7 @@ fn tampered_or_unsafe_assets_are_refused() {
 
     let mut tampered = Renderer::new(&dir).unwrap();
     assert!(!tampered.has_font());
-    assert_eq!(tampered.icon_count(), 33);
+    assert_eq!(tampered.icon_count(), 355);
     let warnings = tampered.warnings().join("\n");
     assert!(warnings.contains("font.spleen.12x24"), "{warnings}");
     assert!(warnings.contains("mosaic.world"), "{warnings}");
@@ -190,13 +190,11 @@ fn a_layout_contract_that_differs_from_the_drawn_geometry_is_refused() {
     let mut layouts: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     layouts["regions"]["captions"] = serde_json::json!([96, 860, 1728, 86]);
-    layouts["motion"]["wipe"]["frames"] = 12.into();
     fs::write(&path, layouts.to_string()).unwrap();
     let Err(err) = Renderer::new(&dir) else {
         panic!("a drifted layout contract loaded");
     };
     let why = err.to_string();
     assert!(why.contains("region `captions`"), "{why}");
-    assert!(why.contains("motion.wipe.frames"), "{why}");
     fs::remove_dir_all(&dir).unwrap();
 }

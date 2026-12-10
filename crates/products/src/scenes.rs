@@ -17,11 +17,12 @@ fn first(drafts: Vec<Draft>) -> Option<Draft> {
 }
 
 impl Compiler<'_> {
-    /// The Local Forecast for the briefing's conditions part: its first
-    /// page, halved on period and line boundaries until it can be shown in
-    /// frames `start..end` after `pages`. `None` when no part of it can,
-    /// and the conditions board takes the part; trials are not logged as
-    /// refusals because the board replaces them.
+    /// What holds now from the Local Forecast, for the briefing's
+    /// conditions part: as many of its lines as can be shown in frames
+    /// `start..end` after `pages`. `None` when not even one can, and the
+    /// conditions board takes the part; trials are not logged as refusals
+    /// because the board replaces them and the conditions slot carries
+    /// the whole part.
     fn briefing_forecast(
         &mut self,
         info: SceneInfo<'_>,
@@ -29,15 +30,35 @@ impl Compiler<'_> {
         start: u64,
         end: u64,
     ) -> Option<Draft> {
-        let mut draft = first(self.local_forecast()).filter(|d| !d.credits.display.is_empty())?;
+        let draft = first(self.local_forecast(crate::views::Horizon::Now))
+            .filter(|d| !d.credits.display.is_empty())?;
+        self.forecast_page_in(info, pages, &draft, (start, end))
+    }
+
+    /// `draft` as one page in frames `start..end` after `pages`, halved to
+    /// its first half until the presenter admits it: a briefing part is
+    /// one fixed page, so it keeps only what that page can show and never
+    /// a "not shown" remainder (docs/08 "Briefing parts"). Only the final
+    /// refusal, of a page of one item, is logged.
+    fn briefing_page(
+        &mut self,
+        info: SceneInfo<'_>,
+        pages: &[Page],
+        mut draft: Draft,
+        (start, end): (u64, u64),
+    ) -> Option<Page> {
         loop {
             let mut trial = pages.to_vec();
             trial.push(draft.clone().into_page(start, end));
             let check = self.page_check(info, &trial, trial.len() - 1);
             if self.presenter.check(&check).is_ok() {
-                return Some(draft);
+                return trial.pop();
             }
-            draft = self.split(&draft)?.0;
+            let Some((first, _)) = self.split(&draft) else {
+                self.admits(info, &trial, trial.len() - 1);
+                return None;
+            };
+            draft = first;
         }
     }
 
@@ -194,12 +215,11 @@ impl Compiler<'_> {
                     }
                     observed = true;
                 }
-                pages.push(draft.into_page(cursor, end));
-                if self.admits(info, &pages, pages.len() - 1) {
+                if let Some(page) = self.briefing_page(info, &pages, draft, (cursor, end)) {
+                    pages.push(page);
                     aired = true;
                     break;
                 }
-                pages.pop();
             }
             if aired {
                 cursor = end;

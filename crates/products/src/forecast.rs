@@ -9,19 +9,28 @@
 //! Tuesday), the EPSS 30-day probability as FIRST publishes it, the
 //! week-over-week KEV count, and provider incidents in their stated phase.
 //! A day with nothing scheduled shows the unknown sky, never calm.
+//!
+//! Each line is credited to the output it states alone: a current
+//! condition to its `current_credit_ids`, an outlook to its
+//! `outlook_credit_ids` (docs/08 "Credits per output").
 
 use station_contracts::publication::{
     CurrentCondition, IncidentItem, IncidentPhase, PatchItem, Publication, Scope, ScopeAssessment,
     ThreatOutlook, UnknownReason, VulnerabilityCard,
 };
-use station_contracts::scene::{
-    ExtendedForecast, ForecastLine, ForecastPanel, ForecastPeriod, LocalForecast,
-};
+use station_contracts::scene::{ForecastLine, ForecastPeriod, LocalForecast};
 use station_narration::forecast::{Phrase, UNKNOWN_ORDER, audience};
-use station_narration::{Evidence, ForecastLexicon, SkyClass};
+use station_narration::{Evidence, ForecastLexicon, single_event};
 
 use crate::sourced::{Credits, eligible, has_credit};
 use crate::time::{self, Zone};
+
+mod display;
+mod extended;
+mod ticker;
+
+pub use extended::extended_forecast;
+pub(crate) use ticker::{incident_ticker_text, kev_ticker, ticker_statements};
 
 /// Names read in one list before the rest are counted.
 const MAX_NAMED: usize = 3;
@@ -29,6 +38,28 @@ const MAX_NAMED: usize = 3;
 /// catalog listing.
 const EPSS_SOURCE: &str = "epss";
 const KEV_SOURCE: &str = "kev";
+/// Every published deadline is a KEV due date, which binds US federal
+/// civilian agencies alone (BOD 26-04), so a panel never shows it bare.
+const FEDERAL_DEADLINE: (&str, &str) = ("US federal deadline", "US federal deadlines");
+
+/// Which output of a row a line states.
+#[derive(Clone, Copy)]
+enum Axis {
+    Current,
+    Outlook,
+    /// An audience with neither: the row's own credits, if any.
+    Row,
+}
+
+impl Axis {
+    fn ids(self, row: &ScopeAssessment) -> &[String] {
+        match self {
+            Axis::Current => &row.current_credit_ids,
+            Axis::Outlook => &row.outlook_credit_ids,
+            Axis::Row => &row.credit_ids,
+        }
+    }
+}
 
 /// The card credited to `source_id` alone, for a line stating only that
 /// source's claim (its other claims, the action among them, are not said).
@@ -57,6 +88,8 @@ pub(crate) struct Statement {
     /// Whether the sentence rests on its sources; the ticker carries only
     /// these, each with its sources.
     attributed: bool,
+    /// The R08 screen form (`display` module).
+    display: Option<String>,
 }
 
 impl Statement {
@@ -66,6 +99,7 @@ impl Statement {
             text: format!("{}.", self.text),
             credit_ids: self.credits.ids,
             evidence_ids: self.credits.evidence,
+            display: self.display,
         }
     }
 }
@@ -97,7 +131,7 @@ const NOW: &str = "Right now, ";
 const AHEAD: &str = "Looking ahead, ";
 const QUIET: &str = ", with no new reports in monitored sources";
 
-fn plural(n: usize, one: &str, many: &str) -> String {
+pub(super) fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
@@ -130,16 +164,24 @@ pub(crate) fn rows(publication: &Publication) -> Vec<ScopeAssessment> {
 }
 
 /// One sentence naming every audience in `group` (all six fit), opened by
-/// `lead` and credited to their rows; `None` for an empty group.
+/// `lead` and credited to the rows' `axis` output; `None` for an empty
+/// group.
 fn group_statement(
     publication: &Publication,
     group: &[&ScopeAssessment],
     (lead, phrase, frame): (&str, &Phrase, &str),
-    attributed: bool,
+    (axis, attributed): (Axis, bool),
 ) -> Option<Statement> {
     let names: Vec<String> = group.iter().map(|r| audience(r.scope).into()).collect();
     let scope = list(&names, Scope::ALL.len(), ("audience", "audiences"));
-    let owned: Vec<ScopeAssessment> = group.iter().map(|r| (*r).clone()).collect();
+    let owned: Vec<ScopeAssessment> = group
+        .iter()
+        .map(|r| ScopeAssessment {
+            credit_ids: axis.ids(r).to_vec(),
+            ..(*r).clone()
+        })
+        .collect();
+    let scopes: Vec<Scope> = group.iter().map(|r| r.scope).collect();
     (!group.is_empty()).then(|| Statement {
         text: capitalized(&format!(
             "{lead}{}{frame}",
@@ -147,15 +189,16 @@ fn group_statement(
         )),
         credits: Credits::of(publication, &owned),
         attributed,
+        display: display::fragment(&display::level_words(phrase), &display::audiences(&scopes)),
     })
 }
 
-/// The conditions as a forecaster gives them: what is observed now
-/// (strongest first, the quiet audiences last), then the outlook (strongest
-/// first), each line opened by its time cue so an audience that is calm now
-/// and under a watch ahead never reads as both at once; then the audiences
-/// with neither, whose line holds for both. No audience is left out.
-fn condition_statements(publication: &Publication, lexicon: &ForecastLexicon) -> Vec<Statement> {
+/// What is observed now, as a forecaster gives it: the conditions
+/// (strongest first, the quiet audiences last), each line opened by its
+/// time cue so an audience that is calm now and under a watch ahead never
+/// reads as both at once; then the audiences with neither, whose line
+/// holds for both. With `outlook_statements`, no audience is left out.
+fn current_statements(publication: &Publication, lexicon: &ForecastLexicon) -> Vec<Statement> {
     let rows = rows(publication);
     let mut out = Vec::new();
     for state in [
@@ -166,13 +209,28 @@ fn condition_statements(publication: &Publication, lexicon: &ForecastLexicon) ->
         CurrentCondition::NoNewReports,
     ] {
         let group: Vec<&ScopeAssessment> = rows.iter().filter(|r| r.current == state).collect();
-        // "Calm" is said only with "no new reports" and stays off the ticker.
+        // "Calm" is said only with "no new reports" and stays off the
+        // ticker; "scattered" needs two events, not two audiences.
         let quiet = state == CurrentCondition::NoNewReports;
-        let single = !quiet && group.len() == 1 && group[0].current_event_count <= 1;
+        let single = !quiet && single_event(&group);
         let frame = if quiet { QUIET } else { "" };
         let phrase = (NOW, lexicon.current(state, single), frame);
-        out.extend(group_statement(publication, &group, phrase, !quiet));
+        out.extend(group_statement(
+            publication,
+            &group,
+            phrase,
+            (Axis::Current, !quiet),
+        ));
     }
+    let reasons = UNKNOWN_ORDER.map(Some).into_iter().chain([None]);
+    out.extend(reasons.filter_map(|reason| unknown_statement(publication, &rows, reason, lexicon)));
+    out
+}
+
+/// The outlook, strongest first, each line opened by its time cue.
+fn outlook_statements(publication: &Publication, lexicon: &ForecastLexicon) -> Vec<Statement> {
+    let rows = rows(publication);
+    let mut out = Vec::new();
     for state in [
         ThreatOutlook::SevereThreatWarning,
         ThreatOutlook::ScopedWarning,
@@ -181,10 +239,13 @@ fn condition_statements(publication: &Publication, lexicon: &ForecastLexicon) ->
     ] {
         let group: Vec<&ScopeAssessment> = rows.iter().filter(|r| r.outlook == state).collect();
         let phrase = (AHEAD, lexicon.outlook(state), "");
-        out.extend(group_statement(publication, &group, phrase, true));
+        out.extend(group_statement(
+            publication,
+            &group,
+            phrase,
+            (Axis::Outlook, true),
+        ));
     }
-    let reasons = UNKNOWN_ORDER.map(Some).into_iter().chain([None]);
-    out.extend(reasons.filter_map(|reason| unknown_statement(publication, &rows, reason, lexicon)));
     out
 }
 
@@ -213,37 +274,70 @@ fn unknown_statement(
             ": not enough current observations",
         ),
     };
-    group_statement(publication, &group, phrase, false)
+    group_statement(publication, &group, phrase, (Axis::Row, false))
 }
 
 fn incident_statements(publication: &Publication, lexicon: &ForecastLexicon) -> Vec<Statement> {
     eligible(publication, &publication.views.incidents)
         .into_iter()
         .map(|item: IncidentItem| {
-            let kind = match item.phase {
-                IncidentPhase::Disruption => Evidence::ProviderDisruption,
-                IncidentPhase::Recovering => Evidence::ProviderRecovering,
-                IncidentPhase::Resolved => Evidence::ProviderResolved,
-            };
-            let text = lexicon
-                .evidence(kind)
-                .fill(&[("subject", item.provider.trim())]);
+            let kind = incident_kind(&item);
+            let display = (kind != Evidence::ProviderReported)
+                .then(|| {
+                    let level = display::level_words(lexicon.evidence(kind));
+                    display::fragment(&level, &item.provider)
+                })
+                .flatten();
             Statement {
-                text: capitalized(&text),
+                text: capitalized(&incident_phrase(&item, lexicon)),
                 credits: Credits::of(publication, std::slice::from_ref(&item)),
                 attributed: true,
+                display,
             }
         })
         .collect()
 }
 
+/// An open incident is a disruption only when the provider states a
+/// component in partial or major outage; otherwise it is the provider's
+/// report, which sets no condition (docs/08 "Provider incidents").
+fn incident_kind(item: &IncidentItem) -> Evidence {
+    match item.phase {
+        IncidentPhase::Disruption if item.component_states.iter().any(|c| c.status.is_outage()) => {
+            Evidence::ProviderDisruption
+        }
+        IncidentPhase::Disruption => Evidence::ProviderReported,
+        IncidentPhase::Recovering => Evidence::ProviderRecovering,
+        IncidentPhase::Resolved => Evidence::ProviderResolved,
+    }
+}
+
+/// The lexicon phrase for one provider incident in its stated phase.
+fn incident_phrase(item: &IncidentItem, lexicon: &ForecastLexicon) -> String {
+    let kind = incident_kind(item);
+    let phrase = lexicon.evidence(kind);
+    if kind == Evidence::ProviderReported {
+        phrase.fill(&[
+            ("subject", item.provider.trim()),
+            ("statement", item.title.trim()),
+        ])
+    } else {
+        phrase.fill(&[("subject", item.provider.trim())])
+    }
+}
+
 /// The highest EPSS probability among cards scored by the most common EPSS
 /// model version: probabilities are compared only within one model (03
-/// "Climatology"). Credited to the EPSS source alone.
+/// "Climatology"). Credited to the EPSS source alone. A catalogued CVE is
+/// known exploited, so its probability is not stated (docs/08 "EPSS").
 fn chance_statement(publication: &Publication, lexicon: &ForecastLexicon) -> Option<Statement> {
     let cards: Vec<VulnerabilityCard> = eligible(publication, &publication.views.vulnerabilities)
         .into_iter()
-        .filter(|c| c.epss_probability.is_some() && c.epss_model_version.is_some())
+        .filter(|c| {
+            c.epss_probability.is_some()
+                && c.epss_model_version.is_some()
+                && c.kev_date_added.is_none()
+        })
         .collect();
     let mut versions: Vec<&str> = cards
         .iter()
@@ -285,6 +379,7 @@ fn chance_statement(publication: &Publication, lexicon: &ForecastLexicon) -> Opt
         text: capitalized(&text),
         credits: Credits::of(publication, std::slice::from_ref(&epss_only)),
         attributed: true,
+        display: display::fragment(&format!("{percent}% exploit chance"), &subject),
     })
 }
 
@@ -302,15 +397,17 @@ fn trend_statement(publication: &Publication, lexicon: &ForecastLexicon) -> Opti
     let text = lexicon
         .evidence(kind)
         .fill(&[("count", &trend.last_7_days.to_string())]);
+    let count = plural(trend.last_7_days as usize, "KEV listing", "KEV listings");
     Some(Statement {
         text: capitalized(&text),
         credits: Credits::of(publication, std::slice::from_ref(trend)),
         attributed: true,
+        display: display::fragment(&count, "this week"),
     })
 }
 
 /// Published remediation deadlines falling on `date`, one per advisory.
-fn deadlines_on(publication: &Publication, date: &str) -> Vec<PatchItem> {
+pub(super) fn deadlines_on(publication: &Publication, date: &str) -> Vec<PatchItem> {
     let mut items: Vec<PatchItem> = eligible(publication, &publication.views.patches)
         .into_iter()
         .filter(|i| i.deadline.as_deref() == Some(date))
@@ -337,29 +434,31 @@ fn deadline_statement(
             names.push(name);
         }
     }
+    let subject = list(&names, MAX_NAMED, ("product", "products"));
     let text = lexicon
         .evidence(Evidence::DeadlineDue)
-        .fill(&[("subject", &list(&names, MAX_NAMED, ("product", "products")))]);
+        .fill(&[("subject", &subject)]);
     Some(Statement {
         text: capitalized(&text),
         credits: Credits::of(publication, &items),
         attributed: true,
+        display: display::fragment(FEDERAL_DEADLINE.0, &subject),
     })
 }
 
 /// Days since the epoch of local midnight on the day of `local_unix`.
-fn day_of(local_unix: i64) -> i64 {
+pub(super) fn day_of(local_unix: i64) -> i64 {
     local_unix.div_euclid(86_400)
 }
 
-fn weekday(day: i64) -> usize {
+pub(super) fn weekday(day: i64) -> usize {
     // 1970-01-01 was a Thursday; index 0 is Sunday.
     #[expect(clippy::cast_possible_truncation, reason = "rem_euclid(7) is in 0..7")]
     let index = (day + 4).rem_euclid(7) as usize;
     index
 }
 
-const WEEKDAYS: [&str; 7] = [
+pub(super) const WEEKDAYS: [&str; 7] = [
     "Sunday",
     "Monday",
     "Tuesday",
@@ -370,7 +469,7 @@ const WEEKDAYS: [&str; 7] = [
 ];
 
 /// The vendor patch calendar: the second Tuesday of the month.
-fn patch_tuesday(day: i64) -> bool {
+pub(super) fn patch_tuesday(day: i64) -> bool {
     let (_, _, dom) = time::ymd(day * 86_400);
     weekday(day) == 2 && (8..=14).contains(&dom)
 }
@@ -381,6 +480,7 @@ fn calendar_statement(day: i64) -> Option<Statement> {
         text: "Patch Tuesday, the scheduled monthly vendor update day".into(),
         credits: Credits::default(),
         attributed: false,
+        display: Some("PATCH TUESDAY".into()),
     })
 }
 
@@ -389,6 +489,18 @@ fn calendar_statement(day: i64) -> Option<Statement> {
 /// tonight and tomorrow. Periods with nothing to say are left out.
 #[must_use]
 pub fn local_forecast(publication: &Publication, now_unix: i64, zone: &Zone) -> LocalForecast {
+    local_forecast_split(publication, now_unix, zone).0
+}
+
+/// The Local Forecast and how many of its leading lines say what holds
+/// now (conditions, unknown audiences, incidents); the rest look ahead
+/// (outlooks, the EPSS chance, the trend, deadlines and the calendar) and
+/// air with the Extended Forecast (docs/08 "Local Forecast by axis").
+pub(crate) fn local_forecast_split(
+    publication: &Publication,
+    now_unix: i64,
+    zone: &Zone,
+) -> (LocalForecast, usize) {
     let lexicon = ForecastLexicon::builtin();
     let (local, _) = zone.local(now_unix);
     let (hour, _, _) = time::hms(local);
@@ -400,8 +512,10 @@ pub fn local_forecast(publication: &Publication, now_unix: i64, zone: &Zone) -> 
         _ => "Tonight",
     };
     let date = |day: i64| time::iso_date(day * 86_400);
-    let mut now = condition_statements(publication, lexicon);
+    let mut now = current_statements(publication, lexicon);
     now.extend(incident_statements(publication, lexicon));
+    let current = now.len();
+    now.extend(outlook_statements(publication, lexicon));
     now.extend(chance_statement(publication, lexicon));
     now.extend(trend_statement(publication, lexicon));
     let mut periods = vec![(first.to_string(), now)];
@@ -424,7 +538,8 @@ pub fn local_forecast(publication: &Publication, now_unix: i64, zone: &Zone) -> 
         periods.push(("Tonight".into(), tonight));
         periods.push(("Tomorrow".into(), tomorrow(today + 1)));
     }
-    LocalForecast {
+    let forecast = LocalForecast {
+        alert: alert(publication),
         periods: periods
             .into_iter()
             .filter(|(_, lines)| !lines.is_empty())
@@ -433,167 +548,22 @@ pub fn local_forecast(publication: &Publication, now_unix: i64, zone: &Zone) -> 
                 lines: lines.into_iter().map(Statement::line).collect(),
             })
             .collect(),
-    }
+    };
+    (forecast, current)
 }
 
-/// The classes of an audience's observed condition and outlook.
-fn row_classes(r: &ScopeAssessment, lexicon: &ForecastLexicon) -> [SkyClass; 2] {
-    let single = r.current_event_count <= 1;
-    [
-        lexicon.current(r.current, single).class,
-        lexicon.outlook(r.outlook).class,
-    ]
-}
-
-/// The strongest class among the audiences' stated levels.
-fn today_class(publication: &Publication, lexicon: &ForecastLexicon) -> SkyClass {
+/// The strongest credited outlook when it is a watch or a warning: the
+/// R08 banner.
+fn alert(publication: &Publication) -> Option<ThreatOutlook> {
+    let rank = |o: ThreatOutlook| match o {
+        ThreatOutlook::Watch => 1,
+        ThreatOutlook::ScopedWarning => 2,
+        ThreatOutlook::SevereThreatWarning => 3,
+        ThreatOutlook::ResearchAdvisory | ThreatOutlook::Unknown => 0,
+    };
     rows(publication)
         .iter()
-        .flat_map(|r| row_classes(r, lexicon))
-        .max_by_key(|c| (c.rank(), *c))
-        .unwrap_or(SkyClass::Unknown)
-}
-
-/// Why today is unknown, most specific reason first, as a panel figure.
-fn today_reason(publication: &Publication, lexicon: &ForecastLexicon) -> Option<String> {
-    let rows = rows(publication);
-    let stated = |reason: &_| rows.iter().any(|r| r.unknown_reason == Some(*reason));
-    let reason = UNKNOWN_ORDER.into_iter().find(stated);
-    lexicon
-        .unknown_reason(reason)
-        .map(|said| said.figure.clone())
-}
-
-/// The Extended Forecast: today's sky from the stated levels, then the next
-/// two days from what is scheduled on them.
-#[must_use]
-pub fn extended_forecast(
-    publication: &Publication,
-    now_unix: i64,
-    zone: &Zone,
-) -> ExtendedForecast {
-    let lexicon = ForecastLexicon::builtin();
-    let (local, _) = zone.local(now_unix);
-    let today = day_of(local);
-    let panels = (0..3)
-        .map(|offset| {
-            let day = today + offset;
-            let date = time::iso_date(day * 86_400);
-            let deadlines = deadlines_on(publication, &date);
-            let mut credits = Credits::of(publication, &deadlines);
-            let mut figures = Vec::new();
-            let class = if offset == 0 {
-                let listed = publication
-                    .views
-                    .kev_trend
-                    .as_ref()
-                    .filter(|t| has_credit(publication, *t))
-                    .and_then(|t| {
-                        t.days
-                            .iter()
-                            .find(|d| d.date == date && d.complete)
-                            .map(|d| (t, d))
-                    });
-                if let Some((trend, d)) = listed {
-                    figures.push(plural(d.additions as usize, "KEV listing", "KEV listings"));
-                    credits.add(publication, trend);
-                }
-                // Today's sky is credited to the audiences that set it.
-                let class = today_class(publication, lexicon);
-                for row in rows(publication)
-                    .iter()
-                    .filter(|r| row_classes(r, lexicon).contains(&class))
-                {
-                    credits.add(publication, row);
-                }
-                if class == SkyClass::Unknown {
-                    // The reason leads: it is what the sky stands for.
-                    figures.splice(0..0, today_reason(publication, lexicon));
-                }
-                class
-            } else if deadlines.is_empty() {
-                SkyClass::Unknown
-            } else {
-                lexicon.evidence(Evidence::DeadlineDue).class
-            };
-            if !deadlines.is_empty() {
-                figures.push(plural(deadlines.len(), "patch deadline", "patch deadlines"));
-            } else if offset > 0 {
-                figures.push("No deadlines set".into());
-            }
-            if patch_tuesday(day) {
-                figures.push("Patch Tuesday".into());
-            }
-            figures.truncate(2);
-            let style = lexicon.style(class);
-            ForecastPanel {
-                day_label: WEEKDAYS[weekday(day)][..3].to_uppercase(),
-                date,
-                sky_icon: style.sky.clone(),
-                fallback_icon: style.fallback_icon.clone(),
-                condition: style.label.clone(),
-                figures,
-                credit_ids: credits.ids,
-            }
-        })
-        .collect();
-    ExtendedForecast { panels }
-}
-
-/// The forecast statements for the lower display line: conditions first,
-/// then the unknown audiences with their reasons, the EPSS chance and the
-/// trend, each with its credits.
-pub(crate) fn ticker_statements(publication: &Publication) -> Vec<(String, Credits)> {
-    let lexicon = ForecastLexicon::builtin();
-    let mut out: Vec<Statement> = condition_statements(publication, lexicon)
-        .into_iter()
-        .filter(|s| s.attributed)
-        .collect();
-    // An audience is unknown on the ticker only with a stated reason.
-    let rows = rows(publication);
-    let reasons = UNKNOWN_ORDER.map(|r| unknown_statement(publication, &rows, Some(r), lexicon));
-    out.extend(reasons.into_iter().flatten());
-    out.extend(chance_statement(publication, lexicon));
-    out.extend(trend_statement(publication, lexicon));
-    out.into_iter()
-        .map(|s| (format!("{}.", s.text), s.credits))
-        .collect()
-}
-
-/// A KEV listing on the lower display line, in the lexicon's words,
-/// credited to the catalog alone (the card's other credits back other
-/// claims).
-pub(crate) fn kev_ticker(publication: &Publication, card: &VulnerabilityCard) -> (String, Credits) {
-    let lexicon = ForecastLexicon::builtin();
-    let subject = product_name(card.vendor.as_deref(), card.product.as_deref())
-        .unwrap_or_else(|| card.cve_id.clone());
-    let watch = capitalized(
-        &lexicon
-            .evidence(Evidence::KevAdded)
-            .fill(&[("subject", &subject)]),
-    );
-    let text = match card.kev_date_added.as_deref() {
-        Some(date) => format!("{watch}: {} listed as known exploited {date}.", card.cve_id),
-        None => format!("{watch}: {} listed as known exploited.", card.cve_id),
-    };
-    let catalog_only = card_from(publication, card, KEV_SOURCE);
-    (
-        text,
-        Credits::of(publication, std::slice::from_ref(&catalog_only)),
-    )
-}
-
-/// A provider incident on the lower display line: the lexicon phrase for
-/// its stated phase, then the provider's own title.
-pub(crate) fn incident_ticker_text(item: &IncidentItem) -> String {
-    let lexicon = ForecastLexicon::builtin();
-    let kind = match item.phase {
-        IncidentPhase::Disruption => Evidence::ProviderDisruption,
-        IncidentPhase::Recovering => Evidence::ProviderRecovering,
-        IncidentPhase::Resolved => Evidence::ProviderResolved,
-    };
-    let phrase = lexicon
-        .evidence(kind)
-        .fill(&[("subject", item.provider.trim())]);
-    format!("{}: {}", capitalized(&phrase), item.title.trim())
+        .map(|r| r.outlook)
+        .filter(|o| rank(*o) > 0)
+        .max_by_key(|o| rank(*o))
 }

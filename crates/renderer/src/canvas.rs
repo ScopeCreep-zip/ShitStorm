@@ -1,6 +1,9 @@
 //! Drawing primitives over a tightly packed opaque RGBA buffer.
 
+mod animate;
 mod shapes;
+
+pub use animate::{LOOP_TICKS, Loop};
 
 use crate::assets::Icon;
 use crate::text::{Fonts, Mask, visible};
@@ -27,17 +30,26 @@ pub const WHITE: Rgb = [0xff, 0xff, 0xff];
 pub const BLACK: Rgb = [0x00, 0x00, 0x00];
 pub const INK: Rgb = [0x08, 0x12, 0x28];
 
-// WeatherSTAR 4000 family (05 "Art direction", references R02-R09). These
-// are original values chosen by eye against the reference frames, not
-// sampled broadcast colours.
-/// Heading field: bright orange at the top falling to brown.
-pub const HEADING_HI: Rgb = [0xe2, 0x7c, 0x2c];
-pub const HEADING_LO: Rgb = [0x8a, 0x3a, 0x12];
-/// Blue field behind the clock, right of the heading field's slant.
-pub const CLOCK_FIELD: Rgb = [0x1c, 0x2a, 0x6a];
-/// Frame sides beside the panel: dark brown at the top to orange.
-pub const SIDE_HI: Rgb = [0x5a, 0x2a, 0x16];
-pub const SIDE_LO: Rgb = [0xb2, 0x56, 0x1a];
+// WeatherSTAR 4000 family (05 "Art direction", references R02-R09). The
+// frame colours are sampled from the R08 off-air capture (TWCClassics, the
+// best exposed of R02, R03, R04 and R08) and corrected for its studio-swing
+// levels, video black at 16 and white at 235 decoded as full range:
+// c = (sample - 16) * 255 / 219. The corrected values agree with ws4kp's
+// recreation within a few steps (docs/08 C12).
+/// Top strip and clock field: indigo-purple (R08 (32, 21, 83); ws4kp
+/// #1C0A57). The clock field continues the top strip, as in R03 and R08.
+pub const TOP_INDIGO: Rgb = [0x13, 0x06, 0x4e];
+pub const CLOCK_FIELD: Rgb = TOP_INDIGO;
+/// Heading field: orange at the top (R08 row 38: (189, 100, 34)), through
+/// brown (row 54: (149, 82, 47)) to purple at its foot (row 86:
+/// (74, 43, 67); ws4kp #C05C03, #833E22, #48213F).
+pub const HEADING_HI: Rgb = [0xc9, 0x62, 0x15];
+pub const HEADING_LO: Rgb = [0x9b, 0x4d, 0x24];
+pub const HEADING_FOOT: Rgb = [0x44, 0x1f, 0x3b];
+/// Frame sides beside the panel: purple at the top (R08 (52, 30, 76)) to
+/// orange at the foot (R08 (199, 101, 40); ws4kp #2E1251 to #C15C02).
+pub const SIDE_HI: Rgb = [0x2a, 0x10, 0x46];
+pub const SIDE_LO: Rgb = [0xd5, 0x63, 0x1c];
 /// Recessed content panel, banded from top to bottom.
 pub const PANEL_HI: Rgb = [0x2a, 0x46, 0x98];
 pub const PANEL_LO: Rgb = [0x13, 0x28, 0x62];
@@ -101,6 +113,8 @@ pub struct Painter<'a> {
     /// How far a page's footer is raised to make room for the z80 strip;
     /// body layouts end this much higher.
     pub raise: f32,
+    /// Icon loops drawn on this surface, played per frame (`animate`).
+    pub loops: Vec<Loop>,
 }
 
 impl<'a> Painter<'a> {
@@ -118,6 +132,7 @@ impl<'a> Painter<'a> {
             fonts,
             clip: [0, 0, width as i32, height as i32],
             raise: 0.0,
+            loops: Vec::new(),
         }
     }
 

@@ -9,25 +9,29 @@ use super::{Plan, Report, Vocabulary};
 use crate::derive::Deriver;
 use crate::relevance::{positions, words};
 
-/// Outlets named in a brief before the rest are counted.
-const NAMED_OUTLETS: usize = 3;
-
-/// "A", "A and B", "A, B and C", "A, B and 3 other outlets".
-pub(super) fn outlet_list(names: &[String]) -> String {
+/// "A", "A and B", or the first `named` outlets and the count of the rest
+/// ("A, B and 2 other outlets"). `named` is the display-credit allowance,
+/// so every outlet a brief names is among the item's shown credits and
+/// none of them is left to the overflow (02 "Resolver contract" step 3).
+pub(super) fn outlet_list(names: &[String], named: usize) -> String {
+    let named = named.max(1);
     match names {
         [] => String::new(),
         [one] => one.clone(),
-        _ if names.len() <= NAMED_OUTLETS => format!(
+        _ if names.len() <= named => format!(
             "{} and {}",
             names[..names.len() - 1].join(", "),
             names[names.len() - 1]
         ),
-        _ => format!(
-            "{}, {} and {} other outlets",
-            names[0],
-            names[1],
-            names.len() - 2
-        ),
+        _ => {
+            let rest = names.len() - named;
+            let others = if rest == 1 {
+                "other outlet"
+            } else {
+                "other outlets"
+            };
+            format!("{} and {rest} {others}", names[..named].join(", "))
+        }
     }
 }
 
@@ -97,6 +101,9 @@ impl<'a> Deriver<'a> {
             .chain(template.terms())
             .chain(self.cfg.relevance.security_terms())
             .collect();
+        // A member is credited only for what its own title reports: the
+        // same reviewed topic, so a fix for an update-caused fault is never
+        // credited as new security updates.
         let verdicts: Vec<(usize, Option<String>)> = cluster
             .iter()
             .map(|&i| {
@@ -106,6 +113,11 @@ impl<'a> Deriver<'a> {
                     .cfg
                     .briefs
                     .blocked(&r.news.title, &excerpt)
+                    .or_else(|| {
+                        let own = self.cfg.briefs.template(&r.news.title);
+                        (own.map(|t| &t.topic) != Some(&template.topic))
+                            .then(|| "topic_mismatch".to_string())
+                    })
                     .or_else(|| {
                         let cue = self.cfg.hedges.find(&r.news.title, &excerpt, &anchors)?;
                         Some(format!("{}:{}", cue.kind.reason(), cue.cue))
@@ -146,14 +158,18 @@ mod tests {
     }
 
     #[test]
-    fn outlets_are_listed_up_to_three_then_counted() {
-        assert_eq!(outlet_list(&names(1)), "The Record");
-        assert_eq!(outlet_list(&names(2)), "The Record and BBC News");
-        assert_eq!(outlet_list(&names(3)), "The Record, BBC News and WIRED");
+    fn outlets_are_listed_up_to_the_credit_allowance_then_counted() {
+        assert_eq!(outlet_list(&names(1), 2), "The Record");
+        assert_eq!(outlet_list(&names(2), 2), "The Record and BBC News");
         assert_eq!(
-            outlet_list(&names(4)),
+            outlet_list(&names(3), 2),
+            "The Record, BBC News and 1 other outlet"
+        );
+        assert_eq!(
+            outlet_list(&names(4), 2),
             "The Record, BBC News and 2 other outlets"
         );
+        assert_eq!(outlet_list(&names(3), 3), "The Record, BBC News and WIRED");
     }
 
     fn vocabulary() -> Vec<(Vec<String>, String, String)> {

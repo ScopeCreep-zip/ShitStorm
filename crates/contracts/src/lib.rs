@@ -8,6 +8,7 @@ pub mod aired;
 pub mod extension;
 pub mod layouts;
 pub mod locator;
+pub mod lookups;
 pub mod media;
 pub mod observation;
 pub mod owasp_guidance;

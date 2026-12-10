@@ -162,6 +162,22 @@ pub struct TimeWindow {
     pub end_param: String,
 }
 
+/// A per-record endpoint the newsroom asks for by id
+/// (`station_contracts::lookups`): `url` holds `{id}` once. Requests carry
+/// no credential and follow no redirect; bodies are spooled under the
+/// owning source with `adapter`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lookup {
+    pub url: String,
+    pub allowed_origin: String,
+    pub adapter: String,
+    pub accept: Vec<String>,
+}
+
+/// The only lookup the newsroom asks for: one CVE Program record by CVE id.
+pub const LOOKUP_ADAPTER_CVE_RECORD: &str = "cve_record";
+
 /// Longest query window: one week.
 const TIME_WINDOW_MAX_SECONDS: u64 = 7 * 24 * 3600;
 
@@ -192,6 +208,8 @@ pub struct Source {
     pub incidents_url: Option<String>,
     #[serde(default)]
     pub time_window: Option<TimeWindow>,
+    #[serde(default)]
+    pub lookup: Option<Lookup>,
 }
 
 /// Cursor key of a source's `incidents_url` endpoint. Not a source id: the
@@ -270,6 +288,28 @@ impl Source {
         Some(Source {
             url,
             incidents_url: None,
+            ..self.clone()
+        })
+    }
+
+    /// The source pointed at its lookup endpoint for `id`, which the
+    /// caller has checked is a CVE id: the lookup's origin, adapter and
+    /// media types, without the source's credential, discovery or redirects.
+    #[must_use]
+    pub fn lookup_endpoint(&self, id: &str) -> Option<Source> {
+        let l = self.lookup.as_ref()?;
+        Some(Source {
+            url: l.url.replace("{id}", id),
+            adapter: l.adapter.clone(),
+            discovery: None,
+            credential: None,
+            allowed_origin: l.allowed_origin.clone(),
+            allowed_redirect_origins: Vec::new(),
+            body_class: BodyClass::Small,
+            accept: l.accept.clone(),
+            incidents_url: None,
+            time_window: None,
+            lookup: None,
             ..self.clone()
         })
     }
@@ -362,6 +402,24 @@ impl Source {
             }
             if self.method != "GET" || self.discovery.is_some() || self.incidents_url.is_some() {
                 return Err("time_window is only defined for a plain GET source".into());
+            }
+        }
+        if let Some(l) = &self.lookup {
+            let origin = HttpsUrl::parse_origin(&l.allowed_origin)
+                .map_err(|e| format!("lookup.allowed_origin: {e}"))?;
+            let sample = HttpsUrl::parse(&l.url.replace("{id}", "CVE-2026-0001"))
+                .map_err(|e| format!("lookup.url: {e}"))?;
+            if origin != l.allowed_origin || sample.origin() != origin {
+                return Err("lookup.url is not on its canonical allowed_origin".into());
+            }
+            if l.url.matches("{id}").count() != 1 || l.url.contains('?') {
+                return Err("lookup.url must hold {id} once and no query".into());
+            }
+            if l.adapter != LOOKUP_ADAPTER_CVE_RECORD
+                || l.accept.is_empty()
+                || !l.accept.iter().all(|a| is_media_type(a))
+            {
+                return Err("lookup must be a cve_record adapter with media types".into());
             }
         }
         if let Some(d) = &self.discovery {

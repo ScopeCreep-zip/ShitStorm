@@ -5,7 +5,12 @@
 use std::fs;
 use std::path::Path;
 
-use station_contracts::publication::{PUBLICATION_SCHEMA_VERSION, Publication, PublishedClaim};
+use station_contracts::lookups::{
+    CVE_LOOKUPS_MAX, CVE_LOOKUPS_PATH, CVE_LOOKUPS_VERSION, CveLookups,
+};
+use station_contracts::publication::{
+    PUBLICATION_SCHEMA_VERSION, Publication, PublishedClaim, ScoreUnknown,
+};
 
 use crate::config::Config;
 use crate::derive::{Derived, Snapshot, derive};
@@ -157,7 +162,32 @@ pub fn publish(
         &derived.claims,
     )?;
     write_outputs(cfg, state, store, &publication)?;
+    // A lost request only delays a score; the publication stands.
+    if let Err(e) = write_lookups(state, &publication) {
+        eprintln!("publish: could not write {CVE_LOOKUPS_PATH}: {e}");
+    }
     Ok(PublishOutcome::Published(Box::new(publication)))
+}
+
+/// Ask the broker for the CVE Program record of every card on air that
+/// has none (`ScoreUnknown::NotRetrieved`).
+pub fn write_lookups(state: &Path, publication: &Publication) -> Result<()> {
+    let lookups = CveLookups {
+        version: CVE_LOOKUPS_VERSION,
+        cve_ids: publication
+            .views
+            .vulnerabilities
+            .iter()
+            .filter(|c| c.cvss_unknown == Some(ScoreUnknown::NotRetrieved))
+            .map(|c| c.cve_id.clone())
+            .take(CVE_LOOKUPS_MAX)
+            .collect(),
+    };
+    atomic_write(
+        &state.join(CVE_LOOKUPS_PATH),
+        &serde_json::to_vec(&lookups)?,
+    )?;
+    Ok(())
 }
 
 /// Apply retention to the database and to the revision files that go with

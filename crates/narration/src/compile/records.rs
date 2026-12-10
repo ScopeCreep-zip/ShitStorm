@@ -101,12 +101,14 @@ pub(super) fn outage_units(ctx: &mut Ctx<'_>, page: &Page, product_id: &str, ite
 /// Sentences about published records built from typed fields only: a record
 /// naming a well-formed CVE id is said with it. A record with no typed claim
 /// to speak ("a source published something") is not spoken; its title stays
-/// on the page, attributed, and is never read out.
+/// on the page, attributed, and is never read out. `many`, when given, is
+/// the wording for a record credited to more than one source, so the verb
+/// agrees with them ("… are reporting").
 fn record_units<'i>(
     ctx: &mut Ctx<'_>,
     page: &Page,
     records: impl Iterator<Item = (&'i [String], &'i [String])>,
-    id: &str,
+    (one, many): (&str, Option<&str>),
 ) {
     for (credit_ids, cve_ids) in records {
         let (Some(src), Some(cve)) = (
@@ -115,7 +117,11 @@ fn record_units<'i>(
         ) else {
             continue;
         };
-        ctx.say_one(Class::Lead, id, vec![("source", src.slot()), ("cve", cve)]);
+        let (id, slot) = match many {
+            Some(many) if src.display.len() > 1 => (many, "sources"),
+            _ => (one, "source"),
+        };
+        ctx.say_one(Class::Lead, id, vec![(slot, src.slot()), ("cve", cve)]);
     }
 }
 
@@ -123,7 +129,7 @@ pub(super) fn advisories_units(ctx: &mut Ctx<'_>, page: &Page, items: &[Advisory
     let records = items
         .iter()
         .map(|i| (i.credit_ids.as_slice(), i.cve_ids.as_slice()));
-    record_units(ctx, page, records, "consumer.advisory_cve");
+    record_units(ctx, page, records, ("consumer.advisory_cve", None));
     if items.is_empty() {
         ctx.say_one(Class::Lead, "fallback.no_items", vec![]);
     }
@@ -174,7 +180,7 @@ pub(super) fn news_units(ctx: &mut Ctx<'_>, page: &Page, items: &[NewsItem]) {
     let records = items
         .iter()
         .map(|i| (i.credit_ids.as_slice(), i.cve_ids.as_slice()));
-    record_units(ctx, page, records, "news.cve");
+    record_units(ctx, page, records, ("news.cve", Some("news.cve_many")));
     if items.is_empty() {
         ctx.say_one(Class::Lead, "fallback.no_items", vec![]);
     }

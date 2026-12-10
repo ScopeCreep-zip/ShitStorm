@@ -14,7 +14,7 @@
 //! The legibility test reduces the same frames to 720, 480 and 360 lines
 //! and checks text height and contrast survive (04 "Graphics composition").
 
-use super::common::{NOW, fixture, frame, renderer, root};
+use super::common::{NOW, assert_only_forecast_lines_wait, fixture, frame, renderer, root};
 use station_contracts::Design;
 use station_contracts::publication::{Freshness, Publication, Scope, StrategicSignificance};
 use station_contracts::scene::{AlertNotice, BlockPlan, PageBody, SourceState};
@@ -22,7 +22,7 @@ use station_playout::compile_block;
 use station_products::{Station, compile};
 use station_renderer::{
     CAPTION_BOTTOM, CAPTION_TOP, HEIGHT, Layout, Renderer, SAFE_LEFT, SAFE_RIGHT, TICKER_BOTTOM,
-    TICKER_TOP, TITLE_BOTTOM, TITLE_TOP, WIDTH, WIPE_FRAMES,
+    TICKER_TOP, TITLE_BOTTOM, TITLE_TOP, WIDTH,
 };
 use std::path::PathBuf;
 
@@ -46,7 +46,7 @@ fn compile_fixture(publication: Option<&Publication>, block_offset: u64) -> Bloc
         rundown.block_start_unix.cast_signed(),
         &mut layout,
     );
-    assert!(plan.rejected.is_empty(), "{:?}", plan.rejected);
+    assert_only_forecast_lines_wait(&plan);
     plan
 }
 
@@ -76,7 +76,7 @@ fn page_frame(
     }
     .unwrap();
     // Past the opening wipe, inside the page.
-    (page.start_frame + WIPE_FRAMES + 3).min(page.end_frame - 1)
+    (page.start_frame + 18).min(page.end_frame - 1)
 }
 
 fn add(out: &mut Vec<Golden>, name: &str, plan: &BlockPlan, frame: u64) {
@@ -141,6 +141,33 @@ fn add_forecasts(out: &mut Vec<Golden>, block: &BlockPlan) {
         "extended-forecast",
         block,
         page_frame(block, "patch", extended, false),
+    );
+}
+
+/// The boards themselves (R04), not only the one-entry detail pages.
+fn add_boards(out: &mut Vec<Golden>, overflow_plan: &BlockPlan) {
+    let vulnerability_board =
+        |b: &PageBody| matches!(b, PageBody::Vulnerabilities { cards } if cards.len() > 1);
+    add(
+        out,
+        "vulnerability-board",
+        overflow_plan,
+        page_frame(overflow_plan, "vulnerabilities", vulnerability_board, false),
+    );
+    // In the fixture block the forecast's lines ahead take the patch
+    // slot's time after its lead page (docs/08 "Local Forecast by axis");
+    // without outlooks or a trend the forecast says nothing ahead and the
+    // board airs.
+    let mut quiet = fixture();
+    quiet.views.conditions.clear();
+    quiet.views.kev_trend = None;
+    let quiet = compile_fixture(Some(&quiet), 0);
+    let patch_board = |b: &PageBody| matches!(b, PageBody::Patches { items } if items.len() > 1);
+    add(
+        out,
+        "patch-board",
+        &quiet,
+        page_frame(&quiet, "patch", patch_board, false),
     );
 }
 
@@ -271,6 +298,7 @@ fn goldens() -> Vec<Golden> {
         &overflow_plan,
         page_frame(&overflow_plan, "vulnerabilities", any, true),
     );
+    add_boards(&mut out, &overflow_plan);
     // Without a correction the strip carries only the alert.
     let mut quiet = live.clone();
     quiet.views.corrections.clear();

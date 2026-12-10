@@ -16,6 +16,10 @@ pub const CONSUMER_ACTIONS_PATH: &str = "production/consumer-actions.json";
 /// The source id the library's credit carries; not a registry source.
 pub const CONSUMER_ACTIONS_SOURCE_ID: &str = "consumer_actions";
 
+/// A screen line holds this many characters (the renderer's text pages,
+/// docs/08 "Display forms").
+const DISPLAY_ACTION_CHARS: usize = 32;
+
 /// The library as shipped; `Config::load` reads the configured copy instead.
 pub const SHIPPED_ACTIONS: &str = include_str!("../../../production/consumer-actions.json");
 
@@ -28,6 +32,16 @@ struct CategoryFile {
     terms: Vec<String>,
     exclusions: Vec<String>,
     action: String,
+    /// The action's one-line screen form: upper case, at most
+    /// `DISPLAY_ACTION_CHARS`.
+    display_action: String,
+    /// Name the model a title states instead of the whole category.
+    #[serde(default)]
+    name_model: bool,
+    /// The action for the model a title names, with `{model}` for it: the
+    /// category's action speaks to every owner, this one to the product's.
+    #[serde(default)]
+    model_action: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -47,6 +61,8 @@ struct Category {
     issuers: Vec<String>,
     terms: Vec<Vec<String>>,
     exclusions: Vec<Vec<String>>,
+    name_model: bool,
+    model_action: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -98,14 +114,36 @@ impl ConsumerActions {
                     c.category
                 )));
             }
+            let shown = c.display_action.chars().count();
+            if shown == 0
+                || shown > DISPLAY_ACTION_CHARS
+                || c.display_action != c.display_action.to_uppercase()
+            {
+                return Err(Error::Invalid(format!(
+                    "{CONSUMER_ACTIONS_PATH}: {:?}: display_action must be upper case, 1 to {DISPLAY_ACTION_CHARS} characters",
+                    c.category
+                )));
+            }
+            if c.model_action
+                .as_ref()
+                .is_some_and(|a| !c.name_model || a.matches("{model}").count() != 1)
+            {
+                return Err(Error::Invalid(format!(
+                    "{CONSUMER_ACTIONS_PATH}: {:?}: model_action needs name_model and one {{model}}",
+                    c.category
+                )));
+            }
             categories.push(Category {
                 exclusions: phrases(&c.exclusions, &c.category)?,
                 terms,
+                name_model: c.name_model,
+                model_action: c.model_action,
                 issuers: c.issuers,
                 subject: c.subject,
                 advice: ConsumerAdvice {
                     category: c.category,
                     action: c.action,
+                    display_action: Some(c.display_action),
                 },
             });
         }
@@ -122,7 +160,7 @@ impl ConsumerActions {
         Credit {
             id: format!("{CONSUMER_ACTIONS_SOURCE_ID}:{}", self.library_id),
             source_id: CONSUMER_ACTIONS_SOURCE_ID.into(),
-            display_name: format!("Station advice ({})", self.library_id),
+            display_name: "PacketWeather advice".into(),
             spoken_name: "the station".into(),
             evidence_unix: None,
             advisory_id: Some(self.library_id.clone()),
@@ -139,18 +177,85 @@ impl ConsumerActions {
             .map(|c| c.subject.as_str())
     }
 
-    /// The first category `issuer`'s advisory titled `title` belongs to.
-    pub fn categorize(&self, issuer: &str, title: &str) -> Option<&ConsumerAdvice> {
+    /// The model `title` names for a `name_model` category: the words
+    /// before a one-word category term, back to a preposition, an article,
+    /// a CVE id or punctuation (at most four), one of them with a digit,
+    /// followed by the term as written ("Vulnerabilities in SDMC
+    /// NME5410_MESH router software" -> "SDMC NME5410_MESH router"). A
+    /// title that names no model ("Vulnerability in home routers") gives
+    /// `None`, and the page keeps the category's subject.
+    pub fn model(&self, category: &str, title: &str) -> Option<String> {
+        const STOP: &[&str] = &[
+            "in",
+            "for",
+            "of",
+            "on",
+            "affecting",
+            "regarding",
+            "the",
+            "a",
+            "an",
+            "and",
+            "multiple",
+        ];
+        let c = self
+            .categories
+            .iter()
+            .find(|c| c.advice.category == category && c.name_model)?;
+        let tokens: Vec<&str> = title.split_whitespace().collect();
+        let core = |t: &str| {
+            t.trim_matches(|ch: char| !(ch.is_alphanumeric() || ch == '_'))
+                .to_string()
+        };
+        let at = tokens.iter().position(|t| {
+            let lower = core(t).to_lowercase();
+            c.terms
+                .iter()
+                .any(|term| term.len() == 1 && term[0] == lower)
+        })?;
+        let mut model = Vec::new();
+        for t in tokens[..at].iter().rev().take(4) {
+            let word = core(t);
+            let lower = word.to_lowercase();
+            if word.is_empty()
+                || t.ends_with([':', ',', ';', ')'])
+                || STOP.contains(&lower.as_str())
+                || lower.starts_with("cve")
+            {
+                break;
+            }
+            model.push(word);
+        }
+        if !model
+            .iter()
+            .any(|w| w.chars().any(|ch| ch.is_ascii_digit()))
+        {
+            return None;
+        }
+        model.reverse();
+        model.push(core(tokens[at]));
+        Some(model.join(" "))
+    }
+
+    /// The first category `issuer`'s advisory titled `title` belongs to,
+    /// with the action for the model the title names when the category has
+    /// one: the product's own action wins over the category's (docs/08
+    /// "Consumer page").
+    pub fn categorize(&self, issuer: &str, title: &str) -> Option<ConsumerAdvice> {
         let text = words(title);
         let has = |p: &Vec<String>| !positions(&text, p).is_empty();
-        self.categories
-            .iter()
-            .find(|c| {
-                c.issuers.iter().any(|i| i == issuer)
-                    && c.terms.iter().any(has)
-                    && !c.exclusions.iter().any(has)
-            })
-            .map(|c| &c.advice)
+        let c = self.categories.iter().find(|c| {
+            c.issuers.iter().any(|i| i == issuer)
+                && c.terms.iter().any(has)
+                && !c.exclusions.iter().any(has)
+        })?;
+        let mut advice = c.advice.clone();
+        if let Some(action) = &c.model_action
+            && let Some(model) = self.model(&advice.category, title)
+        {
+            advice.action = action.replace("{model}", &model);
+        }
+        Some(advice)
     }
 }
 
@@ -237,6 +342,51 @@ mod tests {
         }
     }
 
+    /// The live CERT Polska advisory of 2026-12-08 covers one router model;
+    /// the page aired "On the radar for home routers", telling every router
+    /// owner to act and naming none.
+    #[test]
+    fn a_router_advisory_keeps_the_model_it_names() {
+        let lib = library();
+        let title = "Vulnerabilities in SDMC NME5410_MESH router software";
+        assert_eq!(category("cert_pl", title).as_deref(), Some("Home router"));
+        assert_eq!(
+            lib.model("Home router", title).as_deref(),
+            Some("SDMC NME5410_MESH router")
+        );
+        assert_eq!(
+            lib.model(
+                "Home router",
+                "Vulnerability in TP-Link Archer AX21 routers"
+            )
+            .as_deref(),
+            Some("TP-Link Archer AX21 routers")
+        );
+        // The product's own action, not every router owner's.
+        assert_eq!(
+            lib.categorize("cert_pl", title).unwrap().action,
+            "Check the maker's website or app for a firmware update for the SDMC NME5410_MESH router and install it."
+        );
+        assert_eq!(
+            lib.categorize("cert_pl", "Vulnerability in home routers")
+                .unwrap()
+                .action,
+            "Check the router maker's website or app for a firmware update and install it."
+        );
+        // No model in the title, or a category that names none: no model.
+        assert_eq!(
+            lib.model("Home router", "Vulnerability in home routers"),
+            None
+        );
+        assert_eq!(
+            lib.model(
+                "Windows",
+                "CVE-2026-122215 Windows Cryptographic Services Remote Code Execution Vulnerability"
+            ),
+            None
+        );
+    }
+
     #[test]
     fn a_category_without_terms_or_action_is_refused() {
         let text = SHIPPED_ACTIONS.replacen(
@@ -245,5 +395,25 @@ mod tests {
             1,
         );
         assert!(ConsumerActions::from_json(&text).is_err());
+    }
+
+    #[test]
+    fn a_screen_action_must_fit_one_upper_case_line() {
+        let shipped = "\"display_action\": \"UPDATE YOUR WEB BROWSER\"";
+        for bad in [
+            "UPDATE YOUR WEB BROWSER AND RESTART IT",
+            "Update your web browser",
+            "",
+        ] {
+            let text =
+                SHIPPED_ACTIONS.replacen(shipped, &format!("\"display_action\": \"{bad}\""), 1);
+            assert!(ConsumerActions::from_json(&text).is_err(), "{bad:?}");
+        }
+        let browser =
+            library().categorize("msrc", "Chromium: CVE-2026-1531 Use after free in ANGLE");
+        assert_eq!(
+            browser.and_then(|a| a.display_action).as_deref(),
+            Some("UPDATE YOUR WEB BROWSER")
+        );
     }
 }

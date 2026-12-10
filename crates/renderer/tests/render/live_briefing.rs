@@ -1,15 +1,16 @@
 //! Security on the 8s compiled from a publication captured on air
 //! (`fixtures/live-briefing.json`, revision 514 of 10 December 2026,
 //! trimmed to the records the briefing reads). Its soonest deadline is a
-//! CISA catalog entry whose required action is too long for the patch
-//! page, so the defensive-action part cannot show it.
+//! CISA catalog entry whose required action is too long for a screen; the
+//! patch page draws the fix and its deadline and leaves the action to the
+//! narration (docs/08 C12 "Page budgets").
 
-use super::common::root;
+use super::common::{assert_only_forecast_lines_wait, root};
 use station_contracts::Design;
 use station_contracts::publication::Publication;
 use station_contracts::scene::{BlockPlan, PageBody};
 use station_playout::compile_block;
-use station_products::{Station, compile};
+use station_products::{Station, compile, local_forecast};
 use station_renderer::Layout;
 use std::fs;
 
@@ -35,13 +36,14 @@ fn live_plan() -> BlockPlan {
 }
 
 #[test]
-fn a_deadline_that_cannot_be_shown_gives_way_to_guidance_not_source_status() {
+fn a_deadline_with_a_long_action_airs_as_the_fix_never_as_source_status() {
     let plan = live_plan();
     assert!(
-        plan.rejected
+        !plan
+            .rejected
             .iter()
             .any(|r| r.product_id == "briefing" && r.title == "Defensive action"),
-        "the fixture's deadline page is refused: {:?}",
+        "{:?}",
         plan.rejected
     );
     let briefing = plan
@@ -65,7 +67,7 @@ fn a_deadline_that_cannot_be_shown_gives_way_to_guidance_not_source_status() {
         .find(|p| p.title == "Defensive action")
         .expect("the defensive-action part airs");
     assert!(
-        matches!(defensive.body, PageBody::Tip { .. }),
+        matches!(&defensive.body, PageBody::Patches { items } if items.iter().any(|i| i.deadline.is_some())),
         "{:?}",
         defensive.body
     );
@@ -119,13 +121,60 @@ fn the_conditions_slot_airs_the_forecast_then_the_board() {
             _ => "other",
         })
         .collect();
-    // Four forecast lines with their narration held the whole slot, so the
-    // board never aired outside the briefing.
-    assert_eq!(kinds.first(), Some(&"forecast"), "{kinds:?}");
-    assert_eq!(kinds.get(1), Some(&"board"), "{kinds:?}");
+    // What holds now leads; the board's lead page always airs
+    // after them, so a line without time is refused, never the board.
+    let board = kinds.iter().position(|k| *k == "board");
+    assert!(board.is_some_and(|b| b > 0), "{kinds:?}");
     assert!(
-        plan.rejected.iter().all(|r| r.product_id != "conditions"),
-        "{:?}",
-        plan.rejected
+        kinds[..board.unwrap()].iter().all(|k| *k == "forecast"),
+        "{kinds:?}"
     );
+    assert_only_forecast_lines_wait(&plan);
+}
+
+#[test]
+fn every_live_forecast_line_airs_or_is_refused_by_name() {
+    let plan = live_plan();
+    let design = Design::load(&root()).unwrap();
+    let station = Station::load(&root()).unwrap();
+    let text = fs::read_to_string(root().join("crates/renderer/tests/fixtures/live-briefing.json"))
+        .unwrap();
+    let publication: Publication = serde_json::from_str(&text).unwrap();
+    let aired: Vec<&str> = plan
+        .scenes
+        .iter()
+        .flat_map(|s| &s.pages)
+        .filter_map(|p| match &p.body {
+            PageBody::LocalForecast { forecast } => Some(forecast),
+            _ => None,
+        })
+        .flat_map(|f| f.periods.iter().flat_map(|p| &p.lines))
+        .map(|l| l.text.as_str())
+        .collect();
+    let refused: Vec<&str> = plan
+        .rejected
+        .iter()
+        .filter_map(|r| r.title.strip_prefix("Local Forecast: "))
+        .collect();
+    let rundown = compile_block(&design, BLOCK);
+    let mut lines = 0;
+    // The forecast is built when each slot that carries it airs.
+    let carriers = rundown
+        .cues
+        .iter()
+        .filter(|c| c.product_id == "conditions" || c.product_id == "patch");
+    for cue in carriers {
+        let air = (rundown.block_start_unix + cue.start_frame / u64::from(design.flavor.fps))
+            .cast_signed();
+        let forecast = local_forecast(&publication, air, &station.zone);
+        for line in forecast.periods.iter().flat_map(|p| &p.lines) {
+            lines += 1;
+            assert!(
+                aired.contains(&line.text.as_str()) || refused.contains(&line.text.as_str()),
+                "{} neither aired nor refused; aired {aired:?}, refused {refused:?}",
+                line.text
+            );
+        }
+    }
+    assert!(lines > 0);
 }

@@ -3,9 +3,12 @@
 //! The board has one row per audience; the narration has one sentence per
 //! state, naming every audience in it, in the forecast lexicon's words
 //! ("a cyber watch for enterprise organizations"). The first sentence
-//! carries the attribution ("…, going by reports from …") once for the
+//! carries the attribution ("…, on evidence from …") once for the
 //! whole board; the sentences after it continue that assessment. Observation (current conditions) and outlook (watches,
 //! advisories, warnings) are separate sentences with separate wording.
+//! The page opens with the station's forecast and every source behind it;
+//! each attributed sentence then names only the sources of its own output
+//! (docs/08 "Credits per output").
 
 use station_contracts::publication::{
     CurrentCondition, Scope, ScopeAssessment, StrategicSignificance, ThreatOutlook,
@@ -104,21 +107,33 @@ fn state_sentence(
     ctx.say(Class::Lead, &alts);
 }
 
+/// The sources of one output (`axis`) across `group`, those behind the
+/// most rows first; `None` if any credit is unresolvable.
+fn axis_sources(
+    ctx: &Ctx<'_>,
+    page: &Page,
+    group: &[&ScopeAssessment],
+    axis: fn(&ScopeAssessment) -> &[String],
+) -> Option<Sources> {
+    let per_row: Option<Vec<Sources>> = group
+        .iter()
+        .filter(|r| !axis(r).is_empty())
+        .map(|r| ctx.item_sources(page, axis(r)))
+        .collect();
+    per_row.and_then(|rows| most_cited(&rows))
+}
+
 pub(super) fn conditions_units(ctx: &mut Ctx<'_>, page: &Page, rows: &[ScopeAssessment]) {
-    // One attribution for the whole assessment: every source behind a row
-    // with a stated condition or outlook, those behind the most rows named
-    // first. Any unresolvable row credit leaves only the station-attributed
-    // forms.
+    // The page opens with every source behind a row with a stated condition
+    // or outlook; an unresolvable credit leaves it unsaid.
     let assessed: Vec<&ScopeAssessment> = rows
         .iter()
-        .filter(|r| current_stem(r.current, false).is_some() || r.outlook != ThreatOutlook::Unknown)
+        .filter(|r| r.current != CurrentCondition::Unknown || r.outlook != ThreatOutlook::Unknown)
         .collect();
-    let per_row: Option<Vec<Sources>> = assessed
-        .iter()
-        .map(|r| ctx.item_sources(page, &r.credit_ids))
-        .collect();
-    let sources = per_row.and_then(|rows| most_cited(&rows));
-    let sources = sources.as_ref();
+    if let Some(all) = axis_sources(ctx, page, &assessed, |r| &r.credit_ids) {
+        let slots = vec![("sources", all.slot())];
+        ctx.say_one(Class::Opener, "conditions.forecast_sources", slots);
+    }
     let lexicon = ForecastLexicon::builtin();
 
     for state in CURRENT_ORDER {
@@ -126,20 +141,27 @@ pub(super) fn conditions_units(ctx: &mut Ctx<'_>, page: &Page, rows: &[ScopeAsse
         if group.is_empty() {
             continue;
         }
-        let single = group.len() == 1 && group[0].current_event_count <= 1;
+        // The count is of events, not audiences: one incident counted by
+        // two audiences is still one disruption.
+        let single = crate::events::single_event(&group);
         let scopes: Vec<Scope> = group.iter().map(|r| r.scope).collect();
         if let Some(stem) = current_stem(state, single) {
-            state_sentence(ctx, stem, lexicon.current(state, single), &scopes, sources);
+            let sources = axis_sources(ctx, page, &group, |r| &r.current_credit_ids);
+            state_sentence(
+                ctx,
+                stem,
+                lexicon.current(state, single),
+                &scopes,
+                sources.as_ref(),
+            );
         }
     }
     for (state, stem) in OUTLOOK_ORDER {
-        let scopes: Vec<Scope> = rows
-            .iter()
-            .filter(|r| r.outlook == state)
-            .map(|r| r.scope)
-            .collect();
+        let group: Vec<&ScopeAssessment> = rows.iter().filter(|r| r.outlook == state).collect();
+        let scopes: Vec<Scope> = group.iter().map(|r| r.scope).collect();
         if !scopes.is_empty() {
-            state_sentence(ctx, stem, lexicon.outlook(state), &scopes, sources);
+            let sources = axis_sources(ctx, page, &group, |r| &r.outlook_credit_ids);
+            state_sentence(ctx, stem, lexicon.outlook(state), &scopes, sources.as_ref());
         }
     }
     let quiet: Vec<Scope> = rows

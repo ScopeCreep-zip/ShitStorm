@@ -12,7 +12,8 @@
 //!
 //! Dropping order when a page is over budget (time, or more than
 //! `MAX_VALUE_SENTENCES`): supporting details (last first), then a shorter
-//! approved form of a lead sentence (for time), then lead sentences (last
+//! approved form of a lead sentence (for time), after the forecast opener
+//! (for time), then lead sentences (last
 //! first) down to one, then the intro, then the last lead. A caveat stays
 //! as long as any lead sentence it qualifies stays. A supporting sentence never airs without
 //! the leads before it, so a continuation ("A threat watch is in effect
@@ -65,6 +66,10 @@ const MAX_SPOKEN_SOURCES: usize = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Class {
     Intro,
+    /// The forecast opener naming the page's sources: outside the sentence
+    /// cap like a caveat, and dropped for time after the supporting
+    /// details, before any lead.
+    Opener,
     Supporting,
     Lead,
     Caveat,
@@ -169,6 +174,9 @@ struct Ctx<'a> {
     station: Option<Slot>,
     credits: Option<&'a [Credit]>,
     year: u32,
+    /// The page's day (days since the epoch, UTC): a deadline before it
+    /// is said as passed.
+    today: i64,
     units: Vec<Unit>,
     fit: &'a mut dyn CaptionFit,
 }
@@ -199,6 +207,18 @@ impl Ctx<'_> {
 
     fn date(&self, s: &str) -> Option<Slot> {
         format::date(s, self.year)
+    }
+
+    /// A deadline's date and the template for it: `id` while the day is
+    /// today or ahead, `id_passed` once it is behind (never "overdue").
+    fn deadline(&self, s: &str, id: &str) -> Option<(Slot, String)> {
+        let passed = format::day_number(s)? < self.today;
+        let id = if passed {
+            format!("{id}_passed")
+        } else {
+            id.to_string()
+        };
+        Some((self.date(s)?, id))
     }
 
     fn render(&mut self, id: &str, slots: &[(&str, Slot)]) -> Option<Sentence> {
@@ -359,8 +379,8 @@ fn scope_list(scopes: &[Scope], conjunction: &str) -> Slot {
 }
 
 /// The station introduction on a page, if it gets one: the product's own on
-/// its first page when showing live content; inside Security on the 8s,
-/// one per part.
+/// its first page when showing live content (a leading forecast page has
+/// its own); inside Security on the 8s, one per part.
 fn intro_id(scene: &Scene, index: usize) -> Option<String> {
     let page = &scene.pages[index];
     match &page.body {
@@ -387,8 +407,12 @@ fn intro_id(scene: &Scene, index: usize) -> Option<String> {
         }
         .map(str::to_string);
     }
+    // A forecast page leading its scene has its own introduction in place
+    // of the product's.
     match &page.body {
         PageBody::Ident { .. } => None,
+        PageBody::LocalForecast { .. } if index == 0 => Some("conditions.local_forecast".into()),
+        PageBody::ExtendedForecast { .. } if index == 0 => Some("patch.extended_forecast".into()),
         _ if index == 0 => Some(format!("{}.intro", scene.product_id)),
         _ => None,
     }
@@ -445,23 +469,13 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
         } => records::source_status_units(ctx, product_title, sources),
         PageBody::Bulletin { item } => records::bulletin_units(ctx, page, item),
         PageBody::Correction { item } => records::correction_units(ctx, page, item),
-        // The lines are said as shown and the page's sources once at its
-        // close, as its credits band shows them: the closing sentence names
-        // exactly the sources behind the lines, and as a caveat it stays
+        // The page opens with the station's forecast and the sources behind
+        // its lines, as its credits band shows them; as a caveat it stays
         // while any line does. A page resting on no source has none. The
-        // first line leads, so dropping for time removes later lines first.
+        // lines are said as shown; the first leads, so dropping for time
+        // removes later lines first.
         PageBody::LocalForecast { forecast } => {
             let lines: Vec<_> = forecast.periods.iter().flat_map(|p| &p.lines).collect();
-            for (n, line) in lines.iter().enumerate() {
-                if let Some(t) = ctx.text(&line.text, MAX_SENTENCE_CHARS) {
-                    let class = if n == 0 {
-                        Class::Lead
-                    } else {
-                        Class::Supporting
-                    };
-                    ctx.say_one(class, "conditions.forecast_line", vec![("text", t)]);
-                }
-            }
             let mut ids: Vec<String> = Vec::new();
             for id in lines.iter().flat_map(|l| &l.credit_ids) {
                 if !ids.contains(id) {
@@ -472,11 +486,21 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
                 && let Some(sources) = ctx.item_sources(page, &ids)
             {
                 let slots = vec![("sources", sources.slot())];
-                ctx.say_one(Class::Caveat, "conditions.forecast_sources", slots);
+                ctx.say_one(Class::Opener, "conditions.forecast_sources", slots);
+            }
+            for (n, line) in lines.iter().enumerate() {
+                if let Some(t) = ctx.text(&line.text, MAX_SENTENCE_CHARS) {
+                    let class = if n == 0 {
+                        Class::Lead
+                    } else {
+                        Class::Supporting
+                    };
+                    ctx.say_one(class, "conditions.forecast_line", vec![("text", t)]);
+                }
             }
         }
-        // The three day panels are on screen; the product introduction
-        // ("your extended patch forecast") is said.
+        // The three day panels are on screen; only their introduction
+        // ("Now, the extended forecast.") is said.
         PageBody::ExtendedForecast { .. } => {}
         // The recap restates the conditions and the defensive action; the
         // vulnerability line is on screen only, so the part fits 15 s.
@@ -512,6 +536,10 @@ fn fit(units: &mut Vec<Unit>, budget: u64, gap: u64) {
             break;
         }
         if let Some(i) = last(units, Class::Supporting) {
+            units.remove(i);
+            continue;
+        }
+        if over_time && let Some(i) = last(units, Class::Opener) {
             units.remove(i);
             continue;
         }

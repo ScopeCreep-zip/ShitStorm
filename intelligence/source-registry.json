@@ -6,6 +6,7 @@
     "adapter": "parser that handles the body; 'unresolved' means no parser exists and the broker will not fetch. integration.contract names the v0.21 adapter contract: radar_outages is the parser for the radar contract's outages route; status_feed reads provider status feeds (RSS or Atom) whose contract is unresolved; deps stays unresolved until its parser exists",
     "discovery": "optional two-step fetch: the url is a discovery document and the body is an asset it names",
     "time_window": "optional query window ending at each poll: <start_param>=<now - seconds>&<end_param>=<now>, Unix seconds, appended to url",
+    "lookup": "optional per-record endpoint the newsroom asks for by id (spool/lookups/cve-records.json): url holds {id}; fetched without credential or redirect from its own allowed_origin, spooled under this source with its adapter",
     "incidents_url": "statuspage sources only: the provider's recent-incidents document on allowed_origin, fetched after url in the same poll; it carries explicit resolutions that summary.json drops",
     "credential": "optional request header carrying a token read from <credentials dir>/<id>; sent to allowed_origin only",
     "allowed_origin": "origin of url; the only origin that ever receives the credential",
@@ -66,7 +67,7 @@
       "url": "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
       "method": "GET",
       "adapter": "epss_csv",
-      "poll_minutes": 1440,
+      "poll_minutes": 60,
       "role": "probability",
       "auth": "none",
       "activation": "onboarding",
@@ -84,7 +85,7 @@
         "application/x-gzip"
       ],
       "endpoint_status": "verified",
-      "endpoint_note": "302 to a dated file on the same host; stored gzip-compressed, expanded by the parser under its own cap",
+      "endpoint_note": "302 to a dated file on the same host; stored gzip-compressed, expanded by the parser under its own cap; FIRST publishes one file a day at about 12:00 UTC and answers If-None-Match with 304, so the hourly poll costs a conditional request until the new file appears",
       "attribution": {
         "display_name": "FIRST EPSS",
         "spoken_name": "FIRST EPSS",
@@ -146,7 +147,15 @@
         "application/zip"
       ],
       "endpoint_status": "verified",
-      "endpoint_note": "release API is discovery only; the hourly delta asset is downloaded from github.com via a 302 to release-assets.githubusercontent.com; the midnight baseline (.zip.zip) is not fetched; delta archive layout not yet confirmed against a live file",
+      "lookup": {
+        "url": "https://cveawg.mitre.org/api/cve/{id}",
+        "allowed_origin": "https://cveawg.mitre.org",
+        "adapter": "cve_record",
+        "accept": [
+          "application/json"
+        ]
+      },
+      "endpoint_note": "lookup: CVE Services answers a CVE JSON 5 record per id (verified 2026-12-10: 200 application/json, weak ETag, 25,000 requests per 60 s); asked for only for cards on air without a CVE record; release API is discovery only; the hourly delta asset is downloaded from github.com via a 302 to release-assets.githubusercontent.com; the midnight baseline (.zip.zip) is not fetched; delta archive layout not yet confirmed against a live file",
       "attribution": {
         "display_name": "CVE Program",
         "spoken_name": "CVE Program",
@@ -2204,7 +2213,7 @@
     },
     {
       "id": "gdelt",
-      "url": "https://api.gdeltproject.org/api/v2/doc/doc",
+      "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=cybersecurity&mode=TimelineVolRaw&format=json&timespan=24h",
       "method": "GET",
       "adapter": "gdelt",
       "poll_minutes": 30,
@@ -2219,8 +2228,8 @@
       "accept": [
         "application/json"
       ],
-      "endpoint_status": "needs_parameters",
-      "endpoint_note": "needs query, mode=TimelineVolRaw, format=json and timespan; one registry entry per fixed query; provider asks for at most one request every 5 seconds",
+      "endpoint_status": "verified",
+      "endpoint_note": "one fixed query (cybersecurity) over the last 24 hours, so no time_window is appended; checked live 2026-12-10: 200 application/json, query_details.date_resolution 15m, and only the bins GDELT reports (two for the day), which the adapter keeps as separate intervals; the provider answers 429 with a plain-text body to more than one request every 5 seconds, which the 30-minute poll stays far below",
       "attribution": {
         "display_name": "GDELT",
         "spoken_name": "GDELT",

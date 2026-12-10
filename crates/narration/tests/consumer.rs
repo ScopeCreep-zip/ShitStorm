@@ -21,6 +21,7 @@ fn action(text: &str, kind: &str, credit: &str) -> PublishedClaim {
 
 fn item(cve_ids: &[&str], actions: Vec<PublishedClaim>) -> ConsumerItem {
     ConsumerItem {
+        display: None,
         advisory_id: "ADV-1".into(),
         title: "On the radar for Windows PCs: a security advisory from Acme PSIRT.".into(),
         body: vec!["The advisory covers CVE-2026-12345.".into()],

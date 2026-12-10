@@ -4,7 +4,9 @@
 //! monitoring phase `recovery`, an allow-listed bulletin `official_warning`,
 //! a recent KEV addition `credible_hazard`, an attributed advisory or CVE
 //! record `research`), and fresh monitoring with no event is a
-//! `coverage_complete` vector. The rule table then grades each event and
+//! `coverage_complete` vector, or `review_no_broad_harm` when a provider
+//! states a disruption that establishes no harm (the station's reviewed
+//! build-time rule is the review; docs/08 "No new reports"). The rule table then grades each event and
 //! the scope shows its most significant event, so a recovering event never
 //! clears another event's incident (impact-policy `aggregate`).
 //!
@@ -26,6 +28,7 @@ pub(crate) enum Predicate {
     CredibleHazard,
     Research,
     CoverageComplete,
+    ReviewNoBroadHarm,
 }
 
 impl Predicate {
@@ -37,6 +40,7 @@ impl Predicate {
             Predicate::CredibleHazard => "credible_hazard",
             Predicate::Research => "research",
             Predicate::CoverageComplete => "coverage_complete",
+            Predicate::ReviewNoBroadHarm => "review_no_broad_harm",
         }
     }
 }

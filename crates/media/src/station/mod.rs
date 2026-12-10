@@ -125,7 +125,6 @@ pub struct StationFrames {
     ticker: TickerCredit,
     fps: u64,
     samples_per_frame: u64,
-    block_samples: u64,
 }
 
 impl StationFrames {
@@ -169,14 +168,10 @@ impl FrameSource for StationFrames {
         let speech = prepared.caption_at(variant, sample);
         let speech = speech.as_deref();
         let epochs = self.epochs();
-        let credit_due =
-            speech.is_none() && self.credit.due(block_index * self.block_samples + sample);
         let music = self.credit.track();
-        let caption = speech.or_else(|| music.filter(|_| credit_due).map(|(.., text)| text));
         let (plan, in_ticker) = self.ticker.plan(&prepared, kind, music);
         let notes = FrameNotes {
             music,
-            credit_in_caption: credit_due && music.is_some(),
             credit_in_ticker: in_ticker,
         };
         if let Some(ended) =
@@ -186,7 +181,7 @@ impl FrameSource for StationFrames {
             let _ = self.events.send(PlannerEvent::PageEnded(Box::new(ended)));
         }
         let now = (plan.block_start_unix + frame_in_block / self.fps).cast_signed();
-        self.renderer.draw(plan, frame_in_block, caption, now, out);
+        self.renderer.draw(plan, frame_in_block, speech, now, out);
     }
 }
 
@@ -260,7 +255,7 @@ impl AudioSource for StationAudio {
             && self.credit_start != Some(start)
         {
             self.credit_start = Some(start);
-            self.credit.publish(start, &track.id, &track.on_air_credit);
+            self.credit.publish(&track.id, &track.on_air_credit);
         }
     }
 }
@@ -401,11 +396,10 @@ pub fn build(
             current: None,
             seen_version: 0,
             tracker: PageTracker::default(),
-            credit: CreditView::new(Arc::clone(&credit), u64::from(timebase.sample_rate)),
+            credit: CreditView::new(Arc::clone(&credit)),
             ticker: TickerCredit::default(),
             fps,
             samples_per_frame,
-            block_samples,
         },
         StationAudio {
             schedule,

@@ -1,7 +1,6 @@
-use super::cg::{ROW_FIRST, body_bottom, upper};
+use super::cg::{body_bottom, upper};
 use super::chrome::{
-    BODY_PX, BODY_WIDTH, LEFT, PRIMARY_PX, RIGHT, SECONDARY_PX, SMALL_PX, TITLE_PX, TOP,
-    column_header,
+    BODY_WIDTH, LEFT, PRIMARY_PX, RIGHT, SECONDARY_PX, SMALL_PX, TITLE_PX, TOP, column_header,
 };
 use crate::canvas::{
     BEVEL_DARK, CREAM, HEADING_HI, HEADING_LO, PALE_BLUE, Painter, TITLE_YELLOW, WHITE,
@@ -106,39 +105,26 @@ pub(super) fn ident(
 }
 
 /// Programme schedule (R11 up-next line, R10 station slate): short
-/// programme titles with their scheduled times, in upper-case lettering.
-pub(super) fn up_next(p: &mut Painter, entries: &[UpNextEntry], page_start_unix: i64) {
-    const TITLE_X: f32 = 400.0;
-    column_header(
-        p,
-        &[
-            ("STARTS (UTC)", LEFT),
-            ("PROGRAMME", TITLE_X),
-            ("STARTS IN", -RIGHT),
-        ],
-    );
-    for (index, entry) in (0u8..).zip(entries) {
-        let base = ROW_FIRST + 10.0 + f32::from(index) * 84.0;
-        let starts = page_start_unix.saturating_add(i64::from(entry.starts_in_seconds));
-        p.text(
-            &time::clock_hms(starts),
-            LEFT,
-            base,
-            SECONDARY_PX,
-            TITLE_YELLOW,
-        );
-        let wait = format!(
-            "{}:{:02}",
-            entry.starts_in_seconds / 60,
-            entry.starts_in_seconds % 60
-        );
-        let wait_left = p.text_right(&wait, RIGHT, base, BODY_PX, PALE_BLUE);
+/// programme titles with their scheduled start times, in upper-case
+/// lettering (05: "short programme title and scheduled time"). No
+/// countdown: the page is drawn once for its whole span, so a "starts in"
+/// figure is true for its first frame only. `scene_start_unix` is when the
+/// up-next scene starts, the instant the entries' offsets count from.
+pub(super) fn up_next(p: &mut Painter, entries: &[UpNextEntry], scene_start_unix: i64) {
+    // R04 at R08's size: an eight-character time column, then the title.
+    let px = super::cg::PERIOD.px;
+    let title_x = LEFT + 8.0 * super::item::PITCH + 48.0;
+    column_header(p, &[("STARTS (UTC)", LEFT), ("PROGRAMME", title_x)]);
+    for (index, entry) in entries.iter().enumerate() {
+        let base = super::cg::big_row(index);
+        let starts = scene_start_unix.saturating_add(i64::from(entry.starts_in_seconds));
+        p.text(&time::clock_hms(starts), LEFT, base, px, TITLE_YELLOW);
         p.text_whole(
             &upper(&entry.title),
-            TITLE_X,
+            title_x,
             base,
-            SECONDARY_PX,
-            wait_left - TITLE_X - 40.0,
+            px,
+            RIGHT - title_x,
             WHITE,
         );
     }

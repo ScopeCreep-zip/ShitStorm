@@ -236,10 +236,15 @@ fn patch_items_carry_their_recommendation_and_drive_action_urgency() {
         (r.obligation, r.issuer.as_str(), r.published_unix),
         (Obligation::Recommendation, "Vendor B", Some(t - HOUR))
     );
-    assert_eq!(
-        assessment(&d, Scope::Enterprise).action_urgency,
-        ActionUrgency::Required
-    );
+    // The directive binds U.S. federal agencies alone; every other
+    // organization reads CISA's recommendation, graded by the 21-day due
+    // offset (docs/08 "KEV deadlines").
+    let org = kev_item.organization_recommendation.as_ref().unwrap();
+    assert_eq!(org.obligation, Obligation::Recommendation);
+    assert_eq!(org.urgency, Some(Urgency::Routine));
+    let ent = assessment(&d, Scope::Enterprise);
+    assert_eq!(ent.action_urgency, ActionUrgency::Recommended);
+    assert_eq!(ent.urgency_grade, Some(Urgency::Routine));
 
     // Without guidance, urgency is unknown, never inferred.
     let d = derive_from(&cfg, &[record("cve", "CVE-2026-0002", 5.0, t - DAY)], t);

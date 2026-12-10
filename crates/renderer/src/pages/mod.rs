@@ -28,22 +28,25 @@
 //! `capacity` says how many of a page's items its template draws at those
 //! sizes; the rest are counted in a "continued" marker in the footer.
 
+mod blend;
 mod bulletin;
 pub(crate) mod cg;
 mod chrome;
 mod conditions;
 mod feature;
 mod forecast;
+mod item;
 mod news;
 mod patches;
 mod radar;
+mod radar_map;
 mod recap;
 mod schedule;
 mod trends;
 mod vulnerabilities;
 
 use self::bulletin::{bulletin, correction};
-use self::chrome::{footer, icon_for};
+use self::chrome::footer;
 use self::conditions::conditions;
 use self::feature::strategic;
 use self::news::{advisories, consumer, news, tip};
@@ -63,13 +66,12 @@ use station_contracts::scene::{BlockPlan, Page, PageBody};
 pub(crate) use self::chrome::{BUG_RIGHT, background, chrome};
 pub use self::conditions::{current_status, outlook_status};
 pub use self::patches::source_state;
-pub(crate) use self::radar::world_view;
+pub(crate) use self::radar_map::world_view;
 
 /// The template that routes the conditions view to the strategic outlook.
 const FEATURE_TEMPLATE: &str = "feature.router";
 /// Rows of the R04 tables with a page heading above them.
 const SOURCE_ROWS: usize = 5;
-const MEDIA_ROWS: usize = 5;
 const UP_NEXT_ROWS: usize = 5;
 
 /// How many items of `page` its template draws at the minimum type sizes.
@@ -86,22 +88,26 @@ pub(crate) fn capacity(
             feature::fitted(fonts, rows)
         }
         PageBody::Conditions { rows } => conditions::fitted(rows.len()),
+        _ if map.is_some_and(|world| radar_map::draws(world, template, &page.body)) => {
+            map.map_or(0, |world| radar_map::fitted(world, &page.body))
+        }
         PageBody::Incidents { items } => radar::incidents_fitted(fonts, items),
         PageBody::Outages { items } => match map {
-            Some(world) if radar::on_map(world, items) > 0 => radar::on_map(world, items),
             _ if radar::calm_page(items) => cg::TABLE_ROWS - radar::CALM_ROWS,
             _ => cg::TABLE_ROWS,
         },
-        PageBody::Vulnerabilities { .. } | PageBody::Patches { .. } => cg::TABLE_ROWS,
-        PageBody::Advisories { items } => news::advisories_fitted(fonts, items, page),
-        PageBody::ConsumerAdvisories { items } => news::consumer_fitted(fonts, items),
-        PageBody::News { items } => news::news_fitted(fonts, items, page),
-        PageBody::Media { .. } => MEDIA_ROWS,
+        PageBody::Vulnerabilities { cards } => vulnerabilities::fitted(fonts, cards),
+        PageBody::Patches { items } => patches::fitted(fonts, items),
+        PageBody::Media { .. } => trends::MEDIA_BARS,
         PageBody::UpNext { .. } => UP_NEXT_ROWS,
         PageBody::SourceStatus { .. } => SOURCE_ROWS,
         PageBody::LocalForecast { forecast } => forecast::local_fitted(fonts, forecast),
         PageBody::ExtendedForecast { .. } => conditions::PANELS,
-        PageBody::Ident { .. }
+        // Text pages carry one item each (docs/08 C12 "Page budgets").
+        PageBody::Advisories { .. }
+        | PageBody::ConsumerAdvisories { .. }
+        | PageBody::News { .. }
+        | PageBody::Ident { .. }
         | PageBody::Trend { .. }
         | PageBody::Tip { .. }
         | PageBody::Bulletin { .. }
@@ -168,15 +174,21 @@ pub(crate) fn render(
         bulletin(p, context, page, item, numbering);
         return;
     }
-    // The calm radar is a map even with nothing on it.
-    if let (PageBody::Outages { items }, Some(world)) = (&page.body, context.map)
-        && (radar::calm_page(items) || radar::on_map(world, items) > 0)
+    // The radar and regional pages are maps in every live case.
+    if let Some(world) = context.map
+        && radar_map::draws(world, &scene.template, &page.body)
     {
         let regional = scene.template == "map.regional";
-        radar::map_page(p, context, world, page, numbering, regional);
+        // Before the page, whose footer leaves the clip on the credits band.
+        blend::heading_icon(p, context, scene, page);
+        radar_map::map_page(p, context, world, page, numbering, regional);
         return;
     }
-    chrome(p, context, &page.title);
+    chrome(p, context, chrome::heading_context(&page.body), &page.title);
+    // A title card carries its own art.
+    if !matches!(page.body, PageBody::Ident { .. }) {
+        blend::heading_icon(p, context, scene, page);
+    }
     panels(p, &page.body);
     // Whatever the content, nothing below is drawn outside the body.
     let [left, top, width, height] = CONTENT_CLIP;
@@ -194,7 +206,7 @@ pub(crate) fn render(
         }
         PageBody::Conditions { rows } if scene.template == FEATURE_TEMPLATE => {
             strategic(p, &rows[..shown]);
-            Some("Prospective outlook only. Not a report of observed harm.".into())
+            Some("Outlook only, not observed harm.".into())
         }
         PageBody::Conditions { rows } => {
             conditions(p, context, &rows[..shown]);
@@ -202,40 +214,44 @@ pub(crate) fn render(
         }
         PageBody::Incidents { items } => {
             incidents(p, &items[..shown]);
-            Some("Provider-reported incidents. Severity is the provider's own label.".into())
+            Some("Severity is the provider's own label.".into())
         }
         PageBody::Outages { items } => Some(outages(p, &items[..shown], &page.credits).into()),
         PageBody::Vulnerabilities { cards } => {
             vulnerabilities(p, &cards[..shown]);
-            Some("Catalog listing is not a report of a new attack.".into())
+            Some("A catalog listing is not a new attack.".into())
         }
         PageBody::Patches { items } => {
             patches(p, &items[..shown]);
-            Some("Fixes and deadlines as published by the source.".into())
+            Some("Fixes and deadlines as published.".into())
         }
         PageBody::Advisories { items } => {
-            advisories(p, &items[..shown], page, icon_for(context, scene, page));
+            advisories(p, &items[..shown]);
             Some("Official advisories, as published.".into())
         }
         PageBody::ConsumerAdvisories { items } => {
-            consumer(p, &items[..shown], icon_for(context, scene, page));
+            consumer(p, &items[..shown]);
             Some("Reviewed advice for home users.".into())
         }
         PageBody::News { items } => {
             news(p, &items[..shown], page);
             // The hedge rule's clause, once for the page (docs/08 "News desk").
             let unconfirmed = items[..shown].iter().find_map(|i| i.unconfirmed.clone());
-            Some(unconfirmed.unwrap_or_else(|| {
-                "Headlines are attributed reporting, not station findings.".into()
-            }))
+            Some(
+                unconfirmed.unwrap_or_else(|| "Attributed reporting, not station findings.".into()),
+            )
         }
         PageBody::Media { items } => Some(media(p, &items[..shown])),
         PageBody::Trend { trend } => {
             trend_chart(p, trend);
-            Some("Catalog additions are not a count of attacks.".into())
+            Some("Additions are not a count of attacks.".into())
         }
-        PageBody::Tip { heading, text } => {
-            tip(p, heading, text, icon_for(context, scene, page));
+        PageBody::Tip {
+            heading,
+            text,
+            display,
+        } => {
+            tip(p, heading, text, display.as_deref());
             Some(match scene.fallback {
                 Some(Fallback::Evergreen) if page.credits.is_empty() => {
                     "General guidance. No current items for this segment.".into()
@@ -245,8 +261,9 @@ pub(crate) fn render(
             })
         }
         PageBody::UpNext { entries } => {
+            // Entries count from the scene's start, which is the cue's.
             let start = plan.block_start_unix.cast_signed()
-                + (page.start_frame / context.fps.max(1)).cast_signed();
+                + (scene.start_frame / context.fps.max(1)).cast_signed();
             up_next(p, &entries[..shown], start);
             Some("Scheduled start times.".into())
         }
@@ -285,7 +302,7 @@ pub(crate) fn render(
                 guidance: guidance.as_deref(),
             };
             recap::recap(p, &summary);
-            Some("Recap of this briefing's items, as attributed above.".into())
+            Some("Recap of this briefing, as attributed.".into())
         }
     };
     // An ident is a title card: no footer, no page number.

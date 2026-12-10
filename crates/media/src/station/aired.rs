@@ -42,7 +42,6 @@ pub(super) struct FrameNotes<'a> {
     /// The track sounding: a version that changes with every new track, its
     /// id and its credit.
     pub music: Option<(u64, &'a str, &'a str)>,
-    pub credit_in_caption: bool,
     pub credit_in_ticker: bool,
 }
 
@@ -94,12 +93,10 @@ impl OnAir {
             self.music.push(AiredMusic {
                 track_id: id.to_string(),
                 credit: credit.to_string(),
-                credit_in_caption: false,
                 credit_in_ticker: false,
             });
         }
         if let Some(last) = self.music.last_mut() {
-            last.credit_in_caption |= notes.credit_in_caption;
             last.credit_in_ticker |= notes.credit_in_ticker;
         }
     }

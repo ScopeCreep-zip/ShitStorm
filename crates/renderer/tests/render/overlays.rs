@@ -1,8 +1,8 @@
 //! Reduced motion, the alert strip, page validation and trend gaps.
 
 use super::common::{
-    NOW, fixture_plan, frame, ink, pixel, region, renderer, scratch, single_page_plan,
-    wipe_page_start,
+    NOW, fixture_plan, frame, ink, later_page_start, pixel, reduced_motion_renderer, region,
+    renderer, single_page_plan,
 };
 use station_contracts::publication::{KevDay, KevTrend, NewsItem, Scope};
 use station_contracts::scene::{AlertNotice, PageBody};
@@ -10,42 +10,33 @@ use station_products::PageCheck;
 use station_renderer::canvas::ALERT_RED;
 use station_renderer::{
     CAPTION_BOTTOM, CAPTION_TOP, PANEL_BOTTOM, Renderer, SAFE_LEFT, SAFE_RIGHT, STRIP_BOTTOM,
-    STRIP_TOP, TICKER_BOTTOM, TICKER_TOP, TITLE_TOP, WIDTH, WIPE_FRAMES,
+    STRIP_TOP, TICKER_BOTTOM, TICKER_TOP, TITLE_TOP, WIDTH,
 };
-use std::fs;
-
-fn reduced_motion_renderer() -> Renderer {
-    let dir = scratch("reduced-motion");
-    fs::write(
-        dir.join("config/station.json"),
-        r#"{"name":"Test Station","tagline":"Synthetic.","timezone":"UTC","reduced_motion":true}"#,
-    )
-    .unwrap();
-    let renderer = Renderer::new(&dir).unwrap();
-    fs::remove_dir_all(&dir).unwrap();
-    renderer
-}
 
 #[test]
 fn reduced_motion_cuts_between_pages_and_pages_the_ticker() {
     let plan = fixture_plan(0, true);
     let mut still = reduced_motion_renderer();
-    // A later page of a wipe product, which otherwise opens with the wipe.
-    let start = wipe_page_start(&plan);
+    let start = later_page_start(&plan);
     let body = |f: &[u8]| region(f, SAFE_LEFT, SAFE_RIGHT, TITLE_TOP, PANEL_BOTTOM);
     // The first frame of the page is already the settled page: a cut.
     let first = body(&frame(&mut still, &plan, start, None, NOW));
-    let settled = body(&frame(&mut still, &plan, start + WIPE_FRAMES, None, NOW));
-    assert!(first == settled, "reduced motion wiped");
+    let settled = body(&frame(&mut still, &plan, start + 15, None, NOW));
+    assert!(first == settled, "reduced motion moved the page");
 
-    // The ticker holds still within a page and changes between pages.
-    let (y0, y1) = (TICKER_TOP + 24, TICKER_BOTTOM - 24);
+    // The ticker holds still within a page and changes between pages,
+    // including when the line would otherwise be crawling.
+    let (y0, y1) = (TICKER_TOP + 12, TICKER_BOTTOM - 8);
     let ticker = |f: &[u8]| region(f, SAFE_LEFT, SAFE_RIGHT, y0, y1);
-    let a = ticker(&frame(&mut still, &plan, 0, None, NOW));
-    let b = ticker(&frame(&mut still, &plan, 1, None, NOW));
-    let c = ticker(&frame(&mut still, &plan, 6 * 30, None, NOW));
-    assert!(a == b, "the paged ticker moved between frames");
-    assert!(a != c, "the paged ticker never turned the page");
+    let start = ticker(&frame(&mut still, &plan, 0, None, NOW));
+    let next = ticker(&frame(&mut still, &plan, 1, None, NOW));
+    let turned = ticker(&frame(&mut still, &plan, 6 * 30, None, NOW));
+    assert!(start == next, "the paged ticker moved between frames");
+    assert!(start != turned, "the paged ticker never turned the page");
+    let crawl = 30 * 30;
+    let crawl_start = ticker(&frame(&mut still, &plan, crawl, None, NOW));
+    let crawl_next = ticker(&frame(&mut still, &plan, crawl + 1, None, NOW));
+    assert!(crawl_start == crawl_next, "the reduced-motion line crawled");
 }
 
 fn alert() -> AlertNotice {
@@ -124,6 +115,7 @@ fn check(renderer: &mut Renderer, title: &str, body: PageBody, credits: &[&str])
 fn news(title: &str) -> PageBody {
     PageBody::News {
         items: vec![NewsItem {
+            display: None,
             story_id: "s".into(),
             title: title.into(),
             cve_ids: vec![],
@@ -249,7 +241,7 @@ fn nothing_but_the_background_is_drawn_outside_title_safe() {
                 if matches!(page.body, PageBody::Bulletin { .. }) {
                     continue;
                 }
-                for at in [page.start_frame, page.start_frame + WIPE_FRAMES + 1] {
+                for at in [page.start_frame, page.start_frame + 16] {
                     let out = frame(
                         &mut renderer,
                         plan,

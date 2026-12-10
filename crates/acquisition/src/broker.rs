@@ -19,6 +19,8 @@ use time::OffsetDateTime;
 use crate::client::{FailureKind, FetchError, FetchOutcome, FetchRequest, HttpClient};
 use crate::config::{BodyClass, Budgets, Registry, Source, incidents_cursor_key};
 use crate::cursor::{Cursor, CursorStore};
+use crate::outcome::log_outcome;
+pub use crate::outcome::{Outcome, SourceReport};
 use crate::spool::{self, RECEIPT_VERSION, Receipt};
 use crate::{credentials, pending, timeutil};
 
@@ -44,41 +46,15 @@ impl Default for RetryPolicy {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Outcome {
-    Fetched {
-        receipt_id: String,
-        bytes: u64,
-    },
-    /// 304: checked, nothing new.
-    NotModified,
-    /// 200 with bytes identical to the last spooled body.
-    Unchanged,
-    Failed {
-        kind: &'static str,
-        status: Option<u16>,
-        detail: String,
-        attempts: u32,
-    },
-    Disabled,
-    Blocked(&'static str),
-    NotDue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SourceReport {
-    pub source_id: String,
-    pub outcome: Outcome,
-}
-
 pub struct Broker {
     registry: Registry,
     budgets: Budgets,
     client: HttpClient,
-    state_dir: PathBuf,
+    pub(crate) state_dir: PathBuf,
     credentials_dir: Option<PathBuf>,
     cursors: Mutex<CursorStore>,
     retry: RetryPolicy,
+    pub(crate) lookups: crate::lookup::Attempts,
     /// Held for the broker's lifetime: one broker per state directory.
     _lock: std::fs::File,
 }
@@ -119,6 +95,7 @@ impl Broker {
             credentials_dir: credentials_dir.map(Path::to_path_buf),
             cursors: Mutex::new(cursors),
             retry: RetryPolicy::default(),
+            lookups: crate::lookup::Attempts::default(),
             _lock: lock,
         })
     }
@@ -282,7 +259,7 @@ impl Broker {
     }
 
     /// Fetch with in-cycle retries; the error is the last attempt's.
-    fn fetch_with_retries(
+    pub(crate) fn fetch_with_retries(
         &self,
         source: &Source,
         cursor: &Cursor,
@@ -310,7 +287,7 @@ impl Broker {
     }
 
     /// Fold a successful fetch into the cursor.
-    fn record_success(done: Done, cursor: &mut Cursor, now: OffsetDateTime) -> Outcome {
+    pub(crate) fn record_success(done: Done, cursor: &mut Cursor, now: OffsetDateTime) -> Outcome {
         match done {
             Done::NotModified => {
                 // Checked, nothing new: validators and success time stay put.
@@ -544,6 +521,7 @@ impl Broker {
         while !stop() {
             let now = timeutil::now();
             self.run_cycle(now, None);
+            self.run_lookups(now);
             let until_due = self.next_due().map_or(u64::MAX, |t| {
                 u64::try_from((t - timeutil::now()).whole_seconds()).unwrap_or(0)
             });
@@ -559,7 +537,7 @@ impl Broker {
     }
 }
 
-enum Done {
+pub(crate) enum Done {
     NotModified,
     Unchanged {
         sha256: String,
@@ -571,30 +549,4 @@ enum Done {
         etag: Option<String>,
         last_modified: Option<String>,
     },
-}
-
-/// One bounded line of metadata per result. Never a credential, header value,
-/// query string or body content.
-fn log_outcome(source_id: &str, outcome: &Outcome) {
-    match outcome {
-        Outcome::Fetched { receipt_id, bytes } => eprintln!(
-            "station-broker: source={source_id} outcome=fetched bytes={bytes} receipt={receipt_id}"
-        ),
-        Outcome::NotModified => {
-            eprintln!("station-broker: source={source_id} outcome=not_modified");
-        }
-        Outcome::Unchanged => eprintln!("station-broker: source={source_id} outcome=unchanged"),
-        Outcome::Failed {
-            kind,
-            status,
-            detail,
-            attempts,
-        } => {
-            let status = status.map(|s| s.to_string()).unwrap_or_else(|| "-".into());
-            eprintln!(
-                "station-broker: source={source_id} outcome=failed kind={kind} status={status} attempts={attempts} detail=\"{detail}\""
-            );
-        }
-        Outcome::Disabled | Outcome::Blocked(_) | Outcome::NotDue => {}
-    }
 }

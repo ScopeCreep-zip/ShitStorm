@@ -1,16 +1,15 @@
-//! Security on the 8s recap: the briefing's items once more as short
-//! headed lines (R08 text page), never a repeat of an earlier page.
+//! Security on the 8s recap: the briefing's items once more as a table
+//! in the style of the WeatherSTAR 4000's Regional Observations (R04):
+//! a gold label, a short cell with its status shape, and a short value at
+//! the right, never a repeat of an earlier page. At most `TABLE_ROWS`
+//! rows; a cell too long for its column is cut and refused, never set in
+//! smaller type.
 
-use super::cg::{Block, LEADING, TEXT_WIDTH, draw_lines, flow};
-use super::chrome::{LEFT, TOP};
-use super::conditions::{current_status, outlook_status};
-use crate::canvas::{GOLD, Painter, WHITE};
-use station_contracts::publication::{
-    AdvisoryItem, PatchItem, ScopeAssessment, ThreatOutlook, VulnerabilityCard,
-};
-use std::fmt::Write as _;
-
-const FIRST: f32 = TOP + LEADING;
+use super::cg::{CELL, PERIOD, TABLE_ROWS, big_row, cell};
+use super::chrome::{LEFT, RIGHT, column_header};
+use super::conditions::current_status;
+use crate::canvas::{GOLD, Painter, Rgb, Shape, WHITE};
+use station_contracts::publication::{AdvisoryItem, PatchItem, ScopeAssessment, VulnerabilityCard};
 
 /// What a recap page restates, as the contract carries it.
 pub(super) struct Recap<'a> {
@@ -21,68 +20,126 @@ pub(super) struct Recap<'a> {
     pub guidance: Option<&'a str>,
 }
 
-fn block(heading: &str, text: String) -> Block {
-    Block {
-        heading: heading.to_string(),
-        heading_color: GOLD,
-        text,
-        text_color: WHITE,
-    }
+/// One table row: a gold label, and a value with an optional status shape.
+struct Row {
+    label: String,
+    status: Option<(Shape, Rgb)>,
+    value: String,
 }
 
-fn condition(row: &ScopeAssessment) -> String {
-    let now = current_status(row.current).0;
-    if row.outlook == ThreatOutlook::Unknown {
-        format!("{}: {now}.", row.scope.label())
-    } else {
-        let outlook = outlook_status(row.outlook).0;
-        format!("{}: {now}; outlook {outlook}.", row.scope.label())
-    }
-}
+/// The value column starts one cell and a gap from the left.
+// One character cell of gutter after the label column.
+const VALUE_X: f32 = LEFT + CELL + super::item::PITCH;
+/// Room a status shape takes before its value.
+const MARK: f32 = 48.0;
 
-fn blocks(recap: &Recap<'_>) -> Vec<Block> {
+fn rows(recap: &Recap<'_>) -> Vec<Row> {
     let mut out = Vec::new();
-    if !recap.conditions.is_empty() {
-        let text: Vec<String> = recap.conditions.iter().map(condition).collect();
-        out.push(block("Current conditions", text.join(" ")));
+    for condition in recap.conditions {
+        let (now, shape, color) = current_status(condition.current);
+        out.push(Row {
+            label: condition.scope.label().to_string(),
+            status: Some((shape, color)),
+            value: now.to_string(),
+        });
     }
     if let Some(card) = recap.vulnerability {
-        let text = match card.product_label() {
-            Some(what) => format!("{} in {what}", card.cve_id),
-            None => card.cve_id.clone(),
-        };
-        out.push(block("Vulnerability", text));
+        out.push(Row {
+            label: "Vulnerability".into(),
+            status: None,
+            value: card.cve_id.clone(),
+        });
     } else if let Some(item) = recap.advisory {
-        out.push(block(
-            "Advisory",
-            format!("{}: {}", item.advisory_id, item.title),
-        ));
+        out.push(Row {
+            label: "Advisory".into(),
+            status: None,
+            value: item.advisory_id.clone(),
+        });
     }
     if let Some(patch) = recap.action {
-        let mut text = format!("{} {}", patch.vendor, patch.product);
-        if let Some(version) = &patch.fixed_version {
-            let _ = write!(text, ": update to {version}");
-        }
+        out.push(Row {
+            label: "Defensive action".into(),
+            status: None,
+            value: format!("{} {}", patch.vendor, patch.product),
+        });
+        // Every published deadline is a KEV due date, binding US federal
+        // civilian agencies alone (BOD 26-04): labelled as the catalog's
+        // date, never an instruction to the viewer.
         if let Some(deadline) = &patch.deadline {
-            let _ = write!(text, " by {deadline}");
+            out.push(Row {
+                label: String::new(),
+                status: None,
+                value: format!("KEV due {deadline}"),
+            });
         }
-        text.push('.');
-        out.push(block("Defensive action", text));
     } else if let Some(heading) = recap.guidance {
-        out.push(block("Defensive action", format!("{heading}.")));
+        out.push(Row {
+            label: "Defensive action".into(),
+            status: None,
+            value: heading.to_string(),
+        });
     }
     out
 }
 
-/// Every line whole, or the page fails validation.
+/// Every cell whole and every row shown, or the page fails validation: a
+/// label or value wraps onto the rows below it, up to `TABLE_ROWS` rows.
 pub(super) fn recap(p: &mut Painter, recap: &Recap<'_>) {
-    let blocks = blocks(recap);
-    let (lines, placed) = flow(p.fonts, &blocks, FIRST, TEXT_WIDTH);
-    if placed < blocks.len() {
+    let px = PERIOD.px;
+    column_header(p, &[("RECAP", LEFT), ("NOW", VALUE_X)]);
+    let mut index = 0;
+    let mut hidden = 0;
+    for line in rows(recap) {
+        let value_room = RIGHT - VALUE_X - if line.status.is_some() { MARK } else { 0.0 };
+        let labels = cell(p.fonts, &line.label, CELL, TABLE_ROWS);
+        let values = cell(p.fonts, &line.value, value_room, TABLE_ROWS);
+        let height = labels.len().max(values.len()).max(1);
+        if index + height > TABLE_ROWS {
+            hidden += 1;
+            continue;
+        }
+        for (n, label) in labels.iter().enumerate() {
+            p.text(label, LEFT, big_row(index + n), px, GOLD);
+        }
+        let mut x = VALUE_X;
+        if let Some((shape, color)) = line.status {
+            p.shape(shape, x + 18.0, big_row(index) - 22.0, 18.0, color);
+            x += MARK;
+        }
+        for (n, value) in values.iter().enumerate() {
+            p.text(value, x, big_row(index + n), px, WHITE);
+        }
+        index += height;
+    }
+    if hidden > 0 {
         p.fonts.record.push(crate::validate::Issue::Hidden {
-            what: "recap lines",
-            count: blocks.len() - placed,
+            what: "recap rows",
+            count: hidden,
         });
     }
-    draw_lines(p, &lines, LEFT);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_deadline_is_labelled_as_the_catalog_date_not_an_instruction() {
+        let patch = PatchItem {
+            vendor: "Microsoft".into(),
+            product: "Exchange Server".into(),
+            deadline: Some("2026-12-10".into()),
+            ..PatchItem::default()
+        };
+        let recap = Recap {
+            conditions: &[],
+            vulnerability: None,
+            advisory: None,
+            action: Some(&patch),
+            guidance: None,
+        };
+        let rows = rows(&recap);
+        assert_eq!(rows[0].value, "Microsoft Exchange Server");
+        assert_eq!(rows[1].value, "KEV due 2026-12-10");
+    }
 }

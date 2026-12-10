@@ -42,6 +42,20 @@
     "status": "selected; metadata at 1x (32 px), condition at 2x (64 px), titles at 3x (96 px)"
   },
   {
+    "id": "font.station.condensed.15x26",
+    "category": "font",
+    "family": "PacketWeather Condensed",
+    "style": "15x26 (BDF), derived from Spleen 16x32",
+    "path": "assets/fonts/condensed/packetweather-condensed-15x26.bdf",
+    "sha256": "e8b49ae0bfee41a943f616251cefb8f0617f17b9ae4283ecb32163c70112e9d8",
+    "license": "BSD-2-Clause",
+    "license_path": "assets/fonts/spleen/LICENSE",
+    "author": "Frederic Cambus (Spleen); condensed by PacketWeather",
+    "source": "https://github.com/fcambus/spleen/releases/download/2.3.0/spleen-2.3.0.tar.gz",
+    "provenance": "Built offline by assets/fonts/build-condensed.py from assets/fonts/spleen/spleen-16x32.bdf (SHA-256 38d879369ce3b03733884cb1a89627fbc4b640022d998409f5fc8507eba12c9f)",
+    "status": "selected; text pages at 3x (78 px), titles, clock and the lower display line at 2x (52 px)"
+  },
+  {
     "id": "font.spleen.license",
     "category": "license",
     "path": "assets/fonts/spleen/LICENSE",

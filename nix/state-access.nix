@@ -15,10 +15,12 @@
   services = {
     station-broker = {
       crates = [ "acquisition" ];
-      # The parser's verdicts release a fetch's validators (docs/08 "Acquisition notes").
+      # The parser's verdicts release a fetch's validators (docs/08 "Acquisition notes");
+      # the newsroom names the CVE records it lacks (docs/08 "CVE record lookups").
       reads = [
         "control"
         "spool/acks"
+        "spool/lookups"
       ];
       writes = [
         "acquisition"
@@ -52,6 +54,7 @@
       writes = [
         "spool/observations"
         "spool/rejected"
+        "spool/lookups"
         "newsroom"
         "publication"
         "export"

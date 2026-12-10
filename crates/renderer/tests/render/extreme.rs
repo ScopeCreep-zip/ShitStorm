@@ -68,6 +68,8 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
             credit_ids: c(),
             overflow_credit_ids: vec![],
             potential_severity: None,
+            current_credit_ids: vec![],
+            ..ScopeAssessment::unknown(scope)
         })
         .collect();
     vec![
@@ -76,6 +78,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
         PageBody::Incidents {
             items: (0..count)
                 .map(|i| IncidentItem {
+                    component_states: vec![],
                     incident_id: s(),
                     provider: s(),
                     title: s(),
@@ -116,6 +119,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
         PageBody::Vulnerabilities {
             cards: (0..count)
                 .map(|i| VulnerabilityCard {
+                    epss_percentile: None,
                     cve_id: format!("CVE-2099-{i:07}"),
                     vendor: some(),
                     product: some(),
@@ -134,6 +138,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                     overflow_credit_ids: vec![],
                     withheld: vec![],
                     cvss_vector: None,
+                    cvss_unknown: None,
                     epss_model_version: None,
                     ssvc: None,
                     kev_forensic_triage: None,
@@ -144,6 +149,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
         PageBody::Patches {
             items: (0..count)
                 .map(|i| PatchItem {
+                    organization_recommendation: None,
                     vendor: s(),
                     product: s(),
                     advisory_id: s(),
@@ -159,6 +165,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
         PageBody::Advisories {
             items: (0..count)
                 .map(|i| AdvisoryItem {
+                    display: None,
                     advisory_id: s(),
                     title: s(),
                     cve_ids: ids(i * 9),
@@ -172,6 +179,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
         PageBody::News {
             items: (0..count)
                 .map(|i| NewsItem {
+                    display: None,
                     story_id: s(),
                     title: s(),
                     cve_ids: ids(i),
@@ -211,6 +219,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
             },
         },
         PageBody::Tip {
+            display: None,
             heading: s(),
             text: s(),
         },

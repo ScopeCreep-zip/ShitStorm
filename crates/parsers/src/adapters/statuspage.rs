@@ -9,18 +9,23 @@
 //! (`minor`, `major`, `critical`) is carried verbatim in `observed_impact`
 //! as an attributed label; it sets no impact predicate (evidence-rules
 //! `outage`: incident state alone does not establish impact). `none` and
-//! unrecognised ratings leave it null. The update history has no field in
-//! the observation contract and is not read.
+//! unrecognised ratings leave it null. Each affected component's status,
+//! which Statuspage gives as the component's status while the incident is
+//! listed, goes in a `components` sidecar: the structured consequence the
+//! newsroom reads (docs/08 "Provider incidents"). A status outside the
+//! documented enumeration is not carried. The update history has no field
+//! in the observation contract and is not read.
 
 use std::collections::HashSet;
 
 use serde::Deserialize;
+use station_contracts::extension::{ComponentState, ComponentStatus, Facts};
 use station_contracts::observation::{IncidentState, Outage, Payload};
 use time::Duration;
 
 use super::{NAME_MAX, TITLE_MAX, https_url, json, provider_id};
 use crate::sanitize::{clean, clean_required};
-use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
+use crate::{Draft, Limits, Output, ParseError, Receipt, Sink, timefmt};
 
 pub(crate) const COMPONENTS_MAX: usize = 64;
 
@@ -60,6 +65,8 @@ struct Incident {
 #[derive(Deserialize)]
 struct Component {
     name: String,
+    #[serde(default)]
+    status: Option<String>,
 }
 
 #[must_use]
@@ -133,11 +140,19 @@ pub fn parse(
         })?;
 
         let mut components = Vec::new();
+        let mut states = Vec::new();
         for c in inc.components.iter().flatten().take(COMPONENTS_MAX) {
             let name = clean(&c.name, NAME_MAX)?;
-            if !name.is_empty() && !components.contains(&name) {
-                components.push(name);
+            if name.is_empty() || components.contains(&name) {
+                continue;
             }
+            if let Some(status) = c.status.as_deref().and_then(ComponentStatus::parse) {
+                states.push(ComponentState {
+                    name: name.clone(),
+                    status,
+                });
+            }
+            components.push(name);
         }
         let payload = Outage {
             incident_id: id.clone(),
@@ -155,10 +170,15 @@ pub fn parse(
         d.event_at = started_at;
         d.published_at = created_at;
         d.observed_at = Some(update_at);
-        out.push(d.finish(receipt)?);
+        out.push((d.finish(receipt)?, states));
     }
-    for o in out {
+    for (o, components) in out {
+        let sidecar =
+            (!components.is_empty()).then(|| Output::sidecar(&o, Facts::Components { components }));
         sink(o.into())?;
+        if let Some(s) = sidecar {
+            sink(s)?;
+        }
     }
     Ok(())
 }

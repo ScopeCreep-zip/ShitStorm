@@ -23,5 +23,7 @@ mod layout_plan;
 mod live_briefing;
 #[path = "render/overlays.rs"]
 mod overlays;
+#[path = "render/up_next.rs"]
+mod up_next;
 #[path = "render/world_map.rs"]
 mod world_map;

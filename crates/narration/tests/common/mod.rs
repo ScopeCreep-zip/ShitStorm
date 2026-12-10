@@ -108,7 +108,7 @@ pub fn credits() -> Vec<Credit> {
         c(
             "library",
             "consumer_actions",
-            "Station advice (consumer-actions-2)",
+            "PacketWeather advice",
             "the station",
         ),
     ]
@@ -207,6 +207,17 @@ pub fn row(
         outlook_event_count: 1,
         evidence_unix: Some(1_796_774_000),
         credit_ids: ids(c),
+        // Each stated output rests on the row's sources.
+        current_credit_ids: ids(if current == CurrentCondition::Unknown {
+            &[]
+        } else {
+            c
+        }),
+        outlook_credit_ids: ids(if outlook == ThreatOutlook::Unknown {
+            &[]
+        } else {
+            c
+        }),
         ..unknown
     }
 }
@@ -233,6 +244,7 @@ pub fn card(cve: &str) -> VulnerabilityCard {
 
 pub fn news(title: &str, cves: &[&str], c: &[&str]) -> NewsItem {
     NewsItem {
+        display: None,
         story_id: "s".into(),
         title: title.into(),
         cve_ids: ids(cves),

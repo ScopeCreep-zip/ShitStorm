@@ -3,12 +3,12 @@
 //! Changing anything here changes what airs; bump `RULESET_VERSION` with it.
 
 use station_contracts::observation::Payload;
-use station_contracts::publication::Scope;
+use station_contracts::publication::{Scope, Urgency};
 
 use crate::config::Source;
-use crate::timeutil::{DAY, HOUR, MINUTE};
+use crate::timeutil::{DAY, HOUR, MINUTE, parse_date};
 
-pub const RULESET_VERSION: &str = "newsroom-rules-3";
+pub const RULESET_VERSION: &str = "newsroom-rules-4";
 
 // ---- list bounds -----------------------------------------------------------
 pub const MAX_VULNERABILITY_CARDS: usize = 12;
@@ -57,7 +57,10 @@ pub const MEDIA_WINDOW: i64 = 24 * HOUR;
 /// Completed UTC days in the KEV trend.
 pub const KEV_TREND_DAYS: i64 = 14;
 /// A KEV addition counts towards the threat outlook (as a watch: catalogued
-/// exploitation, not current activity) for this many days.
+/// exploitation, not current activity) for this many days, while the
+/// catalog snapshot itself is valid (evidence-rules `kev` `fresh_hours`).
+/// A station rule: a hazard listed yesterday is no less credible today
+/// (docs/08 "KEV hazard window").
 pub const OUTLOOK_KEV_WINDOW_DAYS: i64 = 7;
 /// CVE-record (SSVC, new record) activity counts towards the outlook this long.
 pub const OUTLOOK_RECORD_WINDOW: i64 = 7 * DAY;
@@ -210,9 +213,14 @@ pub fn outage_scopes(entity_type: &str) -> &'static [Scope] {
     }
 }
 
-/// Every audience an outage source can speak to (used to decide which
-/// sources must be fresh before a scope may say "no new reports").
-pub const OUTAGE_SOURCE_SCOPES: &[Scope] = &[InternetInfrastructure, Consumer, Enterprise];
+/// Whether a status provider's adapter states a phase and each affected
+/// component's status, so its incidents can establish observed harm: only
+/// such a provider belongs to an audience's required-source set (docs/08
+/// "No new reports"). The status feeds (RSS, Atom) and Google Cloud state
+/// no component status.
+pub fn reports_component_status(adapter: &str) -> bool {
+    adapter == "statuspage"
+}
 
 /// Vendor name (exact match after lower-casing and trimming) -> additional
 /// audiences for a vulnerability. Every vulnerability is relevant to
@@ -332,15 +340,46 @@ pub const BULLETIN_ALLOW_LIST: &[(&str, &str, Scope)] =
 pub const KEV_DEADLINE_POPULATION: &str =
     "U.S. federal civilian executive branch agencies (CISA BOD 26-04)";
 
-/// The station's on-screen sentence for a KEV required action. Every KEV
-/// `requiredAction` asks for the vendor's updates or mitigations (or to stop
-/// using the product); the issuer's whole text stays in the claim.
-pub fn kev_action_summary(due_date: Option<&str>, issuer: &str) -> String {
-    let by = due_date.and_then(|d| month_day(d, true));
-    format!(
-        "Apply the vendor fix or mitigations{}, per {issuer}.",
-        by.map(|d| format!(" by {d}")).unwrap_or_default()
-    )
+/// The station's on-screen sentence for a KEV due date: the requirement
+/// for [`KEV_DEADLINE_POPULATION`], never an instruction to every viewer.
+/// A date before `today` (UTC day number) is said as passed, never as a
+/// deadline to meet or as "overdue".
+pub fn kev_requirement_summary(due_date: Option<&str>, today: i64, issuer: &str) -> String {
+    let Some((due, day)) = due_date.and_then(|d| Some((month_day(d, true)?, parse_date(d)?)))
+    else {
+        return format!("{issuer} requires U.S. federal agencies to apply the vendor fix.");
+    };
+    if day < today {
+        format!("{issuer}'s federal deadline passed {due}.")
+    } else {
+        format!("{issuer} set {due} as the deadline for U.S. federal agencies.")
+    }
+}
+
+/// Every other organization's record for a KEV entry: CISA "strongly
+/// recommends all organizations" prioritise catalogued vulnerabilities
+/// (KEV catalog page), so for them the due date is a recommendation, and
+/// the record names the product it applies to.
+pub fn kev_recommendation_population(product: &str) -> String {
+    format!("Organizations using {product}")
+}
+
+pub fn kev_recommendation_summary(issuer: &str, product: &str) -> String {
+    format!("{issuer} strongly recommends every organization using {product} apply the fix.")
+}
+
+/// The station's grade of a KEV due date from CISA's own timeline (docs/08
+/// "Action urgency"): due within 3 days of listing is immediate, within 14
+/// accelerated, later routine. `None` when either date is unreadable or the
+/// due date precedes the listing.
+pub fn kev_urgency(date_added: &str, due_date: Option<&str>) -> Option<Urgency> {
+    let offset = parse_date(due_date?)? - parse_date(date_added)?;
+    match offset {
+        ..0 => None,
+        0..=3 => Some(Urgency::Immediate),
+        4..=14 => Some(Urgency::Accelerated),
+        _ => Some(Urgency::Routine),
+    }
 }
 
 /// "December 9" (or "Dec 9" when `short`) for a catalog `YYYY-MM-DD` date;

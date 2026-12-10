@@ -19,6 +19,7 @@ pub mod impact;
 pub mod ingest;
 pub mod legacy;
 pub mod lineage;
+pub mod media_topic;
 mod owasp;
 pub mod publish;
 pub mod relevance;

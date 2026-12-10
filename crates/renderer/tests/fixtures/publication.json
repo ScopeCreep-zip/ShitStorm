@@ -82,6 +82,11 @@
     "credit_ids": [
      "kev",
      "cert"
+    ],
+    "current_credit_ids": [],
+    "outlook_credit_ids": [
+     "kev",
+     "cert"
     ]
    },
    {
@@ -94,6 +99,12 @@
     "credit_ids": [
      "status",
      "psirt"
+    ],
+    "current_credit_ids": [
+     "status"
+    ],
+    "outlook_credit_ids": [
+     "psirt"
     ]
    },
    {
@@ -105,6 +116,21 @@
     "evidence_unix": 4071035940,
     "credit_ids": [
      "wire"
+    ],
+    "current_credit_ids": [
+     "wire"
+    ],
+    "outlook_credit_ids": [
+     "wire"
+    ],
+    "provider_reports": [
+     {
+      "provider": "Example Cloud Status (synthetic)",
+      "statement": "Elevated API errors (synthetic)",
+      "credit_ids": [
+       "status"
+      ]
+     }
     ]
    },
    {
@@ -118,6 +144,14 @@
      "outage",
      "cert",
      "kev"
+    ],
+    "current_credit_ids": [
+     "outage",
+     "cert"
+    ],
+    "outlook_credit_ids": [
+     "cert",
+     "kev"
     ]
    },
    {
@@ -129,7 +163,11 @@
     "evidence_unix": 4071036780,
     "credit_ids": [
      "status"
-    ]
+    ],
+    "current_credit_ids": [
+     "status"
+    ],
+    "outlook_credit_ids": []
    },
    {
     "scope": "emerging_technology",
@@ -138,7 +176,9 @@
     "current_event_count": 0,
     "outlook_event_count": 0,
     "evidence_unix": null,
-    "credit_ids": []
+    "credit_ids": [],
+    "current_credit_ids": [],
+    "outlook_credit_ids": []
    }
   ],
   "vulnerabilities": [

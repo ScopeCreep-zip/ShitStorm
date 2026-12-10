@@ -59,7 +59,7 @@ impl<'a> Deriver<'a> {
                 .cfg
                 .consumer
                 .categorize(&o.obs.source_id, &a.title)
-                .map(|c| c.category.clone());
+                .map(|c| c.category);
             ranked.push(Ranked {
                 story,
                 urgent,
@@ -138,8 +138,7 @@ impl<'a> Deriver<'a> {
         );
         let consumer = consumer
             .then(|| self.cfg.consumer.categorize(&o.obs.source_id, &a.title))
-            .flatten()
-            .cloned();
+            .flatten();
         Some(AdvisoryItem {
             advisory_id,
             title,
@@ -148,6 +147,7 @@ impl<'a> Deriver<'a> {
             credit_ids: credited.ids,
             overflow_credit_ids: credited.overflow,
             consumer,
+            display: None,
         })
     }
 
@@ -188,6 +188,13 @@ impl<'a> Deriver<'a> {
                 });
                 key
             };
+            // A model the title names replaces the category, so the page
+            // speaks to that model's owners only.
+            let subject = self
+                .cfg
+                .consumer
+                .model(&advice.category, &a.title)
+                .map_or(subject, |model| format!("the {model}"));
             let title = draft(
                 key("title"),
                 "consumer_advisory",

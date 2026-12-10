@@ -41,6 +41,78 @@ pub enum Facts {
     /// a CVE record's CNA `problemTypes`. Sent only when there is at least
     /// one; they select OWASP guidance (docs/08 "OWASP guidance").
     Weaknesses { cwes: Vec<String> },
+    /// Each affected component's status from a Statuspage incident, as
+    /// the provider states it while the incident is listed. Sent only when
+    /// at least one component has a documented status; the separately
+    /// structured consequence the evidence rules ask of an outage
+    /// (docs/08 "Provider incidents").
+    Components { components: Vec<ComponentState> },
+}
+
+/// Most components one sidecar carries.
+pub const COMPONENTS_MAX: usize = 64;
+/// Longest component name carried.
+pub const COMPONENT_NAME_MAX: usize = 200;
+
+/// One component and the status its provider gives it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComponentState {
+    pub name: String,
+    pub status: ComponentStatus,
+}
+
+/// Statuspage's documented component statuses (Atlassian, "What is a
+/// component"); a status outside them is not carried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ComponentStatus {
+    Operational,
+    UnderMaintenance,
+    /// "Working but is slow or otherwise impacted in a minor way."
+    DegradedPerformance,
+    /// "Completely broken for a subset of customers."
+    PartialOutage,
+    /// "Completely unavailable."
+    MajorOutage,
+}
+
+impl ComponentStatus {
+    /// The status as Statuspage spells it; `None` for anything else.
+    #[must_use]
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "operational" => Some(Self::Operational),
+            "under_maintenance" => Some(Self::UnderMaintenance),
+            "degraded_performance" => Some(Self::DegradedPerformance),
+            "partial_outage" => Some(Self::PartialOutage),
+            "major_outage" => Some(Self::MajorOutage),
+            _ => None,
+        }
+    }
+
+    /// Customers cannot use the component: a partial or major outage.
+    #[must_use]
+    pub fn is_outage(self) -> bool {
+        matches!(self, Self::PartialOutage | Self::MajorOutage)
+    }
+}
+
+/// A valid components list: 1 to [`COMPONENTS_MAX`] components with
+/// distinct, non-empty, bounded names free of control characters.
+pub fn components_valid(components: &[ComponentState]) -> bool {
+    let distinct = components
+        .iter()
+        .enumerate()
+        .all(|(i, c)| components[..i].iter().all(|o| o.name != c.name));
+    !components.is_empty()
+        && components.len() <= COMPONENTS_MAX
+        && distinct
+        && components.iter().all(|c| {
+            !c.name.trim().is_empty()
+                && c.name.chars().count() <= COMPONENT_NAME_MAX
+                && !c.name.chars().any(char::is_control)
+        })
 }
 
 /// Most CWE ids one sidecar carries.

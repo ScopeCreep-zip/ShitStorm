@@ -1,4 +1,4 @@
-//! The fixed HD regions, type roles, transition and composition layers of
+//! The fixed HD regions, type roles and composition layers of
 //! `production/layouts.json` (04:41, 04:117-129, 04:137), and the draw
 //! plan of the fixed nodes every page is built from.
 //!
@@ -38,7 +38,15 @@ const REGIONS: [(&str, Region); 6] = [
 pub const BUG: Region = [96, 54, 236, 100];
 pub const TITLE_TEXT: Region = [360, 54, 1012, 100];
 pub const CLOCK: Region = [1400, 54, 424, 100];
-pub const TICKER_TEXT: Region = [96, 980, 1728, 40];
+/// The lower display line's lettering: the `ticker` region inside the
+/// band's light top rule, to the foot of title-safe.
+pub const TICKER_TEXT: Region = [96, 975, 1728, 51];
+/// Top of the lower display line's band. The band runs full bleed from
+/// just under the caption band to the foot of the picture, as the
+/// WeatherSTAR 4000's lower display line (R03, R08: rows 400-480 of 480,
+/// its text near the top), so it is about 11% of the picture rather than
+/// the 5% of the `ticker` region; its text stays inside title-safe.
+pub const LDL_BAND_TOP: i32 = CAPTIONS[1] + CAPTIONS[3] + 6;
 /// The alert/correction strip (z80) at the foot of the body, not over the
 /// title band (`alert_strip`): a correction or alert stays up for the rest
 /// of the block, and over the title it would hide the page title and the
@@ -65,10 +73,15 @@ pub const BODY_PX: f32 = 42.0;
 pub const TICKER_PX: f32 = 36.0;
 pub const METADATA_PX: f32 = 30.0;
 
-/// Scene transition: a 15-frame opaque wipe that closes over frames 0-7,
-/// swaps at frame 7 and opens over 7-15 (`motion.wipe`).
-pub const WIPE_FRAMES: u64 = 15;
-pub const WIPE_SWAP: u64 = 7;
+/// Station type roles, served by the condensed strike (docs/08 C12): text
+/// pages at the WeatherSTAR 4000's proportions (R08: about 28 characters a
+/// line, 45 px pitch and 49 px capitals at 1080 lines; here 45 px pitch, 54 px
+/// capitals, 37 characters on the text width), and the two-line heading,
+/// clock and lower display line (36 px capitals, two lines in the 100 px
+/// title band as R02 and R03).
+pub const TEXT_PX: f32 = 78.0;
+pub const LINE_PX: f32 = 52.0;
+
 /// Gap between ticker entries (`motion.ticker.gap_px`).
 pub const TICKER_GAP_PX: usize = 96;
 
@@ -320,20 +333,12 @@ pub fn differences(layouts: &Layouts) -> Vec<String> {
         }
     }
     let rules = &layouts.rules;
-    let wipe = &layouts.motion.wipe;
     let numbers = [
         (
             "rules.bevel_px",
             u64::from(rules.bevel_px),
             u64::from(BEVEL_PX.unsigned_abs()),
         ),
-        (
-            "rules.transition_frames",
-            u64::from(rules.transition_frames),
-            WIPE_FRAMES,
-        ),
-        ("motion.wipe.frames", u64::from(wipe.frames), WIPE_FRAMES),
-        ("motion.wipe.swap_at", u64::from(wipe.swap_at), WIPE_SWAP),
         (
             "motion.ticker.gap_px",
             u64::from(layouts.motion.ticker.gap_px),
@@ -349,12 +354,6 @@ pub fn differences(layouts: &Layouts) -> Vec<String> {
         if spec != drawn {
             out.push(format!("{name} is {spec}, drawn as {drawn}"));
         }
-    }
-    if wipe.close != [0, wipe.swap_at] || wipe.open != [wipe.swap_at, wipe.frames] {
-        out.push(format!(
-            "motion.wipe closes over {:?} and opens over {:?}; the renderer closes before and opens after the swap",
-            wipe.close, wipe.open
-        ));
     }
     if layouts.motion.ticker.direction != "left" {
         out.push(format!(

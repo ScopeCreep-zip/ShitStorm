@@ -49,6 +49,7 @@ fn publication(news: usize) -> Publication {
     }
     for i in 0..news {
         views.news.push(NewsItem {
+            display: None,
             story_id: format!("story-{i:02}"),
             title: format!("Synthetic headline {i} {}", "word ".repeat(30)),
             cve_ids: vec![],

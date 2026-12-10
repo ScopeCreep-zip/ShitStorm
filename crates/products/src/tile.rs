@@ -9,11 +9,14 @@
 //! Every tiled page is then shown to the presenter. A page it refuses is
 //! split into two smaller pages when it holds more than one item, and is
 //! dropped when it holds one; the slot is re-tiled until every page passes.
+//! Local Forecast pages are packed first and yield their last lines, each
+//! refused by name, to the product's own pages (`pack`).
 
 use station_contracts::Fallback;
 use station_contracts::publication::Credit;
 use station_contracts::scene::{Page, PageBody, RejectedPage};
 
+use crate::pack::is_forecast;
 use crate::present::PageCheck;
 use crate::sourced::Credits;
 use crate::{Compiler, Draft, READING_WORDS_PER_MINUTE, body_words};
@@ -72,7 +75,7 @@ impl Compiler<'_> {
     }
 
     /// Frames each draft needs: reading time, narration and the minimum.
-    fn needs(&mut self, info: SceneInfo<'_>, drafts: &[Draft]) -> Vec<u64> {
+    pub(crate) fn needs(&mut self, info: SceneInfo<'_>, drafts: &[Draft]) -> Vec<u64> {
         let preview: Vec<Page> = drafts.iter().map(|d| d.clone().into_page(0, 0)).collect();
         (0..drafts.len())
             .map(|index| {
@@ -85,20 +88,33 @@ impl Compiler<'_> {
             .collect()
     }
 
+    /// Frames of the pages `place` keeps from `needs` in a slot of `slot`
+    /// frames: those that fit in order, and always the first.
+    fn kept_need(slot: u64, needs: &[u64]) -> u64 {
+        let mut sum = 0;
+        for (index, need) in needs.iter().enumerate() {
+            if index > 0 && sum + need > slot {
+                break;
+            }
+            sum += need;
+        }
+        sum
+    }
+
     /// Give drafts frame ranges that tile `start..end`. Pages are kept in
     /// order while they fit; time left over is shared in proportion to each
     /// page's need, so no kept page gets less than it requires.
     fn place(start: u64, end: u64, drafts: &[Draft], needs: &[u64]) -> Vec<Page> {
         let total = end.saturating_sub(start);
-        let mut kept = 0;
-        let mut sum = 0u64;
-        for need in needs {
-            if kept > 0 && sum + need > total {
-                break;
-            }
-            sum += need;
-            kept += 1;
-        }
+        let sum = Self::kept_need(total, needs);
+        let kept = needs
+            .iter()
+            .scan(0u64, |acc, need| {
+                *acc += need;
+                Some(*acc)
+            })
+            .take_while(|acc| *acc <= sum)
+            .count();
         let mut pages = Vec::with_capacity(kept);
         let mut cursor = start;
         let mut cumulative = 0u64;
@@ -134,37 +150,42 @@ impl Compiler<'_> {
         info: SceneInfo<'_>,
         start: u64,
         end: u64,
-        mut drafts: Vec<Draft>,
+        drafts: Vec<Draft>,
     ) -> Vec<Page> {
+        let mut drafts = self.pack(info, drafts);
         for _ in 0..MAX_ROUNDS {
             if drafts.is_empty() {
                 return Vec::new();
             }
             let needs = self.needs(info, &drafts);
-            // A leading Local Forecast leaves room for the product's own
-            // lead page: while the two do not fit the slot together it is
-            // halved, its later lines following the product's pages.
-            if matches!(drafts[0].body, PageBody::LocalForecast { .. })
-                && needs.len() > 1
-                && needs[0] + needs[1] > end.saturating_sub(start)
-                && let Some((first, second)) = self.split(&drafts[0])
+            let slot = end.saturating_sub(start);
+            // Leading forecast pages leave room for the product's lead page
+            // (the first that is not a forecast) and the whole conditions board (its audiences do not rotate
+            // to a later block as records do): while they push one of those
+            // off the slot, the last forecast line is refused (docs/08
+            // "Local Forecast by axis").
+            let lead =
+                |d: &Draft| is_forecast(d) || matches!(d.body, PageBody::ExtendedForecast { .. });
+            if let Some(own) = drafts.iter().position(|d| !lead(d))
+                && let Some(last) = drafts[..own].iter().rposition(is_forecast)
             {
-                drafts[0] = first;
-                drafts.push(second);
-                continue;
+                let board = drafts[own + 1..]
+                    .iter()
+                    .take_while(|d| matches!(d.body, PageBody::Conditions { .. }))
+                    .count();
+                let kept = Self::kept_need(slot, &needs[own..=own + board]);
+                if needs[..own].iter().sum::<u64>() + kept > slot {
+                    self.refuse_last_line(info, &mut drafts, last);
+                    continue;
+                }
             }
             let pages = Self::place(start, end, &drafts, &needs);
             let Some((index, reasons)) = self.refused(info, &pages) else {
+                self.refuse_unplaced(info, &drafts[pages.len()..]);
                 return pages;
             };
             let draft = drafts.remove(index);
             match self.split(&draft) {
-                // A Local Forecast continues after the product's own pages,
-                // so it never pushes the product off the air.
-                Some((first, second)) if matches!(draft.body, PageBody::LocalForecast { .. }) => {
-                    drafts.insert(index, first);
-                    drafts.push(second);
-                }
                 Some((first, second)) => {
                     drafts.insert(index, second);
                     drafts.insert(index, first);
@@ -273,12 +294,7 @@ impl Compiler<'_> {
                 )
             }
             PageBody::LocalForecast { forecast } => {
-                let lines: Vec<(usize, &station_contracts::scene::ForecastLine)> = forecast
-                    .periods
-                    .iter()
-                    .enumerate()
-                    .flat_map(|(i, p)| p.lines.iter().map(move |l| (i, l)))
-                    .collect();
+                let lines = crate::views::lines_of(forecast);
                 if lines.len() < 2 {
                     return None;
                 }
@@ -290,21 +306,10 @@ impl Compiler<'_> {
                     .min_by_key(|k| k.abs_diff(middle))
                     .unwrap_or(middle);
                 let (a, b) = lines.split_at(cut);
-                let (a, b) = (
-                    crate::views::forecast_part(a, forecast),
-                    crate::views::forecast_part(b, forecast),
-                );
-                let credits = |part: &station_contracts::scene::LocalForecast| match publication {
-                    Some(p) => crate::views::forecast_credits(p, part),
-                    None => draft.credits.clone(),
-                };
-                let (credits_a, credits_b) = (credits(&a), credits(&b));
-                sourced(
-                    PageBody::LocalForecast { forecast: a },
-                    PageBody::LocalForecast { forecast: b },
-                    credits_a,
-                    credits_b,
-                )
+                Some((
+                    self.forecast_draft(draft, a, forecast),
+                    self.forecast_draft(draft, b, forecast),
+                ))
             }
             PageBody::Ident { .. }
             | PageBody::ExtendedForecast { .. }

@@ -298,6 +298,7 @@ impl Builder<'_> {
             let value = json!({"current": a.current, "outlook": a.outlook,
                 "potential_severity": a.potential_severity, "action_urgency": a.action_urgency,
                 "strategic_significance": a.strategic_significance,
+                "urgency_grade": a.urgency_grade,
                 "current_event_count": a.current_event_count,
                 "outlook_event_count": a.outlook_event_count});
             let ids = joined(&a.credit_ids, &a.overflow_credit_ids);
@@ -411,13 +412,22 @@ impl Builder<'_> {
             if let Some(f) = &i.fixed_version {
                 let _ = write!(text, ", fixed in {f}");
             }
+            // The catalog's due date binds U.S. federal agencies alone
+            // (`rules::KEV_DEADLINE_POPULATION`); a passed one is said so.
             if let Some(d) = &i.deadline {
-                let _ = write!(text, ", remediation deadline {d}");
+                let passed = crate::timeutil::parse_date(d)
+                    .is_some_and(|day| day < crate::timeutil::day_of(self.as_of));
+                let _ = write!(
+                    text,
+                    ", U.S. federal remediation deadline {d}{}",
+                    if passed { " (passed)" } else { "" }
+                );
             }
             let _ = write!(text, "; according to {}.", self.names(&i.credit_ids));
             let value = json!({"vendor": i.vendor, "product": i.product, "cve_ids": i.cve_ids,
                 "fixed_version": i.fixed_version, "deadline": i.deadline,
-                "recommendation": i.recommendation});
+                "recommendation": i.recommendation,
+                "organization_recommendation": i.organization_recommendation});
             self.push(
                 &key,
                 &key,

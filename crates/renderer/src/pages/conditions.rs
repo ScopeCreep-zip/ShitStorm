@@ -1,15 +1,16 @@
-use super::cg::{body_bottom, measure_row, upper};
-use super::chrome::{
-    BODY_PX, HEADING_INK, LEFT, META_PX, PRIMARY_PX, RIGHT, SECONDARY_PX, TOP, day_month, thousands,
-};
+use super::cg::{PERIOD, big_row, body_bottom, upper};
+use super::chrome::{BODY_PX, HEADING_INK, LEFT, META_PX, RIGHT, TOP, day_month, thousands};
+use super::forecast::SKY_PX;
 use crate::PageContext;
+use crate::assets::Icon;
 use crate::canvas::{
     ALERT_RED, BEVEL_DARK, BEVEL_LIGHT, CREAM, GOLD, GRAY, PALE_BLUE, PANEL_FRAME, Painter, Rgb,
     Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE,
 };
 use station_contracts::publication::{
-    ActionUrgency, CurrentCondition, ScopeAssessment, StrategicSignificance, ThreatOutlook,
+    ActionUrgency, CurrentCondition, ScopeAssessment, StrategicSignificance, ThreatOutlook, Urgency,
 };
+use station_narration::forecast::ForecastLexicon;
 use station_products::time;
 
 /// Label, mark and colour of an observed condition. The label is the
@@ -44,26 +45,36 @@ pub fn outlook_status(outlook: ThreatOutlook) -> (&'static str, Shape, Rgb) {
     }
 }
 
-/// Development glyph shown as the dominant condition illustration.
-fn condition_icon(condition: CurrentCondition) -> &'static str {
-    match condition {
-        CurrentCondition::Unknown => "mosaic.unknown",
-        CurrentCondition::NoNewReports | CurrentCondition::NoWidespreadHarmEstablished => {
-            "mosaic.computer"
-        }
-        CurrentCondition::Recovering => "mosaic.update",
-        CurrentCondition::LocalizedIncident => "mosaic.notice",
-        CurrentCondition::SevereObserved => "mosaic.advisory",
-    }
+/// The art of an observed condition: the conditions subject (the Mosaic
+/// computer, `layouts.json` `semantic_styles`) under the sky of the class
+/// the forecast lexicon gives that condition (`blend`), so unknown is fog
+/// and never the calm sun. The lexicon's Mosaic stand-in only when that
+/// asset is missing or failed its hash. Returns the asset id, the icon and
+/// `true` for the blend.
+fn condition_art<'a>(
+    context: &PageContext<'a>,
+    row: &ScopeAssessment,
+) -> Option<(String, &'a Icon, bool)> {
+    let lexicon = ForecastLexicon::builtin();
+    let class = lexicon
+        .current(row.current, row.current_event_count <= 1)
+        .class;
+    art(context, lexicon.style(class), SKY_PX)
 }
 
-/// Label of the recommended response. Urgency has its own words, never a
-/// condition mark (04 "Semantic presentation").
-fn urgency_label(urgency: ActionUrgency) -> &'static str {
-    match urgency {
-        ActionUrgency::Unknown => "Unknown",
-        ActionUrgency::Recommended => "Action recommended",
-        ActionUrgency::Required => "Action required",
+/// The blend for a lexicon style at `px`, else its Mosaic stand-in.
+fn art<'a>(
+    context: &PageContext<'a>,
+    style: &station_narration::forecast::SkyStyle,
+    px: u32,
+) -> Option<(String, &'a Icon, bool)> {
+    let sky = super::blend::conditions(&style.sky, px);
+    match context.icons.get(&sky) {
+        Some(icon) => Some((sky, icon, true)),
+        None => context
+            .icons
+            .get(&style.fallback_icon)
+            .map(|icon| (style.fallback_icon.clone(), icon, false)),
     }
 }
 
@@ -112,13 +123,88 @@ pub(super) fn conditions(p: &mut Painter, context: &PageContext, rows: &[ScopeAs
     }
 }
 
-// R02: the illustration column and the measurement column.
-const ILLUSTRATION_CENTER: f32 = 444.0;
-const ILLUSTRATION_ROOM: f32 = 600.0;
-const MEASURE_LEFT: f32 = 820.0;
+// R02: the illustration column and the measurement column, both in the
+// period lettering (R02's rows are as large as R08's text).
+const ILLUSTRATION_CENTER: f32 = 424.0;
+const ILLUSTRATION_ROOM: f32 = 592.0;
+const MEASURE_LEFT: f32 = 760.0;
+/// The 96 px sky icon at up to four times (384 px) fills the column under
+/// the condition word; the 20x22 Mosaic stand-in keeps its eight times.
+const DOMINANT_SKY_SCALE: usize = 4;
+const DOMINANT_FALLBACK_SCALE: usize = 8;
 
-/// One audience (R02): the observed condition as a dominant integer-scaled
-/// illustration with its words, and a compact measurement column.
+/// The urgency row's value after its "ACTION" label.
+fn urgency_value(urgency: ActionUrgency) -> &'static str {
+    match urgency {
+        ActionUrgency::Unknown => "Unknown",
+        ActionUrgency::Recommended => "Recommended",
+        ActionUrgency::Required => "Required",
+    }
+}
+
+/// Room for a value beside `label` in the R02 measurement column.
+fn value_room(p: &mut Painter, label: &str) -> f32 {
+    RIGHT - MEASURE_LEFT - p.measure(&upper(label), PERIOD.px) - super::item::PITCH
+}
+
+/// The providers reporting while no widespread harm is established
+/// ("CLOUDFLARE", "CLOUDFLARE, GITHUB"), or how many when their names do
+/// not share the row; their statements are spoken.
+fn reported_by(p: &mut Painter, row: &ScopeAssessment) -> Option<String> {
+    if row.current != CurrentCondition::NoWidespreadHarmEstablished
+        || row.provider_reports.is_empty()
+    {
+        return None;
+    }
+    let mut names: Vec<String> = Vec::new();
+    for report in &row.provider_reports {
+        let name = upper(&crate::text::clean(&report.provider));
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    let joined = names.join(", ");
+    if p.fonts.width(&joined, PERIOD.px) <= value_room(p, "Reports") {
+        Some(joined)
+    } else {
+        Some(format!("{} PROVIDERS", names.len()))
+    }
+}
+
+/// The action row: the urgency, with the station's grade of the issuer's
+/// timeline after it when both share the row.
+fn action_value(p: &mut Painter, row: &ScopeAssessment) -> String {
+    let value = upper(urgency_value(row.action_urgency));
+    let grade = row.urgency_grade.map(|grade| match grade {
+        Urgency::Routine => "ROUTINE",
+        Urgency::Accelerated => "ACCELERATED",
+        Urgency::Immediate => "IMMEDIATE",
+    });
+    match grade {
+        Some(grade) => {
+            let both = format!("{value} {grade}");
+            if p.fonts.width(&both, PERIOD.px) <= value_room(p, "Action") {
+                both
+            } else {
+                value
+            }
+        }
+        None => value,
+    }
+}
+
+/// The evidence row's value after its "AS OF" label.
+fn evidence_value(row: &ScopeAssessment) -> String {
+    match (row.evidence_unix, row.current) {
+        (Some(unix), _) => format!("{} {}", time::clock_hm(unix), upper(&day_month(unix))),
+        (None, CurrentCondition::Unknown) => "NO DATA".to_string(),
+        (None, _) => "NOT STATED".to_string(),
+    }
+}
+
+/// One audience (R02): the observed condition word large over its
+/// integer-scaled illustration, and six measurement rows of a short label
+/// and value. The audience is named in the title's context line.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -126,37 +212,33 @@ const MEASURE_LEFT: f32 = 820.0;
     reason = "sprites are at most 256px per side at scale eight, inside the 1920x1080 frame"
 )]
 fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
+    let px = PERIOD.px;
     let (label, shape, color) = current_status(row.current);
-    let label = upper(label);
-    let (lines, _) = p.fonts.wrap(&label, PRIMARY_PX, &[ILLUSTRATION_ROOM], 2);
-    let mut y = TOP + 70.0;
-    for line in &lines {
-        p.text_center(line, ILLUSTRATION_CENTER, y, PRIMARY_PX, WHITE);
-        y += 64.0;
+    let (lines, _) = p.fonts.wrap(&upper(label), px, &[ILLUSTRATION_ROOM], 3);
+    for (n, line) in lines.iter().enumerate() {
+        p.text_center(line, ILLUSTRATION_CENTER, big_row(n) - 34.0, px, WHITE);
     }
-    let scale = 8;
-    let icon_top = (TOP + 120.0 + 64.0 * (lines.len().max(1) - 1) as f32) as i32;
-    match context.icons.get(condition_icon(row.current)) {
-        Some(icon) => {
+    let icon_top = (big_row(lines.len().max(1)) - 74.0) as i32;
+    let room = (body_bottom(p) - 8.0) as i32 - icon_top;
+    match condition_art(context, row) {
+        Some((id, icon, sky)) => {
+            let scale = if sky {
+                (room.max(0).unsigned_abs() as usize / icon.height).clamp(1, DOMINANT_SKY_SCALE)
+            } else {
+                DOMINANT_FALLBACK_SCALE
+            };
             let left = ILLUSTRATION_CENTER as i32 - (icon.width * scale) as i32 / 2;
-            p.icon(icon, left, icon_top, scale);
+            p.looped_icon(context.icons, &id, icon, (left, icon_top), scale);
         }
         // No artwork: the status mark at the same size.
         None => p.shape(
             shape,
             ILLUSTRATION_CENTER,
-            icon_top as f32 + 88.0,
-            80.0,
+            icon_top as f32 + 120.0,
+            100.0,
             color,
         ),
     }
-    p.text_center(
-        "OBSERVED NOW",
-        ILLUSTRATION_CENTER,
-        body_bottom(p) - 30.0,
-        META_PX,
-        HEADING_INK,
-    );
     p.rect(
         MEASURE_LEFT as i32 - 40,
         TOP as i32 + 4,
@@ -165,34 +247,63 @@ fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
         PANEL_FRAME,
     );
 
-    let scope = upper(row.scope.label());
-    p.text(&scope, MEASURE_LEFT, TOP + 60.0, SECONDARY_PX, TITLE_YELLOW);
-    let span = (MEASURE_LEFT, RIGHT);
-    let ink = (CREAM, WHITE);
-    let count = |n: u32| thousands(u64::from(n));
     let (outlook, outlook_shape, outlook_color) = outlook_status(row.outlook);
-    let rows: [(&str, String); 6] = [
-        ("Events observed", count(row.current_event_count)),
-        ("Threat outlook", upper(outlook)),
-        ("Outlook events", count(row.outlook_event_count)),
-        ("Action urgency", upper(urgency_label(row.action_urgency))),
-        (
+    let mut rows: Vec<(&str, String)> =
+        vec![("Events now", thousands(u64::from(row.current_event_count)))];
+    // With no widespread harm established, who reports what is there; the
+    // strategic row gives way to it, keeping R02's six rows.
+    let reports = reported_by(p, row);
+    if let Some(reports) = &reports {
+        rows.push(("Reports", reports.clone()));
+    }
+    rows.push(("Outlook", String::new()));
+    rows.push(("", upper(outlook)));
+    rows.push(("Action", action_value(p, row)));
+    if reports.is_none() {
+        rows.push((
             "Strategic",
             upper(strategic_label(row.strategic_significance)),
-        ),
-        ("Evidence", as_of(row).replace("AS OF ", "")),
-    ];
+        ));
+    }
+    rows.push(("As of", evidence_value(row)));
+    let outlook_index = rows.iter().position(|(label, _)| label.is_empty());
     for (index, (label, value)) in rows.iter().enumerate() {
-        let baseline = TOP + 140.0 + index as f32 * 64.0;
-        let left = measure_row(p, label, value, span, baseline, ink);
-        if index == 1 {
-            p.shape(
-                outlook_shape,
-                left - 30.0,
-                baseline - 15.0,
-                16.0,
-                outlook_color,
-            );
+        let baseline = big_row(index) - 34.0;
+        let end = p.text(&upper(label), MEASURE_LEFT, baseline, px, CREAM);
+        // One character cell between label and value (the table gutter);
+        // the outlook row's label is its value, with no gutter to keep.
+        let gutter = if label.is_empty() {
+            0.0
+        } else {
+            super::item::PITCH
+        };
+        let room = RIGHT - end - gutter;
+        let room = if Some(index) == outlook_index {
+            room - 56.0
+        } else {
+            room
+        };
+        if !p.fits_whole(value, px, room) {
+            continue;
+        }
+        let left = p.text_right(value, RIGHT, baseline, px, WHITE);
+        if Some(index) == outlook_index {
+            // The outlook's own blend at 48 px, its mark when the art is
+            // missing.
+            let style = ForecastLexicon::builtin()
+                .style(ForecastLexicon::builtin().outlook(row.outlook).class);
+            match art(context, style, 48) {
+                Some((_, icon, true)) => {
+                    p.icon(icon, left as i32 - 54, baseline as i32 - 50, 1);
+                }
+                _ => p.shape(
+                    outlook_shape,
+                    left - 30.0,
+                    baseline - 22.0,
+                    18.0,
+                    outlook_color,
+                ),
+            }
         }
     }
 }
@@ -250,18 +361,22 @@ fn panel(p: &mut Painter, context: &PageContext, row: &ScopeAssessment, index: u
     for (n, line) in lines.iter().enumerate() {
         p.text_center(line, center, first + n as f32 * 44.0, BODY_PX, TITLE_YELLOW);
     }
-    let scale = 3;
     let (label, shape, color) = current_status(row.current);
-    let icon_top = PANEL_TOP as i32 + 104;
-    match context.icons.get(condition_icon(row.current)) {
-        Some(icon) => {
-            let x = center as i32 - (icon.width * scale) as i32 / 2;
-            p.icon(icon, x, icon_top, scale);
+    // The 96 px sky icon at its own size fills the room between the
+    // audience and "NOW"; the Mosaic stand-in at three times (60x66 px).
+    match condition_art(context, row) {
+        Some((id, icon, true)) => {
+            let x = center as i32 - icon.width as i32 / 2;
+            p.looped_icon(context.icons, &id, icon, (x, PANEL_TOP as i32 + 98), 1);
         }
-        None => p.shape(shape, center, icon_top as f32 + 33.0, 30.0, color),
+        Some((_, icon, false)) => {
+            let x = center as i32 - (icon.width * 3) as i32 / 2;
+            p.icon(icon, x, PANEL_TOP as i32 + 104, 3);
+        }
+        None => p.shape(shape, center, PANEL_TOP + 137.0, 30.0, color),
     }
 
-    let mut y = PANEL_TOP + 210.0;
+    let mut y = PANEL_TOP + 218.0;
     p.text_center("NOW", center, y, META_PX, HEADING_INK);
     let (lines, _) = p.fonts.wrap(&upper(label), BODY_PX, &[room], 2);
     y += 44.0;

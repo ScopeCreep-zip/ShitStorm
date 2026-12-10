@@ -2,7 +2,7 @@ use super::common::{
     NOW, assert_opaque, copy_tree, dump, frame, ink, pixel, renderer, root, scratch,
     single_page_plan,
 };
-use station_contracts::publication::OutageItem;
+use station_contracts::publication::{IncidentItem, IncidentPhase, OutageItem};
 use station_contracts::scene::{BlockPlan, PageBody};
 use station_renderer::canvas::{MAP_LAND, MAP_WATER};
 use station_renderer::map::ONGOING_FILL;
@@ -55,6 +55,80 @@ fn count_color(frame: &[u8], color: [u8; 3]) -> usize {
     frame.chunks_exact(4).filter(|px| px[..3] == color).count()
 }
 
+/// Lettering in the band along the bottom of the map.
+fn band_ink(frame: &[u8]) -> usize {
+    ink(
+        frame,
+        SAFE_LEFT + 8,
+        SAFE_RIGHT - 8,
+        PANEL_BOTTOM - 260,
+        PANEL_BOTTOM - 60,
+    )
+}
+
+fn incident(provider: &str, phase: IncidentPhase) -> IncidentItem {
+    IncidentItem {
+        component_states: vec![],
+        incident_id: format!("syn-{provider}"),
+        provider: provider.into(),
+        title: "Elevated errors for some customers".into(),
+        phase,
+        provider_severity: None,
+        components: vec![],
+        started_unix: Some(NOW - 3600),
+        updated_unix: Some(NOW - 600),
+        credit_ids: vec!["status".into()],
+        overflow_credit_ids: vec![],
+    }
+}
+
+#[test]
+fn an_incident_only_radar_draws_the_map_with_the_incidents_in_its_band() {
+    let mut renderer = renderer();
+    let items = vec![
+        incident("Example Cloud", IncidentPhase::Disruption),
+        incident("Example CDN", IncidentPhase::Recovering),
+    ];
+    for template in ["map.timeline", "map.regional"] {
+        let mut plan = map_plan(vec![], template);
+        plan.scenes[0].pages[0].body = PageBody::Incidents {
+            items: items.clone(),
+        };
+        let out = frame(&mut renderer, &plan, 150, None, NOW);
+        assert_opaque(&out);
+        dump(&format!("map-incidents-{template}"), &out);
+        assert!(
+            count_color(&out, MAP_WATER) > 50_000,
+            "{template}: the map airs"
+        );
+        // No provider is placed on a country: nothing on the map takes the
+        // mark's colour (the legend swatch is above the map).
+        let marked = (PANEL_TOP + 8..PANEL_BOTTOM - 8)
+            .flat_map(|y| (SAFE_LEFT..SAFE_RIGHT).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                #[expect(clippy::cast_sign_loss, reason = "frame coordinates are positive")]
+                let at = pixel(&out, x as usize, y as usize);
+                at == ONGOING_FILL
+            })
+            .count();
+        assert_eq!(marked, 0, "{template}: a provider was placed on the map");
+        assert!(
+            band_ink(&out) > 4000,
+            "{template}: the band lists the incidents"
+        );
+    }
+    // Rows beyond the band are refused, so the compiler splits the page.
+    let many: Vec<IncidentItem> = (0..4)
+        .map(|i| incident(&format!("Provider {i}"), IncidentPhase::Disruption))
+        .collect();
+    let mut plan = map_plan(vec![], "map.timeline");
+    plan.scenes[0].pages[0].body = PageBody::Incidents { items: many };
+    assert_eq!(
+        renderer.page_capacity("map.timeline", &plan.scenes[0].pages[0]),
+        3
+    );
+}
+
 #[test]
 fn world_map_loads_through_its_manifest_and_projects_into_the_panel() {
     let renderer = renderer();
@@ -82,8 +156,8 @@ fn map_marks_the_country_named_by_its_iso_code_and_nothing_else() {
         None,
         NOW,
     );
-    // A user-assigned code has no geography: its page is the text table,
-    // with no map at all.
+    // A user-assigned code has no geography: the map airs with nothing
+    // placed on it and the outage listed in the band.
     let unmarked = frame(
         &mut renderer,
         &map_plan(
@@ -99,12 +173,9 @@ fn map_marks_the_country_named_by_its_iso_code_and_nothing_else() {
     let at = |lon, lat| projected_pixel(&renderer, lon, lat);
     let (bx, by) = at(-55.0, -8.0);
     assert_eq!(pixel(&marked, bx, by), ONGOING_FILL, "Brazil is filled");
-    assert_eq!(
-        count_color(&unmarked, MAP_WATER),
-        0,
-        "no map without geography"
-    );
+    assert!(count_color(&unmarked, MAP_WATER) > 50_000, "the map airs");
     assert_ne!(pixel(&unmarked, bx, by), ONGOING_FILL);
+    assert!(band_ink(&unmarked) > 2000, "the band lists the outage");
     // Central Australia and the mid Atlantic are untouched by the mark.
     let (ax, ay) = at(134.0, -25.0);
     assert_eq!(pixel(&marked, ax, ay), MAP_LAND);

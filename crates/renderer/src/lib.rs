@@ -4,10 +4,11 @@
 //! All files are read once in `Renderer::new`; `draw` touches no file and no
 //! network. The static layers of a page (background, chrome, body text,
 //! footer) are rendered once into an off-screen buffer and cached; each frame
-//! copies the cached page and adds only what moves: the page wipe, the
-//! ticker crawl, the clock, the alert or correction strip and the caption
-//! band. With `reduced_motion` set in `config/station.json` pages cut
-//! instead of wiping and the ticker pages instead of crawling.
+//! copies the cached page and adds only what moves: the lower display
+//! line, the clock, the alert or correction strip and the caption band.
+//! Pages change by a cut, as the WeatherSTAR 4000's did from 20 February
+//! 1991. With `reduced_motion` set in `config/station.json` the lower
+//! display line holds still lines instead of crawling.
 //!
 //! Layout (design/PacketWeather-v0.21/04-production.md:41 and
 //! `production/layouts.json`, see `geometry`): title band y54-154, body
@@ -33,12 +34,11 @@ pub mod map;
 mod pages;
 mod strip;
 pub mod text;
-mod ticker;
+pub mod ticker;
 pub mod validate;
-mod wipe;
 
+use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{HashMap, HashSet};
 use std::fmt::{self, Write as _};
 use std::fs;
 use std::hash::Hasher;
@@ -50,7 +50,7 @@ use station_contracts::scene::{BlockPlan, Page, PageBody};
 use station_products::time;
 
 use assets::Icon;
-use canvas::{CREAM, GOLD, LOWER_BLUE, PANEL_LO, Painter, Rgb, TITLE_YELLOW, WHITE};
+use canvas::{CREAM, GOLD, LOWER_BLUE, Painter, Rgb, TITLE_YELLOW, WHITE};
 use map::WorldMap;
 use text::Fonts;
 use ticker::TickerStrip;
@@ -83,11 +83,10 @@ pub const STRIP_BOTTOM: i32 = geometry::STRIP[1] + geometry::STRIP[3];
 /// Left edge of the clock box on the blue clock field.
 pub const CLOCK_LEFT: i32 = geometry::CLOCK[0];
 
-pub use geometry::WIPE_FRAMES;
-/// Lower display line crawl speed (`motion.ticker.pixels_per_second`).
-pub const TICKER_PIXELS_PER_SECOND: u64 = 90;
-/// Colour of the opaque wipe that covers title, body and credits.
-pub const WIPE_FIELD: Rgb = PANEL_LO;
+/// Lower display line crawl speed: five characters a second at the line's
+/// 30 px pitch, the rate of `motion.ticker.pixels_per_second` (90 px/s)
+/// at the 18 px pitch of the 36 px ticker role it replaces (docs/08 C12).
+pub const TICKER_PIXELS_PER_SECOND: u64 = 150;
 
 pub(crate) const TICKER_BAND: Rgb = LOWER_BLUE;
 const PAGE_CACHE: usize = 4;
@@ -116,7 +115,7 @@ struct StationFile {
     name: String,
     tagline: String,
     timezone: String,
-    /// Cuts instead of wipes and a paged ticker instead of a crawl.
+    /// Still lower-display lines instead of the crawl.
     #[serde(default)]
     reduced_motion: bool,
 }
@@ -134,6 +133,8 @@ struct CachedPage {
     key: u64,
     last_used: u64,
     data: Vec<u8>,
+    /// Icon loops on the page, played per frame unless motion is reduced.
+    loops: Vec<canvas::Loop>,
 }
 
 pub struct Renderer {
@@ -143,8 +144,6 @@ pub struct Renderer {
     icons: HashMap<String, Icon>,
     product_icons: HashMap<String, String>,
     fps: u64,
-    /// Products whose pages open with the opaque wipe (recipe `motion`).
-    wipes: HashSet<String>,
     background: Vec<u8>,
     pages: Vec<CachedPage>,
     ticker: Option<TickerStrip>,
@@ -235,16 +234,9 @@ impl Renderer {
         if !differences.is_empty() {
             return Err(RenderError::Invalid(layouts_path, differences.join("; ")));
         }
-        let wipes = layouts
-            .templates
-            .keys()
-            .filter(|id| layouts.transition_frames(id) > 0)
-            .cloned()
-            .collect();
         Ok(Self {
             identity,
             fonts: Fonts::new(loaded.fonts),
-            wipes,
             world_map: loaded.world_map,
             icons: loaded.icons,
             product_icons: loaded.product_icons,
@@ -363,32 +355,15 @@ impl Renderer {
         match located {
             None => self.slate(out),
             Some((scene_index, page_index)) => {
+                // A cut: the page's first frame is the whole new page, so
+                // old and new facts are never on screen together.
                 let current = self.page(plan, scene_index, page_index);
-                let scene = &plan.scenes[scene_index];
-                let into = frame_in_block.saturating_sub(scene.pages[page_index].start_frame);
-                // Every page of a wipe product opens with the wipe from
-                // whatever was on screen, except the block's first frame
-                // (`presentation_reference.py`: `cut` only at frame 0).
-                let wipe = !self.reduced_motion
-                    && into < WIPE_FRAMES
-                    && self.wipes.contains(&scene.product_id);
-                let previous = if !wipe {
-                    None
-                } else if page_index > 0 {
-                    Some((scene_index, page_index - 1))
-                } else if scene_index > 0 {
-                    plan.scenes[scene_index - 1]
-                        .pages
-                        .len()
-                        .checked_sub(1)
-                        .map(|last| (scene_index - 1, last))
-                } else {
-                    None
-                };
-                let previous = previous.map(|(s, p)| self.page(plan, s, p));
-                match previous {
-                    None => out.copy_from_slice(&self.pages[current].data),
-                    Some(previous) => self.wipe(current, previous, into, out),
+                out.copy_from_slice(&self.pages[current].data);
+                if !self.reduced_motion {
+                    let mut painter = Painter::new(out, WIDTH, HEIGHT, &mut self.fonts);
+                    for icon_loop in &self.pages[current].loops {
+                        icon_loop.play(&mut painter, &self.icons, absolute);
+                    }
                 }
             }
         }
@@ -441,6 +416,7 @@ impl Renderer {
                 key,
                 last_used: self.uses,
                 data: vec![0; FRAME_BYTES],
+                loops: Vec::new(),
             });
             self.pages.len() - 1
         } else {
@@ -464,6 +440,7 @@ impl Renderer {
             };
             let mut painter = Painter::new(&mut data, WIDTH, HEIGHT, &mut self.fonts);
             pages::render(&mut painter, &context, plan, scene_index, page_index);
+            self.pages[index].loops = std::mem::take(&mut painter.loops);
         }
         self.pages[index].data = data;
         self.pages_rendered += 1;
@@ -482,11 +459,11 @@ impl Renderer {
             correction_strip: false,
         };
         let mut painter = Painter::new(out, WIDTH, HEIGHT, &mut self.fonts);
-        pages::chrome(&mut painter, &context, &self.identity.name);
+        pages::chrome(&mut painter, &context, None, &self.identity.name);
     }
 
-    /// Two right-aligned lines on the clock field, as in R02-R09: time with
-    /// its zone, then weekday, day and month.
+    /// Two right-aligned lines on the clock field in the heading's lettering,
+    /// as in R02-R09: time with its zone, then weekday, month and day.
     #[expect(
         clippy::cast_precision_loss,
         reason = "clock field coordinates fit the 1920x1080 frame"
@@ -498,20 +475,15 @@ impl Renderer {
         let mut painter = Painter::new(out, WIDTH, HEIGHT, &mut self.fonts);
         painter.set_clip(CLOCK_LEFT, TITLE_TOP, SAFE_RIGHT, TITLE_BOTTOM);
         let right = (SAFE_RIGHT - 12) as f32;
-        painter.text_right(
-            &time_line,
-            right,
-            (TITLE_TOP + 44) as f32,
-            geometry::SECONDARY_PX,
-            WHITE,
-        );
-        painter.text_right(
-            &date_line,
-            right,
-            (TITLE_TOP + 83) as f32,
-            geometry::TICKER_PX,
-            WHITE,
-        );
+        for (line, baseline) in [(&time_line, 44), (&date_line, 94)] {
+            painter.text_right(
+                line,
+                right,
+                (TITLE_TOP + baseline) as f32,
+                geometry::LINE_PX,
+                WHITE,
+            );
+        }
     }
 }
 
@@ -536,19 +508,21 @@ fn frame_rate(root: &Path) -> u64 {
         .map_or(30, |clock| clock.fps.clamp(1, 240))
 }
 
-/// `WED 2 JAN` for the clock's second line.
+/// `WED JAN 2` for the clock's second line: weekday, month, day, the
+/// order of the WeatherSTAR 4000's date (R02 "TUE JAN 14", R03 "TUE NOV 5",
+/// R08 "FRI JUN 5").
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "the Euclidean weekday remainder is in 0..7"
+    reason = "the Euclidean weekday remainder is in 0..7 and the month is in 1..=12"
 )]
 fn clock_date(unix: i64) -> String {
     const DAYS: [&str; 7] = ["THU", "FRI", "SAT", "SUN", "MON", "TUE", "WED"];
+    const MONTHS: [&str; 12] = [
+        "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    ];
     let weekday = DAYS[unix.div_euclid(86_400).rem_euclid(7) as usize];
-    let date = time::day_month_year(unix).to_uppercase();
-    let day_month = date
-        .rsplit_once(' ')
-        .map_or(date.as_str(), |(head, _)| head);
-    format!("{weekday} {day_month}")
+    let (_, month, day) = time::ymd(unix);
+    format!("{weekday} {} {day}", MONTHS[month as usize - 1])
 }
 
 /// Colours used by the persistent chrome, exposed for structural tests.
@@ -577,4 +551,16 @@ pub fn encode_png(frame: &[u8]) -> Option<Vec<u8>> {
     }
     pixmap.data_mut().copy_from_slice(frame);
     pixmap.encode_png().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clock_date;
+
+    #[test]
+    fn the_clock_date_reads_weekday_month_day() {
+        // R03 airs "TUE NOV 5" for 5 November 1991.
+        assert_eq!(clock_date(689_370_577), "TUE NOV 5");
+        assert_eq!(clock_date(1_796_907_667), "THU DEC 10");
+    }
 }

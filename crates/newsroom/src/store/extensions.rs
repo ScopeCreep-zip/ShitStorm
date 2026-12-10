@@ -18,6 +18,7 @@ impl Store {
             Facts::Ssvc(_) => "ssvc",
             Facts::KevTriage { .. } => "kev_triage",
             Facts::Weaknesses { .. } => "weaknesses",
+            Facts::Components { .. } => "components",
         };
         let held: Option<String> = tx
             .prepare_cached(
@@ -32,6 +33,7 @@ impl Store {
             Facts::Ssvc(_) => &["vulnerability"],
             Facts::KevTriage { .. } => &["kev"],
             Facts::Weaknesses { .. } => &["kev", "vulnerability"],
+            Facts::Components { .. } => &["outage"],
         };
         match held.as_deref() {
             None => return Err(Error::Invalid("sidecar for an observation not held".into())),

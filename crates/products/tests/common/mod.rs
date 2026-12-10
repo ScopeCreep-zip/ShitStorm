@@ -123,6 +123,30 @@ fn consumer_advisory(i: usize) -> (ConsumerAdvisory, [PublishedClaim; 2]) {
     (page, claims)
 }
 
+/// Synthetic advisory and headline `i`.
+fn text_items(views: &mut Views, i: usize) {
+    views.advisories.push(AdvisoryItem {
+        display: None,
+        advisory_id: format!("EX-ADV-{i:03}"),
+        title: format!("Synthetic advisory number {i} about an example product line"),
+        cve_ids: vec![],
+        published_unix: Some(NOW - 7200 - i64::try_from(i).unwrap()),
+        overflow_credit_ids: vec![],
+        credit_ids: ids("kev"),
+        consumer: None,
+    });
+    views.news.push(NewsItem {
+        display: None,
+        story_id: format!("story-{i:03}"),
+        title: format!("Synthetic headline {i}: example vendor ships a fix for an example flaw"),
+        cve_ids: vec![],
+        published_unix: Some(NOW - 1800 - i64::try_from(i).unwrap()),
+        overflow_credit_ids: vec![],
+        unconfirmed: None,
+        credit_ids: ids("news"),
+    });
+}
+
 /// A synthetic publication with `n` items in every list view.
 pub fn publication(n: usize) -> Publication {
     let mut views = Views::default();
@@ -143,6 +167,11 @@ pub fn publication(n: usize) -> Publication {
                 outlook_event_count: 1,
                 evidence_unix: Some(NOW - 600),
                 credit_ids: ids("kev"),
+                // The condition rests on the status monitor, the watch on
+                // the catalog, whose evidence holds for a day.
+                current_credit_ids: ids("status"),
+                outlook_credit_ids: if i % 3 == 0 { ids("kev") } else { vec![] },
+                outlook_valid_until_unix: (i % 3 == 0).then_some(NOW + 86_400),
                 unknown_reason: None,
                 ..ScopeAssessment::unknown(scope)
             });
@@ -190,26 +219,7 @@ pub fn publication(n: usize) -> Publication {
             credit_ids: ids("vendor"),
             ..Default::default()
         });
-        views.advisories.push(AdvisoryItem {
-            advisory_id: format!("EX-ADV-{i:03}"),
-            title: format!("Synthetic advisory number {i} about an example product line"),
-            cve_ids: vec![],
-            published_unix: Some(NOW - 7200 - i64::try_from(i).unwrap()),
-            overflow_credit_ids: vec![],
-            credit_ids: ids("kev"),
-            consumer: None,
-        });
-        views.news.push(NewsItem {
-            story_id: format!("story-{i:03}"),
-            title: format!(
-                "Synthetic headline {i}: example vendor ships a fix for an example flaw"
-            ),
-            cve_ids: vec![],
-            published_unix: Some(NOW - 1800 - i64::try_from(i).unwrap()),
-            overflow_credit_ids: vec![],
-            unconfirmed: None,
-            credit_ids: ids("news"),
-        });
+        text_items(&mut views, i);
         views.incidents.push(IncidentItem {
             incident_id: format!("inc-{i:03}"),
             provider: format!("Example Cloud {i}"),
@@ -217,6 +227,10 @@ pub fn publication(n: usize) -> Publication {
             phase: IncidentPhase::Disruption,
             provider_severity: Some(IncidentSeverity::Major),
             components: vec!["API".into()],
+            component_states: vec![station_contracts::extension::ComponentState {
+                name: "API".into(),
+                status: station_contracts::extension::ComponentStatus::PartialOutage,
+            }],
             started_unix: Some(NOW - 5000),
             updated_unix: Some(NOW - 1000),
             overflow_credit_ids: vec![],

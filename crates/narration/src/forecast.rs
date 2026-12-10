@@ -180,6 +180,10 @@ pub enum Evidence {
     Epss,
     /// A published remediation deadline.
     DeadlineDue,
+    /// A provider incident stating no outage of any component: the
+    /// provider's own statement, which sets no condition (docs/08
+    /// "Provider incidents").
+    ProviderReported,
     ProviderDisruption,
     ProviderRecovering,
     ProviderResolved,
@@ -190,11 +194,12 @@ pub enum Evidence {
 }
 
 impl Evidence {
-    pub const ALL: [Evidence; 10] = [
+    pub const ALL: [Evidence; 11] = [
         Evidence::KevAdded,
         Evidence::RansomwareUse,
         Evidence::Epss,
         Evidence::DeadlineDue,
+        Evidence::ProviderReported,
         Evidence::ProviderDisruption,
         Evidence::ProviderRecovering,
         Evidence::ProviderResolved,
@@ -209,7 +214,9 @@ impl Evidence {
             Evidence::Epss | Evidence::TrendRising => SkyClass::Disturbance,
             Evidence::ProviderDisruption => SkyClass::Showers,
             Evidence::ProviderRecovering | Evidence::ProviderResolved => SkyClass::Clearing,
-            Evidence::TrendEasing | Evidence::TrendSteady => SkyClass::Calm,
+            Evidence::ProviderReported | Evidence::TrendEasing | Evidence::TrendSteady => {
+                SkyClass::Calm
+            }
         }
     }
 
@@ -217,6 +224,7 @@ impl Evidence {
     fn slots(self) -> &'static [&'static str] {
         match self {
             Evidence::Epss => &["percent", "subject"],
+            Evidence::ProviderReported => &["statement", "subject"],
             Evidence::TrendRising | Evidence::TrendEasing | Evidence::TrendSteady => &["count"],
             _ => &["subject"],
         }

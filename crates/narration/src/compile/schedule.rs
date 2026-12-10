@@ -18,6 +18,7 @@ struct Shared<'a> {
     tb: Timebase,
     station: Option<Slot>,
     year: u32,
+    today: i64,
 }
 
 impl<'a> Shared<'a> {
@@ -40,6 +41,7 @@ impl<'a> Shared<'a> {
             tb: *tb,
             station,
             year: format::year_of_unix(block_start_unix),
+            today: i64::try_from(block_start_unix / 86_400).unwrap_or(i64::MAX),
         }
     }
 
@@ -58,6 +60,7 @@ impl<'a> Shared<'a> {
             station: self.station.clone(),
             credits: self.credits,
             year: self.year,
+            today: self.today,
             units: Vec::new(),
             fit: fit_band,
         };

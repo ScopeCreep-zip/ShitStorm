@@ -84,7 +84,7 @@ fn each_vulnerability_claim_names_only_its_own_source() {
             .unwrap_or_else(|| panic!("{needle} not said: {text:?}"))
     };
     // Catalog listing, date, deadline and ransomware use: CISA only.
-    for claim in ["known exploited list", "Fix by", "ransomware"] {
+    for claim in ["known exploited list", "federal agencies", "ransomware"] {
         let t = with(claim);
         assert!(t.contains("CISA"), "{t}");
         assert!(
@@ -92,12 +92,9 @@ fn each_vulnerability_claim_names_only_its_own_source() {
             "misattributed: {t}"
         );
     }
-    // Probability: FIRST EPSS only. Score: the record that scored it only.
-    let t = with("chance of exploitation");
-    assert!(
-        t.contains("FIRST EPSS") && !t.contains("CISA") && !t.contains("NIST"),
-        "{t}"
-    );
+    // A catalogued CVE is known exploited: no probability beside it.
+    assert!(text.iter().all(|t| !t.contains("chance of exploitation")));
+    // Score: the record that scored it only.
     let t = with("technical severity");
     assert!(
         t.contains("NIST NVD") && !t.contains("CISA") && !t.contains("FIRST"),
@@ -122,15 +119,16 @@ fn each_vulnerability_claim_names_only_its_own_source() {
     );
     assert!(text.len() >= only.len());
 
-    // Without a KEV credit there is no catalog claim; the lead falls to the
-    // probability, credited to FIRST EPSS.
+    // A CVE not in the catalog leads with the probability, credited to
+    // FIRST EPSS and said as FIRST states it.
     let mut no_kev = card("CVE-2026-12345");
     no_kev.credit_ids = ids(&["epss"]);
+    (no_kev.kev_date_added, no_kev.kev_due_date) = (None, None);
     let text = cards(vec![no_kev], &["epss"]);
     assert_eq!(
         text[1..],
         [
-            "FIRST EPSS puts the chance that CVE-2026-12345 is exploited at 3.2 percent over the next thirty days."
+            "FIRST EPSS estimates a 3.2 percent chance of exploitation activity for CVE-2026-12345 in the next 30 days."
         ]
     );
 
@@ -139,6 +137,7 @@ fn each_vulnerability_claim_names_only_its_own_source() {
     let mut two_scorers = card("CVE-2026-12345");
     two_scorers.credit_ids = ids(&["kev", "epss"]);
     two_scorers.overflow_credit_ids = ids(&["nvd", "cve"]);
+    (two_scorers.kev_date_added, two_scorers.kev_due_date) = (None, None);
     let text = cards(vec![two_scorers], &["kev", "epss", "nvd", "cve"]);
     assert!(text.iter().all(|t| !t.contains("severity")), "{text:?}");
     assert!(text.iter().any(|t| t.contains("FIRST EPSS")), "{text:?}");
@@ -180,7 +179,7 @@ fn a_package_ecosystem_is_never_spoken_as_a_vendor() {
     assert_eq!(
         text,
         [
-            "And now, your extended patch forecast.",
+            "And now, your patch outlook.",
             "Relief for example-bindings, a Python package: the GitHub Advisory Database lists the fix in version 1.4.2.",
             "The GitHub Advisory Database has posted a security advisory for example-crate, a Rust crate.",
             "Relief for left-pad, a JavaScript package: the GitHub Advisory Database lists the fix in version 2.0.0.",
@@ -197,6 +196,7 @@ fn a_package_ecosystem_is_never_spoken_as_a_vendor() {
 #[test]
 fn a_record_with_no_typed_claim_is_not_spoken() {
     let advisory = |cves: &[&str]| AdvisoryItem {
+        display: None,
         advisory_id: "a".into(),
         title: "Vendor publishes guidance".into(),
         cve_ids: ids(cves),
@@ -335,14 +335,15 @@ fn conditions_group_audiences_by_state_and_attribute_once() {
         text,
         [
             "Now, your current cyber conditions.",
-            "Right now, scattered disruptions for consumers, enterprise organizations, developers and internet infrastructure, going by reports from Cloudflare Radar and CISA.",
+            "PacketWeather's forecast, based on observations from Cloudflare Radar and CISA.",
+            "Right now, scattered disruptions for consumers, enterprise organizations, developers and internet infrastructure, on evidence from Cloudflare Radar and CISA.",
             "Looking ahead, a cyber watch for enterprise organizations.",
             "Further out, a disturbance on the horizon for developers.",
             "Visibility poor for critical infrastructure and emerging technology: not covered by monitored sources.",
         ]
     );
     let all = text.join(" ");
-    assert_eq!(all.matches("going by reports from").count(), 1);
+    assert_eq!(all.matches("on evidence from").count(), 1);
     assert_eq!(
         all.matches("scattered").count(),
         1,
@@ -380,12 +381,12 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
     assert_eq!(
         text,
         [
-            "Due December 12: the fix-by date from CISA for CVE-2026-142748, so apply the vendor's update or mitigation before then."
+            "For CVE-2026-142748, CISA set December 12 as the deadline for U.S. federal agencies and strongly recommends every organization fix it."
         ]
     );
     assert_eq!(
         cues[0].spoken,
-        "Due December twelfth: the fix-by date from the Cybersecurity and Infrastructure Security Agency for C V E twenty twenty-six, one four two seven four eight, so apply the vendor's update or mitigation before then."
+        "For C V E twenty twenty-six, one four two seven four eight, the Cybersecurity and Infrastructure Security Agency set December twelfth as the deadline for U.S. federal agencies and strongly recommends every organization fix it."
     );
     // A deadline whose authority is not credited is not stated.
     assert!(briefing(&["vendor"]).0.is_empty());
@@ -400,7 +401,28 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
     );
     assert_eq!(
         text[1],
-        "Due December 12: the fix-by date from CISA for CVE-2026-142748 in Example Vendor Example Gateway."
+        "For CVE-2026-142748 in Example Vendor Example Gateway, CISA set December 12 as the deadline for U.S. federal agencies and strongly recommends every organization fix it."
+    );
+
+    // The page airs on December 8: a deadline the day before has passed,
+    // and is said so, never as overdue.
+    let mut passed = action(&["kev"]);
+    passed.deadline = Some("2026-12-07".into());
+    let mut s = scene(
+        "briefing",
+        0,
+        25,
+        PageBody::Patches {
+            items: vec![passed],
+        },
+        &["kev"],
+    );
+    s.pages[0].title = "Defensive action".into();
+    assert_eq!(
+        captions(&run(&e, vec![s])),
+        [
+            "For CVE-2026-142748, the deadline CISA set for U.S. federal agencies passed December 7, and it strongly recommends every organization fix it."
+        ]
     );
 }
 
@@ -431,7 +453,7 @@ fn every_product_opens_with_its_introduction_on_its_first_page_only() {
                 items: vec![patch("pip", "x", Some("1.0"), &["ghsa"])],
             },
             vec!["ghsa"],
-            "And now, your extended patch forecast.",
+            "And now, your patch outlook.",
         ),
         (
             "conditions",
@@ -545,55 +567,6 @@ fn sentences_are_short_and_pages_carry_few_of_them() {
         PageBody::Conditions { rows },
         &["radar", "kev", "ioda"],
     );
-    assert_eq!(text.len(), 2, "{text:?}");
-}
-
-#[test]
-fn a_local_forecast_is_said_as_shown_and_closes_with_its_sources() {
-    let line = |text: &str, credit: &[&str]| ForecastLine {
-        text: text.into(),
-        credit_ids: ids(credit),
-        evidence_ids: vec![],
-    };
-    let page = |lines| LocalForecast {
-        periods: vec![ForecastPeriod {
-            label: "Tonight".into(),
-            lines,
-        }],
-    };
-    let forecast = page(vec![
-        line("A cyber watch for enterprise organizations.", &["kev"]),
-        line(
-            "Scattered disruptions for internet infrastructure.",
-            &["radar", "kev"],
-        ),
-        line("Visibility poor for developers: sources disagree.", &[]),
-    ]);
-    let text = one_page(
-        "conditions",
-        60,
-        PageBody::LocalForecast { forecast },
-        &["kev", "radar"],
-    );
-    assert_eq!(
-        text,
-        [
-            "Now, your current cyber conditions.",
-            "A cyber watch for enterprise organizations.",
-            "Scattered disruptions for internet infrastructure.",
-            "Visibility poor for developers: sources disagree.",
-            "That forecast is from CISA and Cloudflare Radar.",
-        ]
-    );
-
-    // Nothing on the page rests on a source: no closing attribution.
-    let forecast = page(vec![line(
-        "Visibility poor for developers: sources disagree.",
-        &[],
-    )]);
-    let text = one_page("conditions", 60, PageBody::LocalForecast { forecast }, &[]);
-    assert!(
-        text.iter().all(|t| !t.contains("forecast is from")),
-        "{text:?}"
-    );
+    // The introduction, the opener naming the sources, one sentence.
+    assert_eq!(text.len(), 3, "{text:?}");
 }

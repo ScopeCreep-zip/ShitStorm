@@ -17,7 +17,7 @@ fn vocabulary() -> Vec<u8> {
 fn catalog_declarations_are_exact() {
     let bytes = std::fs::read(root().join(station_narration::CATALOG_PATH)).unwrap();
     let catalog = Catalog::from_bytes(&bytes, &vocabulary()).expect("catalog validates");
-    assert_eq!(catalog.len(), 134);
+    assert_eq!(catalog.len(), 143);
     // Independent check of the declarations against the raw JSON.
     let raw: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let families: Vec<&str> = raw
@@ -283,7 +283,9 @@ fn product_introductions_use_the_forecaster_cadence() {
         ("conditions.intro", "Now, your current cyber conditions."),
         ("radar.intro", "Now, a look at the internet radar."),
         ("vulnerabilities.intro", "Now, the vulnerability board."),
-        ("patch.intro", "And now, your extended patch forecast."),
+        ("conditions.local_forecast", "Here is your local forecast."),
+        ("patch.intro", "And now, your patch outlook."),
+        ("patch.extended_forecast", "Now, the extended forecast."),
         ("consumer.intro", "Now, the outlook for home users."),
         ("news.intro", "And now, from the cyber news desk."),
         ("up-next.intro", "Coming up next on {station}."),

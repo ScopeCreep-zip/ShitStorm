@@ -31,9 +31,13 @@
   "evidence": {
     "kev_added": { "class": "watch", "phrase": "an exploitation watch for {subject}" },
     "ransomware_use": { "class": "watch", "phrase": "a ransomware watch for {subject}" },
-    "epss": { "class": "disturbance", "phrase": "a {percent} percent chance of exploitation for {subject} over the next 30 days" },
-    "deadline_due": { "class": "watch", "phrase": "a patch deadline for {subject}" },
-    "provider_disruption": { "class": "showers", "phrase": "scattered disruptions at {subject}" },
+    "epss": { "class": "disturbance", "phrase": "FIRST estimates a {percent} percent chance of exploitation activity for {subject} in the next 30 days" },
+    "deadline_due": { "class": "watch", "phrase": "a US federal patch deadline for {subject}" },
+    "provider_reported": {
+      "class": "calm",
+      "phrase": "{subject} reports {statement}"
+    },
+    "provider_disruption": { "class": "showers", "phrase": "an isolated disruption at {subject}" },
     "provider_recovering": { "class": "clearing", "phrase": "clearing at {subject} as a fix takes hold" },
     "provider_resolved": { "class": "clearing", "phrase": "clearing at {subject}, with its incident resolved" },
     "trend_rising": { "class": "disturbance", "phrase": "a front of {count} new exploited-catalog listings this week, up from last week" },

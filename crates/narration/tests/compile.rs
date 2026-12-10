@@ -26,6 +26,7 @@ fn condition_and_vulnerability_pages() -> Vec<PageFixture> {
         phase,
         provider_severity: Some(IncidentSeverity::Major),
         components: vec![],
+        component_states: vec![],
         started_unix: None,
         updated_unix: None,
         credit_ids: ids(&[credit]),
@@ -137,6 +138,7 @@ fn advisory_and_station_pages() -> Vec<PageFixture> {
             "consumer",
             PageBody::Advisories {
                 items: vec![AdvisoryItem {
+                    display: None,
                     advisory_id: "a".into(),
                     title: "Update routers affected by CVE-2026-12345.".into(),
                     cve_ids: vec!["CVE-2026-12345".into()],
@@ -185,6 +187,7 @@ fn advisory_and_station_pages() -> Vec<PageFixture> {
         (
             "education",
             PageBody::Tip {
+                display: None,
                 heading: "Tip".into(),
                 text:
                     "Use a unique password for each account. Never reuse a password after a breach."
@@ -278,7 +281,8 @@ fn every_page_body_yields_attributed_sentences() {
         text(1),
         [
             "Now, your current cyber conditions.",
-            "Right now, a storm of severe disruption over internet infrastructure, as documented by CISA, Example Wire and IODA.",
+            "PacketWeather's forecast, based on observations from CISA, Example Wire and IODA.",
+            "Right now, a storm of severe disruption over internet infrastructure, as documented by IODA.",
             "Also, an isolated disruption for enterprise organizations.",
             "Looking ahead, a cyber watch for enterprise organizations.",
             "Calm for consumers, with no new reports in the sources PacketWeather monitors.",
@@ -286,7 +290,7 @@ fn every_page_body_yields_attributed_sentences() {
         ]
     );
     assert!(spoken(1)[1].contains(
-        "as documented by the Cybersecurity and Infrastructure Security Agency, Example Wire and I O D A."
+        "based on observations from the Cybersecurity and Infrastructure Security Agency, Example Wire and I O D A."
     ));
     assert_eq!(
         text(2),
@@ -314,9 +318,8 @@ fn every_page_body_yields_attributed_sentences() {
         [
             "Now, the vulnerability board.",
             "An exploitation watch for Acme Router OS: CISA added CVE-2026-12345 to the known exploited list on December 2.",
-            "Fix by January 4, 2027, according to CISA.",
+            "CISA set January 4, 2027 as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
             "A ransomware watch: CISA lists known use in ransomware campaigns.",
-            "FIRST EPSS puts the chance of exploitation at 3.2 percent over the next thirty days.",
             "NIST NVD scores its technical severity at 9.8 out of ten.",
         ]
     );
@@ -326,16 +329,15 @@ fn every_page_body_yields_attributed_sentences() {
     );
     assert_eq!(
         spoken(4)[2],
-        "Fix by January fourth, twenty twenty-seven, according to the Cybersecurity and Infrastructure Security Agency."
+        "The Cybersecurity and Infrastructure Security Agency set January fourth, twenty twenty-seven as the deadline for U.S. federal agencies and strongly recommends every organization fix it."
     );
-    assert!(spoken(4)[4].contains("at three point two percent over"));
-    assert!(spoken(4)[5].ends_with("at nine point eight out of ten."));
+    assert!(spoken(4)[4].ends_with("at nine point eight out of ten."));
     assert_eq!(
         text(5),
         [
-            "And now, your extended patch forecast.",
+            "And now, your patch outlook.",
             "Relief for Acme Router OS: Acme PSIRT lists the fix in version 1.2.3.",
-            "Due December 23, according to CISA.",
+            "CISA set December 23 as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
         ]
     );
     assert!(spoken(5)[1].ends_with("in version one point two point three."));
@@ -596,7 +598,10 @@ fn catalog_and_coverage_language_rules() {
         .collect::<Vec<_>>()
         .join(" ");
     assert!(all.contains("to the known exploited list on"));
-    assert!(all.contains("puts the chance of exploitation at"));
+    assert!(
+        !all.contains("chance of exploitation"),
+        "not beside a catalog listing"
+    );
     for w in [
         "attacked",
         "attack",
@@ -700,7 +705,7 @@ fn overflow_drops_whole_sentences_in_order() {
         cards: vec![card("CVE-2026-12345")],
     };
     let full = run(&e, vec![scene("vulnerabilities", 0, 300, body(), &cr)]);
-    assert_eq!(full.len(), 6);
+    assert_eq!(full.len(), 5);
     assert_eq!(id(&full[0]), "vulnerabilities.intro");
     assert!(is_lead(&full[1]));
     let mut previous = full.len();
@@ -757,7 +762,7 @@ fn overflow_drops_whole_sentences_in_order() {
             )],
         )
     };
-    assert_eq!(conditions(30)[1].template_ids, ["conditions.localized_one"]);
+    assert_eq!(conditions(30)[2].template_ids, ["conditions.localized_one"]);
     assert_eq!(
         captions(&conditions(9)),
         ["Right now, PacketWeather sees an isolated disruption for enterprise organizations."]
@@ -812,6 +817,7 @@ fn hostile_or_invalid_slot_values_produce_no_cue() {
         |cues: &[SpeechCue], intro: &str| cues.iter().all(|c| c.template_ids[0] == intro);
     // Over-long text is not truncated: it is not spoken.
     let tip = PageBody::Tip {
+        display: None,
         heading: "Tip".into(),
         text: "word ".repeat(100),
     };
@@ -856,6 +862,7 @@ fn hostile_or_invalid_slot_values_produce_no_cue() {
     );
     // A hostile tip is not spoken in part.
     let tip = PageBody::Tip {
+        display: None,
         heading: "Tip".into(),
         text: "Use a password manager. See http://x.example for more.".into(),
     };
@@ -904,6 +911,7 @@ fn pages_and_guards_across_a_multi_page_scene() {
         0,
         30,
         PageBody::Tip {
+            display: None,
             heading: "Tip".into(),
             text: "Install security updates promptly.".into(),
         },

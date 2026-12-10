@@ -59,7 +59,7 @@ fn live_publication_airs_the_mapped_products() {
     let plan = plan(BLOCK, Some(&publication), NOW);
     assert_eq!(plan.publication_id.as_deref(), Some("synthetic-test"));
     assert_eq!(plan.publication_revision, Some(7));
-    // The forecast pages lead conditions (Local) and patch (Extended).
+    // Local Forecast pages lead conditions and patch (then Extended).
     let expect = [
         ("station-id", None, "ident"),
         ("conditions", Some("local_forecast"), "conditions"),
@@ -74,10 +74,11 @@ fn live_publication_airs_the_mapped_products() {
     for (product, lead, body) in expect {
         let scene = scene(&plan, product);
         assert_eq!(scene.fallback, None, "{product}");
-        if let Some(lead) = lead {
-            assert_eq!(kind(&scene.pages[0].body), lead, "{product}");
-        }
-        for page in scene.pages.iter().skip(usize::from(lead.is_some())) {
+        let kinds = scene.pages.iter().map(|p| kind(&p.body));
+        let leading: Vec<&str> = kinds.take_while(|k| k.ends_with("forecast")).collect();
+        let ends = leading.first().zip(leading.last()).map(|(a, b)| (*a, *b));
+        assert_eq!(ends, lead.map(|l| ("local_forecast", l)), "{product}");
+        for page in scene.pages.iter().skip(leading.len()) {
             assert_eq!(kind(&page.body), body, "{product}");
             if needs_credit(&page.body) {
                 assert!(!page.credits.is_empty(), "{product}");
@@ -520,15 +521,17 @@ fn up_next_is_built_from_the_rundown() {
             assert_eq!(entries.len(), LIMITS.up_next_entries);
             assert_eq!(entries[0].title, "Security on the 8s");
             assert_eq!(entries[0].starts_in_seconds, 30);
-            assert_eq!(entries[1].title, "Station continuity");
-            assert_eq!(entries[1].starts_in_seconds, 120);
-            // Past the end of the block the clock repeats.
+            // Past the end of the block the clock repeats; the station ID
+            // (150 s) and continuity slots are interstitials, not listed.
             assert_eq!(
-                entries[2].title,
-                design.product("station-id").unwrap().title
+                entries[1].title,
+                design.product("conditions").unwrap().title
             );
-            assert_eq!(entries[2].starts_in_seconds, 150);
-            assert_eq!(entries[3].starts_in_seconds, 158);
+            assert_eq!(entries[1].starts_in_seconds, 158);
+            for not_programme in ["station-id", "continuity"] {
+                let title = &design.product(not_programme).unwrap().title;
+                assert!(entries.iter().all(|e| &e.title != title), "{entries:?}");
+            }
         }
         other => panic!("{other:?}"),
     }
@@ -574,4 +577,23 @@ fn station_name_comes_from_configuration() {
     );
     assert_eq!(plan.station_name, "Test Station Nine");
     assert_eq!(plan.scenes[0].pages[0].title, "Test Station Nine");
+}
+
+#[test]
+fn every_local_forecast_page_carries_the_watch_banner() {
+    let plan = plan(BLOCK, Some(&publication(3)), NOW);
+    let alerts: Vec<_> = plan
+        .scenes
+        .iter()
+        .flat_map(|s| &s.pages)
+        .filter_map(|p| match &p.body {
+            PageBody::LocalForecast { forecast } => Some(forecast.alert),
+            _ => None,
+        })
+        .collect();
+    assert!(!alerts.is_empty(), "the block has a Local Forecast page");
+    assert!(
+        alerts.iter().all(|a| *a == Some(ThreatOutlook::Watch)),
+        "{alerts:?}"
+    );
 }

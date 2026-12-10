@@ -67,6 +67,7 @@
       "npr"
       "nyt"
       "ap"
+      "gdelt"
     ];
     dnsResolvers = [ "9.9.9.9" ];
     localIngest = {

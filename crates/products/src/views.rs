@@ -17,20 +17,26 @@ use crate::{Compiler, Draft, time};
 const LOCAL_FORECAST_TITLE: &str = "Local Forecast";
 const EXTENDED_FORECAST_TITLE: &str = "Extended Forecast";
 
-/// A product's own pages with forecast pages around them: the first leads,
-/// the rest follow the product's pages (and rotate out first when the slot
-/// is full). Forecast pages resting on no credited evidence are left out,
+/// A product's own pages led by its forecast pages; tiling keeps the
+/// product's lead page on the air (docs/08 "Local Forecast by axis").
+/// Forecast pages resting on no credited evidence are left out,
 /// so they never take the product to its fallback; without pages of its
 /// own the product falls back, as the forecast restates them.
 pub(crate) fn lead(forecast: Vec<Draft>, own: Option<Vec<Draft>>) -> Option<Vec<Draft>> {
     let own = own?;
-    let mut forecast = forecast
+    let forecast = forecast
         .into_iter()
         .filter(|d| !d.credits.display.is_empty());
-    let Some(first) = forecast.next() else {
-        return Some(own);
-    };
-    Some(std::iter::once(first).chain(own).chain(forecast).collect())
+    Some(forecast.chain(own).collect())
+}
+
+/// Which lines of the Local Forecast a page carries.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Horizon {
+    /// Conditions, unknown audiences and incidents: with the Conditions.
+    Now,
+    /// Outlooks, the chance, the trend and dates: with the Extended Forecast.
+    Ahead,
 }
 
 /// The credits behind a Local Forecast: every line's sources.
@@ -45,13 +51,26 @@ pub(crate) fn forecast_credits(
     credits
 }
 
+/// Every line of `forecast`, in order, with its period index.
+pub(crate) fn lines_of(forecast: &LocalForecast) -> Vec<(usize, &ForecastLine)> {
+    forecast
+        .periods
+        .iter()
+        .enumerate()
+        .flat_map(|(i, p)| p.lines.iter().map(move |l| (i, l)))
+        .collect()
+}
+
 /// The given lines of `forecast` (with their period index) as a forecast
 /// of their own, each period keeping its label.
 pub(crate) fn forecast_part(
     lines: &[(usize, &ForecastLine)],
     forecast: &LocalForecast,
 ) -> LocalForecast {
-    let mut part = LocalForecast::default();
+    let mut part = LocalForecast {
+        alert: forecast.alert,
+        ..LocalForecast::default()
+    };
     for (period, line) in lines {
         let label = &forecast.periods[*period].label;
         match part.periods.last_mut() {
@@ -233,6 +252,9 @@ impl Compiler<'_> {
                 .cmp(&a.published_unix)
                 .then(a.advisory_id.cmp(&b.advisory_id))
         });
+        for item in &mut items {
+            item.display = crate::display::advisory(publication, item);
+        }
         items
     }
 
@@ -253,6 +275,9 @@ impl Compiler<'_> {
                 .cmp(&a.published_unix)
                 .then(a.story_id.cmp(&b.story_id))
         });
+        for item in &mut items {
+            item.display = crate::display::news(publication, item);
+        }
         items
     }
 
@@ -336,7 +361,9 @@ impl Compiler<'_> {
             });
         }
         let incidents = self.rotated(incidents);
-        if incidents.is_empty() && !by_region {
+        // Regional conditions air the calm map as the radar does; only
+        // with nothing known do they fall back (docs/08 "Radar").
+        if incidents.is_empty() {
             return self.calm_radar(title, outages);
         }
         self.list(title, &incidents, LIMITS.incidents, |items| {
@@ -396,33 +423,32 @@ impl Compiler<'_> {
         ))
     }
 
-    /// The Local Forecast for when the scene airs, in the station zone,
-    /// `LIMITS.forecast_lines` lines to a page; every page is credited to
-    /// the sources of its own lines.
-    pub(crate) fn local_forecast(&self) -> Vec<Draft> {
+    /// The part of the Local Forecast for when the scene airs that says
+    /// what holds now, or what lies ahead, as one draft credited to the
+    /// sources of its lines; tiling packs it into pages
+    /// (docs/08 "Local Forecast by axis"). Empty when the part says nothing.
+    pub(crate) fn local_forecast(&self, horizon: Horizon) -> Vec<Draft> {
         let Some(publication) = self.live else {
             return Vec::new();
         };
-        let forecast =
-            crate::forecast::local_forecast(publication, self.air_unix, &self.station.zone);
-        let lines: Vec<(usize, &ForecastLine)> = forecast
-            .periods
-            .iter()
-            .enumerate()
-            .flat_map(|(i, p)| p.lines.iter().map(move |l| (i, l)))
-            .collect();
-        lines
-            .chunks(LIMITS.forecast_lines.max(1))
-            .map(|chunk| {
-                let part = forecast_part(chunk, &forecast);
-                let credits = forecast_credits(publication, &part);
-                Draft::sourced(
-                    LOCAL_FORECAST_TITLE,
-                    PageBody::LocalForecast { forecast: part },
-                    credits,
-                )
-            })
-            .collect()
+        let (forecast, current) =
+            crate::forecast::local_forecast_split(publication, self.air_unix, &self.station.zone);
+        let lines = lines_of(&forecast);
+        let (now, ahead) = lines.split_at(current.min(lines.len()));
+        let part = match horizon {
+            Horizon::Now => now,
+            Horizon::Ahead => ahead,
+        };
+        if part.is_empty() {
+            return Vec::new();
+        }
+        let part = forecast_part(part, &forecast);
+        let credits = forecast_credits(publication, &part);
+        vec![Draft::sourced(
+            LOCAL_FORECAST_TITLE,
+            PageBody::LocalForecast { forecast: part },
+            credits,
+        )]
     }
 
     /// The Extended Forecast: today and the next two days.

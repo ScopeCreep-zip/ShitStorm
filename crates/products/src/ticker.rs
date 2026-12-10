@@ -158,7 +158,9 @@ impl Compiler<'_> {
         let mut tip_texts: Vec<(String, String)> = tips
             .into_iter()
             .filter_map(|d| match d.body {
-                station_contracts::scene::PageBody::Tip { heading, text } => Some((heading, text)),
+                station_contracts::scene::PageBody::Tip { heading, text, .. } => {
+                    Some((heading, text))
+                }
                 _ => None,
             })
             .collect();

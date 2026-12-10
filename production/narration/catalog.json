@@ -35,13 +35,14 @@
     },
     {
       "id": "conditions.forecast_sources",
-      "text": "That forecast is from {sources}.",
+      "text": "{station}'s forecast, based on observations from {sources}.",
       "fields": [
-        "sources"
+        "sources",
+        "station"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
-      "dynamic_binding": "the union of the credits behind the Local Forecast lines on the page, as its credits band shows them"
+      "dynamic_binding": "opens the page: the union of the credits behind its lines or rows, as its credits band shows them (docs/08 'Credits per output')"
     },
     {
       "id": "conditions.intro",
@@ -52,26 +53,34 @@
       "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
-      "id": "conditions.no_harm",
-      "text": "Right now, {condition}, going by reports from {sources}.",
-      "fields": [
-        "condition",
-        "sources"
-      ],
-      "attribution": "source",
-      "authorization": "approved_claim_required",
+      "id": "conditions.local_forecast",
+      "text": "Here is your local forecast.",
+      "fields": [],
+      "attribution": "none",
+      "authorization": "reviewed_local",
       "dynamic_binding": "fixed text; applicable authorization still required"
     },
     {
-      "id": "conditions.localized",
-      "text": "Right now, {condition}, going by reports from {sources}.",
+      "id": "conditions.no_harm",
+      "text": "Right now, {condition}, on evidence from {sources}.",
       "fields": [
         "condition",
         "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
-      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+      "dynamic_binding": "the sources behind this output alone: current_credit_ids for a current condition, outlook_credit_ids for an outlook (docs/08 'Credits per output')"
+    },
+    {
+      "id": "conditions.localized",
+      "text": "Right now, {condition}, on evidence from {sources}.",
+      "fields": [
+        "condition",
+        "sources"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "the sources behind this output alone: current_credit_ids for a current condition, outlook_credit_ids for an outlook (docs/08 'Credits per output')"
     },
     {
       "id": "conditions.severe",
@@ -106,14 +115,14 @@
     },
     {
       "id": "conditions.watch",
-      "text": "Looking ahead, {condition}, going by reports from {sources}.",
+      "text": "Looking ahead, {condition}, on evidence from {sources}.",
       "fields": [
         "condition",
         "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
-      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+      "dynamic_binding": "the sources behind this output alone: current_credit_ids for a current condition, outlook_credit_ids for an outlook (docs/08 'Credits per output')"
     },
     {
       "id": "conditions.migration",
@@ -181,14 +190,14 @@
     },
     {
       "id": "conditions.recovering",
-      "text": "Right now, {condition}, going by reports from {sources}.",
+      "text": "Right now, {condition}, on evidence from {sources}.",
       "fields": [
         "condition",
         "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
-      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+      "dynamic_binding": "the sources behind this output alone: current_credit_ids for a current condition, outlook_credit_ids for an outlook (docs/08 'Credits per output')"
     },
     {
       "id": "conditions.recovering_short",
@@ -203,14 +212,14 @@
     },
     {
       "id": "conditions.research_advisory",
-      "text": "Looking ahead, {condition}, going by reports from {sources}.",
+      "text": "Looking ahead, {condition}, on evidence from {sources}.",
       "fields": [
         "condition",
         "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
-      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+      "dynamic_binding": "the sources behind this output alone: current_credit_ids for a current condition, outlook_credit_ids for an outlook (docs/08 'Credits per output')"
     },
     {
       "id": "conditions.research_advisory_short",
@@ -236,14 +245,14 @@
     },
     {
       "id": "conditions.scoped_warning",
-      "text": "Looking ahead, {condition}, going by reports from {sources}.",
+      "text": "Looking ahead, {condition}, on evidence from {sources}.",
       "fields": [
         "condition",
         "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
-      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+      "dynamic_binding": "the sources behind this output alone: current_credit_ids for a current condition, outlook_credit_ids for an outlook (docs/08 'Credits per output')"
     },
     {
       "id": "conditions.scoped_warning_short",
@@ -258,14 +267,14 @@
     },
     {
       "id": "conditions.severe_warning",
-      "text": "Looking ahead, {condition}, going by reports from {sources}.",
+      "text": "Looking ahead, {condition}, on evidence from {sources}.",
       "fields": [
         "condition",
         "sources"
       ],
       "attribution": "source",
       "authorization": "approved_scoped_severe_fact",
-      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+      "dynamic_binding": "the sources behind this output alone: current_credit_ids for a current condition, outlook_credit_ids for an outlook (docs/08 'Credits per output')"
     },
     {
       "id": "conditions.severe_warning_short",
@@ -300,14 +309,14 @@
     },
     {
       "id": "conditions.localized_one",
-      "text": "Right now, {condition}, going by reports from {sources}.",
+      "text": "Right now, {condition}, on evidence from {sources}.",
       "fields": [
         "condition",
         "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
-      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+      "dynamic_binding": "the sources behind this output alone: current_credit_ids for a current condition, outlook_credit_ids for an outlook (docs/08 'Credits per output')"
     },
     {
       "id": "conditions.localized_one_short",
@@ -563,7 +572,7 @@
     },
     {
       "id": "vulnerabilities.epss",
-      "text": "{source} puts the chance of exploitation at {percent} percent over the next thirty days.",
+      "text": "{source} estimates a {percent} percent chance of exploitation activity in the next 30 days.",
       "fields": [
         "source",
         "percent"
@@ -584,14 +593,25 @@
     },
     {
       "id": "vulnerabilities.deadline",
-      "text": "Fix by {date}, according to {source}.",
+      "text": "{source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
       "fields": [
-        "date",
-        "source"
+        "source",
+        "date"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "vulnerabilities.deadline_passed",
+      "text": "The deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
+      "fields": [
+        "source",
+        "date"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     },
     {
       "id": "vulnerabilities.fix_available",
@@ -641,7 +661,7 @@
     },
     {
       "id": "vulnerabilities.epss_lead",
-      "text": "{source} puts the chance that {cve} is exploited at {percent} percent over the next thirty days.",
+      "text": "{source} estimates a {percent} percent chance of exploitation activity for {cve} in the next 30 days.",
       "fields": [
         "source",
         "cve",
@@ -667,7 +687,15 @@
   "patch": [
     {
       "id": "patch.intro",
-      "text": "And now, your extended patch forecast.",
+      "text": "And now, your patch outlook.",
+      "fields": [],
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "patch.extended_forecast",
+      "text": "Now, the extended forecast.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -675,14 +703,25 @@
     },
     {
       "id": "patch.deadline",
-      "text": "Due {date}, according to {source}.",
+      "text": "{source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
       "fields": [
-        "date",
-        "source"
+        "source",
+        "date"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "patch.deadline_passed",
+      "text": "The deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
+      "fields": [
+        "source",
+        "date"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     },
     {
       "id": "patch.unknown",
@@ -742,28 +781,53 @@
     },
     {
       "id": "patch.kev",
-      "text": "Due {date}: the fix-by date from {source} for {cve} in {product}.",
+      "text": "For {cve} in {product}, {source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
       "fields": [
-        "date",
-        "source",
         "cve",
-        "product"
+        "product",
+        "source",
+        "date"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
-      "id": "patch.kev_short",
-      "text": "Due {date}: the fix-by date from {source} for {cve}.",
+      "id": "patch.kev_passed",
+      "text": "For {cve} in {product}, the deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
       "fields": [
-        "date",
+        "cve",
+        "product",
         "source",
-        "cve"
+        "date"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
+    },
+    {
+      "id": "patch.kev_short",
+      "text": "For {cve}, {source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
+      "fields": [
+        "cve",
+        "source",
+        "date"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "patch.kev_short_passed",
+      "text": "For {cve}, the deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
+      "fields": [
+        "cve",
+        "source",
+        "date"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     }
   ],
   "consumer": [
@@ -867,6 +931,17 @@
       "text": "{source} is reporting on {cve}.",
       "fields": [
         "source",
+        "cve"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "news.cve_many",
+      "text": "{sources} are reporting on {cve}.",
+      "fields": [
+        "sources",
         "cve"
       ],
       "attribution": "source",
@@ -1033,27 +1108,51 @@
     },
     {
       "id": "briefing.action_cve",
-      "text": "Due {date}: the fix-by date from {source} for {cve}, so apply the vendor's update or mitigation before then.",
+      "text": "For {cve}, {source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
       "fields": [
-        "date",
+        "cve",
         "source",
-        "cve"
+        "date"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
-      "id": "briefing.action_product",
-      "text": "Due {date}: the fix-by date from {source} for {product}, so apply the vendor's update or mitigation before then.",
+      "id": "briefing.action_cve_passed",
+      "text": "For {cve}, the deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
       "fields": [
-        "date",
+        "cve",
         "source",
-        "product"
+        "date"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
+    },
+    {
+      "id": "briefing.action_product",
+      "text": "For {product}, {source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
+      "fields": [
+        "product",
+        "source",
+        "date"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "briefing.action_product_passed",
+      "text": "For {product}, the deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
+      "fields": [
+        "product",
+        "source",
+        "date"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     }
   ],
   "continuity": [

@@ -56,6 +56,8 @@ fn assessment(scope: Scope, current: CurrentCondition, outlook: ThreatOutlook) -
         credit_ids: vec!["kev".into()],
         overflow_credit_ids: vec![],
         potential_severity: None,
+        current_credit_ids: vec![],
+        ..ScopeAssessment::unknown(scope)
     }
 }
 
@@ -158,7 +160,8 @@ fn correction_strip_overlays_routine_pages_while_a_correction_is_active() {
     }
 }
 
-/// A board holds what fits at body size and counts the rest; one card is
+/// A board holds the cards whose rows fit its six rows in the period
+/// lettering (identifier, then product) and counts the rest; one card is
 /// its own detail page.
 #[test]
 fn pages_draw_what_fits_and_say_how_many_more() {
@@ -172,7 +175,7 @@ fn pages_draw_what_fits_and_say_how_many_more() {
         None,
     );
     let page = &board.scenes[0].pages[0];
-    assert_eq!(renderer.page_capacity("vulnerability.table", page), 6);
+    assert_eq!(renderer.page_capacity("vulnerability.table", page), 3);
     let out = frame(&mut renderer, &board, 150, None, NOW);
     dump("design-board-continued", &out);
     // The gold "continued" count sits on the credits band's second line.
@@ -257,6 +260,7 @@ fn reference_family_pages_render() {
             PageBody::Incidents {
                 items: (0..3)
                     .map(|i| IncidentItem {
+                        component_states: vec![],
                         incident_id: format!("inc-{i}"),
                         provider: "Example Cloud Status (synthetic)".into(),
                         title: "Synthetic: elevated error rates for object storage in one region"

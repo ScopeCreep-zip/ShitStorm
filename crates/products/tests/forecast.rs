@@ -43,12 +43,12 @@ fn the_local_forecast_runs_now_tonight_tomorrow_and_credits_every_fact() {
     // sentence name the source.
     assert_eq!(
         tonight[0].text,
-        "A patch deadline for Example Corp Router 0."
+        "A US federal patch deadline for Example Corp Router 0."
     );
     assert_eq!(tonight[0].credit_ids, ids("kev"));
     assert_eq!(
         forecast.periods[2].lines[0].text,
-        "A patch deadline for Example Corp Router 1 and Example Corp Router 2."
+        "A US federal patch deadline for Example Corp Router 1 and Example Corp Router 2."
     );
     for line in lines(&forecast) {
         let unknown = line.text.starts_with("Visibility poor");
@@ -112,6 +112,18 @@ fn the_chance_of_exploitation_compares_one_epss_model_and_credits_epss_only() {
         card.epss_model_version = Some(version.into());
         card.epss_probability = Some(probability);
     }
+    // Catalogued CVEs are known exploited: no probability is stated.
+    let chances = |p: &Publication| {
+        let forecast = local_forecast(p, NOW, &utc());
+        lines(&forecast)
+            .iter()
+            .filter(|l| l.text.contains("chance"))
+            .count()
+    };
+    assert_eq!(chances(&p), 0);
+    for card in &mut p.views.vulnerabilities {
+        card.kev_date_added = None;
+    }
     let forecast = local_forecast(&p, NOW, &utc());
     let chance: Vec<&ForecastLine> = lines(&forecast)
         .into_iter()
@@ -120,7 +132,7 @@ fn the_chance_of_exploitation_compares_one_epss_model_and_credits_epss_only() {
     assert_eq!(chance.len(), 1);
     assert_eq!(
         chance[0].text,
-        "A 34 percent chance of exploitation for Example Corp Gateway 1 over the next 30 days."
+        "FIRST estimates a 34 percent chance of exploitation activity for Example Corp Gateway 1 in the next 30 days."
     );
     assert_eq!(chance[0].credit_ids, ids("epss"));
 }
@@ -133,8 +145,9 @@ fn the_extended_forecast_shows_scheduled_days_and_unknown_skies_otherwise() {
         .iter()
         .map(|p| (p.day_label.as_str(), p.condition.as_str()))
         .collect();
-    // Today has a watch on the board; Saturday has two deadlines; Sunday
-    // has nothing scheduled, which is unknown, not calm.
+    // Today has a watch on the board, whose evidence holds into Saturday;
+    // Saturday's two deadlines are figures only; by Sunday nothing holds,
+    // which is unknown, not calm.
     assert_eq!(
         days,
         [
@@ -143,13 +156,13 @@ fn the_extended_forecast_shows_scheduled_days_and_unknown_skies_otherwise() {
             ("SUN", "VISIBILITY POOR")
         ]
     );
-    assert_eq!(forecast.panels[1].figures, ["2 patch deadlines"]);
+    assert_eq!(forecast.panels[1].figures, ["2 US federal deadlines"]);
     assert_eq!(forecast.panels[1].credit_ids, ids("kev"));
     assert_eq!(forecast.panels[1].sky_icon, "sky.watch");
     assert_eq!(forecast.panels[2].figures, ["No deadlines set"]);
     assert_eq!(forecast.panels[2].fallback_icon, "mosaic.unknown");
     assert!(forecast.panels[2].credit_ids.is_empty());
-    assert_eq!(forecast.panels[0].figures, ["1 patch deadline"]);
+    assert_eq!(forecast.panels[0].figures, ["1 US federal deadline"]);
 }
 
 #[test]
@@ -195,7 +208,7 @@ fn the_ticker_speaks_in_the_forecast_voice_with_its_sources() {
     assert!(plan.ticker.iter().any(|e| e
         == "An exploitation watch for Example Corp Gateway 0: CVE-2099-1000 listed as known exploited 2099-01-01. - Example KEV"));
     assert!(plan.ticker.iter().any(|e| e
-        == "Scattered disruptions at Example Cloud 0: Synthetic elevated error rates - Example Cloud Status"));
+        == "An isolated disruption at Example Cloud 0: Synthetic elevated error rates - Example Cloud Status"));
 }
 
 /// `publication(3)` with the audiences at `at` unknown for `reason`, with
@@ -353,5 +366,116 @@ fn uncredited_unknown_audiences_air_on_the_board_with_their_reasons() {
     assert_eq!(
         scene(&plan, "conditions").fallback,
         Some(Fallback::SourceStatus)
+    );
+}
+
+/// `publication(1)` with enterprise and internet infrastructure each
+/// counting one localized incident, credited to `enterprise` and
+/// `internet` (the first resting the current condition), and every other
+/// audience calm.
+fn localized(enterprise: &[&str], internet: &[&str]) -> Publication {
+    let mut p = publication(1);
+    for row in &mut p.views.conditions {
+        let credits: Option<&[&str]> = match row.scope {
+            Scope::Enterprise => Some(enterprise),
+            Scope::InternetInfrastructure => Some(internet),
+            _ => None,
+        };
+        row.outlook = ThreatOutlook::Unknown;
+        if let Some(credits) = credits {
+            row.current = CurrentCondition::LocalizedIncident;
+            row.current_event_count = 1;
+            row.credit_ids = credits.iter().map(|c| (*c).to_string()).collect();
+            row.current_credit_ids = vec![credits[0].to_string()];
+        } else {
+            row.current = CurrentCondition::NoNewReports;
+        }
+    }
+    p
+}
+
+#[test]
+fn one_incident_under_two_audiences_is_isolated_on_the_forecast_and_the_ticker() {
+    // The audit's case: one minor provider incident counted under two
+    // scopes was "scattered disruptions" beside the radar's "an isolated
+    // disruption".
+    let p = localized(&["status", "kev"], &["status"]);
+    let forecast = local_forecast(&p, NOW, &utc());
+    let first = &forecast.periods[0].lines[0].text;
+    assert_eq!(
+        first,
+        "Right now, an isolated disruption for enterprise organizations and internet infrastructure."
+    );
+    let plan = plan(BLOCK, Some(&p), NOW);
+    assert!(
+        plan.ticker.iter().any(|e| e.starts_with(
+            "Right now, an isolated disruption for enterprise organizations and internet infrastructure."
+        )),
+        "{:?}",
+        plan.ticker
+    );
+    assert!(
+        plan.ticker.iter().all(|e| !e.contains("cattered")),
+        "{:?}",
+        plan.ticker
+    );
+    // Two events behind the two audiences are scattered.
+    let p = localized(&["status"], &["outages"]);
+    let forecast = local_forecast(&p, NOW, &utc());
+    assert!(
+        forecast.periods[0].lines[0]
+            .text
+            .starts_with("Right now, scattered disruptions for enterprise organizations and internet infrastructure"),
+        "{:?}",
+        forecast.periods[0].lines
+    );
+}
+
+/// The R08 banner, the screen forms and the R03 audience come from the
+/// typed levels; a provider incident stating no outage is its report.
+#[test]
+fn the_forecast_pages_carry_their_typed_screen_forms() {
+    let mut p = publication(3);
+    let forecast = local_forecast(&p, NOW, &utc());
+    assert_eq!(
+        forecast.alert,
+        Some(station_contracts::publication::ThreatOutlook::Watch)
+    );
+    let watch = lines(&forecast)
+        .into_iter()
+        .find(|l| l.text.starts_with("Looking ahead, a cyber watch"))
+        .unwrap();
+    assert_eq!(
+        watch.display.as_deref(),
+        Some("CYBER WATCH...CONSUMERS,\nCRITICAL INFRASTRUCTURE")
+    );
+    assert_eq!(
+        watch.credit_ids,
+        ids("kev"),
+        "the watch credits its catalog"
+    );
+    let extended = extended_forecast(&p, NOW, &utc());
+    assert_eq!(
+        extended.panels[0].audience.as_deref(),
+        Some("OVER 2 AUDIENCES")
+    );
+    assert_eq!(extended.panels[2].audience, None);
+
+    // Degraded performance only: the provider's report, not a disruption.
+    for item in &mut p.views.incidents {
+        item.component_states.clear();
+    }
+    let forecast = local_forecast(&p, NOW, &utc());
+    assert!(
+        lines(&forecast)
+            .iter()
+            .any(|l| l.text == "Example Cloud 0 reports Synthetic elevated error rates."),
+        "{:?}",
+        lines(&forecast)
+    );
+    assert!(
+        lines(&forecast)
+            .iter()
+            .all(|l| !l.text.contains("disruption at"))
     );
 }

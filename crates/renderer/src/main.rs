@@ -11,7 +11,7 @@ use station_contracts::publication::Publication;
 use station_contracts::scene::BlockPlan;
 use station_playout::compile_block;
 use station_products::{Station, compile};
-use station_renderer::{Layout, WIPE_FRAMES, encode_png};
+use station_renderer::{Layout, encode_png};
 
 const FIXTURE: &str = "crates/renderer/tests/fixtures/publication.json";
 const USAGE: &str = "usage:
@@ -199,17 +199,14 @@ fn sheet(args: &Args) -> Result<(), String> {
                     scene.product_id,
                     index + 1
                 );
-                let middle = page.start_frame + (page.end_frame - page.start_frame) / 2;
-                // Past the opening wipe, inside the page.
-                let at = middle
-                    .max(page.start_frame + WIPE_FRAMES)
-                    .min(page.end_frame - 1);
+                let at = page.start_frame + (page.end_frame - page.start_frame) / 2;
                 studio.save(&plan, at, None, &out.join(&name))?;
                 written += 1;
             }
         }
         if set == "live" {
-            // The moving layers: a caption, and a wipe in progress.
+            // The moving layers: a caption, and the first frame of a page
+            // (a cut).
             let caption = "Synthetic caption: this is the approved narration text for the page, shown in a band above the ticker.";
             let conditions = plan.scenes.get(1).map_or(0, |s| s.start_frame);
             studio.save(
@@ -218,12 +215,7 @@ fn sheet(args: &Args) -> Result<(), String> {
                 Some(caption),
                 &out.join("live-caption.png"),
             )?;
-            studio.save(
-                &plan,
-                conditions + WIPE_FRAMES / 2,
-                None,
-                &out.join("live-wipe.png"),
-            )?;
+            studio.save(&plan, conditions, None, &out.join("live-cut.png"))?;
             written += 2;
         }
     }

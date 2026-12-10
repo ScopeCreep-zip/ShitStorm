@@ -1,15 +1,16 @@
 use super::common::{
-    NOW, assert_opaque, count_color, fixture_plan, frame, ink, pixel, region, renderer, root,
-    wipe_page_start,
+    NOW, assert_opaque, fixture_plan, frame, ink, later_page_start, pixel, reduced_motion_renderer,
+    region, renderer, root,
 };
 use station_contracts::media::FRAME_WIDTH;
 use station_contracts::publication::{CurrentCondition, ThreatOutlook};
 use station_contracts::scene::PageBody;
-use station_renderer::geometry::WIPE_SWAP;
+use station_renderer::canvas::LOOP_TICKS;
+use station_renderer::ticker::{self, Mode};
 use station_renderer::{
     CAPTION_BOTTOM, CAPTION_TOP, CLOCK_LEFT, CREDITS_BOTTOM, CREDITS_TOP, PANEL_BOTTOM, PANEL_TOP,
     SAFE_LEFT, SAFE_RIGHT, TICKER_BOTTOM, TICKER_PIXELS_PER_SECOND, TICKER_TOP, TITLE_BOTTOM,
-    TITLE_TOP, WIDTH, WIPE_FIELD, WIPE_FRAMES, active_correction, current_status, outlook_status,
+    TITLE_TOP, WIDTH, active_correction, current_status, outlook_status,
 };
 
 #[test]
@@ -152,22 +153,37 @@ fn static_page_is_cached_across_frames() {
     for at in scene.start_frame..scene.start_frame + 60 {
         frame(&mut renderer, &plan, at, None, NOW);
     }
-    // The conditions page plus the ident it wipes from.
-    assert_eq!(renderer.pages_rendered(), 2);
+    // The conditions page alone: a cut needs no other page.
+    assert_eq!(renderer.pages_rendered(), 1);
 }
 
 #[test]
 fn ticker_crawls_continuously_across_scene_and_block_changes() {
     let plan = fixture_plan(0, true);
     let mut renderer = renderer();
-    let boundary = plan.scenes[2].start_frame;
-    let (y0, y1) = (TICKER_TOP + 24, TICKER_BOTTOM - 24);
-    // 90 px/s at 30 fps is 3 px a frame.
+    let (y0, y1) = (TICKER_TOP + 12, TICKER_BOTTOM - 8);
+    // 150 px/s at 30 fps is 5 px a frame.
     let shift = i32::try_from(TICKER_PIXELS_PER_SECOND / 30).unwrap();
+    let crawling = |at: u64| matches!(ticker::mode(at, 30, false), Mode::Crawl(_));
+    // Frame pairs inside the crawl: across the first page change that
+    // falls in a crawl (the line is timed by the block alone, so any page
+    // change will do), and two more later in the block.
+    let boundary = plan
+        .scenes
+        .iter()
+        .flat_map(|s| s.pages.iter().map(|p| p.start_frame))
+        .find(|&f| f > 0 && crawling(f - 1) && crawling(f))
+        .expect("a page change while the line crawls");
+    let later = (boundary + 400..boundary + 20_000)
+        .find(|&f| crawling(f) && crawling(f + 1))
+        .unwrap();
+    let late = (5_000..30_000)
+        .find(|&f| crawling(f) && crawling(f + 1))
+        .unwrap();
     for (a, b) in [
         (boundary - 1, boundary),
-        (boundary + 400, boundary + 401),
-        (5_000, 5_001),
+        (later, later + 1),
+        (late, late + 1),
     ] {
         let first = frame(&mut renderer, &plan, a, None, NOW);
         let second = frame(&mut renderer, &plan, b, None, NOW);
@@ -181,15 +197,34 @@ fn ticker_crawls_continuously_across_scene_and_block_changes() {
                 != region(&second, SAFE_LEFT, SAFE_RIGHT, y0, y1)
         );
     }
-    // Same ticker in the next block: position carries over the boundary.
+    // Still lines hold for their whole time and then change.
+    let still = (0..18_000)
+        .find(|&f| ticker::mode(f, 30, false) == Mode::Still(1))
+        .unwrap();
+    let mut held = |f| {
+        region(
+            &frame(&mut renderer, &plan, f, None, NOW),
+            SAFE_LEFT,
+            SAFE_RIGHT,
+            y0,
+            y1,
+        )
+    };
+    let line = held(still);
+    assert!(line == held(still + 30 * ticker::STILL_SECONDS - 1));
+    assert!(line != held(still + 30 * ticker::STILL_SECONDS));
+    // Same ticker in the next block: the crawl resumes where the last
+    // crawl of the previous block stopped.
     let mut next = plan.clone();
     next.block_index += 1;
     next.block_start_unix += 600;
-    let last = frame(&mut renderer, &plan, 17_999, None, NOW);
-    let first = frame(&mut renderer, &next, 0, None, NOW);
+    let last = (0..18_000u64).rev().find(|&f| crawling(f)).unwrap();
+    let resume = (0..18_000u64).find(|&f| crawling(18_000 + f)).unwrap();
+    let before = frame(&mut renderer, &plan, last, None, NOW);
+    let after = frame(&mut renderer, &next, resume, None, NOW);
     assert!(
-        region(&last, SAFE_LEFT + shift, SAFE_RIGHT, y0, y1)
-            == region(&first, SAFE_LEFT, SAFE_RIGHT - shift, y0, y1)
+        region(&before, SAFE_LEFT + shift, SAFE_RIGHT, y0, y1)
+            == region(&after, SAFE_LEFT, SAFE_RIGHT - shift, y0, y1)
     );
 }
 
@@ -302,57 +337,90 @@ fn an_overflowing_caption_stops_debug_builds() {
 }
 
 #[test]
-fn a_wipe_closes_on_the_old_page_and_opens_on_the_new_one_never_mixing_them() {
+fn pages_change_by_a_cut_never_mixing_two_pages() {
     let plan = fixture_plan(0, true);
     let mut renderer = renderer();
-    let field = [WIPE_FIELD[0], WIPE_FIELD[1], WIPE_FIELD[2]];
-    // The body and credits bands, which the wipe crosses edge to edge (the
-    // title band's clock field stays as it is).
-    let covered = |f: &[u8]| region(f, SAFE_LEFT, SAFE_RIGHT, PANEL_TOP, CREDITS_BOTTOM);
-    let cover = |f: &[u8]| count_color(f, SAFE_LEFT, SAFE_RIGHT, PANEL_TOP, CREDITS_BOTTOM, field);
-    let start = wipe_page_start(&plan);
-    let old = frame(&mut renderer, &plan, start - 1, None, NOW);
-    let new = frame(&mut renderer, &plan, start + WIPE_FRAMES, None, NOW);
-    assert!(covered(&old) != covered(&new));
-    let mut last_cover = 0;
-    for step in 0..WIPE_FRAMES {
-        let out = frame(&mut renderer, &plan, start + step, None, NOW);
-        let now = cover(&out);
-        // Every uncovered pixel belongs to exactly one page: the old one
-        // while closing, the new one while opening.
-        let page = if step < WIPE_SWAP { &old } else { &new };
-        let mixed = covered(&out)
-            .chunks_exact(4)
-            .zip(covered(page).chunks_exact(4))
-            .filter(|(a, b)| a != b && a[..3] != field)
-            .count();
-        assert_eq!(mixed, 0, "frame {step} shows a pixel of the other page");
-        if step < WIPE_SWAP {
-            assert!(now > last_cover, "the field closes at {step}");
-        } else {
-            assert!(
-                now < last_cover || step == WIPE_SWAP,
-                "the field opens at {step}"
-            );
-        }
-        last_cover = now;
-    }
-    // The clock field never takes part in the wipe.
-    let clock = |f: &[u8]| region(f, CLOCK_LEFT, SAFE_RIGHT, TITLE_TOP, TITLE_BOTTOM);
-    let mid = frame(&mut renderer, &plan, start + WIPE_SWAP, None, NOW);
-    assert!(clock(&mid) == clock(&new));
-    // A cut product's page opens on a cut.
-    let design = station_contracts::Design::load(&root()).unwrap();
-    let cut = plan
+    // Title, body and credits; the clock is held by a fixed wall time.
+    let page = |f: &[u8]| region(f, SAFE_LEFT, SAFE_RIGHT, TITLE_TOP, CREDITS_BOTTOM);
+    let start = later_page_start(&plan);
+    let old = page(&frame(&mut renderer, &plan, start - 1, None, NOW));
+    let first = page(&frame(&mut renderer, &plan, start, None, NOW));
+    // A whole icon loop later, so a looped icon is at the same frame.
+    let settled = page(&frame(
+        &mut renderer,
+        &plan,
+        start + 4 * LOOP_TICKS,
+        None,
+        NOW,
+    ));
+    assert!(old != first, "the page did not change");
+    assert!(
+        first == settled,
+        "the first frame of a page is not the whole page"
+    );
+}
+
+#[test]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "pixel coordinates are below the 1920x1080 frame size"
+)]
+fn sky_icons_loop_inside_their_box_and_hold_still_under_reduced_motion() {
+    let plan = fixture_plan(0, true);
+    let (scene, page) = plan
         .scenes
         .iter()
-        .skip(1)
-        .find(|s| design.layouts.transition_frames(&s.product_id) == 0)
-        .expect("a cut product after the first scene")
-        .start_frame;
-    let opened = covered(&frame(&mut renderer, &plan, cut, None, NOW));
-    let later = covered(&frame(&mut renderer, &plan, cut + 30, None, NOW));
-    assert!(opened == later);
+        .find_map(|s| {
+            s.pages
+                .iter()
+                .find(|p| matches!(p.body, PageBody::ExtendedForecast { .. }))
+                .map(|p| (s, p))
+        })
+        .expect("an Extended Forecast page");
+    assert!(
+        page.end_frame - page.start_frame > 4 * LOOP_TICKS,
+        "{}",
+        scene.product_id
+    );
+    // Two frames a loop step apart inside the page.
+    let at = page.start_frame.next_multiple_of(LOOP_TICKS);
+    let mut renderer = renderer();
+    let a = frame(&mut renderer, &plan, at, None, NOW);
+    let b = frame(&mut renderer, &plan, at + LOOP_TICKS, None, NOW);
+    let changed: Vec<(usize, usize)> = a
+        .chunks_exact(4)
+        .zip(b.chunks_exact(4))
+        .enumerate()
+        .filter(|(_, (p, q))| p != q)
+        .map(|(i, _)| (i % WIDTH, i / WIDTH))
+        .collect();
+    assert!(!changed.is_empty(), "no icon moved");
+    // Only inside the body panel and the heading icon left of the clock
+    // field (the lower display line and clock are held by the chosen
+    // frames' still line and fixed wall time).
+    for (x, y) in &changed {
+        let (x, y) = (*x as i32, *y as i32);
+        let inside = (SAFE_LEFT..SAFE_RIGHT).contains(&x)
+            && ((PANEL_TOP..PANEL_BOTTOM).contains(&y)
+                || (x < CLOCK_LEFT && (TITLE_TOP..TITLE_BOTTOM).contains(&y)));
+        assert!(
+            inside || (TICKER_TOP..TICKER_BOTTOM).contains(&y),
+            "{x},{y}"
+        );
+    }
+    let mut still = reduced_motion_renderer();
+    let body = |f: &[u8]| {
+        (
+            region(f, SAFE_LEFT, SAFE_RIGHT, PANEL_TOP, PANEL_BOTTOM),
+            region(f, SAFE_LEFT, CLOCK_LEFT, TITLE_TOP, TITLE_BOTTOM),
+        )
+    };
+    assert!(
+        body(&frame(&mut still, &plan, at, None, NOW))
+            == body(&frame(&mut still, &plan, at + LOOP_TICKS, None, NOW)),
+        "an icon looped under reduced motion"
+    );
 }
 
 #[test]

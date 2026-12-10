@@ -35,6 +35,9 @@ pub struct Source {
     pub id: String,
     #[serde(default)]
     pub role: String,
+    /// The parser that reads the source's bodies (registry `adapter`).
+    #[serde(default)]
+    pub adapter: String,
     #[serde(default)]
     pub poll_minutes: u64,
     #[serde(default)]

@@ -349,6 +349,8 @@ def build(sources, reviewed, sample, cache):
                 "ecosystems": category["ecosystems"],
                 "terms": category["terms"],
                 "exclusions": category["exclusions"],
+                "attack_vector": category.get("attack_vector", []),
+                "user_interaction": category.get("user_interaction", []),
                 "guidance": [entries[g] for g in category["guidance"]],
             }
         )

@@ -84,3 +84,18 @@ fn reversed_intervals_and_bad_quantities_are_errors() {
     v["predicates"]["research"]["valid_until"] = v["predicates"]["research"]["known_at"].clone();
     assert!(assess(&policy, &v).is_err());
 }
+
+/// The station reads `intelligence/impact-policy.json`; these cases hold
+/// for it only while it is the design's policy byte for byte (docs/08
+/// "Impact policy").
+#[test]
+fn the_station_policy_is_the_design_policy() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let station = fs::read(root.join("intelligence/impact-policy.json")).unwrap();
+    let design =
+        fs::read(root.join("design/PacketWeather-v0.21/intelligence/impact-policy.json")).unwrap();
+    assert!(
+        station == design,
+        "intelligence/impact-policy.json departs from the design"
+    );
+}

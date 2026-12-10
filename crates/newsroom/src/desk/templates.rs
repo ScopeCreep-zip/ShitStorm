@@ -15,6 +15,8 @@ pub const SHIPPED_BRIEF_RULES: &str = include_str!("../../../../production/news-
 struct TemplateFile {
     topic: String,
     terms: Vec<String>,
+    #[serde(default)]
+    exclusions: Vec<String>,
     text: String,
 }
 
@@ -32,6 +34,9 @@ struct RuleFile {
 pub struct BriefTemplate {
     pub topic: String,
     terms: Vec<Vec<String>>,
+    /// Title phrases that show the topic term is not the news (updates
+    /// named as the cause of a fault, not as released).
+    exclusions: Vec<Vec<String>>,
     text: String,
 }
 
@@ -81,6 +86,7 @@ impl BriefRules {
             }
             templates.push(BriefTemplate {
                 terms: phrases(&t.terms, "term")?,
+                exclusions: phrases(&t.exclusions, "exclusion")?,
                 topic: t.topic,
                 text: t.text,
             });
@@ -109,14 +115,14 @@ impl BriefRules {
             .map(|b| format!("high_impact:{}", b.join(" ")))
     }
 
-    /// The first template whose topic term the title names.
+    /// The first template whose topic term the title names and none of
+    /// whose exclusions it names.
     pub fn template(&self, title: &str) -> Option<&BriefTemplate> {
         let text = words(title);
-        self.templates.iter().find(|t| {
-            t.terms
-                .iter()
-                .any(|term| !positions(&text, term).is_empty())
-        })
+        let named = |list: &[Vec<String>]| list.iter().any(|p| !positions(&text, p).is_empty());
+        self.templates
+            .iter()
+            .find(|t| named(&t.terms) && !named(&t.exclusions))
     }
 
     /// The `{detail}` of a brief naming `cves` (already in the order to
@@ -202,6 +208,34 @@ mod tests {
             r.blocked("Mozilla ships Firefox security updates", ""),
             None
         );
+    }
+
+    /// The live desk of 2026-12-10 aired BleepingComputer's report of a
+    /// fix for printing faults caused by November's updates, and BBC's of
+    /// one flaw businesses were told to patch, as "new security updates".
+    #[test]
+    fn only_a_report_of_released_updates_is_security_update_news() {
+        let r = rules();
+        let topic = |title: &str| r.template(title).map(|t| t.topic.as_str());
+        for title in [
+            "Microsoft fixes printing issues triggered by security updates",
+            "Microsoft fixes boot issues caused by recent Windows updates",
+            "Microsoft resolves SQL Server issues caused by Windows updates",
+            "Microsoft confirms Bluetooth issues after December Windows updates",
+        ] {
+            assert_eq!(topic(title), None, "{title}");
+        }
+        assert_eq!(
+            topic("Businesses told to patch systems over vulnerability in Microsoft software"),
+            Some("vulnerability disclosure")
+        );
+        for title in [
+            "Defenders warn of \u{2018}NemesIIS\u{2019} as Microsoft breaks another Patch Tuesday record",
+            "Microsoft Patches Record 1,329 Security Flaws as Hackers Actively Exploit Two of Them",
+            "SAP patches max severity flaws in Commerce Cloud, API Gateway",
+        ] {
+            assert_eq!(topic(title), Some("security update"), "{title}");
+        }
     }
 
     #[test]

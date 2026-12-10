@@ -1,162 +1,188 @@
-use super::cg::{HEADER, LEADING, measure_row, row, upper};
+use super::cg::{
+    CELL, HEADER, PERIOD, TABLE_ROWS, big_row, cell, cell_rows, period_line, period_lines,
+    period_pair, upper,
+};
 use super::chrome::{
-    BODY_PX, HEADING_INK, LEFT, META_PX, PRIMARY_PX, RIGHT, SECONDARY_PX, TOP, column_header, stamp,
+    BODY_PX, HEADING_INK, LEFT, META_PX, RIGHT, SECONDARY_PX, TOP, column_header, stamp,
 };
 use crate::canvas::{
     CREAM, GOLD, GRAY, PALE_BLUE, Painter, Rgb, Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE,
 };
+use crate::text::Fonts;
 use station_contracts::publication::{Obligation, PatchItem, Recommendation};
 use station_contracts::scene::{SourceRow, SourceState};
-use station_products::time;
 
-// Patch board columns (R04, R03).
-const PATCH_FIXED_X: f32 = 960.0;
+/// Rows a product may take on the patch board.
+const PRODUCT_ROWS: usize = 2;
 
 /// Patch outlook: aligned rows of product, fixed version and dated action
 /// (R04); a page with a single item is its detail page.
 pub(super) fn patches(p: &mut Painter, items: &[PatchItem]) {
     match items {
-        [item] => detail(p, item),
+        // A fix whose detail does not fit the page is a one-row board.
+        [item] if detail_lines(p.fonts, item) <= period_lines(p) => detail(p, item),
         _ => board(p, items),
     }
 }
 
+/// The product cell: one character narrower than a full cell, so a
+/// "NOT STATED" version and a "NONE STATED" deadline share its row.
+const PRODUCT_CELL: f32 = CELL - super::item::PITCH;
+
+/// Vendor and product, exactly as published.
+fn what(item: &PatchItem) -> String {
+    format!("{} {}", item.vendor, item.product)
+}
+
+/// Items of a board page whose rows fit the table; one item is its detail
+/// page.
+pub(super) fn fitted(fonts: &mut Fonts, items: &[PatchItem]) -> usize {
+    if items.len() < 2 {
+        return items.len();
+    }
+    let mut rows = 0;
+    let mut fitted = 0;
+    for item in items {
+        rows += cell_rows(fonts, &what(item), PRODUCT_CELL).min(PRODUCT_ROWS);
+        if rows > TABLE_ROWS {
+            break;
+        }
+        fitted += 1;
+    }
+    fitted.max(1)
+}
+
+/// The board in the period lettering (R04 at R08's size): product, fixed
+/// version and deadline, the product wrapping onto a second row.
 fn board(p: &mut Painter, items: &[PatchItem]) {
+    let px = PERIOD.px;
+    // One blank cell between the product and the version.
+    let fixed_x = LEFT + PRODUCT_CELL + super::item::PITCH;
     column_header(
         p,
         &[
             ("VENDOR AND PRODUCT", LEFT),
-            ("FIXED VERSION", PATCH_FIXED_X),
+            ("FIXED", fixed_x),
             ("DEADLINE", -RIGHT),
         ],
     );
-    for (index, item) in items.iter().enumerate() {
-        let y = row(index);
+    let mut index = 0;
+    for item in items {
+        let y = big_row(index);
         let (deadline, color) = match &item.deadline {
             Some(date) => (date.as_str(), WARNING_ORANGE),
             None => ("NONE STATED", GRAY),
         };
-        let deadline_left = p.text_right(deadline, RIGHT, y, BODY_PX, color);
-        if item.deadline.is_some() {
-            p.shape(
-                Shape::Diamond,
-                deadline_left - 26.0,
-                y - 15.0,
-                14.0,
-                WARNING_ORANGE,
-            );
-        }
-        // Vendor, product and version stay exactly as published.
-        let what = format!("{} {}", item.vendor, item.product);
-        p.text_whole(&what, LEFT, y, BODY_PX, PATCH_FIXED_X - LEFT - 32.0, WHITE);
+        let deadline_left = p.text_right(deadline, RIGHT, y, px, color);
         let (fix, color) = match &item.fixed_version {
             Some(version) => (version.as_str(), CREAM),
             None => ("NOT STATED", GRAY),
         };
-        p.text_whole(
-            fix,
-            PATCH_FIXED_X,
-            y,
-            BODY_PX,
-            deadline_left - PATCH_FIXED_X - 56.0,
-            color,
-        );
+        p.text_whole(fix, fixed_x, y, px, deadline_left - fixed_x - 16.0, color);
+        for line in cell(p.fonts, &what(item), PRODUCT_CELL, PRODUCT_ROWS) {
+            p.text(&line, LEFT, big_row(index), px, WHITE);
+            index += 1;
+        }
     }
 }
 
-fn obligation(recommendation: &Recommendation) -> &'static str {
-    match recommendation.obligation {
-        Obligation::Recommendation => "RECOMMENDATION",
-        Obligation::Policy => "POLICY",
-        Obligation::Requirement => "REQUIREMENT",
-        Obligation::Unknown => "NOT STATED",
+/// The fix's CVEs in rows of at most three whole identifiers that share
+/// the period line (docs/08 C12 "Page budgets").
+const CVES_PER_ROW: usize = 3;
+
+fn cve_rows(fonts: &mut Fonts, ids: &[String]) -> Vec<String> {
+    if ids.is_empty() {
+        return vec!["NO CVES LISTED".to_string()];
     }
+    let mut rows: Vec<Vec<&str>> = Vec::new();
+    for id in ids {
+        let fits = rows.last().is_some_and(|row| {
+            row.len() < CVES_PER_ROW
+                && fonts.width(&format!("{} {id}", row.join(" ")), PERIOD.px) <= RIGHT - LEFT
+        });
+        match rows.last_mut() {
+            Some(row) if fits => row.push(id),
+            _ => rows.push(vec![id]),
+        }
+    }
+    rows.iter().map(|row| row.join(" ")).collect()
 }
 
-/// One fix (R02 measurement column): advisory identifier, product as
-/// published, then version, deadline, publication time and the CVEs, and
-/// the issuer's recommendation in words when there is one.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "the detail page has at most four measurement rows and two action lines"
-)]
-fn detail(p: &mut Painter, item: &PatchItem) {
-    let room = RIGHT - LEFT;
-    let px = p
-        .fit(
-            &item.advisory_id,
-            &[PRIMARY_PX, SECONDARY_PX, BODY_PX],
-            room,
-        )
-        .unwrap_or(BODY_PX);
-    p.text_whole(&item.advisory_id, LEFT, TOP + 64.0, px, room, TITLE_YELLOW);
-    let what = format!("{} {}", item.vendor, item.product);
-    let px = p
-        .fit(&what, &[SECONDARY_PX, BODY_PX], room)
-        .unwrap_or(BODY_PX);
-    p.text_whole(&what, LEFT, TOP + 124.0, px, room, WHITE);
+/// Lines of a detail page: identifier and deadline, the product (at most
+/// two lines), the fixed version and the CVE rows.
+const PRODUCT_LINES: usize = 2;
 
-    let published = item.published_unix.map_or_else(
-        || "NOT STATED".to_string(),
-        |t| time::stamp(t).to_uppercase(),
-    );
-    let cves = if item.cve_ids.is_empty() {
-        "NONE LISTED".to_string()
-    } else {
-        // Every identifier, at body size, 36 px or 30 px; a list that fits
-        // none fails validation in `measure_row`.
-        upper(&item.cve_ids.join(", "))
+fn detail_lines(fonts: &mut Fonts, item: &PatchItem) -> usize {
+    1 + cell_rows(fonts, &what(item), RIGHT - LEFT).min(PRODUCT_LINES)
+        + 1
+        + guidance(item).len()
+        + cve_rows(fonts, &item.cve_ids).len()
+}
+
+/// Who the issuer's recommendation binds ("REQUIRED: US FEDERAL
+/// AGENCIES"), then what it recommends to every other organization
+/// ("RECOMMENDED: ALL ORGANIZATIONS"), each its own line.
+fn guidance(item: &PatchItem) -> Vec<String> {
+    let line = |r: &Recommendation, everyone: Option<&str>| {
+        let word = match r.obligation {
+            Obligation::Requirement => "REQUIRED",
+            Obligation::Policy => "POLICY",
+            Obligation::Recommendation => "RECOMMENDED",
+            Obligation::Unknown => "GUIDANCE",
+        };
+        let who = r
+            .affected_population
+            .as_deref()
+            .map(upper)
+            .or(everyone.map(str::to_string));
+        // A population unstated, or too long for one line, is named by its
+        // issuer; the narration says it whole.
+        match who.map(|who| format!("{word}: {who}")) {
+            Some(line) if line.chars().count() <= super::item::MAX_CHARS => line,
+            _ => format!("{word} BY {}", upper(&crate::text::clean(&r.issuer))),
+        }
     };
-    let rows = [
-        (
-            "Fixed version",
-            item.fixed_version
-                .clone()
-                .unwrap_or_else(|| "NOT STATED".into()),
-        ),
-        (
-            "Deadline",
-            item.deadline
-                .clone()
-                .unwrap_or_else(|| "NONE STATED".into()),
-        ),
-        ("Published", published),
-        ("CVEs", cves),
-    ];
-    let span = (LEFT, RIGHT);
-    for (index, (label, value)) in rows.iter().enumerate() {
-        let baseline = TOP + 200.0 + index as f32 * 64.0;
-        let left = measure_row(p, label, value, span, baseline, (HEADING_INK, WHITE));
-        if index == 1 && item.deadline.is_some() {
-            p.shape(
-                Shape::Diamond,
-                left - 26.0,
-                baseline - 15.0,
-                14.0,
-                WARNING_ORANGE,
-            );
-        }
+    item.recommendation
+        .iter()
+        .map(|r| line(r, None))
+        .chain(
+            item.organization_recommendation
+                .iter()
+                .map(|r| line(r, Some("ALL ORGANIZATIONS"))),
+        )
+        .collect()
+}
+
+/// One fix in the period lettering (R02 at R08's size): the advisory
+/// identifier with its deadline, the product as published, the fixed
+/// version, who the recommendations bind, and the CVEs. Publication time
+/// and the recommendations' actions are spoken, not drawn (docs/08 C12
+/// "Page budgets").
+fn detail(p: &mut Painter, item: &PatchItem) {
+    let px = PERIOD.px;
+    let room = RIGHT - LEFT;
+    let (deadline, color) = match &item.deadline {
+        Some(date) => (format!("DUE {date}"), WARNING_ORANGE),
+        None => ("NO DEADLINE".to_string(), GRAY),
+    };
+    if p.fits_whole(&format!("{} {deadline}", item.advisory_id), px, room) {
+        p.text(&item.advisory_id, LEFT, period_line(0), px, TITLE_YELLOW);
+        p.text_right(&deadline, RIGHT, period_line(0), px, color);
     }
-    if let Some(recommendation) = &item.recommendation {
-        let y = TOP + 200.0 + 4.0 * 64.0;
-        let heading = format!(
-            "{}: {}",
-            obligation(recommendation),
-            crate::text::clean(&recommendation.issuer)
-        );
-        p.text_whole(&heading, LEFT, y, BODY_PX, room, GOLD);
-        // The station's short sentence; the issuer's whole action is in the
-        // published claim.
-        let action = recommendation
-            .summary
-            .as_ref()
-            .or(recommendation.action.as_ref());
-        if let Some(action) = action {
-            let (lines, _) = p.fonts.wrap(&upper(action), BODY_PX, &[room], 1);
-            for (index, line) in lines.iter().enumerate() {
-                p.text(line, LEFT, y + LEADING * (index + 1) as f32, BODY_PX, CREAM);
-            }
-        }
+    let mut line = 1;
+    for text in cell(p.fonts, &what(item), room, PRODUCT_LINES) {
+        p.text(&text, LEFT, period_line(line), px, WHITE);
+        line += 1;
+    }
+    let fixed = item.fixed_version.as_deref().unwrap_or("NOT STATED");
+    period_pair(p, "Fixed", fixed, period_line(line));
+    line += 1;
+    for text in guidance(item) {
+        p.text_whole(&text, LEFT, period_line(line), px, room, GOLD);
+        line += 1;
+    }
+    for (index, row) in cve_rows(p.fonts, &item.cve_ids).iter().enumerate() {
+        p.text(row, LEFT, period_line(line + index), px, CREAM);
     }
 }
 

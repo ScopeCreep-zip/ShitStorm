@@ -68,8 +68,13 @@ fn config(live: &[&str]) -> Config {
     let sources: Vec<_> = SOURCES
         .iter()
         .map(|(id, role, poll, name, group)| {
+            let adapter = if *role == "service impact" {
+                "statuspage"
+            } else {
+                ""
+            };
             serde_json::json!({
-                "id": id, "role": role, "poll_minutes": poll,
+                "id": id, "role": role, "adapter": adapter, "poll_minutes": poll,
                 "live_enabled": live.contains(id),
                 "attribution": {"display_name": name, "spoken_name": name, "publisher_group": group}
             })
@@ -212,7 +217,7 @@ fn derive_from(cfg: &Config, observations: &[Observation], as_of: i64) -> Derive
                 last_received: received,
                 superseded: false,
                 tombstone: false,
-                facts: Vec::new(),
+                facts: stated_harm(o).into_iter().collect(),
                 obs: o.clone(),
             }
         })
@@ -233,6 +238,18 @@ fn state_dir(name: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join(ingest::SPOOL_DIR)).unwrap();
     dir
+}
+
+/// A status-page incident's sidecar: a partial outage of its components.
+fn stated_harm(o: &Observation) -> Option<station_contracts::extension::Facts> {
+    let Payload::Outage(s) = &o.payload else {
+        return None;
+    };
+    let status = |n: &String| serde_json::json!({"name": n, "status": "partial_outage"});
+    let facts = serde_json::json!({"kind": "components",
+        "components": s.components.iter().map(status).collect::<Vec<_>>()});
+    (o.source_id.ends_with("_status") && !s.components.is_empty())
+        .then(|| serde_json::from_value(facts).unwrap())
 }
 
 fn spool(state: &Path, name: &str, observations: &[Observation]) -> PathBuf {
@@ -427,9 +444,11 @@ fn a_new_digest_supersedes_and_history_is_kept() {
         &Prior::default(),
     );
     assert_eq!(d.views.incidents[0].phase, IncidentPhase::Disruption);
+    // Spooled without a component sidecar, the open incident states no
+    // harm: it is a report, not a disruption (docs/08 "Provider incidents").
     assert_eq!(
         assessment(&d, Scope::Enterprise).current,
-        CurrentCondition::LocalizedIncident
+        CurrentCondition::NoWidespreadHarmEstablished
     );
 }
 
@@ -703,10 +722,11 @@ fn threat_outlook_levels() {
         ThreatOutlook::Unknown
     );
 
-    // The same recent addition from a stale catalog: unknown.
+    // The same recent addition from a catalog past its evidence-rules
+    // window (24 hours; tests/kev_window.rs): unknown.
     let stale = derive_from(
         &cfg,
-        &[kev("CVE-2026-2000", "Cisco", t - 2 * DAY, t - 3 * HOUR)],
+        &[kev("CVE-2026-2000", "Cisco", t - 2 * DAY, t - 25 * HOUR)],
         t,
     );
     assert_eq!(

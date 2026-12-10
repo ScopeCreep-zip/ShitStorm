@@ -87,6 +87,11 @@ fn read_sidecar(text: &str) -> std::result::Result<Extension, String> {
     {
         return Err("weaknesses sidecar needs 1 to 32 distinct CWE ids".into());
     }
+    if let Facts::Components { components } = &ext.facts
+        && !extension::components_valid(components)
+    {
+        return Err("components sidecar needs 1 to 64 distinct named components".into());
+    }
     if let Facts::Ssvc(s) = &ext.facts {
         let known = ["none", "poc", "active"].contains(&s.exploitation.as_str())
             && ["yes", "no"].contains(&s.automatable.as_str())

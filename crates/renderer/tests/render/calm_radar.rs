@@ -1,9 +1,12 @@
 //! The calm radar: live monitors, no reported outage and no incident. The
 //! radar airs the map with the calm statement, credited to the monitors,
-//! never the "no current data" source-status page; measured connectivity
-//! drops are marked as such and do not end the calm.
+//! never the "no current data" statement; measured connectivity drops are
+//! marked as such and do not end the calm. Without the calm the radar is
+//! still a map, under the visibility-poor statement.
 
-use super::common::{count_color, fixture, frame, ink, pixel, renderer, root};
+use super::common::{
+    assert_only_forecast_lines_wait, count_color, fixture, frame, ink, pixel, renderer, root,
+};
 use station_contracts::publication::{Credit, CurrentCondition, OutageItem, Publication, Scope};
 use station_contracts::scene::{BlockPlan, PageBody, Scene};
 use station_contracts::{Design, Fallback};
@@ -49,6 +52,10 @@ fn quiet(current: CurrentCondition) -> Publication {
         format!("cloudflare_status@{at}"),
         format!("ioda@{at}"),
     ];
+    // The quiet condition rests on the monitors; the catalog is behind
+    // the outlook (the newsroom's split credits).
+    row.current_credit_ids = vec![format!("cloudflare_status@{at}"), format!("ioda@{at}")];
+    row.outlook_credit_ids = vec!["kev".into()];
     p
 }
 
@@ -92,7 +99,7 @@ fn radar_plan(publication: &Publication) -> (BlockPlan, Scene) {
             &mut layout,
         );
         if let Some(scene) = plan.scenes.iter().find(|s| s.product_id == "radar") {
-            assert!(plan.rejected.is_empty(), "{:?}", plan.rejected);
+            assert_only_forecast_lines_wait(&plan);
             let scene = scene.clone();
             return (plan, scene);
         }
@@ -183,13 +190,32 @@ fn a_measured_drop_is_marked_on_the_calm_map() {
 }
 
 #[test]
-fn without_no_new_reports_the_radar_still_shows_source_status() {
+fn without_no_new_reports_the_radar_is_the_unknown_map() {
+    let mut renderer = renderer();
     for current in [CurrentCondition::Unknown, CurrentCondition::Recovering] {
         // A measured drop alone is no reason to leave source status.
         for publication in [quiet(current), measured(quiet(current))] {
-            let (_, scene) = radar_plan(&publication);
+            let (plan, scene) = radar_plan(&publication);
             assert_eq!(scene.fallback, Some(Fallback::SourceStatus), "{current:?}");
-            assert!(matches!(scene.pages[0].body, PageBody::SourceStatus { .. }));
+            let page = &scene.pages[0];
+            assert!(matches!(page.body, PageBody::SourceStatus { .. }));
+            // The source-status page airs as the bare map under the
+            // visibility-poor statement, never as an all-clear.
+            let out = frame(
+                &mut renderer,
+                &plan,
+                page.start_frame + 30,
+                None,
+                publication.created_unix,
+            );
+            super::common::dump("radar-unknown", &out);
+            let water = out
+                .chunks_exact(4)
+                .filter(|px| px[..3] == MAP_WATER)
+                .count();
+            assert!(water > 50_000, "{current:?}: the map is drawn: {water}");
+            let top = PANEL_TOP + 20;
+            assert!(ink(&out, SAFE_LEFT + 8, SAFE_RIGHT - 8, top, top + 50) > 3000);
         }
     }
 }

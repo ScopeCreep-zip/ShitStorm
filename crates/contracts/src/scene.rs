@@ -154,8 +154,14 @@ pub enum PageBody {
     Tip {
         heading: String,
         text: String,
+        /// The reviewed screen form of the text: upper case, `\n` between
+        /// lines of at most 32 characters, at most three; the text stays
+        /// the spoken form. `None` for a tip with no reviewed short form.
+        #[serde(default)]
+        display: Option<String>,
     },
-    /// What is coming up, with seconds until each starts.
+    /// What is coming up, with each start in seconds after the up-next
+    /// scene's own start.
     UpNext {
         entries: Vec<UpNextEntry>,
     },
@@ -203,6 +209,10 @@ pub enum PageBody {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LocalForecast {
     pub periods: Vec<ForecastPeriod>,
+    /// The strongest published outlook when it is a watch or a warning,
+    /// for the R08 `* WATCH *` banner; `None` below a watch or unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alert: Option<crate::publication::ThreatOutlook>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -223,6 +233,12 @@ pub struct ForecastLine {
     pub credit_ids: Vec<String>,
     /// Canonical ids of the records the line counts or names.
     pub evidence_ids: Vec<String>,
+    /// The R08 screen form, upper case, at most 32 characters per line
+    /// ("ISOLATED DISRUPTION...ENTERPRISE"), built from the line's typed
+    /// level and audiences; the sentence stays the spoken form. `None` for
+    /// a line with no typed form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display: Option<String>,
 }
 
 /// The Extended Forecast page (05 R03): three tall panels, today and the
@@ -233,9 +249,9 @@ pub struct ExtendedForecast {
 }
 
 /// One R03 panel: day label, sky icon, condition and at most two figures.
-/// A future day shows only what is scheduled for it (published deadlines,
-/// the vendor patch calendar); with nothing scheduled its sky is the
-/// unknown one, never calm.
+/// A future day's sky is an audience's outlook while the evidence behind
+/// it still holds that day, else the unknown one, never calm; dated items
+/// (published deadlines, the vendor patch calendar) are figures only.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ForecastPanel {
     /// Three-letter weekday, upper case ("WED").
@@ -248,6 +264,10 @@ pub struct ForecastPanel {
     pub fallback_icon: String,
     /// Condition label from the lexicon ("WATCH", "VISIBILITY POOR").
     pub condition: String,
+    /// The audience the sky belongs to, upper case ("OVER ENTERPRISE"):
+    /// no sky is global. `None` when the sky is the unknown one.
+    #[serde(default)]
+    pub audience: Option<String>,
     /// "6 patch deadlines", "Patch Tuesday": at most two.
     pub figures: Vec<String>,
     pub credit_ids: Vec<String>,
@@ -293,6 +313,24 @@ pub struct ConsumerItem {
     pub credit_ids: Vec<String>,
     /// The title claim's credits: who published the advisory.
     pub issuer_credit_ids: Vec<String>,
+    /// The screen form, from typed fields; the claim texts stay the spoken
+    /// form. `None` when the typed form does not fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display: Option<ConsumerDisplay>,
+}
+
+/// A consumer advisory on screen: upper case, `\n` between lines of at
+/// most 32 characters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConsumerDisplay {
+    /// The category and issuer, at most four lines ("WEB BROWSER
+    /// ADVISORY\nFROM MICROSOFT MSRC").
+    pub title: String,
+    /// What the advisory covers, one line ("COVERS 2 CVES"); `None` when
+    /// it names no CVE.
+    pub body: Option<String>,
+    /// The library's reviewed action, one line ("UPDATE YOUR BROWSER").
+    pub action: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -419,8 +457,8 @@ pub struct AiredPage {
 pub struct AiredMusic {
     pub track_id: String,
     pub credit: String,
-    /// The credit was in the caption band, or on the lower display line.
-    pub credit_in_caption: bool,
+    /// The credit was on the lower display line; the caption box carries
+    /// speech only.
     pub credit_in_ticker: bool,
 }
 

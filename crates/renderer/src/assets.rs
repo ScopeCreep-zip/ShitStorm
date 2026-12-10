@@ -14,8 +14,15 @@ pub const MANIFEST_PATH: &str = "assets/manifest.json";
 /// stays exactly as specified.
 pub const FONT_MANIFEST_PATH: &str = "assets/fonts/manifest.json";
 pub const PRODUCTS_PATH: &str = "production/products.json";
-/// The Spleen strikes the lettering is drawn from (`crate::text`).
-pub const FONT_IDS: [&str; 3] = ["font.spleen.6x12", "font.spleen.12x24", "font.spleen.16x32"];
+/// The strikes the lettering is drawn from (`crate::text`): three Spleen
+/// strikes and the station's condensed strike derived from Spleen 16x32
+/// (`assets/fonts/build-condensed.py`).
+pub const FONT_IDS: [&str; 4] = [
+    "font.spleen.6x12",
+    "font.spleen.12x24",
+    "font.spleen.16x32",
+    "font.station.condensed.15x26",
+];
 /// Map geometry has its own manifest, again so `assets/manifest.json`
 /// keeps the design's 20 entries.
 pub const MAP_MANIFEST_PATH: &str = "assets/maps/manifest.json";

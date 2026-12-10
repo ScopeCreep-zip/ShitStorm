@@ -4,10 +4,14 @@
 //! ellipsis.
 //!
 //! Lettering is the Spleen bitmap face (BSD-2-Clause), bundled as exact
-//! BDF strikes (6x12, 12x24, 16x32) and scaled by whole numbers only, as a
+//! BDF strikes (6x12, 12x24, 16x32) plus the station's condensed 15x26
+//! strike derived from 16x32 (narrow letters on a wide pitch, as the
+//! WeatherSTAR 4000's), and scaled by whole numbers only, as a
 //! character generator draws: a size request is served by the smallest
 //! strike-times-scale cell at least that tall, so no glyph is ever drawn
-//! below its type role (04 "Graphics composition"). Each glyph also carries
+//! below its type role (04 "Graphics composition"). The condensed cell
+//! serves 49-52 px (titles, clock, lower display line) and 73-78 px (text
+//! pages); no Spleen cell lies in those ranges. Each glyph also carries
 //! a dilated outline mask for the WeatherSTAR 4000 treatment: black outline
 //! and hard drop shadow (`Painter::text`). With no strike loaded the
 //! built-in 5x7 bitmap face is used, so a page can always be drawn as text.
@@ -469,12 +473,16 @@ mod tests {
     use super::*;
 
     fn spleen() -> Fonts {
-        let dir =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts/spleen");
-        let strikes = ["spleen-6x12.bdf", "spleen-12x24.bdf", "spleen-16x32.bdf"]
-            .iter()
-            .map(|f| crate::bdf::parse(&std::fs::read(dir.join(f)).unwrap()).unwrap())
-            .collect();
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        let strikes = [
+            "spleen/spleen-6x12.bdf",
+            "spleen/spleen-12x24.bdf",
+            "spleen/spleen-16x32.bdf",
+            "condensed/packetweather-condensed-15x26.bdf",
+        ]
+        .iter()
+        .map(|f| crate::bdf::parse(&std::fs::read(dir.join(f)).unwrap()).unwrap())
+        .collect();
         Fonts::new(strikes)
     }
 
@@ -485,7 +493,8 @@ mod tests {
             let (strike, scale) = fonts.pick(px).unwrap();
             (strike.cell_height, scale)
         };
-        // The 04 type roles: metadata, ticker, body, secondary, condition, headline.
+        // The 04 type roles: metadata, ticker, body, secondary, condition,
+        // headline; then the station's condensed roles (title line, text).
         assert_eq!(cell(30.0), (32, 1));
         assert_eq!(cell(36.0), (12, 3));
         assert_eq!(cell(42.0), (24, 2));
@@ -493,6 +502,8 @@ mod tests {
         assert_eq!(cell(60.0), (32, 2));
         assert_eq!(cell(72.0), (24, 3));
         assert_eq!(cell(96.0), (32, 3));
+        assert_eq!(cell(52.0), (26, 2));
+        assert_eq!(cell(78.0), (26, 3));
         for px in 10..=120u16 {
             let (h, scale) = cell(f32::from(px));
             assert!(h * scale >= u32::from(px), "{px}");

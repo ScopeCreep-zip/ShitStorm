@@ -1,7 +1,7 @@
 {
   "version": "1",
-  "library_id": "owasp-guidance-2026.12.10",
-  "note": "Reviewed OWASP guidance for vulnerability pages. Each action sentence is written by the station, not copied from OWASP. A CVE resolves through the CWE ids its KEV or CVE record names; an observation also gets the guidance of every category it matches (kind, package ecosystem, or a term on whole-word boundaries in vendor, product and name or title, unless an exclusion also matches). CWEs with no fitting OWASP document are listed as gaps and get no CWE line. Built by tools/owasp-guidance.py from pinned sources; do not edit the generated file.",
+  "library_id": "owasp-guidance-2026.12.10-2",
+  "note": "Reviewed OWASP guidance for vulnerability pages. Each action sentence is written by the station, not copied from OWASP. A CVE resolves through the CWE ids its KEV or CVE record names; an observation also gets the guidance of every category it matches (kind, package ecosystem, or a term on whole-word boundaries in vendor, product and name or title, unless an exclusion also matches). CWEs with no fitting OWASP document are listed as gaps and get no CWE line. An entry applies only to a card whose audience it names (a developer line goes to a package a developer builds with, never to a vendor product only its vendor can change), and a category with `attack_vector` or `user_interaction` (CVSS metric values) applies only to a card whose CVSS vector states one of them: Virtual Patching needs a network attack path with no user interaction (a server an attacker reaches directly), so a local kernel flaw, a client app that needs a user action, or a card with no vector gets no virtual-patching line. When nothing applies, the card has no line. Built by tools/owasp-guidance.py from pinned sources; do not edit the generated file.",
   "generated_by": "tools/owasp-guidance.py build",
   "credit_format": "Guidance: OWASP {project} {version}",
   "projects": {
@@ -4405,6 +4405,12 @@
       "ecosystems": [],
       "terms": [],
       "exclusions": [],
+      "attack_vector": [
+        "N"
+      ],
+      "user_interaction": [
+        "N"
+      ],
       "guidance": [
         {
           "project": "cheat-sheets",
@@ -4439,6 +4445,8 @@
         "ios software",
         "android studio"
       ],
+      "attack_vector": [],
+      "user_interaction": [],
       "guidance": [
         {
           "project": "masvs",
@@ -4489,6 +4497,8 @@
         "openai"
       ],
       "exclusions": [],
+      "attack_vector": [],
+      "user_interaction": [],
       "guidance": [
         {
           "project": "llm-top10",
@@ -4548,6 +4558,8 @@
         "crates io"
       ],
       "exclusions": [],
+      "attack_vector": [],
+      "user_interaction": [],
       "guidance": [
         {
           "project": "scvs",
@@ -4605,6 +4617,8 @@
         "web services"
       ],
       "exclusions": [],
+      "attack_vector": [],
+      "user_interaction": [],
       "guidance": [
         {
           "project": "api-top10",
@@ -4648,6 +4662,8 @@
         "modbus"
       ],
       "exclusions": [],
+      "attack_vector": [],
+      "user_interaction": [],
       "guidance": [
         {
           "project": "cheat-sheets",

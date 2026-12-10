@@ -14,6 +14,7 @@
 pub mod caption;
 pub mod catalog;
 pub mod compile;
+pub mod events;
 pub mod forecast;
 pub mod format;
 pub mod lexicon;
@@ -26,6 +27,7 @@ pub use catalog::{Attribution, Catalog, Template};
 pub use compile::{
     Station, Timebase, compile_speech, compile_speech_with_credits, page_speech_samples,
 };
+pub use events::single_event;
 pub use forecast::{Evidence, ForecastLexicon, SkyClass};
 pub use lexicon::Lexicon;
 pub use tts::{Pcm, SpeechCache};

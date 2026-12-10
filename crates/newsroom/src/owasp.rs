@@ -2,15 +2,17 @@
 //! consumer advisory page, taken from the reviewed OWASP guidance snapshot
 //! (`production/owasp-guidance.json`; docs/08 "OWASP guidance").
 //!
-//! An entry is chosen from the record's CWE ids first: the first CWE (KEV
-//! order, then the CVE records' order) that has guidance gives its first
-//! entry, whatever the card's scope. A CWE line is advice to whoever builds
-//! the product, and a KEV card already carries CISA's own "apply the
-//! vendor update" action. Only when no CWE on the card has guidance does
-//! the first category the card falls in apply: its first entry whose
-//! audience is one of the card's scopes, else its first entry. Otherwise
-//! the card has no action line: a gap or an unknown CWE is never filled
-//! with a generic one.
+//! A line must fit the card (2026-12-10): an entry applies only when its
+//! audience is one of the card's audiences, and a category's guidance only
+//! when the card's CVSS vector meets the category's conditions. The first
+//! CWE (KEV order, then the CVE records' order) with an applicable entry
+//! gives it; every CWE entry is advice to whoever builds the software, so
+//! only a card for a package developers build with (a package ecosystem)
+//! takes one. Otherwise the first category the card falls in that applies
+//! gives its first applicable entry: Virtual Patching only for a network
+//! attack path with no user interaction. When nothing applies the card has
+//! no action line: a gap, an unknown CWE or a card that fits no entry is
+//! never filled with a generic one.
 
 use station_contracts::extension::Facts;
 use station_contracts::observation::Payload;
@@ -55,22 +57,27 @@ pub(crate) fn card_cwes(
 }
 
 /// The entry for a card, by the rule in the module documentation.
+/// `audiences` are the card's; `vector` its CVSS vector, if known.
 pub(crate) fn choose<'g>(
     guidance: &'g OwaspGuidance,
     cwes: &[String],
-    scopes: &[Scope],
+    audiences: &[Scope],
+    vector: Option<&str>,
     query: &GuidanceQuery<'_>,
 ) -> Option<&'g GuidanceEntry> {
+    let fits = |e: &&GuidanceEntry| audiences.contains(&e.audience);
+    // Advice to whoever builds the software: only a package's card, whose
+    // audience is developers alone, is spoken to that way.
+    let builders = audiences == [Scope::Developer];
     let by_cwe = cwes
         .iter()
-        .find_map(|c| guidance.for_cwe(c)?.guidance.first());
+        .filter(|_| builders)
+        .find_map(|c| guidance.for_cwe(c)?.guidance.iter().find(fits));
     by_cwe.or_else(|| {
-        let first = guidance.categories(query).next()?;
-        first
-            .guidance
-            .iter()
-            .find(|e| scopes.contains(&e.audience))
-            .or_else(|| first.guidance.first())
+        guidance
+            .categories(query)
+            .filter(|c| c.applies_to_vector(vector))
+            .find_map(|c| c.guidance.iter().find(fits))
     })
 }
 
@@ -126,10 +133,6 @@ impl Deriver<'_> {
         records: &[&StoredObservation],
     ) {
         let cwes = card_cwes(kev, records);
-        let scopes = card
-            .vendor
-            .as_deref()
-            .map_or_else(|| vec![Scope::Enterprise], rules::vendor_scopes);
         let text = [&card.vendor, &card.product, &card.name]
             .iter()
             .filter_map(|s| s.as_deref())
@@ -139,6 +142,15 @@ impl Deriver<'_> {
             Payload::Vulnerability(v) => v.affected.iter().find_map(|a| a.ecosystem.as_deref()),
             _ => None,
         });
+        // A package in an ecosystem is built with by developers; any other
+        // product is run by its vendor's audiences, who cannot change it.
+        let audiences = if ecosystem.is_some() {
+            vec![Scope::Developer]
+        } else {
+            card.vendor
+                .as_deref()
+                .map_or_else(|| vec![Scope::Enterprise], rules::vendor_scopes)
+        };
         let query = GuidanceQuery {
             kind: if kev.is_some() {
                 "kev"
@@ -149,10 +161,18 @@ impl Deriver<'_> {
             ecosystem,
         };
         let guidance = &self.cfg.owasp;
-        let Some(entry) = choose(guidance, &cwes, &scopes, &query).cloned() else {
+        let vector = card.cvss_vector.as_deref();
+        let Some(entry) = choose(guidance, &cwes, &audiences, vector, &query).cloned() else {
             return;
         };
-        let cwe = cwes.iter().find(|c| guidance.for_cwe(c).is_some()).cloned();
+        let cwe = cwes
+            .iter()
+            .find(|c| {
+                guidance
+                    .for_cwe(c)
+                    .is_some_and(|g| g.guidance.contains(&entry))
+            })
+            .cloned();
         let value = serde_json::json!({"cve": card.cve_id, "cwe": cwe, "project": entry.project,
                                        "document": entry.title, "library": guidance.library_id});
         self.draft_guidance(card_key(&card.cve_id), &entry, value);
@@ -204,43 +224,80 @@ mod tests {
         list.iter().map(|c| (*c).to_string()).collect()
     }
 
+    const SERVER: Option<&str> = Some("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H");
+
     #[test]
-    fn the_first_cwe_with_guidance_for_the_audience_wins() {
+    fn a_developer_card_takes_the_first_cwe_line_for_its_audience() {
         let g = guidance();
         // CWE-254 is a gap: skipped, never filled; CWE-79 has guidance.
         let e = choose(
             &g,
             &cwes(&["CWE-254", "CWE-79"]),
-            &[Scope::Enterprise, Scope::Developer],
-            &query("kev", "GitLab GitLab"),
+            &[Scope::Developer],
+            None,
+            &query("vulnerability", "npm example"),
         )
         .unwrap();
         assert_eq!(e.title, "Cross Site Scripting Prevention Cheat Sheet");
     }
 
+    /// The live board of 2026-12-10: developer injection advice on vendor
+    /// products only their vendors can change, and a virtual patch for a
+    /// local kernel race and a client app that needs a user action.
     #[test]
-    fn a_cwe_line_wins_whatever_the_card_scope_and_categories_fill_only_without_one() {
+    fn guidance_fits_the_product_and_its_audience_or_is_left_out() {
         let g = guidance();
+        let enterprise = [Scope::Enterprise];
+        let kev = |text| query("kev", text);
+        // .NET Framework, CWE-94, network, no user interaction: not the
+        // developer line, but the virtual patch for a server.
         let e = choose(
             &g,
-            &cwes(&["CWE-79"]),
-            &[Scope::Enterprise],
-            &query("kev", "Microsoft Exchange Server"),
-        )
-        .unwrap();
-        assert_eq!(e.title, "Cross Site Scripting Prevention Cheat Sheet");
-        let e = choose(
-            &g,
-            &cwes(&["CWE-254"]),
-            &[Scope::Enterprise],
-            &query("kev", "Microsoft Windows"),
+            &cwes(&["CWE-94"]),
+            &enterprise,
+            SERVER,
+            &kev("Microsoft .NET Framework"),
         )
         .unwrap();
         assert_eq!(e.title, "Virtual Patching Cheat Sheet");
+        // Linux kernel BPF race: local attack vector.
+        let local = Some("CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H");
+        assert_eq!(
+            choose(
+                &g,
+                &cwes(&["CWE-362"]),
+                &enterprise,
+                local,
+                &kev("Linux Kernel")
+            ),
+            None
+        );
+        // WhatsApp: a user must act.
+        let client = Some("CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:U/C:L/I:N/A:N");
+        assert_eq!(
+            choose(
+                &g,
+                &cwes(&["CWE-20"]),
+                &enterprise,
+                client,
+                &kev("Meta Platforms WhatsApp")
+            ),
+            None
+        );
+        // CVSS 4.0 states user interaction the same way.
+        let v4 = Some("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N");
+        assert!(choose(&g, &[], &enterprise, v4, &kev("F5 BIG-IP APM")).is_some());
+        // No vector: nothing clearly applies.
+        assert_eq!(
+            choose(&g, &[], &enterprise, None, &kev("Acronis Backup")),
+            None
+        );
+        // Industrial control segmentation needs no vector.
         let e = choose(
             &g,
             &[],
-            &[Scope::Enterprise],
+            &[Scope::Enterprise, Scope::CriticalInfrastructure],
+            None,
             &query("vulnerability", "Siemens SIMATIC S7"),
         )
         .unwrap();
@@ -254,6 +311,7 @@ mod tests {
             &g,
             &cwes(&["CWE-254", "CWE-9999999"]),
             &[Scope::Developer],
+            SERVER,
             &query("vulnerability", "Acme Widget"),
         );
         assert_eq!(none, None);

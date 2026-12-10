@@ -6,14 +6,35 @@
 //! text on air below 30 px. A page lays out only what fits at those sizes;
 //! whatever does not fit is counted and reported, never squeezed.
 
-use super::chrome::{BODY_PX, LEFT, META_PX, RIGHT, TOP};
-use crate::canvas::{Painter, Rgb};
+use super::chrome::{BODY_PX, LEFT, RIGHT, TOP};
+use crate::canvas::{CREAM, Painter, Rgb, WHITE};
 use crate::text::Fonts;
 
 /// Line pitch of 42 px body text.
 pub(super) const LEADING: f32 = 54.0;
-/// Extra space between two blocks of a text page: half a line.
-pub(super) const BLOCK_GAP: f32 = LEADING / 2.0;
+
+/// The lettering of a text page: size, fixed leading and first baseline.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Lettering {
+    pub px: f32,
+    pub leading: f32,
+    pub first: f32,
+}
+
+/// R08 proportions: the condensed strike at three times (54 px capitals,
+/// 45 px pitch), its 78 px cell less the 2 px collision tolerance as the
+/// leading, so seven rows fill the body (`item::MAX_LINES`).
+pub(super) const PERIOD: Lettering = Lettering {
+    px: crate::geometry::TEXT_PX,
+    leading: 76.0,
+    first: TOP + 62.0,
+};
+/// The 04 body role, for the strategic outlook and recap blocks.
+pub(super) const BODY: Lettering = Lettering {
+    px: BODY_PX,
+    leading: LEADING,
+    first: TOP + 50.0,
+};
 /// Lowest baseline any body line may use: the body region ends at y768 and
 /// the credits have their own region below it.
 pub(super) const BODY_BOTTOM: f32 = 748.0;
@@ -38,6 +59,77 @@ pub(super) const TABLE_ROWS: usize = 6;
 )]
 pub(super) fn row(index: usize) -> f32 {
     ROW_FIRST + index as f32 * ROW_PITCH
+}
+
+/// The baseline of period-lettering line `index` on a page with no column
+/// headings (R08).
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "line indices are below item::MAX_LINES"
+)]
+pub(super) fn period_line(index: usize) -> f32 {
+    PERIOD.first + index as f32 * PERIOD.leading
+}
+
+/// Period-lettering lines this page holds above its foot, raised or not.
+pub(super) fn period_lines(p: &Painter) -> usize {
+    (0..=super::item::MAX_LINES)
+        .take_while(|&i| period_line(i) <= body_bottom(p))
+        .count()
+}
+
+/// A label in cream and its value right-aligned in white on one period
+/// line. A pair that cannot share the line is cut and the page refused.
+/// Returns the label's right end and the value's left edge.
+pub(super) fn period_pair(
+    p: &mut Painter,
+    label: &str,
+    value: &str,
+    baseline: f32,
+) -> Option<(f32, f32)> {
+    let px = PERIOD.px;
+    let label = upper(label);
+    if !p.fits_whole(&format!("{label} {value}"), px, RIGHT - LEFT) {
+        return None;
+    }
+    let end = p.text(&label, LEFT, baseline, px, CREAM);
+    Some((end, p.text_right(value, RIGHT, baseline, px, WHITE)))
+}
+
+/// Large tables (R04 "Latest Observations": table text as large as R08's
+/// text): rows in the period lettering at its leading, at most
+/// `TABLE_ROWS` rows, cells of at most `CELL_CHARS` characters a line.
+/// A long value wraps onto the next row; one longer than its rows is cut
+/// and the page refused, never set smaller (docs/08 C12 "Page budgets").
+pub(super) const CELL_CHARS: usize = 16;
+/// A cell's width: `CELL_CHARS` cells of the period strike.
+#[expect(clippy::cast_precision_loss, reason = "CELL_CHARS is 16, exact in f32")]
+pub(super) const CELL: f32 = CELL_CHARS as f32 * super::item::PITCH;
+/// First baseline of a large table, under its column headings.
+pub(super) const BIG_FIRST: f32 = TOP + 104.0;
+
+/// The baseline of large-table row `index`.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "row indices are below TABLE_ROWS"
+)]
+pub(super) fn big_row(index: usize) -> f32 {
+    BIG_FIRST + index as f32 * PERIOD.leading
+}
+
+/// `text` upper-cased and wrapped to a cell of `width` in at most
+/// `max_lines` rows; text left over is recorded as cut.
+pub(super) fn cell(fonts: &mut Fonts, text: &str, width: f32, max_lines: usize) -> Vec<String> {
+    fonts.wrap(&upper(text), PERIOD.px, &[width], max_lines).0
+}
+
+/// Rows `text` needs in a cell of `width`, uncut.
+pub(super) fn cell_rows(fonts: &mut Fonts, text: &str, width: f32) -> usize {
+    fonts
+        .wrap(&upper(text), PERIOD.px, &[width], usize::MAX / 4)
+        .0
+        .len()
+        .max(1)
 }
 
 /// Upper-case a display label or prose for the character generator.
@@ -91,13 +183,15 @@ pub(super) struct Line {
     pub text: String,
     pub baseline: f32,
     pub color: Rgb,
+    pub px: f32,
 }
 
 /// Lay whole blocks out from `first` at fixed leading, ending no lower than
-/// `BODY_BOTTOM`. Returns the lines and how many blocks they hold. A block
-/// is placed whole or not at all, except the first, which is always placed;
-/// if it alone is longer than the page, what fits is laid out and the rest
-/// is recorded as cut, so the page fails validation and does not air.
+/// `BODY_BOTTOM`. Returns the lines, how many blocks they hold, and whether
+/// the first block was placed whole. A block is placed whole or not at all,
+/// except the first, which is always placed; if it alone is longer than the
+/// page, what fits is laid out and the rest is recorded as cut, so the page
+/// fails validation and does not air.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -108,93 +202,67 @@ pub(super) fn flow(
     blocks: &[Block],
     first: f32,
     width: f32,
-) -> (Vec<Line>, usize) {
+    lettering: Lettering,
+) -> (Vec<Line>, usize, bool) {
+    let Lettering { px, leading, .. } = lettering;
     let mut lines = Vec::new();
     let mut y = first;
     let mut placed = 0;
     for block in blocks {
         if placed > 0 {
-            y += BLOCK_GAP;
+            y += leading / 2.0;
         }
         // Under a raised footer the lowest lines meet it and the page fails
         // validation, so the compiler gives the blocks smaller pages.
-        let room = ((BODY_BOTTOM - y) / LEADING).floor() as isize + 1;
+        let room = ((BODY_BOTTOM - y) / leading).floor() as isize + 1;
         if room < 1 {
             break;
         }
         let room = room as usize;
         let heading = upper(&block.heading);
-        let (head, _) = fonts.wrap(&heading, BODY_PX, &[width], 2);
+        let (head, head_cut) = fonts.wrap(&heading, px, &[width], 2);
         let text = upper(&block.text);
         let all = usize::MAX / 4;
-        let (body, _) = fonts.wrap(&text, BODY_PX, &[width], all);
+        let (body, _) = fonts.wrap(&text, px, &[width], all);
         if head.len() + body.len() > room {
             if placed > 0 {
                 break;
             }
             // The first block alone is too long: the wrap records the cut.
             let left = room.saturating_sub(head.len()).max(1);
-            let (cut, _) = fonts.wrap(&text, BODY_PX, &[width], left);
-            push(&mut lines, &head, &mut y, block.heading_color);
-            push(&mut lines, &cut, &mut y, block.text_color);
-            placed = 1;
-            break;
+            let (cut, _) = fonts.wrap(&text, px, &[width], left);
+            push(&mut lines, &head, &mut y, block.heading_color, lettering);
+            push(&mut lines, &cut, &mut y, block.text_color, lettering);
+            return (lines, 1, false);
         }
-        push(&mut lines, &head, &mut y, block.heading_color);
-        push(&mut lines, &body, &mut y, block.text_color);
+        push(&mut lines, &head, &mut y, block.heading_color, lettering);
+        push(&mut lines, &body, &mut y, block.text_color, lettering);
+        if placed == 0 && head_cut {
+            return (lines, 1, false);
+        }
         placed += 1;
     }
-    (lines, placed)
+    (lines, placed, true)
 }
 
-fn push(lines: &mut Vec<Line>, texts: &[String], y: &mut f32, color: Rgb) {
+fn push(lines: &mut Vec<Line>, texts: &[String], y: &mut f32, color: Rgb, lettering: Lettering) {
     for text in texts {
         lines.push(Line {
             text: text.clone(),
             baseline: *y,
             color,
+            px: lettering.px,
         });
-        *y += LEADING;
+        *y += lettering.leading;
     }
 }
 
 /// Draw laid-out lines from `x` in the character-generator face.
 pub(super) fn draw_lines(p: &mut Painter, lines: &[Line], x: f32) {
     for line in lines {
-        p.text(&line.text, x, line.baseline, BODY_PX, line.color);
+        p.text(&line.text, x, line.baseline, line.px, line.color);
     }
 }
-
-/// A label and its value on one row, the value right-aligned at `right`
-/// (the R02 measurement column). The value steps down to 36 px only if it
-/// cannot fit at body size; one that fits neither is recorded as cut.
-pub(super) fn measure_row(
-    p: &mut Painter,
-    label: &str,
-    value: &str,
-    (left, right): (f32, f32),
-    baseline: f32,
-    (label_color, value_color): (Rgb, Rgb),
-) -> f32 {
-    let label = upper(label);
-    let end = p.text(&label, left, baseline, BODY_PX, label_color);
-    let room = right - end - 24.0;
-    // A long value (an identifier list) may step down to the metadata
-    // role, never below it.
-    let px = p
-        .fit(value, &[BODY_PX, 36.0, META_PX], room)
-        .unwrap_or(META_PX);
-    if p.measure(value, px) > room {
-        p.fonts.record.push(crate::validate::Issue::Cut {
-            text: value.to_string(),
-        });
-        return right;
-    }
-    p.text_right(value, right, baseline, px, value_color)
-}
-
-/// The full text-page width.
-pub(super) const TEXT_WIDTH: f32 = RIGHT - LEFT;
 
 #[cfg(test)]
 mod tests {

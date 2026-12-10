@@ -45,6 +45,10 @@ pub struct Tip {
     pub audiences: Vec<Audience>,
     pub heading: String,
     pub text: String,
+    /// The reviewed screen form of the text; on load it is set in upper
+    /// case on lines of at most 32 characters, at most three (docs/08
+    /// "Display forms").
+    pub display: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -102,9 +106,23 @@ impl Station {
     /// bundled database does not know is an error, never shown as UTC.
     pub fn load(root: &Path) -> Result<Self, LoadError> {
         let station: StationFile = read_json(root, STATION_PATH)?;
-        let evergreen: EvergreenFile = read_json(root, EVERGREEN_PATH)?;
+        let mut evergreen: EvergreenFile = read_json(root, EVERGREEN_PATH)?;
         let path = root.join(EVERGREEN_PATH);
-        for tip in &evergreen.tips {
+        for tip in &mut evergreen.tips {
+            let Some(display) =
+                crate::display::lines(&[&tip.display], crate::display::DETAIL_LINES)
+            else {
+                return Err(LoadError::Invalid(
+                    path,
+                    format!(
+                        "tip `{}`: display does not fit {} lines of {} characters",
+                        tip.id,
+                        crate::display::DETAIL_LINES,
+                        crate::display::LINE_CHARS
+                    ),
+                ));
+            };
+            tip.display = display;
             if tip.heading.trim().is_empty() || tip.text.trim().is_empty() {
                 return Err(LoadError::Invalid(
                     path,

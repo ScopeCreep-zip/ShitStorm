@@ -1,7 +1,6 @@
-use super::cg::upper;
+use super::cg::{PERIOD, upper};
 use super::chrome::{
-    BODY_PX, BODY_WIDTH, HEADING_INK, LEFT, META_PX, RIGHT, SECONDARY_PX, SMALL_PX, TOP,
-    column_header, thousands,
+    BODY_PX, BODY_WIDTH, HEADING_INK, LEFT, META_PX, RIGHT, SECONDARY_PX, SMALL_PX, TOP, thousands,
 };
 use crate::canvas::{
     BEVEL_DARK, BEVEL_LIGHT, BLACK, CREAM, GRAY, HEADING_HI, PALE_BLUE, PANEL_FRAME, PANEL_LO,
@@ -10,24 +9,18 @@ use crate::canvas::{
 use station_contracts::publication::{KevDay, KevTrend, MediaItem};
 use station_products::time;
 
-/// Labelled horizontal bars (R04 rows adapted to bars, R03 repetition).
-/// Returns the footer note naming the measurement window.
+/// Labelled horizontal bars (R04 rows adapted to bars, R03 repetition), at
+/// most five: each topic and its share in the period lettering, the bar
+/// under them. The shares' base (the indexed articles) and the window are
+/// the returned footer note; matched counts are spoken, not drawn.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
-    reason = "five rows fit the 1920x1080 frame, bars round within their 1652px track, and u64 counts use the existing f64 share precision"
+    reason = "five rows fit the 1920x1080 frame, bars round within their 1680px track, and u64 counts use the existing f64 share precision"
 )]
 pub(super) fn media(p: &mut Painter, items: &[MediaItem]) -> String {
-    column_header(
-        p,
-        &[
-            ("TOPIC", LEFT),
-            (
-                "SHARE OF INDEXED ARTICLES (%), BARS SCALED TO THE LARGEST",
-                -RIGHT,
-            ),
-        ],
-    );
+    let px = PERIOD.px;
+    let items = &items[..items.len().min(MEDIA_BARS)];
     let share = |item: &MediaItem| {
         if item.total == 0 {
             0.0
@@ -35,32 +28,29 @@ pub(super) fn media(p: &mut Painter, items: &[MediaItem]) -> String {
             (item.matched as f64 / item.total as f64).clamp(0.0, 1.0)
         }
     };
-    let largest = items.iter().take(5).map(share).fold(0.0f64, f64::max);
-    for (index, item) in items.iter().take(5).enumerate() {
-        let top = TOP + 44.0 + index as f32 * 94.0;
+    let largest = items.iter().map(share).fold(0.0f64, f64::max);
+    for (index, item) in items.iter().enumerate() {
+        let top = TOP + 4.0 + index as f32 * MEDIA_PITCH;
+        let baseline = top + 62.0;
         let figure = if item.total == 0 {
-            "NO ARTICLES INDEXED".to_string()
+            "NONE".to_string()
         } else {
-            format!(
-                "{:.2}%  ({} OF {})",
-                share(item) * 100.0,
-                thousands(item.matched),
-                thousands(item.total),
-            )
+            format!("{:.1}%", share(item) * 100.0)
         };
-        let figure_left = p.text_right(&figure, RIGHT, top + 36.0, SMALL_PX, CREAM);
+        let figure_left = p.text_right(&figure, RIGHT, baseline, px, CREAM);
+        // One character cell of gutter before the figure.
         p.text_whole(
             &upper(&item.label),
             LEFT,
-            top + 36.0,
-            BODY_PX,
-            figure_left - LEFT - 32.0,
+            baseline,
+            px,
+            figure_left - LEFT - super::item::PITCH,
             WHITE,
         );
         // Recessed track; the bar is scaled to the largest share on the
-        // page and stepped in whole blocks. The figure is exact.
+        // page and stepped in whole blocks.
         let (track_x, track_y, track_w, track_h) =
-            (LEFT as i32, top as i32 + 50, BODY_WIDTH as i32, 28);
+            (LEFT as i32, top as i32 + 70, BODY_WIDTH as i32, 24);
         p.rect(track_x, track_y, track_w, track_h, PANEL_LO);
         p.rect(track_x, track_y, track_w, 3, BEVEL_DARK);
         p.rect(track_x, track_y, 3, track_h, BEVEL_DARK);
@@ -68,18 +58,32 @@ pub(super) fn media(p: &mut Painter, items: &[MediaItem]) -> String {
         if largest > 0.0 && item.total > 0 {
             let full = track_w - 12;
             let width = (f64::from(full) * share(item) / largest).round() as i32;
-            stepped_bar(p, track_x + 6, track_y + 6, width, track_h - 12);
+            stepped_bar(p, track_x + 6, track_y + 5, width, track_h - 10);
         }
     }
-    let start = items.iter().take(5).map(|i| i.window_start_unix).min();
-    let end = items.iter().take(5).map(|i| i.window_end_unix).max();
-    match (start, end) {
-        (Some(start), Some(end)) => {
-            format!("Window {} to {}.", time::stamp(start), time::stamp(end))
+    let totals: Vec<u64> = items.iter().map(|i| i.total).collect();
+    let base = match totals.first() {
+        Some(&total) if totals.iter().all(|&t| t == total) => {
+            format!("Share of {} articles", thousands(total))
         }
-        _ => "No measurement window.".to_string(),
+        _ => "Share of indexed articles".to_string(),
+    };
+    let start = items.iter().map(|i| i.window_start_unix).min();
+    let end = items.iter().map(|i| i.window_end_unix).max();
+    match (start, end) {
+        (Some(start), Some(end)) => format!(
+            "{base}, {} h to {}.",
+            end.saturating_sub(start).max(0) / 3600,
+            time::stamp(end)
+        ),
+        _ => format!("{base}; no measurement window."),
     }
 }
+
+/// Bars on a media page, and their pitch: five rows clear the correction
+/// strip's raised foot.
+pub(super) const MEDIA_BARS: usize = 5;
+const MEDIA_PITCH: f32 = 100.0;
 
 /// A horizontal bar built from whole blocks with gaps, with a hard shadow.
 fn stepped_bar(p: &mut Painter, x: i32, y: i32, width: i32, height: i32) {

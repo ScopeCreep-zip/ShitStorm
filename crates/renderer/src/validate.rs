@@ -130,10 +130,20 @@ impl IssueLog {
     }
 }
 
+/// Whether two runs share space, or sit on one line closer than a gutter
+/// of one character cell (half the smaller run's cell height, the width of
+/// every bundled strike's cell or wider) without touching: table columns
+/// keep at least that gutter, while a run that continues another at its
+/// pen position (an inline label) touches it.
 fn overlaps(a: [f32; 4], b: [f32; 4]) -> bool {
     let x = a[2].min(b[2]) - a[0].max(b[0]);
     let y = a[3].min(b[3]) - a[1].max(b[1]);
-    x > TOLERANCE && y > TOLERANCE
+    if x > TOLERANCE && y > TOLERANCE {
+        return true;
+    }
+    let shorter = (a[3] - a[1]).min(b[3] - b[1]);
+    let gap = -x;
+    y > shorter / 2.0 && gap > TOLERANCE && gap < shorter / 2.0
 }
 
 #[cfg(test)]
@@ -150,7 +160,17 @@ mod tests {
         record.text("next", [200.0, 10.0, 300.0, 50.0], bounds);
         // The following line at fixed leading touches only by the tolerance.
         record.text("below", [10.0, 49.0, 200.0, 90.0], bounds);
+        // A column a full gutter (half the 40 px cell) to the right.
+        record.text("column", [320.0, 10.0, 400.0, 50.0], bounds);
         assert!(record.finish().is_empty());
+
+        record.start();
+        record.text("cell", [10.0, 10.0, 200.0, 50.0], bounds);
+        record.text("crowded", [212.0, 10.0, 300.0, 50.0], bounds);
+        assert!(record.finish().contains(&Issue::Collision {
+            first: "cell".into(),
+            second: "crowded".into()
+        }));
 
         record.start();
         record.text("one", [10.0, 10.0, 200.0, 50.0], bounds);

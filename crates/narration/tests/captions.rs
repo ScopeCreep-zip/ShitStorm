@@ -33,6 +33,7 @@ fn tip_page(text: &str, seconds: u64) -> Scene {
         0,
         seconds,
         PageBody::Tip {
+            display: None,
             heading: "Track your dependencies".into(),
             text: text.into(),
         },
