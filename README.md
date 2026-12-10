@@ -27,7 +27,7 @@ Each service is its own process with its own state directory; handoffs are files
 | `crates/contracts` | Shared types: design contracts, observations, publication, block plan, media traits |
 | `crates/playout` | The ten-minute programming clock |
 | `crates/acquisition` | `station-broker`: policy-bound HTTPS fetcher |
-| `crates/parsers` | `station-parser`: KEV, EPSS, CVE, Statuspage, GCP, RSS/Atom/RDF, GHSA, Radar, GDELT |
+| `crates/parsers` | `station-parser`: KEV, EPSS, CVE, Statuspage, GCP, status feeds (Azure, Okta, Fastly), RSS/Atom/RDF, GHSA, Radar, IODA, GDELT |
 | `crates/newsroom` | `station-newsroom`: storage, impact model, attribution, publication, public export |
 | `crates/products` | Block plan compiler: pages, fallbacks, ticker |
 | `crates/renderer` | 1080p CPU renderer; `station-render` for stills and benchmarks |
@@ -109,4 +109,4 @@ PIPER=/path/to/piper-tts tools/demo.sh 600 demo.mp4
 
 ## Going live
 
-Sources with a working parser are switched on in `intelligence/source-registry.json` (`live_enabled`). The transmitter stays in dry run until a stream key file exists; [docs/09-deployment.md](docs/09-deployment.md) covers the key and the host.
+The release registry (`intelligence/source-registry.json`) ships every source with `live_enabled: false`. On the host, go-live sets `live_enabled: true` for reviewed sources and rebuilds; the local pod enables its keyless sources through `services.station.liveSources` instead. The transmitter stays in dry run until a stream key file exists; [docs/09-deployment.md](docs/09-deployment.md) covers the key and the host.

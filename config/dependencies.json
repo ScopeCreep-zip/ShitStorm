@@ -341,14 +341,8 @@
       "checksum_verified_locally": false,
       "checksum_evidence_url": "https://opencode.terrychan.org/lapce/lapce/blob/master/Cargo.lock",
       "station": {
-        "selected_crate": "fontdue",
-        "locked_version": "0.9.5",
-        "locked_checksum": "e796cb6894e6418daacea84b28dd4f98d3b32c74d5bb452ba1ecfbf5ad8e84ca",
-        "latest_stable": "0.9.5",
-        "behind_latest": false,
-        "used_by": [
-          "station-renderer"
-        ]
+        "selected_crate": null,
+        "note": "not used: the renderer draws the bundled BDF strikes through its own reader (docs/08 C7, C12)"
       }
     },
     {
@@ -365,7 +359,7 @@
       "checksum_evidence_url": "https://docs.rs/crate/gstreamer-analytics/0.24.2/source/Cargo.lock",
       "station": {
         "selected_crate": null,
-        "note": "not used: ffmpeg child in station-playout; egress through SpiritStream (docs/08 C4)"
+        "note": "not used: ffmpeg child in station-playout; egress through SpiritStream (docs/08 \"Media\")"
       }
     },
     {
