@@ -713,10 +713,10 @@
       },
       {
         "id": "spleen",
-        "locked": null,
-        "latest_stable": "2.3.0 (2026-11-17)",
-        "behind_latest": null,
-        "note": "not carried: the station uses Barlow Semi Condensed, IBM Plex Sans Condensed and VT323 (docs/08 Renderer notes); assets/selection.json names Spleen 2.0.0"
+        "locked": "2.3.0 (assets/fonts/manifest.json: strikes 6x12, 12x24, 16x32; tarball sha256 7b5729aaa837...)",
+        "latest_stable": "2.3.0 (2026-11-17; GitHub releases/latest, checked 2026-12-10)",
+        "behind_latest": false,
+        "note": "draws all lettering since C12 (docs/08); assets/selection.json names Spleen 2.0.0"
       }
     ]
   }
