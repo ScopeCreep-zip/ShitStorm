@@ -14,12 +14,14 @@ pub const MANIFEST_PATH: &str = "assets/manifest.json";
 /// stays exactly as specified.
 pub const FONT_MANIFEST_PATH: &str = "assets/fonts/manifest.json";
 pub const PRODUCTS_PATH: &str = "production/products.json";
-pub const PRIMARY_FONT_ID: &str = "font.primary";
-pub const ACCENT_FONT_ID: &str = "font.accent";
-pub const DISPLAY_FONT_ID: &str = "font.display";
+/// The Spleen strikes the lettering is drawn from (`crate::text`).
+pub const FONT_IDS: [&str; 3] = ["font.spleen.6x12", "font.spleen.12x24", "font.spleen.16x32"];
 /// Map geometry has its own manifest, again so `assets/manifest.json`
 /// keeps the design's 20 entries.
 pub const MAP_MANIFEST_PATH: &str = "assets/maps/manifest.json";
+/// The station's own sky icons (`sky.<class>.<px>`), built by
+/// `assets/sky/build-sky-icons.py`, listed apart for the same reason.
+pub const SKY_MANIFEST_PATH: &str = "assets/sky/manifest.json";
 pub const WORLD_MAP_ID: &str = "map.world.admin0.110m";
 
 #[derive(Debug, Deserialize)]
@@ -56,9 +58,8 @@ pub struct Assets {
     pub icons: HashMap<String, Icon>,
     /// Product ID to icon ID, from the product catalog.
     pub product_icons: HashMap<String, String>,
-    pub primary_font: Option<Vec<u8>>,
-    pub accent_font: Option<Vec<u8>>,
-    pub display_font: Option<Vec<u8>>,
+    /// Parsed font strikes; empty when none loaded.
+    pub fonts: Vec<crate::bdf::Strike>,
     /// World country outlines for the radar and regional maps.
     pub world_map: Option<crate::map::WorldMap>,
     pub warnings: Vec<String>,
@@ -123,7 +124,7 @@ pub fn load(root: &Path) -> Assets {
     }
 
     let mut manifest: Vec<ManifestEntry> = Vec::new();
-    for path in [MANIFEST_PATH, FONT_MANIFEST_PATH] {
+    for path in [MANIFEST_PATH, FONT_MANIFEST_PATH, SKY_MANIFEST_PATH] {
         match fs::read_to_string(root.join(path))
             .map_err(|e| e.to_string())
             .and_then(|text| {
@@ -135,9 +136,7 @@ pub fn load(root: &Path) -> Assets {
     }
 
     for entry in &manifest {
-        let is_font = entry.id == PRIMARY_FONT_ID
-            || entry.id == ACCENT_FONT_ID
-            || entry.id == DISPLAY_FONT_ID;
+        let is_font = FONT_IDS.contains(&entry.id.as_str());
         let is_icon = !is_font && (entry.id.starts_with("mosaic.") || entry.path.ends_with(".png"));
         if !is_font && !is_icon {
             continue;
@@ -150,10 +149,9 @@ pub fn load(root: &Path) -> Assets {
             }
         };
         if is_font {
-            match entry.id.as_str() {
-                PRIMARY_FONT_ID => assets.primary_font = Some(bytes),
-                DISPLAY_FONT_ID => assets.display_font = Some(bytes),
-                _ => assets.accent_font = Some(bytes),
+            match crate::bdf::parse(&bytes) {
+                Ok(strike) => assets.fonts.push(strike),
+                Err(err) => assets.warnings.push(format!("asset `{}`: {err}", entry.id)),
             }
             continue;
         }
@@ -184,15 +182,14 @@ pub fn load(root: &Path) -> Assets {
             Err(err) => assets.warnings.push(format!("asset `{}`: {err}", entry.id)),
         }
     }
-    if assets.primary_font.is_none() {
+    // A partial set would change which strike serves a size, so the face is
+    // used only whole.
+    if assets.fonts.len() != FONT_IDS.len() {
         assets.warnings.push(format!(
-            "no usable `{PRIMARY_FONT_ID}`; using the built-in bitmap face"
+            "{} of the font strikes {FONT_IDS:?} loaded; using the built-in bitmap face",
+            assets.fonts.len()
         ));
-    }
-    if assets.display_font.is_none() && assets.primary_font.is_some() {
-        assets.warnings.push(format!(
-            "no usable `{DISPLAY_FONT_ID}`; display text uses `{PRIMARY_FONT_ID}`"
-        ));
+        assets.fonts.clear();
     }
     match load_world_map(root) {
         Ok(map) => assets.world_map = Some(map),

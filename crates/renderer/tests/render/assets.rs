@@ -3,8 +3,8 @@ use super::common::{
     scratch,
 };
 use station_renderer::{
-    BUG_LEFT, PANEL_TOP, Renderer, SAFE_LEFT, SAFE_RIGHT, TICKER_BOTTOM, TICKER_TOP, TITLE_BOTTOM,
-    TITLE_TOP, encode_png,
+    CLOCK_LEFT, PANEL_TOP, Renderer, SAFE_LEFT, SAFE_RIGHT, TICKER_BOTTOM, TICKER_TOP,
+    TITLE_BOTTOM, TITLE_TOP, encode_png,
 };
 use std::fs;
 
@@ -12,7 +12,7 @@ use std::fs;
 fn missing_assets_fall_back_to_text_only() {
     let dir = scratch("bare");
     let mut bare = Renderer::new(&dir).expect("only the station identity is required");
-    assert!(!bare.has_licensed_fonts());
+    assert!(!bare.has_font());
     assert_eq!(bare.icon_count(), 0);
     assert!(!bare.warnings().is_empty());
     let plan = fixture_plan(0, true);
@@ -28,7 +28,7 @@ fn missing_assets_fall_back_to_text_only() {
             ink(
                 &out,
                 SAFE_LEFT + 8,
-                BUG_LEFT - 8,
+                CLOCK_LEFT - 8,
                 TITLE_TOP + 8,
                 TITLE_BOTTOM - 8
             ) > 1500,
@@ -67,13 +67,18 @@ fn tampered_or_unsafe_assets_are_refused() {
     .unwrap();
     let intact = Renderer::new(&dir).unwrap();
     assert!(intact.warnings().is_empty(), "{:?}", intact.warnings());
-    assert_eq!(intact.icon_count(), 20);
+    assert_eq!(intact.icon_count(), 36);
 
-    // One flipped byte in the primary font and in one icon.
-    let font = dir.join("assets/fonts/ibm-plex-sans-condensed/IBMPlexSansCondensed-Bold.ttf");
+    // One flipped byte in a font strike, a sky icon and a Mosaic sprite.
+    let font = dir.join("assets/fonts/spleen/spleen-12x24.bdf");
     let mut bytes = fs::read(&font).unwrap();
     bytes[1000] ^= 0xff;
     fs::write(&font, bytes).unwrap();
+    let sky = dir.join("assets/sky/sky-watch-96.png");
+    let mut bytes = fs::read(&sky).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0x01;
+    fs::write(&sky, bytes).unwrap();
     let icon = dir.join("assets/mosaic/world1.png");
     let mut bytes = fs::read(&icon).unwrap();
     let last = bytes.len() - 1;
@@ -92,11 +97,12 @@ fn tampered_or_unsafe_assets_are_refused() {
     fs::write(&manifest_path, serde_json::to_string(&manifest).unwrap()).unwrap();
 
     let mut tampered = Renderer::new(&dir).unwrap();
-    assert!(!tampered.has_licensed_fonts());
-    assert_eq!(tampered.icon_count(), 18);
+    assert!(!tampered.has_font());
+    assert_eq!(tampered.icon_count(), 33);
     let warnings = tampered.warnings().join("\n");
-    assert!(warnings.contains("font.primary"), "{warnings}");
+    assert!(warnings.contains("font.spleen.12x24"), "{warnings}");
     assert!(warnings.contains("mosaic.world"), "{warnings}");
+    assert!(warnings.contains("sky.watch.96"), "{warnings}");
     assert!(warnings.contains("unsafe path"), "{warnings}");
     let plan = fixture_plan(0, true);
     assert_opaque(&frame(&mut tampered, &plan, 100, None, NOW));
@@ -130,7 +136,7 @@ fn station_name_and_clock_zone_come_from_configuration() {
     write("UTC");
     let mut utc = Renderer::new(&dir).unwrap();
     let plan = fixture_plan(0, true);
-    let clock = |frame: &[u8]| region(frame, BUG_LEFT, SAFE_RIGHT, 60, TITLE_BOTTOM);
+    let clock = |frame: &[u8]| region(frame, CLOCK_LEFT, SAFE_RIGHT, 60, TITLE_BOTTOM);
     let a = frame(&mut local, &plan, 100, None, NOW);
     let b = frame(&mut utc, &plan, 100, None, NOW);
     assert_ne!(clock(&a), clock(&b), "the clock shows the configured zone");
@@ -174,4 +180,23 @@ fn fixture_is_marked_synthetic() {
             .iter()
             .all(|n| n.title.starts_with("Synthetic"))
     );
+}
+
+#[test]
+fn a_layout_contract_that_differs_from_the_drawn_geometry_is_refused() {
+    let dir = scratch("layouts-drift");
+    assert!(Renderer::new(&dir).is_ok());
+    let path = dir.join("production/layouts.json");
+    let mut layouts: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    layouts["regions"]["captions"] = serde_json::json!([96, 860, 1728, 86]);
+    layouts["motion"]["wipe"]["frames"] = 12.into();
+    fs::write(&path, layouts.to_string()).unwrap();
+    let Err(err) = Renderer::new(&dir) else {
+        panic!("a drifted layout contract loaded");
+    };
+    let why = err.to_string();
+    assert!(why.contains("region `captions`"), "{why}");
+    assert!(why.contains("motion.wipe.frames"), "{why}");
+    fs::remove_dir_all(&dir).unwrap();
 }

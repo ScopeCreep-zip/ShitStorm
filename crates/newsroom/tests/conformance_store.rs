@@ -304,3 +304,36 @@ fn rejected_evidence_is_recorded_with_its_reason() {
     assert_eq!(rejected[0].1, "unknown_source");
     assert_eq!(p.views.vulnerabilities.len(), 1);
 }
+
+#[test]
+fn the_database_states_its_version_and_publications_are_immutable() {
+    let state = state_dir("immutable");
+    let cfg = config(&["kev"]);
+    let mut store = open(&state);
+    spool(
+        &state,
+        "k.jsonl",
+        &[kev("CVE-2026-0001", now() - DAY, now(), None)],
+    );
+    ingest::ingest_spool(&mut store, &state, now()).unwrap();
+    let PublishOutcome::Published(p) = publish::publish(&cfg, &state, &mut store, now()).unwrap()
+    else {
+        panic!("paused")
+    };
+    drop(store);
+    let conn = rusqlite::Connection::open(state.join(DATABASE_PATH)).unwrap();
+    let user_version: i64 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(user_version, 5);
+    let rewrite = conn.execute(
+        "UPDATE publications SET body = '{}' WHERE revision = ?1",
+        [p.revision.cast_signed()],
+    );
+    assert!(
+        rewrite
+            .unwrap_err()
+            .to_string()
+            .contains("publications are immutable")
+    );
+}

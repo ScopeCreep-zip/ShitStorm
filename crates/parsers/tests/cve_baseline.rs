@@ -55,8 +55,10 @@ fn parse_spooled(
     std::fs::write(&path, body).unwrap();
     let receipt = receipt_for("src", "cve_release", "vulnerability identity", body);
     let mut out = Vec::new();
-    let result = parse_file(&path, &receipt, limits, &mut |o| {
-        out.push(o);
+    let result = parse_file(&path, &receipt, limits, &mut |line| {
+        if let station_parsers::Output::Observation(o) = line {
+            out.push(o);
+        }
         Ok(())
     })
     .map(|()| out);

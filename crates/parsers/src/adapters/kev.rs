@@ -2,17 +2,18 @@
 //!
 //! The catalog is accepted whole or not at all: `count` must equal the number
 //! of entries, every CVE ID must be well formed and unique, every date a real
-//! calendar date. Additive upstream fields (`cwes`, `forensicTriage`, ...) are
-//! ignored.
+//! calendar date. `forensicTriage` and `cwes` travel as sidecars; other
+//! additive upstream fields are ignored.
 
 use std::collections::HashSet;
 
 use serde::Deserialize;
+use station_contracts::extension::{Facts, collect_cwes};
 use station_contracts::observation::{Kev, Payload, RansomwareUse};
 
 use super::{LONG_TEXT_MAX, NAME_MAX, TITLE_MAX, json};
 use crate::sanitize::{clean_required, is_cve_id};
-use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
+use crate::{Draft, Limits, Output, ParseError, Receipt, Sink, timefmt};
 
 #[derive(Deserialize)]
 struct Catalog {
@@ -41,6 +42,12 @@ struct Entry {
     due_date: Option<String>,
     #[serde(rename = "knownRansomwareCampaignUse", default)]
     known_ransomware_campaign_use: Option<String>,
+    /// BOD 26-04's triage flag ("Yes"/"No"); absent in older entries.
+    #[serde(rename = "forensicTriage", default)]
+    forensic_triage: Option<String>,
+    /// CWE ids; absent or empty in older entries.
+    #[serde(default)]
+    cwes: Vec<String>,
 }
 
 pub fn parse(
@@ -118,10 +125,29 @@ pub fn parse(
         let mut d = Draft::new(e.cve_id.clone(), revision.clone(), Payload::Kev(kev));
         d.published_at = Some(released.clone());
         d.effective_date = Some(e.date_added.clone());
-        drafts.push(d.finish(receipt)?);
+        let forensic_triage = match e.forensic_triage.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(t) if t.eq_ignore_ascii_case("yes") => Some(true),
+            Some(t) if t.eq_ignore_ascii_case("no") => Some(false),
+            Some(_) => {
+                return Err(ParseError::new(
+                    "invalid_field",
+                    format!("{}: forensicTriage is neither Yes nor No", e.cve_id),
+                ));
+            }
+        };
+        let cwes = collect_cwes(e.cwes.iter().map(String::as_str));
+        drafts.push((d.finish(receipt)?, forensic_triage, cwes));
     }
-    for o in drafts {
-        sink(o)?;
+    for (o, forensic_triage, cwes) in drafts {
+        let triage =
+            forensic_triage.map(|t| Output::sidecar(&o, Facts::KevTriage { forensic_triage: t }));
+        let weaknesses =
+            (!cwes.is_empty()).then(|| Output::sidecar(&o, Facts::Weaknesses { cwes }));
+        sink(o.into())?;
+        for s in triage.into_iter().chain(weaknesses) {
+            sink(s)?;
+        }
     }
     Ok(())
 }

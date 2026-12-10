@@ -7,7 +7,6 @@ use crate::canvas::{
     BEVEL_DARK, BEVEL_LIGHT, BLACK, CREAM, GRAY, HEADING_HI, PALE_BLUE, PANEL_FRAME, PANEL_LO,
     Painter, TITLE_YELLOW, WHITE,
 };
-use crate::text::Face::Display;
 use station_contracts::publication::{KevDay, KevTrend, MediaItem};
 use station_products::time;
 
@@ -49,9 +48,8 @@ pub(super) fn media(p: &mut Painter, items: &[MediaItem]) -> String {
                 thousands(item.total),
             )
         };
-        let figure_left = p.text_right(Display, &figure, RIGHT, top + 36.0, SMALL_PX, CREAM);
+        let figure_left = p.text_right(&figure, RIGHT, top + 36.0, SMALL_PX, CREAM);
         p.text_whole(
-            Display,
             &upper(&item.label),
             LEFT,
             top + 36.0,
@@ -143,7 +141,6 @@ fn calendar(trend: &KevTrend) -> Vec<(String, Option<u32>)> {
 )]
 pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
     p.text(
-        Display,
         "KNOWN EXPLOITED CATALOG: ADDITIONS PER UTC DAY",
         LEFT,
         TOP + 34.0,
@@ -165,14 +162,7 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
             p.rect(axis_left as i32, y as i32, width as i32, 1, PANEL_FRAME);
         }
         if tick == 0 || (tick == 1 && peak >= 4) || tick == 2 {
-            p.text_right(
-                Display,
-                &thousands(value),
-                axis_left - 16.0,
-                y + 10.0,
-                META_PX,
-                GRAY,
-            );
+            p.text_right(&thousands(value), axis_left - 16.0, y + 10.0, META_PX, GRAY);
         }
     }
     p.rect(
@@ -191,7 +181,6 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
     );
     if days.is_empty() {
         p.text(
-            Display,
             "NO COMPLETED DAYS IN THIS WINDOW.",
             axis_left + 40.0,
             TOP + 250.0,
@@ -208,8 +197,8 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
             } else {
                 date.clone()
             };
-            p.fits_whole(Display, &label, META_PX, slot - 4.0);
-            p.text_center(Display, &label, center, chart_bottom + 38.0, META_PX, GRAY);
+            p.fits_whole(&label, META_PX, slot - 4.0);
+            p.text_center(&label, center, chart_bottom + 38.0, META_PX, GRAY);
             let Some(additions) = *additions else {
                 // A day without a complete count is a gap, never a zero:
                 // an outlined empty slot marked as no data.
@@ -223,8 +212,8 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
                     2,
                     GRAY,
                 );
-                p.fits_whole(Display, "N/A", META_PX, slot - 4.0);
-                p.text_center(Display, "N/A", center, chart_bottom - 12.0, META_PX, GRAY);
+                p.fits_whole("N/A", META_PX, slot - 4.0);
+                p.text_center("N/A", center, chart_bottom - 12.0, META_PX, GRAY);
                 continue;
             };
             let height = ((chart_bottom - chart_top) * additions as f32 / peak as f32).round();
@@ -248,14 +237,7 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
                 );
             }
             let value = additions.to_string();
-            p.text_center(
-                Display,
-                &value,
-                center,
-                chart_bottom - height - 12.0,
-                META_PX,
-                WHITE,
-            );
+            p.text_center(&value, center, chart_bottom - height - 12.0, META_PX, WHITE);
         }
     }
     let summary = [
@@ -265,9 +247,8 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
     ];
     for (index, (label, value)) in summary.iter().enumerate() {
         let x = LEFT + index as f32 * (BODY_WIDTH / 3.0);
-        p.text(Display, label, x, TOP + 440.0 - lift, META_PX, HEADING_INK);
+        p.text(label, x, TOP + 440.0 - lift, META_PX, HEADING_INK);
         p.text(
-            Display,
             &format!("{} ADDITIONS", thousands(u64::from(*value))),
             x,
             TOP + 490.0 - lift,

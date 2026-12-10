@@ -52,7 +52,7 @@ fn a_stale_catalog_leaves_the_outlook_unknown_not_quiet() {
 fn overflow_credits_are_kept_for_news_advisories_and_conditions() {
     let cfg = config(&["kev", "cve", "nvd", "msrc", "vendor_b", "cisa"]);
     let t = now();
-    let title = "Acme Thing flaw exploited in the wild";
+    let title = "Acme Thing vulnerability disclosed";
     let advisory = |source: &str| {
         published(
             obs(
@@ -165,21 +165,19 @@ fn general_news_stays_discovery_only_with_its_reason() {
         t - HOUR,
     );
     let d = derive_from(&cfg, &[general, cyber], t);
-    let titles: Vec<&str> = d.views.news.iter().map(|n| n.title.as_str()).collect();
-    assert_eq!(
-        titles,
-        ["Australian minister likens cyberattacks to wildfires: manageable but inevitable"]
+    // Admitted as security news, but it asserts attacks: discovery only.
+    assert!(d.views.news.is_empty());
+    let reasons: Vec<(&str, &str)> = d
+        .rejected
+        .iter()
+        .map(|(id, why)| (id.split(':').next().unwrap(), why.as_str()))
+        .collect();
+    assert!(
+        reasons.contains(&("msrc", "not_security_relevant")),
+        "{reasons:?}"
     );
     assert!(
-        d.rejected
-            .iter()
-            .any(|(id, why)| id.starts_with("msrc:") && why == "not_security_relevant"),
-        "{:?}",
-        d.rejected
-    );
-    let claim = d.claims.iter().find(|c| c.predicate == "reported").unwrap();
-    assert_eq!(
-        claim.value["relevance"],
-        "news-relevance-1@1:term:cyberattacks"
+        reasons.contains(&("nvd", "discovery_only:high_impact:cyberattacks")),
+        "{reasons:?}"
     );
 }

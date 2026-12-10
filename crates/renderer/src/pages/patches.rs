@@ -5,7 +5,6 @@ use super::chrome::{
 use crate::canvas::{
     CREAM, GOLD, GRAY, PALE_BLUE, Painter, Rgb, Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE,
 };
-use crate::text::Face::Display;
 use station_contracts::publication::{Obligation, PatchItem, Recommendation};
 use station_contracts::scene::{SourceRow, SourceState};
 use station_products::time;
@@ -37,7 +36,7 @@ fn board(p: &mut Painter, items: &[PatchItem]) {
             Some(date) => (date.as_str(), WARNING_ORANGE),
             None => ("NONE STATED", GRAY),
         };
-        let deadline_left = p.text_right(Display, deadline, RIGHT, y, BODY_PX, color);
+        let deadline_left = p.text_right(deadline, RIGHT, y, BODY_PX, color);
         if item.deadline.is_some() {
             p.shape(
                 Shape::Diamond,
@@ -49,21 +48,12 @@ fn board(p: &mut Painter, items: &[PatchItem]) {
         }
         // Vendor, product and version stay exactly as published.
         let what = format!("{} {}", item.vendor, item.product);
-        p.text_whole(
-            Display,
-            &what,
-            LEFT,
-            y,
-            BODY_PX,
-            PATCH_FIXED_X - LEFT - 32.0,
-            WHITE,
-        );
+        p.text_whole(&what, LEFT, y, BODY_PX, PATCH_FIXED_X - LEFT - 32.0, WHITE);
         let (fix, color) = match &item.fixed_version {
             Some(version) => (version.as_str(), CREAM),
             None => ("NOT STATED", GRAY),
         };
         p.text_whole(
-            Display,
             fix,
             PATCH_FIXED_X,
             y,
@@ -94,26 +84,17 @@ fn detail(p: &mut Painter, item: &PatchItem) {
     let room = RIGHT - LEFT;
     let px = p
         .fit(
-            Display,
             &item.advisory_id,
             &[PRIMARY_PX, SECONDARY_PX, BODY_PX],
             room,
         )
         .unwrap_or(BODY_PX);
-    p.text_whole(
-        Display,
-        &item.advisory_id,
-        LEFT,
-        TOP + 64.0,
-        px,
-        room,
-        TITLE_YELLOW,
-    );
+    p.text_whole(&item.advisory_id, LEFT, TOP + 64.0, px, room, TITLE_YELLOW);
     let what = format!("{} {}", item.vendor, item.product);
     let px = p
-        .fit(Display, &what, &[SECONDARY_PX, BODY_PX], room)
+        .fit(&what, &[SECONDARY_PX, BODY_PX], room)
         .unwrap_or(BODY_PX);
-    p.text_whole(Display, &what, LEFT, TOP + 124.0, px, room, WHITE);
+    p.text_whole(&what, LEFT, TOP + 124.0, px, room, WHITE);
 
     let published = item.published_unix.map_or_else(
         || "NOT STATED".to_string(),
@@ -122,8 +103,8 @@ fn detail(p: &mut Painter, item: &PatchItem) {
     let cves = if item.cve_ids.is_empty() {
         "NONE LISTED".to_string()
     } else {
-        // Every identifier, at body size or 36 px; a list that fits
-        // neither fails validation in `measure_row`.
+        // Every identifier, at body size, 36 px or 30 px; a list that fits
+        // none fails validation in `measure_row`.
         upper(&item.cve_ids.join(", "))
     };
     let rows = [
@@ -163,18 +144,11 @@ fn detail(p: &mut Painter, item: &PatchItem) {
             obligation(recommendation),
             crate::text::clean(&recommendation.issuer)
         );
-        p.text_whole(Display, &heading, LEFT, y, BODY_PX, room, GOLD);
+        p.text_whole(&heading, LEFT, y, BODY_PX, room, GOLD);
         if let Some(action) = &recommendation.action {
-            let (lines, _) = p.fonts.wrap(Display, &upper(action), BODY_PX, &[room], 1);
+            let (lines, _) = p.fonts.wrap(&upper(action), BODY_PX, &[room], 1);
             for (index, line) in lines.iter().enumerate() {
-                p.text(
-                    Display,
-                    line,
-                    LEFT,
-                    y + LEADING * (index + 1) as f32,
-                    BODY_PX,
-                    CREAM,
-                );
+                p.text(line, LEFT, y + LEADING * (index + 1) as f32, BODY_PX, CREAM);
             }
         }
     }
@@ -198,7 +172,6 @@ pub(super) fn source_status(p: &mut Painter, product_title: &str, sources: &[Sou
     let x = LEFT + 74.0;
     let heading = upper(&format!("No current data: {product_title}"));
     p.text_whole(
-        Display,
         &heading,
         x,
         TOP + 52.0,
@@ -207,7 +180,6 @@ pub(super) fn source_status(p: &mut Painter, product_title: &str, sources: &[Sou
         TITLE_YELLOW,
     );
     p.text(
-        Display,
         "NOT AN ALL-CLEAR. CONDITIONS ARE UNKNOWN UNTIL SOURCES REPORT.",
         x,
         TOP + 100.0,
@@ -223,11 +195,10 @@ pub(super) fn source_status(p: &mut Painter, product_title: &str, sources: &[Sou
         ("STATUS", STATUS_X),
         ("LAST SUCCESS", LAST_X),
     ] {
-        p.text(Display, label, at, header, META_PX, HEADING_INK);
+        p.text(label, at, header, META_PX, HEADING_INK);
     }
     if sources.is_empty() {
         p.text(
-            Display,
             "NO SOURCE IS REGISTERED FOR THIS SEGMENT.",
             LEFT,
             header + 70.0,
@@ -243,20 +214,15 @@ pub(super) fn source_status(p: &mut Painter, product_title: &str, sources: &[Sou
         // Source names step down to the metadata size rather than being cut.
         let room = STATUS_X - LEFT - 24.0;
         let px = p
-            .fit(
-                Display,
-                &source.display_name,
-                &[BODY_PX, 36.0, META_PX],
-                room,
-            )
+            .fit(&source.display_name, &[BODY_PX, 36.0, META_PX], room)
             .unwrap_or(META_PX);
-        p.text_whole(Display, &source.display_name, LEFT, y, px, room, WHITE);
+        p.text_whole(&source.display_name, LEFT, y, px, room, WHITE);
         let (label, shape, color) = source_state(source.state);
         p.shape(shape, STATUS_X + 16.0, y - 15.0, 16.0, color);
-        p.text(Display, label, STATUS_X + 46.0, y, 36.0, WHITE);
+        p.text(label, STATUS_X + 46.0, y, 36.0, WHITE);
         let last = source
             .last_success_unix
             .map_or_else(|| "NEVER".to_string(), |t| upper(&stamp(Some(t))));
-        p.text(Display, &last, LAST_X, y, 36.0, PALE_BLUE);
+        p.text(&last, LAST_X, y, 36.0, PALE_BLUE);
     }
 }

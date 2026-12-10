@@ -75,6 +75,7 @@ fn publication(news: usize) -> Publication {
         valid_until_unix: NOW + 7200,
         policy_version: "test".into(),
         credits: vec![credit("kev"), credit("news")],
+        claims: Vec::new(),
         views,
     }
 }

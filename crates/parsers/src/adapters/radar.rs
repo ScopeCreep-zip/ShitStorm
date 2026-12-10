@@ -232,7 +232,7 @@ pub fn parse(
         }
     }
     for o in out {
-        sink(o)?;
+        sink(o.into())?;
     }
     Ok(())
 }

@@ -30,6 +30,8 @@ pub enum Claim {
     Affected,
     /// A vendor-stated fixed version.
     Fix,
+    /// The reviewed action line on a vulnerability card (OWASP guidance, docs/08).
+    Action,
 }
 
 #[derive(Debug, Deserialize)]

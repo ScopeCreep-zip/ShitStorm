@@ -185,7 +185,7 @@ fn a_tampered_or_missing_map_falls_back_to_the_text_table() {
     fs::write(&path, bytes).unwrap();
     let mut tampered = Renderer::new(&dir).unwrap();
     assert!(!tampered.has_map());
-    assert!(tampered.has_licensed_fonts());
+    assert!(tampered.has_font());
     let warnings = tampered.warnings().join("\n");
     assert!(warnings.contains("map.world.admin0.110m"), "{warnings}");
     assert!(warnings.contains("text tables"), "{warnings}");

@@ -4,6 +4,7 @@
 //! function of stored observations and an explicit `as_of`.
 
 mod advisory;
+pub mod aired;
 pub mod assess;
 pub mod claims;
 pub mod config;
@@ -12,10 +13,13 @@ mod corrections;
 pub mod derive;
 mod desk;
 pub mod error;
+pub mod evidence;
 pub mod export;
+pub mod impact;
 pub mod ingest;
 pub mod legacy;
 pub mod lineage;
+mod owasp;
 pub mod publish;
 pub mod relevance;
 pub mod resolver;

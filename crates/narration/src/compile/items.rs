@@ -5,12 +5,13 @@
 //! (`Ctx::claim_sources`): the catalog listing, date, deadline and
 //! ransomware use to the KEV source, the probability to EPSS, the score to
 //! the record that scored it, the affected product to the record that
-//! named it. A claim whose source is missing or ambiguous is not spoken.
+//! named it, the action to the guidance claim's own credit. A claim whose
+//! source is missing or ambiguous is not spoken.
 
 use station_contracts::publication::{PatchItem, VulnerabilityCard};
-use station_contracts::scene::{PageBody, Scene};
+use station_contracts::scene::{Page, PageBody, Scene};
 
-use super::{Class, Ctx, Fill, NAME_CHARS, Sources};
+use super::{Class, Ctx, Fill, NAME_CHARS, STATEMENT_CHARS, Sources};
 use crate::format::{self, Slot};
 use crate::vocabulary::Claim;
 
@@ -84,10 +85,22 @@ fn card_lead(ctx: &mut Ctx<'_>, card: &VulnerabilityCard, cve: &Slot) -> Option<
     None
 }
 
+/// The action of a guidance claim, without the guidance edition the
+/// newsroom's template appends ("... Guidance: OWASP <project> <version>.").
+fn action_sentence(text: &str) -> &str {
+    text.split_once(" Guidance: ")
+        .map_or(text, |(action, _)| action)
+}
+
 /// A card's own detail page (one card on the page) reads its lead and
 /// details. A board page reads the lead of each card that has no detail
 /// page in the scene, so no card is introduced twice.
-pub(super) fn vulnerabilities_units(ctx: &mut Ctx<'_>, scene: &Scene, cards: &[VulnerabilityCard]) {
+pub(super) fn vulnerabilities_units(
+    ctx: &mut Ctx<'_>,
+    scene: &Scene,
+    page: &Page,
+    cards: &[VulnerabilityCard],
+) {
     let details = cards.len() == 1;
     let alone = |cve: &str| {
         scene.pages.iter().any(|p| {
@@ -115,6 +128,17 @@ pub(super) fn vulnerabilities_units(ctx: &mut Ctx<'_>, scene: &Scene, cards: &[V
                 let slots = vec![("source", kev.slot())];
                 ctx.say_one(Class::Supporting, "vulnerabilities.ransomware", slots);
             }
+        }
+        // What to do, from the reviewed guidance claim and credited to it
+        // alone, ahead of the probability and score it outranks for a viewer.
+        let claim = (card.action_claim_id.as_ref())
+            .and_then(|id| page.claims.iter().find(|c| &c.claim_id == id));
+        if let Some(claim) = claim
+            && let Some(src) = ctx.claim_sources(&[&claim.credit_ids], Claim::Action, true)
+            && let Some(action) = ctx.closing_text(action_sentence(&claim.text), STATEMENT_CHARS)
+        {
+            let slots = vec![("action", action), ("source", src.slot())];
+            ctx.say_one(Class::Supporting, "vulnerabilities.action", slots);
         }
         if lead != Lead::Probability
             && let (Some(src), Some(p)) = (

@@ -114,7 +114,7 @@ fn no_data_ticker_speaks_to_viewers_with_attributed_guidance() {
     assert_eq!(
         plan.ticker[0],
         format!(
-            "No new reports from monitored sources. This is not an all-clear. - {}",
+            "Calm, with no new reports from monitored sources. No report is not the same as no risk. - {}",
             station.name
         )
     );
@@ -261,4 +261,42 @@ fn an_urgent_record_is_never_held_behind_routine_ones_by_the_cooldown() {
     );
     let pages = vulnerability_cards(&plan);
     assert_eq!(pages[0][0], urgent_id, "{pages:?}");
+}
+
+#[test]
+fn a_card_carries_its_resolved_action_claim_and_its_credit() {
+    let mut p = publication(1);
+    p.credits.push(credit("owasp", "OWASP"));
+    p.claims.push(PublishedClaim {
+        claim_id: "claim-action".into(),
+        text: "Apply the vendor update. Guidance: OWASP Cheat Sheet Series 2026.".into(),
+        kind: "local".into(),
+        verification: "local".into(),
+        credit_ids: ids("owasp"),
+    });
+    p.views.vulnerabilities[0].action_claim_id = Some("claim-action".into());
+    let aired = plan(BLOCK, Some(&p), NOW);
+    let page = &scene(&aired, "vulnerabilities").pages[0];
+    assert_eq!(page.claims, p.claims);
+    assert!(page.credit_ids.contains(&"owasp".to_string()));
+    assert!(page.credits.contains(&"OWASP".to_string()));
+    // The action's credit stays with the action: the catalog and
+    // probability lines on the ticker name their own sources only.
+    let kev = aired
+        .ticker
+        .iter()
+        .filter(|e| e.contains("known exploited"));
+    assert!(kev.clone().count() > 0, "{:?}", aired.ticker);
+    assert!(
+        kev.chain(aired.ticker.iter().filter(|e| e.contains("chance")))
+            .all(|e| !e.contains("OWASP"))
+    );
+
+    // A claim id the publication does not hold puts nothing on the page.
+    p.views.vulnerabilities[0].action_claim_id = Some("missing".into());
+    p.claims.clear();
+    let aired = plan(BLOCK, Some(&p), NOW);
+    let page = &scene(&aired, "vulnerabilities").pages[0];
+    assert!(page.claims.is_empty());
+    assert!(!page.credit_ids.contains(&"owasp".to_string()));
 }

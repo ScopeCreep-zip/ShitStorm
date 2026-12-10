@@ -1,0 +1,181 @@
+{
+  "retrieved": "2026-12-10",
+  "evidence": {
+    "kev": {
+      "repository": "cisagov/kev-data",
+      "commit": "95d8a491b664e83433f42c1dbbec173a53182d21",
+      "path": "known_exploited_vulnerabilities.json",
+      "sha256": "7228122a57127d8b3c34851c9b7848351383c3b72fe76664c0be64951e95e55b",
+      "catalog_version": "2026.12.09"
+    },
+    "cve_sample": {
+      "repository": "CVEProject/cvelistV5",
+      "commit": "c62727c7c6e760bef21a877a84dfa0e60bcb6b32",
+      "sha256": "16eb6d130f32aa4f6303c1cf7fa05c539f07896a595afca37fcb2ac0e50b7ec1"
+    },
+    "cwe": {
+      "api": "https://cwe-api.mitre.org/api/v1",
+      "content_version": "4.21",
+      "top25_view": "1435",
+      "top25_year": 2025,
+      "top25": [
+        "CWE-79",
+        "CWE-89",
+        "CWE-352",
+        "CWE-862",
+        "CWE-787",
+        "CWE-22",
+        "CWE-416",
+        "CWE-125",
+        "CWE-78",
+        "CWE-94",
+        "CWE-120",
+        "CWE-434",
+        "CWE-476",
+        "CWE-121",
+        "CWE-502",
+        "CWE-122",
+        "CWE-863",
+        "CWE-20",
+        "CWE-284",
+        "CWE-200",
+        "CWE-306",
+        "CWE-918",
+        "CWE-77",
+        "CWE-639",
+        "CWE-770"
+      ]
+    }
+  },
+  "projects": {
+    "cheat-sheets": {
+      "repository": "OWASP/CheatSheetSeries",
+      "tag": null,
+      "commit": "d2c42cf6e5f92ff1dc0921d2e2f01eabd966e85d",
+      "files": {
+        "cheatsheets/Authentication_Cheat_Sheet.md": "5a77b43879e1b14dde056298e2c55405fd566f4fd619a14894d3fdc1ac421d72",
+        "cheatsheets/Authorization_Cheat_Sheet.md": "fb8b6e5c60ed783025beefb5049142fd9da02d01f5c95de18a19d26479737975",
+        "cheatsheets/C-Based_Toolchain_Hardening_Cheat_Sheet.md": "f26ae8be5b1d7649f8cdcf363d1d49b76ba2dfebeaed1d4c16bff2466b7f4bde",
+        "cheatsheets/CORS_Security_Cheat_Sheet.md": "be0aa52d21fddcb446ddb073c982c5542bf57f1888fabd617bfd4b27869092f2",
+        "cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.md": "dfa755756257d3b9f2a0b81679b7c493136cab13254b08dd0f98267807e36bfe",
+        "cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.md": "674f064ba5d56c28f7cad85c92db56c0fc6902a395c2aa2a790ecf18b9efa6fa",
+        "cheatsheets/Cryptographic_Storage_Cheat_Sheet.md": "9bdcb00e6ea9318f6a0cb33b388dab4e5d08ae92b82d16083ddb971546866594",
+        "cheatsheets/Denial_of_Service_Cheat_Sheet.md": "667446e7c75a9bd1ef971162bc22a478075478234eb157c5ad080caf6a52ddee",
+        "cheatsheets/Deserialization_Cheat_Sheet.md": "a822b4248810a77d6a6de53f41a8c5723ceba8e6d097c7990567b64dd8809fed",
+        "cheatsheets/Error_Handling_Cheat_Sheet.md": "14314923abd95f117192bd7fcae2d9c313b476229fd55f4db6caa5c82d2d9dd1",
+        "cheatsheets/File_Upload_Cheat_Sheet.md": "04a60259450e210c7a207f3619fcf268d0a8039885481199930a7008d70be1b3",
+        "cheatsheets/HTTP_Request_Smuggling_Prevention_Cheat_Sheet.md": "d445e0dbb43621a602c88fe34fb2f7e0b15110b453d6ecc2978bac653e90b723",
+        "cheatsheets/Injection_Prevention_Cheat_Sheet.md": "c1e78715596c89402f1646ce155914f0b127f9d124c3f10f0e77c890b42efe0d",
+        "cheatsheets/Input_Validation_Cheat_Sheet.md": "44d7f1ee743afe4403cde74af4d8ca0c3440eeae624425423e96c1ebe57cd146",
+        "cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.md": "3b0cef632300124beb38ba4169cc163cfce44dd768885e58fb56b4285c42da7f",
+        "cheatsheets/Logging_Cheat_Sheet.md": "7d7624e56d5d53e92360916e0791291e7c74c7da19d03942c7b177fd164d72f7",
+        "cheatsheets/Multifactor_Authentication_Cheat_Sheet.md": "7b3e8393cf7ab18f4ff16d6c429bd83a3748d2f0caa79a3a81b0e2df98a2731c",
+        "cheatsheets/Network_Segmentation_Cheat_Sheet.md": "dcac7ea438e58fc2959e774e1072f4f3f8995ffd7629238896e4b85653a6e348",
+        "cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.md": "b497005071ae30fce01d1e911a4a7ee5375157496b92b8f1a497b3224fb32d6d",
+        "cheatsheets/Password_Storage_Cheat_Sheet.md": "5004d1ead2dfa8270df8be7789c9decb39746261639ddf271e24ba1ac68b32a1",
+        "cheatsheets/Path_Traversal_Prevention_Cheat_Sheet.md": "a21ddb414f19267b714a3191083ae2de68c5a4a01390bacf22184953a37a115f",
+        "cheatsheets/Prototype_Pollution_Prevention_Cheat_Sheet.md": "468f9279555b7bf3205e7dfa79edf6e2186da27f7f2f24879fe6065fe6e42beb",
+        "cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.md": "6c377eef95804d03ed29c27b8002a1d714ced833dfc651e1ee69ccf4abdadd6b",
+        "cheatsheets/Secrets_Management_Cheat_Sheet.md": "201bf1c6e751123d3f256d5bc83e040394e48ba38f85c13a64f5b0c34e07bc1a",
+        "cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.md": "f30e5c4c62a92ad602c07a79eae291dd055303dcc5f4fd45536111201114b655",
+        "cheatsheets/Server_Side_Template_Injection_Prevention_Cheat_Sheet.md": "b21ce4d14d7af3f964682707d3c49202a7bae030fd13b63a699f3502fa703fd6",
+        "cheatsheets/Session_Management_Cheat_Sheet.md": "1018bc5674515576c302f9576da3e9e65e0cc8c22ead94853bb05b2b642a1831",
+        "cheatsheets/Software_Supply_Chain_Security_Cheat_Sheet.md": "55d81a2d3a3f5396af33f8c71c6812951aeec9ae1b4a04b9223bfa41c2e0e2a5",
+        "cheatsheets/Transport_Layer_Security_Cheat_Sheet.md": "b5be86bcfe5c984150d7111624f77a132b7fa180412928d4712ed1d2ce76b60d",
+        "cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.md": "e9cc4acd0ed7bb9af6f2e4385f707ba2dbdd6e9e77fef281e2bcee8536d8d4b1",
+        "cheatsheets/Virtual_Patching_Cheat_Sheet.md": "6f3d90952b5fa8e4c3548703bc335c1fe30201cdd87822b937c7e84ca8b88b5b",
+        "cheatsheets/Vulnerable_Dependency_Management_Cheat_Sheet.md": "77e7a460c4072442d524394109125391317d61961db78c3cdc2dd771c006872a",
+        "cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.md": "9363b0048b473dba0b9c3a87bc18b12b3fc910475cf24f6fa63171d1ea9b1afb",
+        "cheatsheets/XML_Security_Cheat_Sheet.md": "106447e90f9dad45fa0167d0818954face499218768a773bad28f59ba7c42f92"
+      }
+    },
+    "top10": {
+      "repository": "OWASP/Top10",
+      "tag": null,
+      "commit": "3a31f35346c3f4e90f350395124382fa53af2afe",
+      "files": {
+        "2025/docs/en/A01_2025-Broken_Access_Control.md": "d6ebc4e65422ff4fa32c310dec3c20ed6e804edfd2d06c7e5b8a802645f556ec",
+        "2025/docs/en/A02_2025-Security_Misconfiguration.md": "0df66f6c3e23ee8234567b20de786bf579dac1561632dd532d64130bb2aa2d75",
+        "2025/docs/en/A03_2025-Software_Supply_Chain_Failures.md": "d4108c04991ef2f5ab1d8ef301b51cfeef0fea35c550665c3dcfba7aa346758e",
+        "2025/docs/en/A04_2025-Cryptographic_Failures.md": "43d7da6637dc9d7ad7d9f7a017afc36123beb96c13d4e35d986f89bca341eaad",
+        "2025/docs/en/A05_2025-Injection.md": "d617676bd8d03ab656a481d97a3e8abd2a6241f22ea10326ad05120ba07494ec",
+        "2025/docs/en/A06_2025-Insecure_Design.md": "e2b2f572b43ed5a4a82d2b1207c067687c321ecc683893f6bd4c2d2d467e22e4",
+        "2025/docs/en/A07_2025-Authentication_Failures.md": "9f98e0c8f055b0c87b67078ae9af4799a9f8caf0736a3fdcd66b1b092b1c60da",
+        "2025/docs/en/A08_2025-Software_or_Data_Integrity_Failures.md": "3739748e2cb72c3935dbab9236ac5cb5061da39a1891362369af0c27102a26ca",
+        "2025/docs/en/A09_2025-Security_Logging_and_Alerting_Failures.md": "87121126d307ea09dbf073b090609c861c9ded6dc654f73c5ea6436b9522e9c8",
+        "2025/docs/en/A10_2025-Mishandling_of_Exceptional_Conditions.md": "1e05837530582feb3e96d84160cd2286d5ba93348fedca2d8f8fb35eecc27ac4"
+      }
+    },
+    "asvs": {
+      "repository": "OWASP/ASVS",
+      "tag": "v5.0.0_release",
+      "commit": "5cf9b032440be53ce345ab3c130fda46ba1ce7a2",
+      "files": {
+        "5.0/en/0x10-V1-Encoding-and-Sanitization.md": "8c0e36a42c3cbf711e2579eb68e1fea8090f52301cac7c400d7c392207b24ee7",
+        "5.0/en/0x22-V13-Configuration.md": "f66ef1306eba07e04fcd0f23b52d082747f1b4fba0a19934167fb35507afba6d",
+        "5.0/en/0x24-V15-Secure-Coding-and-Architecture.md": "4c068e82b157159e9ab7099daecb40af4c2642ad791751f791a26785dead6b22"
+      }
+    },
+    "api-top10": {
+      "repository": "OWASP/API-Security",
+      "tag": "v2.7.0",
+      "commit": "c697e4d031b7a4966863a4923f46d9c666c4b449",
+      "files": {
+        "editions/2023/en/0xa1-broken-object-level-authorization.md": "f5a827897509a005095c306d05e56b8dc713717a78cb5360a2ba4b3c29bf4b2b",
+        "editions/2023/en/0xa2-broken-authentication.md": "9c15446740599f7bcf709a406ca5627028793e701dd1798ba711a95e9b933971",
+        "editions/2023/en/0xa5-broken-function-level-authorization.md": "bdaf0f1f0ec6e527c0c30aaca50a7328ed5b3c386bf6ab86e878116f4a3dd808"
+      }
+    },
+    "masvs": {
+      "repository": "OWASP/masvs",
+      "tag": "v2.1.0",
+      "commit": "8e133d09f4140518ed04cc254b18be9ff4990ffc",
+      "files": {
+        "controls/MASVS-CODE-1.md": "60bd25bf9dbb8007aca71779c5982b1145f983a5eab6f7dcf030a9890bc71475",
+        "controls/MASVS-CODE-2.md": "4eb495bc5c963834763fa759d10be2a64cf0583d4dc7582687b477fdda633fa7"
+      }
+    },
+    "mastg": {
+      "repository": "OWASP/mastg",
+      "tag": "v2.0.0",
+      "commit": "990472dbcffe126f5556045d60270c4ffdfdde72",
+      "files": {
+        "best-practices/MASTG-BEST-0010.md": "ba6103ed15a1a613ebb2ada853b7d983f5be3ec0a28259c54c8d71959f15ba01"
+      }
+    },
+    "llm-top10": {
+      "repository": "GenAI-Security-Project/GenAI-LLM-Top10",
+      "tag": null,
+      "commit": "9253e38ade58e959b531c0c5c9a4842272c9cd0e",
+      "files": {
+        "2026/final/LLM01_PromptInjection.md": "ff036047755c505e6d7837a0114f6056f8f751a3628061b6711b6eac19e1f8b0",
+        "2026/final/LLM03_ExcessiveAgency.md": "e961d0d9fe8382be4086aaddd65c1fad0d5d53220174493fe8c287f864c0529e",
+        "2026/final/LLM10_ImproperOutputHandling.md": "d61a5ca0eddb38cdd0f485d642ed263c259638e2f1cf82eb1563c064491d67f0"
+      }
+    },
+    "aibom": {
+      "repository": "GenAI-Security-Project/aibom-generator",
+      "tag": null,
+      "commit": "45851cb96dbe16209f29c88fc3f5b9d9d19ecf7e",
+      "files": {
+        "README.md": "bc9e824a09f81116d6305862d242b35c08e9223cf4d8b934a0ebc27e89f7e39f"
+      }
+    },
+    "cyclonedx": {
+      "repository": "CycloneDX/specification",
+      "tag": "1.7.2",
+      "commit": "349314a9d7671d7d2ca5b711a725f49a73979da6",
+      "files": {
+        "schema/bom-1.7.schema.json": "73308edec3ab2d38bfffd993e96a042b594314143b6971a6e9ed98bbb6bd76ce"
+      }
+    },
+    "scvs": {
+      "repository": "OWASP/Software-Component-Verification-Standard",
+      "tag": "1.0",
+      "commit": "c4e5bc8d15f85a82c02f343467c44bd2c28d7bf9",
+      "files": {
+        "en/0x10-V1-Inventory.md": "fac46fbe9f4c453950e4bb56dada99545ce52c85da0a7e04cf7554ea6b65efa3"
+      }
+    }
+  }
+}

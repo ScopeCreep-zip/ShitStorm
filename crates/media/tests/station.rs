@@ -89,6 +89,29 @@ fn renders_published_and_fallback_programme_and_logs_as_aired() {
         "publication not used"
     );
     assert!(records.iter().any(|r| r["variant"] == "forced_fallback"));
+    // The newsroom's projection: each item a live page drew, with the
+    // revision and time it last aired; nothing from fallback pages.
+    let index = station_contracts::aired::AiredIndex::from_json(
+        &std::fs::read_to_string(state.join(station_contracts::aired::AIRED_INDEX_PATH)).unwrap(),
+    )
+    .unwrap();
+    assert!(!index.items.is_empty());
+    for (item, aired) in &index.items {
+        let last = records
+            .iter()
+            .rev()
+            .find(|r| {
+                r["variant"] == "live"
+                    && r["evidence_ids"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|e| e == item)
+            })
+            .unwrap_or_else(|| panic!("{item} never aired live"));
+        assert_eq!(last["publication_revision"], aired.publication_revision);
+        assert_eq!(last["end_unix"], aired.aired_unix);
+    }
     let _ = std::fs::remove_dir_all(&state);
 }
 
@@ -188,6 +211,11 @@ fn without_a_publication_every_data_slot_uses_its_fallback() {
     drop(frames);
     let records = as_aired(&state, rundown.cues.len());
     assert!(records.iter().all(|r| r["publication_id"].is_null()));
+    assert!(
+        !state
+            .join(station_contracts::aired::AIRED_INDEX_PATH)
+            .exists()
+    );
     let fallbacks = records
         .iter()
         .filter(|r| !r["scene_fallback"].is_null())
@@ -217,7 +245,7 @@ fn urgent_takeover(
     let counters = Arc::new(Counters::default());
     let (mut frames, _audio) =
         station::build(&root(), &state, &design, &controls, &counters, block).unwrap();
-    // Mid-way through the conditions page (frames 240-1800).
+    // Mid-way through a conditions slot page (the slot is frames 240-1800).
     let at = 900;
     frame(&mut frames, block, at);
     let revision = publication["revision"].as_u64().unwrap();
@@ -277,8 +305,13 @@ fn a_new_correction_takes_over_at_the_next_page_boundary() {
             "credit_ids": ["wire"],
         }]);
     });
-    // The conditions page runs to frame 1800: the next page boundary.
-    assert_eq!(first_new, 1800);
+    // Not mid-page: at the next page boundary inside the conditions slot
+    // (frames 240-1800; the Local Forecast page leads it), which the
+    // record below confirms is a page start.
+    assert!(
+        first_new > 900 && first_new <= 1800,
+        "took over at {first_new}"
+    );
     let boundary = records
         .iter()
         .any(|r| r["start_frame"] == first_new && r["substitutions"][0] == "urgent_takeover");

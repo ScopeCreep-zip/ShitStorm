@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use station_contracts::publication::{PUBLICATION_SCHEMA_VERSION, Publication};
+use station_contracts::publication::{PUBLICATION_SCHEMA_VERSION, Publication, PublishedClaim};
 
 use crate::config::Config;
 use crate::derive::{Derived, Snapshot, derive};
@@ -38,11 +38,28 @@ pub fn build(cfg: &Config, derived: &Derived, revision: u64, as_of: i64) -> Resu
         valid_until_unix: as_of + rules::PUBLICATION_VALIDITY,
         policy_version: cfg.policy_version(),
         credits: derived.credits.clone(),
+        claims: published_claims(derived),
         views: derived.views.clone(),
     };
     let digest = sha256_hex(&serde_json::to_vec(&publication)?);
     publication.publication_id = format!("pub-{}", &digest[..32]);
     Ok(publication)
+}
+
+/// The claims view items name, as pages bind them: every claim of the
+/// derivation, in claim-store order.
+fn published_claims(derived: &Derived) -> Vec<PublishedClaim> {
+    derived
+        .claims
+        .iter()
+        .map(|c| PublishedClaim {
+            claim_id: c.claim_id.clone(),
+            text: c.text.clone(),
+            kind: c.kind.as_str().into(),
+            verification: c.verification.into(),
+            credit_ids: c.credits.iter().map(|k| k.credit_id.clone()).collect(),
+        })
+        .collect()
 }
 
 pub fn to_bytes(publication: &Publication) -> Result<Vec<u8>> {
@@ -124,7 +141,8 @@ pub fn publish(
     }
     let snapshot = Snapshot::new(store.load_observations(as_of)?, as_of)
         .with_checks(store.load_source_checks(as_of)?);
-    let prior = store.load_prior()?;
+    let mut prior = store.load_prior()?;
+    prior.aired = crate::aired::load(state);
     let derived = derive(cfg, &snapshot, &prior);
     let revision = store.latest_revision()? + 1;
     let publication = build(cfg, &derived, revision, as_of)?;

@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use station_contracts::publication::{
-    BulletinItem, CorrectionItem, Credit, NewsItem, Scope, ScopeAssessment, StrategicSignificance,
-    ThreatOutlook,
+    BulletinItem, CorrectionItem, Credit, IncidentItem, IncidentPhase, NewsItem, Scope,
+    ScopeAssessment, StrategicSignificance, ThreatOutlook,
 };
 use station_contracts::scene::{BlockPlan, Page, PageBody, Scene, SpeechCue};
 use station_narration::caption::CaptionFit;
@@ -43,6 +43,7 @@ fn compile(product: &str, body: PageBody, revision: Option<u64>) -> Vec<SpeechCu
         credit_ids: vec![],
         evidence_ids: vec![],
         expires_unix: None,
+        claims: vec![],
     };
     let plan = BlockPlan {
         block_index: 2_994_624,
@@ -89,11 +90,44 @@ fn news_names_the_cve_and_never_the_headline() {
         overflow_credit_ids: vec![],
     };
     let cues = compile("news", PageBody::News { items: vec![item] }, Some(3));
-    assert_eq!(captions(&cues)[1], "Example Wire reports on CVE-2026-0001.");
+    assert_eq!(
+        captions(&cues)[1],
+        "Example Wire is reporting on CVE-2026-0001."
+    );
     assert!(cues.iter().all(|c| !c.spoken.contains("headline")));
     assert!(
         cues.iter().all(|c| c.revision == Some(3)),
         "cues carry the revision"
+    );
+}
+
+#[test]
+fn an_unrated_disruption_says_the_provider_has_not_rated_it() {
+    let item = |provider: &str| IncidentItem {
+        incident_id: "i".into(),
+        provider: provider.into(),
+        title: "Elevated error rates".into(),
+        phase: IncidentPhase::Disruption,
+        provider_severity: None,
+        components: vec![],
+        started_unix: None,
+        updated_unix: None,
+        credit_ids: vec!["wire".into()],
+        overflow_credit_ids: vec![],
+    };
+    let cues = compile(
+        "radar",
+        PageBody::Incidents {
+            items: vec![item("Example Cloud"), item("Example Wire")],
+        },
+        None,
+    );
+    assert_eq!(
+        captions(&cues)[1..],
+        [
+            "An isolated disruption at Example Cloud, which has not rated its severity, according to Example Wire.",
+            "An isolated disruption at Example Wire, which has not rated its severity.",
+        ]
     );
 }
 
@@ -112,7 +146,7 @@ fn bulletin_speaks_issuer_and_scope_and_needs_a_scope() {
     let cues = compile("news", PageBody::Bulletin { item }, Some(1));
     assert_eq!(
         captions(&cues)[1],
-        "CISA issued a security bulletin for consumers."
+        "CISA has issued a security bulletin for consumers."
     );
     assert!(cues.iter().all(|c| !c.spoken.contains("Free text")));
 }

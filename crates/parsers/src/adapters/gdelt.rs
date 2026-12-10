@@ -140,7 +140,7 @@ pub fn parse(
         out.push(d.finish(receipt)?);
     }
     for o in out {
-        sink(o)?;
+        sink(o.into())?;
     }
     Ok(())
 }

@@ -3,13 +3,14 @@ use super::chrome::{
     BODY_PX, HEADING_INK, LEFT, META_PX, PRIMARY_PX, RIGHT, SECONDARY_PX, TOP, column_header,
 };
 use crate::canvas::{CREAM, GOLD, Painter, Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE};
-use crate::text::Face::Display;
 use station_contracts::publication::VulnerabilityCard;
 
 // Vulnerability board columns (R04).
-pub(super) const VULN_PRODUCT_X: f32 = 500.0;
-const VULN_MARKS_X: f32 = 1190.0;
-const VULN_CVSS_RIGHT: f32 = 1470.0;
+// Columns budgeted in 24 px body cells: CVE (16), product (33), two marks,
+// CVSS (4) and KEV due date (10), right-aligned at the body edge.
+pub(super) const VULN_PRODUCT_X: f32 = 540.0;
+const VULN_MARKS_X: f32 = 1354.0;
+const VULN_CVSS_RIGHT: f32 = 1536.0;
 
 /// Vulnerability board: one aligned upper-case row per catalog entry under
 /// a stable heading (R04); a page with a single entry is its detail page.
@@ -44,7 +45,7 @@ fn mark_key(p: &mut Painter) {
     // Below the last possible row and clear of a raised footer.
     let y = body_bottom(p) + if p.raise > 0.0 { 10.0 } else { 4.0 };
     p.shape(Shape::Square, LEFT + 12.0, y - 11.0, 12.0, GOLD);
-    let end = p.text(Display, "KNOWN EXPLOITED", LEFT + 34.0, y, META_PX, GOLD);
+    let end = p.text("KNOWN EXPLOITED", LEFT + 34.0, y, META_PX, GOLD);
     p.shape(
         Shape::TriangleBang,
         end + 46.0,
@@ -53,7 +54,6 @@ fn mark_key(p: &mut Painter) {
         WARNING_ORANGE,
     );
     p.text(
-        Display,
         "KNOWN RANSOMWARE USE",
         end + 70.0,
         y,
@@ -79,14 +79,13 @@ fn board(p: &mut Painter, cards: &[VulnerabilityCard]) {
         let y = row(usize::from(index)) - f32::from(index) * lift;
         // The identifier is drawn whole at body size; the column fits the
         // longest CVE form.
-        p.text(Display, &card.cve_id, LEFT, y, BODY_PX, TITLE_YELLOW);
+        p.text(&card.cve_id, LEFT, y, BODY_PX, TITLE_YELLOW);
         p.text_whole(
-            Display,
             &product(card),
             VULN_PRODUCT_X,
             y,
             BODY_PX,
-            VULN_MARKS_X - VULN_PRODUCT_X - 24.0,
+            VULN_MARKS_X - VULN_PRODUCT_X - 12.0,
             WHITE,
         );
         let mut x = VULN_MARKS_X + 14.0;
@@ -98,9 +97,9 @@ fn board(p: &mut Painter, cards: &[VulnerabilityCard]) {
             p.shape(Shape::TriangleBang, x, y - 15.0, 15.0, WARNING_ORANGE);
         }
         let cvss = cvss_score(card).map_or_else(|| "N/A".to_string(), |s| format!("{s:.1}"));
-        p.text_right(Display, &cvss, VULN_CVSS_RIGHT, y, BODY_PX, WHITE);
+        p.text_right(&cvss, VULN_CVSS_RIGHT, y, BODY_PX, WHITE);
         let due = card.kev_due_date.as_deref().unwrap_or("NONE");
-        p.text_right(Display, due, RIGHT, y, BODY_PX, CREAM);
+        p.text_right(due, RIGHT, y, BODY_PX, CREAM);
     }
     mark_key(p);
 }
@@ -113,28 +112,20 @@ fn board(p: &mut Painter, cards: &[VulnerabilityCard]) {
     reason = "the detail page has at most six measurement rows"
 )]
 fn detail(p: &mut Painter, card: &VulnerabilityCard) {
-    p.text(
-        Display,
-        &card.cve_id,
-        LEFT,
-        TOP + 64.0,
-        PRIMARY_PX,
-        TITLE_YELLOW,
-    );
+    p.text(&card.cve_id, LEFT, TOP + 64.0, PRIMARY_PX, TITLE_YELLOW);
     let room = RIGHT - LEFT;
     let product = product(card);
     let px = p
-        .fit(Display, &product, &[SECONDARY_PX, BODY_PX], room)
+        .fit(&product, &[SECONDARY_PX, BODY_PX], room)
         .unwrap_or(BODY_PX);
-    p.text_whole(Display, &product, LEFT, TOP + 124.0, px, room, WHITE);
+    p.text_whole(&product, LEFT, TOP + 124.0, px, room, WHITE);
     let name = card
         .name
         .as_deref()
         .unwrap_or("No description supplied by the source");
-    let (lines, _) = p.fonts.wrap(Display, &upper(name), BODY_PX, &[room], 2);
+    let (lines, _) = p.fonts.wrap(&upper(name), BODY_PX, &[room], 2);
     for (index, line) in lines.iter().enumerate() {
         p.text(
-            Display,
             line,
             LEFT,
             TOP + 182.0 + index as f32 * 54.0,
@@ -195,14 +186,7 @@ fn detail(p: &mut Painter, card: &VulnerabilityCard) {
         ("Fix", fix.to_string()),
     ];
     let top = TOP + 314.0;
-    p.text(
-        Display,
-        "MEASUREMENTS",
-        LEFT,
-        top - 54.0,
-        META_PX,
-        HEADING_INK,
-    );
+    p.text("MEASUREMENTS", LEFT, top - 54.0, META_PX, HEADING_INK);
     for (index, (label, value)) in cells.iter().enumerate() {
         let baseline = top + (index / 2) as f32 * 68.0;
         let span = columns[index % 2];
@@ -238,15 +222,14 @@ mod tests {
     use crate::text::Fonts;
     use std::path::PathBuf;
 
-    /// With the licensed faces the longest CVE form fits its column at body
+    /// With the bundled face the longest CVE form fits its column at body
     /// size, so the identifier is never shortened.
     #[test]
     fn a_long_cve_identifier_fits_its_column_at_body_size() {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let loaded = crate::assets::load(&root);
-        let mut fonts =
-            Fonts::new(loaded.primary_font, loaded.accent_font).with_display(loaded.display_font);
-        assert!(fonts.has_display());
-        assert!(fonts.width(Display, "CVE-2099-1234567", BODY_PX) < VULN_PRODUCT_X - LEFT - 16.0);
+        let mut fonts = Fonts::new(loaded.fonts);
+        assert!(fonts.has_font());
+        assert!(fonts.width("CVE-2099-1234567", BODY_PX) < VULN_PRODUCT_X - LEFT - 16.0);
     }
 }

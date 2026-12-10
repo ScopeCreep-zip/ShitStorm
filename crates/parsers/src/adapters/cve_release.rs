@@ -26,14 +26,15 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 use serde_json::Value;
+use station_contracts::extension::{Facts, Ssvc, collect_cwes};
 use station_contracts::observation::{
-    Affected, AffectedStatus, Payload, RecordState, Severity, Vulnerability,
+    Affected, AffectedStatus, Observation, Payload, RecordState, Severity, Vulnerability,
 };
 use zip::ZipArchive;
 
 use super::{EXCERPT_MAX, NAME_MAX, https_url};
 use crate::sanitize::{clean, is_cve_id};
-use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
+use crate::{Draft, Limits, Output, ParseError, Receipt, Sink, timefmt};
 
 const AFFECTED_MAX: usize = 256;
 const REFERENCES_MAX: usize = 32;
@@ -190,13 +191,60 @@ fn affected_from(cna: Option<&Value>) -> Result<Vec<Affected>, ParseError> {
     Ok(out)
 }
 
-/// One CVE record. `Ok(None)` for states that are neither published nor
-/// rejected.
+/// CISA's SSVC decision points from its ADP container's `metrics[].other`
+/// entry of type `ssvc`. Missing or unrecognised decision points yield
+/// nothing rather than a partial assessment.
+fn ssvc_from(adp: &Value) -> Result<Option<Ssvc>, ParseError> {
+    let Some(content) = adp
+        .get("metrics")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(16)
+        .filter_map(|m| m.get("other"))
+        .find(|o| o.get("type").and_then(Value::as_str) == Some("ssvc"))
+        .and_then(|o| o.get("content"))
+    else {
+        return Ok(None);
+    };
+    let option = |name: &str| {
+        content
+            .get("options")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .take(16)
+            .find_map(|o| o.get(name).and_then(Value::as_str))
+    };
+    let (Some(exploitation), Some(automatable), Some(technical_impact), Some(version)) = (
+        option("Exploitation").filter(|v| ["none", "poc", "active"].contains(v)),
+        option("Automatable").filter(|v| ["yes", "no"].contains(v)),
+        option("Technical Impact").filter(|v| ["partial", "total"].contains(v)),
+        content.get("version").and_then(Value::as_str),
+    ) else {
+        return Ok(None);
+    };
+    Ok(Some(Ssvc {
+        version: clean(version, 16)?,
+        assessed_at: timefmt::normalize_opt(content.get("timestamp").and_then(Value::as_str)),
+        assessor: clean(
+            str_at(adp, &["providerMetadata", "shortName"]).unwrap_or("CISA-ADP"),
+            64,
+        )?,
+        exploitation: exploitation.to_string(),
+        automatable: automatable.to_string(),
+        technical_impact: technical_impact.to_string(),
+    }))
+}
+
+/// One CVE record and its sidecars: CISA's SSVC assessment and the CNA's
+/// CWE ids, each if the record has them. `Ok(None)` for states that are
+/// neither published nor rejected.
 pub fn record(
     bytes: &[u8],
     expected_id: &str,
     receipt: &Receipt,
-) -> Result<Option<station_contracts::observation::Observation>, ParseError> {
+) -> Result<Option<(Observation, Vec<Output>)>, ParseError> {
     let v: Value = super::json(bytes)
         .map_err(|e| ParseError::malformed(format!("{expected_id}: {}", e.detail)))?;
     if v.get("dataType").and_then(Value::as_str) != Some("CVE_RECORD") {
@@ -228,7 +276,7 @@ pub fn record(
             };
             let mut d = Draft::new(id, revision, Payload::Vulnerability(payload));
             d.published_at = timefmt::normalize_opt(str_at(&v, &["cveMetadata", "dateRejected"]));
-            return d.finish(receipt).map(Some);
+            return Ok(Some((d.finish(receipt)?, Vec::new())));
         }
         _ => return Ok(None),
     }
@@ -286,9 +334,36 @@ pub fn record(
         severity: cvss.into_iter().collect(),
         references,
     };
+    let ssvc = match cisa_adp {
+        Some(adp) => ssvc_from(adp)?,
+        None => None,
+    };
     let mut d = Draft::new(id, revision, Payload::Vulnerability(payload));
     d.published_at = timefmt::normalize_opt(str_at(&v, &["cveMetadata", "datePublished"]));
-    d.finish(receipt).map(Some)
+    let cwes = cwes_from(cna);
+    let o = d.finish(receipt)?;
+    let mut sidecars: Vec<Output> = ssvc
+        .map(|s| Output::sidecar(&o, Facts::Ssvc(s)))
+        .into_iter()
+        .collect();
+    if !cwes.is_empty() {
+        sidecars.push(Output::sidecar(&o, Facts::Weaknesses { cwes }));
+    }
+    Ok(Some((o, sidecars)))
+}
+
+/// The CNA's `problemTypes[].descriptions[].cweId`, in record order.
+fn cwes_from(cna: Option<&Value>) -> Vec<String> {
+    let ids = cna
+        .and_then(|c| c.get("problemTypes"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(64)
+        .filter_map(|p| p.get("descriptions").and_then(Value::as_array))
+        .flat_map(|d| d.iter().take(64))
+        .filter_map(|d| d.get("cweId").and_then(Value::as_str));
+    collect_cwes(ids)
 }
 
 /// The entry count the archive's own end-of-central-directory record
@@ -488,8 +563,11 @@ pub(crate) fn records<R: Read + Seek>(
             ));
         }
         budget -= n;
-        if let Some(observation) = record(&buf, &id, receipt)? {
-            sink(observation)?;
+        if let Some((observation, sidecars)) = record(&buf, &id, receipt)? {
+            sink(observation.into())?;
+            for s in sidecars {
+                sink(s)?;
+            }
         }
     }
     Ok(())

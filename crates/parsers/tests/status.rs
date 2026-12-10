@@ -38,10 +38,10 @@ fn statuspage_summary_happy_path() {
     assert_eq!(s.update_at, "2026-12-09T17:52:44Z");
     assert_eq!(s.components, vec!["API Requests", "Webhooks"]);
     assert_eq!(s.url.as_deref(), Some("https://stspg.io/abc123"));
-    // The provider's impact label is not carried: state alone is not impact.
+    // The provider's own rating is carried as its label; no cause is stated.
     assert_eq!(
         (s.observed_impact.as_deref(), s.cause.as_deref()),
-        (None, None)
+        (Some("major"), None)
     );
     assert!(s.region_ids.is_empty());
 
@@ -79,6 +79,12 @@ fn statuspage_incidents_shape_recent_window_and_unknown_enums() {
     assert_eq!(outage(&out[3]).state, State::Unknown);
     // The start falls back to created_at.
     assert_eq!(out[3].event_at.as_deref(), Some("2026-12-09T16:00:00Z"));
+    // Ratings outside minor/major/critical ("none", "severe") stay null.
+    let ratings: Vec<Option<&str>> = out
+        .iter()
+        .map(|o| outage(o).observed_impact.as_deref())
+        .collect();
+    assert_eq!(ratings, vec![Some("critical"), None, Some("major"), None]);
 }
 
 #[test]

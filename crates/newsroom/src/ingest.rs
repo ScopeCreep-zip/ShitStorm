@@ -6,7 +6,9 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
+use station_contracts::extension::{self, EXTENSION_KEY, EXTENSION_VERSION, Extension, Facts};
 use station_contracts::observation::{self, Observation, RECEIPT_RECORD_VERSION, ReceiptRecord};
+use station_contracts::spool_file::{self, SpoolFileError};
 
 use crate::error::Result;
 use crate::legacy;
@@ -54,14 +56,49 @@ pub fn validate(obs: &Observation) -> std::result::Result<i64, String> {
     parse_rfc3339(&obs.received_at).ok_or_else(|| "received_at is not RFC 3339".to_string())
 }
 
-/// A spool line of either schema version; a version 1 line is mapped to
-/// version 2 and given its version 2 content id.
-fn read_line(text: &str) -> std::result::Result<Observation, String> {
-    let (mut obs, legacy) = legacy::parse(text)?;
-    if legacy {
-        obs.digest = observation::content_digest(&obs).map_err(|e| e.to_string())?;
+/// A spool line of either schema version and whether it carried a
+/// withdrawal; a version 1 line is mapped to version 2 and given its
+/// version 2 content id.
+fn read_line(text: &str) -> std::result::Result<(Observation, bool), String> {
+    let mut parsed = legacy::parse(text)?;
+    if parsed.legacy {
+        parsed.obs.digest = observation::content_digest(&parsed.obs).map_err(|e| e.to_string())?;
     }
-    Ok(obs)
+    Ok((parsed.obs, parsed.withdrawn))
+}
+
+/// A sidecar line begins `{"extension_version":`.
+fn is_sidecar(text: &str) -> bool {
+    text.strip_prefix("{\"")
+        .and_then(|r| r.strip_prefix(EXTENSION_KEY))
+        .is_some_and(|r| r.starts_with("\":"))
+}
+
+fn read_sidecar(text: &str) -> std::result::Result<Extension, String> {
+    let ext: Extension = serde_json::from_str(text).map_err(|e| format!("sidecar: {e}"))?;
+    if ext.extension_version != EXTENSION_VERSION {
+        return Err(format!(
+            "unsupported extension_version {}",
+            ext.extension_version
+        ));
+    }
+    if let Facts::Weaknesses { cwes } = &ext.facts
+        && !extension::weaknesses_valid(cwes)
+    {
+        return Err("weaknesses sidecar needs 1 to 32 distinct CWE ids".into());
+    }
+    if let Facts::Ssvc(s) = &ext.facts {
+        let known = ["none", "poc", "active"].contains(&s.exploitation.as_str())
+            && ["yes", "no"].contains(&s.automatable.as_str())
+            && ["partial", "total"].contains(&s.technical_impact.as_str());
+        let bounded = [&s.version, &s.assessor]
+            .iter()
+            .all(|v| !v.is_empty() && v.len() <= 64 && !v.chars().any(char::is_control));
+        if !known || !bounded {
+            return Err("SSVC sidecar has unrecognised decision values".into());
+        }
+    }
+    Ok(ext)
 }
 
 /// Apply one spool file inside a single transaction. Nothing is committed
@@ -71,7 +108,11 @@ pub fn apply_file(store: &mut Store, path: &Path, now_unix: i64) -> Result<FileO
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let mut reader = BufReader::new(File::open(path)?);
+    let file = match open_spool_file(path)? {
+        Ok(file) => file,
+        Err(refused) => return Ok(refused),
+    };
+    let mut reader = BufReader::new(file);
     let tx = store.transaction()?;
     let mut hasher = Sha256::new();
     let mut count = 0usize;
@@ -98,7 +139,21 @@ pub fn apply_file(store: &mut Store, path: &Path, now_unix: i64) -> Result<FileO
         if text.is_empty() {
             continue;
         }
-        let obs = match read_line(text) {
+        // The parser writes a sidecar's fields in declaration order, so its
+        // line starts with the version key; anything else is read as an
+        // observation, which refuses unknown fields.
+        if is_sidecar(text) {
+            let refused = match read_sidecar(text) {
+                Err(e) => e,
+                Ok(ext) => match Store::upsert_extension(&tx, &ext) {
+                    Ok(()) => continue,
+                    Err(crate::error::Error::Invalid(e)) => e,
+                    Err(e) => return Err(e),
+                },
+            };
+            return Ok(FileOutcome::Rejected(format!("line {line_no}: {refused}")));
+        }
+        let (obs, withdrawn) = match read_line(text) {
             Ok(o) => o,
             Err(e) => return Ok(FileOutcome::Rejected(format!("line {line_no}: {e}"))),
         };
@@ -106,7 +161,7 @@ pub fn apply_file(store: &mut Store, path: &Path, now_unix: i64) -> Result<FileO
             Ok(r) => r,
             Err(e) => return Ok(FileOutcome::Rejected(format!("line {line_no}: {e}"))),
         };
-        Store::upsert_observation(&tx, &obs, received)?;
+        Store::upsert(&tx, &obs, received, withdrawn)?;
         count += 1;
     }
     let sha = hex(&hasher.finalize());
@@ -157,8 +212,12 @@ pub fn apply_receipt(store: &mut Store, path: &Path, now_unix: i64) -> Result<Fi
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
+    let file = match open_spool_file(path)? {
+        Ok(file) => file,
+        Err(refused) => return Ok(refused),
+    };
     let mut text = String::new();
-    if File::open(path)?
+    if file
         .take(MAX_RECEIPT_BYTES + 1)
         .read_to_string(&mut text)
         .is_err()
@@ -182,6 +241,19 @@ pub fn apply_receipt(store: &mut Store, path: &Path, now_unix: i64) -> Result<Fi
 
 use std::io::Read as _;
 
+/// Open a spool file through the shared no-follow, owner-checked helper. A
+/// refusal (link, FIFO, foreign owner) rejects the file with its cause; an
+/// I/O failure is an error.
+fn open_spool_file(path: &Path) -> Result<std::result::Result<File, FileOutcome>> {
+    match spool_file::open(path) {
+        Ok(file) => Ok(Ok(file)),
+        Err(SpoolFileError::Refused { cause, .. }) => Ok(Err(FileOutcome::Rejected(format!(
+            "spool file refused: {cause}"
+        )))),
+        Err(e @ SpoolFileError::Io { .. }) => Err(std::io::Error::from(e).into()),
+    }
+}
+
 fn spool_files(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let entries = match fs::read_dir(dir) {
@@ -199,7 +271,9 @@ fn spool_files(dir: &Path) -> Result<Vec<PathBuf>> {
         if name.starts_with('.') || !(jsonl || name.ends_with(RECEIPT_SUFFIX)) {
             continue;
         }
-        if entry.file_type()?.is_file() {
+        // Links, FIFOs and the like go on to the reader, which refuses them
+        // with a cause and moves them aside instead of leaving them queued.
+        if !entry.file_type()?.is_dir() {
             files.push(entry.path());
         }
     }

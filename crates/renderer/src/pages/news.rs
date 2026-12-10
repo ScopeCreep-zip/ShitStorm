@@ -2,7 +2,6 @@ use super::cg::{Block, LEADING, TEXT_WIDTH, draw_lines, flow, upper};
 use super::chrome::{DOT, LEFT, RIGHT, SECONDARY_PX, TOP, day_month};
 use crate::assets::Icon;
 use crate::canvas::{CREAM, Painter, TITLE_YELLOW, WHITE};
-use crate::text::Face::Display;
 use crate::text::Fonts;
 use station_contracts::publication::{AdvisoryItem, NewsItem};
 use station_contracts::scene::Page;
@@ -140,10 +139,10 @@ pub(super) fn tip(p: &mut Painter, heading: &str, text: &str, icon: Option<&Icon
     period_icon(p, icon);
     let room = TEXT_WIDTH - ICON_ROOM;
     let heading = upper(heading);
-    let (head, _) = p.fonts.wrap(Display, &heading, SECONDARY_PX, &[room], 2);
+    let (head, _) = p.fonts.wrap(&heading, SECONDARY_PX, &[room], 2);
     let mut y = FIRST + 6.0;
     for line in &head {
-        p.text(Display, line, LEFT, y, SECONDARY_PX, TITLE_YELLOW);
+        p.text(line, LEFT, y, SECONDARY_PX, TITLE_YELLOW);
         y += 58.0;
     }
     let block = [Block {

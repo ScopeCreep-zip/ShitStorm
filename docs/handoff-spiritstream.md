@@ -43,8 +43,13 @@ Required:
 - RTMPS egress verifies the server certificate and host name against a
   pinned CA bundle (`tls_verify=1`, `ca_file=<bundle>`, `verifyhost`), or
   uses an in-process TLS client (rustls) that verifies by default.
-- A test against a TLS endpoint with a wrong or self-signed certificate
-  must fail to connect.
+- FFmpeg's protocol documentation (9.1) states that with the OpenSSL
+  TLS backend `tls_verify=1` checks the certificate chain but not the
+  host name, so ffmpeg flags alone are not enough on that backend.
+  Verify the build's TLS backend, or use an in-process rustls client.
+- A test against a TLS endpoint with a wrong or self-signed certificate,
+  and one with a valid certificate for a different host name, must both
+  fail to connect.
 
 ## 3. Interface PacketWeather needs from SpiritStream
 

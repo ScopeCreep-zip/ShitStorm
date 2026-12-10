@@ -8,6 +8,9 @@
 
 use serde::{Deserialize, Serialize};
 
+mod briefs;
+pub use briefs::{BriefBasis, ConsumerAdvisory, NewsBrief};
+
 pub const PUBLICATION_SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -26,10 +29,36 @@ pub struct Publication {
     pub valid_until_unix: i64,
     pub policy_version: String,
     pub credits: Vec<Credit>,
+    /// The station-written claims pages bind to by id (product-page schema
+    /// `brief`, `advisory`): exact text, its credits and how it is
+    /// verified. Every claim id a view item names resolves here.
+    #[serde(default)]
+    pub claims: Vec<PublishedClaim>,
     pub views: Views,
 }
 
+/// One claim of this revision, as a page shows and speaks it. The text is
+/// built by a fixed station template from typed evidence; it is never a
+/// publisher's sentence.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PublishedClaim {
+    pub claim_id: String,
+    pub text: String,
+    /// `external`, `derived` or `local` (publication-provenance schema).
+    pub kind: String,
+    /// `confirmed`, `attributed`, `disputed`, `derived` or `local`.
+    pub verification: String,
+    /// Resolve in `Publication::credits`; display credits first.
+    pub credit_ids: Vec<String>,
+}
+
 impl Publication {
+    #[must_use]
+    pub fn claim(&self, id: &str) -> Option<&PublishedClaim> {
+        self.claims.iter().find(|c| c.claim_id == id)
+    }
+
     #[must_use]
     pub fn credit(&self, id: &str) -> Option<&Credit> {
         self.credits.iter().find(|c| c.id == id)
@@ -73,6 +102,10 @@ pub struct Views {
     pub patches: Vec<PatchItem>,
     pub advisories: Vec<AdvisoryItem>,
     pub news: Vec<NewsItem>,
+    #[serde(default)]
+    pub briefs: Vec<NewsBrief>,
+    #[serde(default)]
+    pub consumer_advisories: Vec<ConsumerAdvisory>,
     pub incidents: Vec<IncidentItem>,
     pub outages: Vec<OutageItem>,
     pub media: Vec<MediaItem>,
@@ -126,6 +159,21 @@ pub enum CurrentCondition {
     LocalizedIncident,
     SevereObserved,
     Recovering,
+}
+
+/// Why a scope's current condition is `unknown`, so narration can say why
+/// visibility is poor. Set only when `current` is `Unknown`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnknownReason {
+    /// No enabled source monitors the scope (or the publication omits it).
+    NoCoverage,
+    /// Monitoring exists but at least one monitor is not current.
+    Stale,
+    /// The rule table found the scope's evidence in material conflict.
+    Conflict,
+    /// An open provider incident has gone quiet or dropped out unresolved.
+    IncidentUnconfirmed,
 }
 
 /// Prospective harm. Never an observed condition.
@@ -182,6 +230,9 @@ pub enum StrategicSignificance {
 pub struct ScopeAssessment {
     pub scope: Scope,
     pub current: CurrentCondition,
+    /// Set exactly when `current` is `Unknown`.
+    #[serde(default)]
+    pub unknown_reason: Option<UnknownReason>,
     pub outlook: ThreatOutlook,
     /// `None` is unknown; never derived without evidence that states it.
     #[serde(default)]
@@ -209,6 +260,7 @@ impl ScopeAssessment {
         ScopeAssessment {
             scope,
             current: CurrentCondition::Unknown,
+            unknown_reason: Some(UnknownReason::NoCoverage),
             outlook: ThreatOutlook::Unknown,
             potential_severity: None,
             action_urgency: ActionUrgency::Unknown,
@@ -254,6 +306,16 @@ pub struct VulnerabilityCard {
     pub epss_change_7d: Option<f64>,
     /// Vendor-stated fix availability; `None` means not established.
     pub fix_available: Option<bool>,
+    /// CISA-ADP's SSVC points, attributed; never a predicate (03).
+    #[serde(default)]
+    pub ssvc: Option<crate::extension::Ssvc>,
+    /// KEV's BOD 26-04 forensic-triage flag; `None` if unstated.
+    #[serde(default)]
+    pub kev_forensic_triage: Option<bool>,
+    /// The OWASP guidance claim that says what to do (docs/08 "OWASP
+    /// guidance"); `None` when no entry applies.
+    #[serde(default)]
+    pub action_claim_id: Option<String>,
     /// At most `max_display_credits` credits for the screen.
     pub credit_ids: Vec<String>,
     /// Further eligible sources behind the card's fields, for the source
@@ -358,7 +420,9 @@ pub struct ConsumerAdvice {
     pub action: String,
 }
 
-/// A headline shown as attributed reporting: publisher, title and time only.
+/// A news desk headline in the legacy page shape: the brief's headline
+/// claim text, so no publisher sentence airs. Kept until pages bind to
+/// `Views::briefs`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewsItem {
@@ -499,6 +563,9 @@ pub struct CorrectionItem {
     pub prior_publication_id: Option<String>,
     #[serde(default)]
     pub prior_revision: Option<u64>,
+    /// Whether, and in which revision, the statement actually aired.
+    #[serde(default)]
+    pub aired: crate::aired::AiredStatus,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

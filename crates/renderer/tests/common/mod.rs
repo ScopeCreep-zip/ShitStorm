@@ -18,10 +18,10 @@ pub(super) fn root() -> PathBuf {
 pub(super) fn renderer() -> Renderer {
     let renderer = Renderer::new(root()).expect("renderer loads");
     assert!(renderer.warnings().is_empty(), "{:?}", renderer.warnings());
-    assert!(renderer.has_licensed_fonts());
-    assert!(renderer.has_display_font());
+    assert!(renderer.has_font());
     assert!(renderer.has_map());
-    assert_eq!(renderer.icon_count(), 20);
+    // The 20 Mosaic sprites and the 16 sky icons (8 classes, 48 and 96 px).
+    assert_eq!(renderer.icon_count(), 36);
     renderer
 }
 
@@ -49,6 +49,18 @@ pub(super) fn fixture_plan(block_offset: u64, live: bool) -> BlockPlan {
     );
     assert!(plan.rejected.is_empty(), "{:?}", plan.rejected);
     plan
+}
+
+/// Start frame of the first page that opens with the wipe: a later page of
+/// a scene whose product's recipe motion is `wipe`.
+pub(super) fn wipe_page_start(plan: &BlockPlan) -> u64 {
+    let design = Design::load(&root()).unwrap();
+    plan.scenes
+        .iter()
+        .find(|s| s.pages.len() > 1 && design.layouts.transition_frames(&s.product_id) > 0)
+        .expect("a multi-page scene of a wipe product")
+        .pages[1]
+        .start_frame
 }
 
 pub(super) fn frame(
@@ -102,6 +114,20 @@ pub(super) fn ink(frame: &[u8], x0: i32, x1: i32, y0: i32, y1: i32) -> usize {
     total - counts.values().max().copied().unwrap_or(0)
 }
 
+pub(super) fn count_color(
+    frame: &[u8],
+    x0: i32,
+    x1: i32,
+    y0: i32,
+    y1: i32,
+    color: [u8; 3],
+) -> usize {
+    region(frame, x0, x1, y0, y1)
+        .chunks_exact(4)
+        .filter(|px| px[..3] == color)
+        .count()
+}
+
 pub(super) fn region(frame: &[u8], x0: i32, x1: i32, y0: i32, y1: i32) -> Vec<u8> {
     let mut out = Vec::new();
     let x0 = usize::try_from(x0).unwrap();
@@ -142,6 +168,7 @@ pub(super) fn single_page_plan(
                 credit_ids: vec![],
                 evidence_ids: vec![],
                 expires_unix: None,
+                claims: Vec::new(),
             }],
         }],
         ticker: vec!["Synthetic ticker entry - Example Source".into()],
@@ -156,12 +183,12 @@ pub(super) fn scratch(name: &str) -> PathBuf {
         std::process::id()
     ));
     let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(dir.join("config")).unwrap();
-    fs::copy(
-        root().join("config/station.json"),
-        dir.join("config/station.json"),
-    )
-    .unwrap();
+    // The required inputs: the station identity and the layout contract.
+    for file in ["config/station.json", "production/layouts.json"] {
+        let target = dir.join(file);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::copy(root().join(file), target).unwrap();
+    }
     dir
 }
 

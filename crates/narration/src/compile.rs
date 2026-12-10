@@ -37,8 +37,14 @@ pub use crate::timebase::{
 };
 use crate::vocabulary::Claim;
 
-/// Silence kept before the first and after the last sentence of a page.
+/// Silence kept before the first and after the last sentence of a page
+/// (`layouts.json` `rules.caption_guard_samples`, 12,000 at 48 kHz).
 pub const GUARD_MS: u64 = 250;
+/// Frames at the start of every page in which nothing is said: the
+/// 15-frame wipe (`motion.wipe.frames`), during which facts and credits
+/// swap ("no speech during transition", 04:137). Cut pages keep the same
+/// quiet lead so a page's speech never depends on its motion.
+pub const TRANSITION_FRAMES: u64 = 15;
 /// Silence between sentences.
 pub const GAP_MS: u64 = 300;
 /// Bound on one sentence, matching the speech worker's text bound.
@@ -338,21 +344,13 @@ impl Ctx<'_> {
     }
 }
 
-fn scope_name(scope: Scope) -> &'static str {
-    match scope {
-        Scope::Consumer => "consumers",
-        Scope::Enterprise => "enterprise organizations",
-        Scope::Developer => "developers",
-        Scope::CriticalInfrastructure => "critical infrastructure",
-        Scope::InternetInfrastructure => "internet infrastructure",
-        Scope::EmergingTechnology => "emerging technology",
-    }
-}
-
 /// Audience scopes as one list ("consumers, developers and internet
 /// infrastructure"), joined with `conjunction`.
 fn scope_list(scopes: &[Scope], conjunction: &str) -> Slot {
-    let names: Vec<String> = scopes.iter().map(|s| scope_name(*s).to_string()).collect();
+    let names: Vec<String> = scopes
+        .iter()
+        .map(|s| crate::forecast::audience(*s).to_string())
+        .collect();
     let s = join_list(&names, conjunction);
     Slot {
         display: s.clone(),
@@ -380,7 +378,9 @@ fn intro_id(scene: &Scene, index: usize) -> Option<String> {
             PageBody::Ident { .. } => Some("briefing.intro"),
             PageBody::Recap { .. } => Some("briefing.recap"),
             PageBody::Conditions { .. } if earlier_conditions => Some("briefing.recap"),
-            PageBody::Conditions { .. } => Some("briefing.conditions"),
+            PageBody::Conditions { .. } | PageBody::LocalForecast { .. } => {
+                Some("briefing.conditions")
+            }
             PageBody::Vulnerabilities { .. } => Some("briefing.vulnerabilities"),
             PageBody::Advisories { .. } => Some("briefing.advisories"),
             _ => None,
@@ -419,7 +419,9 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
         PageBody::Conditions { rows } => conditions::conditions_units(ctx, page, rows),
         PageBody::Incidents { items } => records::incidents_units(ctx, page, items),
         PageBody::Outages { items } => records::outage_units(ctx, page, &scene.product_id, items),
-        PageBody::Vulnerabilities { cards } => items::vulnerabilities_units(ctx, scene, cards),
+        PageBody::Vulnerabilities { cards } => {
+            items::vulnerabilities_units(ctx, scene, page, cards);
+        }
         // In Security on the 8s a patch page is the defensive-action part.
         PageBody::Patches { items } if scene.product_id == "briefing" => {
             items::action_units(ctx, items);
@@ -442,6 +444,39 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
         } => records::source_status_units(ctx, product_title, sources),
         PageBody::Bulletin { item } => records::bulletin_units(ctx, page, item),
         PageBody::Correction { item } => records::correction_units(ctx, page, item),
+        // The lines are said as shown and the page's sources once at its
+        // close, as its credits band shows them: the closing sentence names
+        // exactly the sources behind the lines, and as a caveat it stays
+        // while any line does. A page resting on no source has none. The
+        // first line leads, so dropping for time removes later lines first.
+        PageBody::LocalForecast { forecast } => {
+            let lines: Vec<_> = forecast.periods.iter().flat_map(|p| &p.lines).collect();
+            for (n, line) in lines.iter().enumerate() {
+                if let Some(t) = ctx.text(&line.text, MAX_SENTENCE_CHARS) {
+                    let class = if n == 0 {
+                        Class::Lead
+                    } else {
+                        Class::Supporting
+                    };
+                    ctx.say_one(class, "conditions.forecast_line", vec![("text", t)]);
+                }
+            }
+            let mut ids: Vec<String> = Vec::new();
+            for id in lines.iter().flat_map(|l| &l.credit_ids) {
+                if !ids.contains(id) {
+                    ids.push(id.clone());
+                }
+            }
+            if !ids.is_empty()
+                && let Some(sources) = ctx.item_sources(page, &ids)
+            {
+                let slots = vec![("sources", sources.slot())];
+                ctx.say_one(Class::Caveat, "conditions.forecast_sources", slots);
+            }
+        }
+        // The three day panels are on screen; the product introduction
+        // ("your extended patch forecast") is said.
+        PageBody::ExtendedForecast { .. } => {}
         // The recap restates the conditions and the defensive action; the
         // vulnerability line is on screen only, so the part fits 15 s.
         PageBody::Recap {

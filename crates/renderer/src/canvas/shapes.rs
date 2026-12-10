@@ -1,7 +1,6 @@
 use tiny_skia::{FillRule, Paint, PathBuilder, PixmapMut, Stroke, Transform};
 
 use super::{Painter, Rgb, Shape, WHITE};
-use crate::text::Face;
 
 impl Painter<'_> {
     pub fn polygon(&mut self, points: &[(f32, f32)], color: Rgb, stroke: Option<f32>) {
@@ -19,7 +18,7 @@ impl Painter<'_> {
 
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "the 1920x1080 frame and ticker strips at most 60,000x64 fit tiny-skia dimensions"
+        reason = "the 1920x1080 frame and ticker strips at most 54,000x48 fit tiny-skia dimensions"
     )]
     fn path(&mut self, builder: PathBuilder, color: Rgb, stroke: Option<f32>) {
         let (Some(path), Some(mut pixmap)) = (
@@ -149,14 +148,14 @@ impl Painter<'_> {
                     // The mark's question mark is lettering too: never
                     // below the 30 px minimum.
                     let px = (r * 1.5).max(30.0);
-                    let width = self.fonts.width(Face::Primary, "?", px);
+                    let width = self.fonts.width("?", px);
                     self.glyphs(
-                        Face::Primary,
                         "?",
                         cx - width / 2.0,
                         cy + px * 0.34,
                         px,
                         color,
+                        super::Pass::Fill,
                     );
                 }
             }

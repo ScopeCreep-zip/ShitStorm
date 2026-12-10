@@ -14,6 +14,30 @@ fn first(drafts: Vec<Draft>) -> Option<Draft> {
 }
 
 impl Compiler<'_> {
+    /// The Local Forecast for the briefing's conditions part: its first
+    /// page, halved on period and line boundaries until it can be shown in
+    /// frames `start..end` after `pages`. `None` when no part of it can,
+    /// and the conditions board takes the part; trials are not logged as
+    /// refusals because the board replaces them.
+    fn briefing_forecast(
+        &mut self,
+        info: SceneInfo<'_>,
+        pages: &[Page],
+        start: u64,
+        end: u64,
+    ) -> Option<Draft> {
+        let mut draft = first(self.local_forecast()).filter(|d| !d.credits.display.is_empty())?;
+        loop {
+            let mut trial = pages.to_vec();
+            trial.push(draft.clone().into_page(start, end));
+            let check = self.page_check(info, &trial, trial.len() - 1);
+            if self.presenter.check(&check).is_ok() {
+                return Some(draft);
+            }
+            draft = self.split(&draft)?.0;
+        }
+    }
+
     /// The recap part: the items the briefing's data parts aired, one line
     /// each, credited to their own sources. `None` when no data part aired
     /// a record, so the part shows its fallback instead.
@@ -24,6 +48,17 @@ impl Compiler<'_> {
         let (mut action, mut guidance) = (None, None);
         for page in aired {
             match &page.body {
+                // The forecast restates the conditions board; the recap
+                // repeats the board's lead audience, as after a board page.
+                PageBody::LocalForecast { .. } if conditions.is_empty() => {
+                    let lead = self.conditions("").and_then(first);
+                    if let Some(PageBody::Conditions { rows }) = lead.map(|d| d.body) {
+                        for row in &rows {
+                            credits.add(publication, row);
+                        }
+                        conditions = rows;
+                    }
+                }
                 PageBody::Conditions { rows } if conditions.is_empty() => {
                     for row in rows {
                         credits.add(publication, row);
@@ -111,7 +146,11 @@ impl Compiler<'_> {
                         tagline: self.station.tagline.clone(),
                     },
                 )),
-                1 => self.conditions(&conditions_title).and_then(first),
+                // The Local Forecast leads the conditions part; the board
+                // airs when the forecast cannot be shown in the part.
+                1 => self
+                    .briefing_forecast(info, &pages, cursor, end)
+                    .or_else(|| self.conditions(&conditions_title).and_then(first)),
                 2 => self
                     .vulnerabilities(&vulnerabilities_title)
                     .and_then(first)

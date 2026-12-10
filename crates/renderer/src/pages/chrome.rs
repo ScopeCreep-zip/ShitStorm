@@ -3,52 +3,45 @@ use crate::assets::Icon;
 
 use crate::canvas::{
     BEVEL_DARK, BEVEL_LIGHT, BLACK, CLOCK_FIELD, CREAM, DEEP_BLUE, GOLD, GRAY, HEADING_HI,
-    HEADING_LO, LOWER_BLUE, PALE_BLUE, PANEL_FRAME, PANEL_HI, PANEL_LO, Painter, Rgb, SIDE_HI,
-    SIDE_LO, TITLE_YELLOW, mix,
+    HEADING_LO, LOWER_BLUE, PALE_BLUE, PANEL_HI, PANEL_LO, Painter, Rgb, SIDE_HI, SIDE_LO,
+    TITLE_YELLOW, mix,
 };
-use crate::text::Face::{Display, Primary};
-use crate::{
-    BUG_LEFT, FRAME_BYTES, PageContext, SAFE_LEFT, TICKER_BOTTOM, TICKER_TOP, TITLE_BOTTOM,
-    TITLE_TOP, WIDTH,
-};
+use crate::geometry::{self, BUG, TITLE_TEXT};
+use crate::{FRAME_BYTES, PageContext, SAFE_LEFT, TICKER_BOTTOM, TICKER_TOP, TITLE_TOP, WIDTH};
 use station_contracts::scene::{Page, PageBody, Scene};
 use station_products::time;
 
-// Type sizes from the production design (04 "Graphics composition").
-pub(super) const TITLE_PX: f32 = 72.0;
-pub(super) const PRIMARY_PX: f32 = 60.0;
-pub(super) const SECONDARY_PX: f32 = 48.0;
-pub(super) const BODY_PX: f32 = 42.0;
-pub(super) const SMALL_PX: f32 = 36.0;
-pub(super) const META_PX: f32 = 30.0;
+// Type roles from `production/layouts.json` (04 "Graphics composition").
+pub(super) const TITLE_PX: f32 = geometry::HEADLINE_PX;
+pub(super) const PRIMARY_PX: f32 = geometry::CONDITION_PX;
+pub(super) const SECONDARY_PX: f32 = geometry::SECONDARY_PX;
+pub(super) const BODY_PX: f32 = geometry::BODY_PX;
+pub(super) const SMALL_PX: f32 = geometry::TICKER_PX;
+pub(super) const META_PX: f32 = geometry::METADATA_PX;
+/// Page titles use the 16x32 strike at three times (96 px), the largest
+/// lettering on the page as the WeatherSTAR 4000 heading; a title too
+/// long for that falls back to the 72 px headline role.
+const TITLE_SIZES: [f32; 2] = [96.0, TITLE_PX];
 
-/// Body text area inside the content panel.
+/// Body text area inside the content region.
 pub(super) const LEFT: f32 = 128.0;
 pub(super) const RIGHT: f32 = 1792.0;
 pub(super) const TOP: f32 = 194.0;
 pub(super) const BODY_WIDTH: f32 = RIGHT - LEFT;
-/// Footer: rule, credits line, as-of line. While a correction strip is on
-/// screen it covers the second line (`crate::STRIP_TOP`).
-pub(super) const FOOTER_RULE: i32 = 716;
-const FOOTER_LINE_1: f32 = 748.0;
-const FOOTER_LINE_2: f32 = 792.0;
-/// How far the footer moves up while the z80 strip (y760-800) is on screen.
+/// Baselines of the two credit lines in the credits region.
+const FOOTER_LINE_1: f32 = 813.0;
+const FOOTER_LINE_2: f32 = 849.0;
+/// How far body content ends higher while the z80 strip is on screen.
 pub(super) const STRIP_RAISE: f32 = 44.0;
 
 pub(super) const HEADING_INK: Rgb = [0xb8, 0xcc, 0xf2];
 
-/// Station bug at the left of the heading field.
-pub(crate) const BUG_RIGHT: i32 = SAFE_LEFT + 236;
-/// The bug's top edge is the 54 px title-safe line (04 "Graphics
-/// composition"); its bevel and shadow stay inside the safe area.
-const BUG_TOP: i32 = TITLE_TOP;
-const BUG_BOTTOM: i32 = 162;
+/// Station bug at the left of the heading field, inside the title band.
+pub(crate) const BUG_RIGHT: i32 = BUG[0] + BUG[2];
+const BUG_TOP: i32 = BUG[1];
+const BUG_BOTTOM: i32 = BUG[1] + BUG[3];
 
 pub(super) const DOT: &str = "  \u{b7}  ";
-
-pub(super) fn baseline(center: f32, px: f32) -> f32 {
-    center + px * 0.35
-}
 
 pub(super) fn thousands(value: u64) -> String {
     let digits = value.to_string();
@@ -115,7 +108,7 @@ fn bug_lines(name: &str) -> Vec<String> {
     reason = "heading and station bug coordinates fit the 1920x1080 frame and headings wrap to two lines"
 )]
 pub(crate) fn chrome(p: &mut Painter, context: &PageContext, title: &str) {
-    chrome_until(p, context, title, (BUG_LEFT - 40) as f32);
+    chrome_until(p, context, title, (TITLE_TEXT[0] + TITLE_TEXT[2]) as f32);
 }
 
 /// `chrome` with the page title kept left of `title_right`, so a map
@@ -133,85 +126,67 @@ pub(super) fn chrome_until(p: &mut Painter, context: &PageContext, title: &str, 
         BUG_RIGHT - SAFE_LEFT,
         BUG_BOTTOM - BUG_TOP,
     );
-    p.rect(bx + 6, by + 6, bw, bh, BLACK);
-    p.bands(bx, by, bw, bh, PANEL_HI, PANEL_LO, 19);
-    p.bevel_raised(bx, by, bw, bh, 4);
-    p.rect(bx + 4, by + bh - 14, bw - 8, 6, GOLD);
+    p.rect(bx + 6, by + 6, bw - 6, bh - 6, BLACK);
+    p.bands(bx, by, bw - 6, bh - 6, PANEL_HI, PANEL_LO, 19);
+    p.bevel_raised(bx, by, bw - 6, bh - 6, 4);
+    p.rect(bx + 4, by + bh - 18, bw - 14, 6, GOLD);
     let lines = bug_lines(&context.identity.name);
-    let room = (bw - 28) as f32;
-    let center = (bx + bw / 2) as f32;
+    let room = (bw - 34) as f32;
+    let center = (bx + (bw - 6) / 2) as f32;
     // Never below the 30 px metadata minimum; a longer name is recorded as
     // cut rather than shortened.
     let sizes: &[f32] = if lines.len() > 1 {
-        &[40.0, 36.0, 32.0, META_PX]
+        &[SMALL_PX, META_PX]
     } else {
-        &[44.0, 38.0, 32.0, META_PX]
+        &[SECONDARY_PX, SMALL_PX, META_PX]
     };
     let px = sizes
         .iter()
         .copied()
-        .find(|px| lines.iter().all(|l| p.measure(Display, l, *px) <= room))
+        .find(|px| lines.iter().all(|l| p.measure(l, *px) <= room))
         .unwrap_or(META_PX);
     let first = if lines.len() > 1 {
-        by as f32 + 42.0
+        by as f32 + 40.0
     } else {
         by as f32 + 58.0
     };
     for (index, line) in lines.iter().enumerate() {
-        if p.measure(Display, line, px) > room {
+        if p.measure(line, px) > room {
             p.fonts
                 .record
                 .push(crate::validate::Issue::Cut { text: line.clone() });
             continue;
         }
-        p.text_center(
-            Display,
-            line,
-            center,
-            first + index as f32 * (px + 2.0),
-            px,
-            CREAM,
-        );
+        p.text_center(line, center, first + index as f32 * (px + 2.0), px, CREAM);
     }
 
-    // Page title, narrow lettering with a hard shadow; two lines if long.
-    let title_left = (BUG_RIGHT + 28) as f32;
+    // Page title, mixed-case yellow lettering with outline and hard
+    // shadow, its cell inside the title band; two lines if long.
+    let title_left = TITLE_TEXT[0] as f32;
     let room = title_right - title_left;
-    let middle = (TITLE_TOP + TITLE_BOTTOM) as f32 / 2.0;
-    if let Some(px) = p.fit(Display, title, &[TITLE_PX, 64.0, 56.0], room) {
-        p.text(
-            Display,
-            title,
-            title_left,
-            baseline(middle, px),
-            px,
-            TITLE_YELLOW,
-        );
+    if let Some(px) = p.fit(title, &TITLE_SIZES, room) {
+        let (ascent, descent) = p.fonts.vertical(px);
+        let slack = (TITLE_TEXT[3] as f32 - ascent - descent).max(0.0) / 2.0;
+        let top = TITLE_TEXT[1] as f32 + slack;
+        p.text(title, title_left, top + ascent, px, TITLE_YELLOW);
     } else {
-        let (lines, _) = p.fonts.wrap(Display, title, 44.0, &[room], 2);
+        let (lines, _) = p.fonts.wrap(title, SMALL_PX, &[room], 2);
         for (index, line) in lines.iter().enumerate() {
             p.text(
-                Display,
                 line,
                 title_left,
-                middle - 6.0 + index as f32 * 44.0,
-                44.0,
+                TITLE_TOP as f32 + 40.0 + index as f32 * 44.0,
+                SMALL_PX,
                 TITLE_YELLOW,
             );
         }
     }
 }
 
-/// Credits, as-of time, page number and the continued marker. Source names
+/// Credits, as-of time, page number and the continued marker, in the two
+/// lines of the credits region (z40, `geometry::credit_line`). Source names
 /// are never shortened: they wrap to the second line, and any that still do
-/// not fit fail validation (`credit_lines`). While the alert/correction strip
-/// is on screen (z80) the whole footer moves up by one line so the strip
-/// has the space below it; page content that would meet the raised footer
-/// fails validation and the compiler gives it smaller pages.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the integer-pixel footer rule starts at x=128 and spans 1664 pixels"
-)]
+/// not fit fail validation (`credit_lines`).
 pub(super) fn footer(
     p: &mut Painter,
     context: &PageContext,
@@ -228,10 +203,8 @@ pub(super) fn footer(
     {
         return;
     }
-    let raise = p.raise;
-    let rule = FOOTER_RULE - raise as i32;
-    p.rect(LEFT as i32, rule, BODY_WIDTH as i32, 2, PANEL_FRAME);
-    p.rect(LEFT as i32, rule + 2, BODY_WIDTH as i32, 2, BEVEL_DARK);
+    let [cx, cy, cw, ch] = geometry::CREDITS;
+    p.set_clip(cx, cy, cx + cw, cy + ch);
 
     let mut right = Vec::new();
     if let Some(as_of) = page.as_of_unix {
@@ -246,14 +219,14 @@ pub(super) fn footer(
         right.push(format!("PAGE {} OF {page_count}", page_index + 1));
     }
     let right = right.join(DOT);
-    let right_line = FOOTER_LINE_2 - raise;
+    let right_line = FOOTER_LINE_2;
     let mut right_left = RIGHT;
     if !right.is_empty() {
-        right_left = p.text_right(Primary, &right, RIGHT, right_line, META_PX, PALE_BLUE);
+        right_left = p.text_right(&right, RIGHT, right_line, META_PX, PALE_BLUE);
     }
     if let Some(more) = more {
         let gap = if right.is_empty() { 0.0 } else { 36.0 };
-        right_left = p.text_right(Display, more, right_left - gap, right_line, META_PX, GOLD);
+        right_left = p.text_right(more, right_left - gap, right_line, META_PX, GOLD);
     }
     let right_width = if right_left < RIGHT {
         RIGHT - right_left + 48.0
@@ -261,7 +234,7 @@ pub(super) fn footer(
         0.0
     };
     let rooms: &[f32] = &[BODY_WIDTH, BODY_WIDTH - right_width];
-    let baselines = [FOOTER_LINE_1 - raise, FOOTER_LINE_2 - raise];
+    let baselines = [FOOTER_LINE_1, FOOTER_LINE_2];
     let note = note.map(crate::pages::cg::upper);
 
     let names: Vec<String> = page
@@ -273,15 +246,7 @@ pub(super) fn footer(
     if names.is_empty() {
         if let Some(note) = note {
             let line = rooms.len() - 1;
-            p.text_whole(
-                Primary,
-                &note,
-                LEFT,
-                baselines[line],
-                META_PX,
-                rooms[line],
-                GRAY,
-            );
+            p.text_whole(&note, LEFT, baselines[line], META_PX, rooms[line], GRAY);
         }
         return;
     }
@@ -297,21 +262,13 @@ pub(super) fn footer(
     };
     let lines = credit_lines(p, &prefix, &names, rooms);
     for (index, line) in lines.iter().enumerate() {
-        p.text(Primary, line, LEFT, baselines[index], META_PX, CREAM);
+        p.text(line, LEFT, baselines[index], META_PX, CREAM);
     }
     if lines.len() < rooms.len()
         && let Some(note) = note
     {
         let line = rooms.len() - 1;
-        p.text_whole(
-            Primary,
-            &note,
-            LEFT,
-            baselines[line],
-            META_PX,
-            rooms[line],
-            GRAY,
-        );
+        p.text_whole(&note, LEFT, baselines[line], META_PX, rooms[line], GRAY);
     }
 }
 
@@ -335,11 +292,11 @@ fn credit_lines(p: &mut Painter, prefix: &str, names: &[String], rooms: &[f32]) 
         let mut candidate = rows[last].clone();
         candidate.push(name.clone());
         // Room for the comma that follows when more names come.
-        if p.measure(Primary, &format!("{},", compose(&candidate, last)), META_PX) <= rooms[last] {
+        if p.measure(&format!("{},", compose(&candidate, last)), META_PX) <= rooms[last] {
             rows[last] = candidate;
         } else if rows.len() < rooms.len()
             && !rows[last].is_empty()
-            && p.measure(Primary, &format!("{name},"), META_PX) <= rooms[rows.len()]
+            && p.measure(&format!("{name},"), META_PX) <= rooms[rows.len()]
         {
             rows.push(vec![name.clone()]);
         } else {
@@ -373,9 +330,9 @@ fn credit_lines(p: &mut Painter, prefix: &str, names: &[String], rooms: &[f32]) 
 pub(super) fn column_header(p: &mut Painter, columns: &[(&str, f32)]) {
     for (label, x) in columns {
         if *x < 0.0 {
-            p.text_right(Display, label, -*x, HEADER, META_PX, HEADING_INK);
+            p.text_right(label, -*x, HEADER, META_PX, HEADING_INK);
         } else {
-            p.text(Display, label, *x, HEADER, META_PX, HEADING_INK);
+            p.text(label, *x, HEADER, META_PX, HEADING_INK);
         }
     }
 }

@@ -1,6 +1,6 @@
-//! Golden frames: one per catalog product, plus empty, stale, overflow and
-//! alert-strip variants, rendered from the labelled synthetic fixture and
-//! compared with the reviewed PNGs in `tests/golden/`. Frames are stored at
+//! Golden frames: one per catalog product, the two forecast pages, plus
+//! empty, stale, overflow and alert-strip variants, rendered from the
+//! labelled synthetic fixture and compared with the reviewed PNGs in `tests/golden/`. Frames are stored at
 //! half size (960x540, 2x2 box filter) to keep the repository small; the
 //! comparison is on the same reduction and must reach 40 dB PSNR (identical
 //! renders compare as infinite).
@@ -96,6 +96,13 @@ fn any(_: &PageBody) -> bool {
     true
 }
 
+fn not_forecast(body: &PageBody) -> bool {
+    !matches!(
+        body,
+        PageBody::LocalForecast { .. } | PageBody::ExtendedForecast { .. }
+    )
+}
+
 /// The fixture publication with a scoped bulletin, with stale sources and
 /// no conditions, and with more vulnerability cards than fit.
 fn variants(live: &Publication) -> [Publication; 3] {
@@ -119,6 +126,24 @@ fn variants(live: &Publication) -> [Publication; 3] {
     [scoped, stale, overflow]
 }
 
+/// The forecast pages leading conditions (Local) and patch (Extended).
+fn add_forecasts(out: &mut Vec<Golden>, block: &BlockPlan) {
+    let local = |b: &PageBody| matches!(b, PageBody::LocalForecast { .. });
+    let extended = |b: &PageBody| matches!(b, PageBody::ExtendedForecast { .. });
+    add(
+        out,
+        "local-forecast",
+        block,
+        page_frame(block, "conditions", local, false),
+    );
+    add(
+        out,
+        "extended-forecast",
+        block,
+        page_frame(block, "patch", extended, false),
+    );
+}
+
 fn goldens() -> Vec<Golden> {
     let live = fixture();
     let [scoped, stale, overflow] = variants(&live);
@@ -139,13 +164,15 @@ fn goldens() -> Vec<Golden> {
         "up-next",
         "briefing",
     ] {
+        // The product's own first page, after the forecast page leading it.
         add(
             &mut out,
             product,
             &block,
-            page_frame(&block, product, any, false),
+            page_frame(&block, product, not_forecast, false),
         );
     }
+    add_forecasts(&mut out, &block);
     // With a correction to air, continuity is the correction; without, its
     // own card.
     add(

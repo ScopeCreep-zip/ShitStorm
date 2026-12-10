@@ -9,6 +9,8 @@ serde.workspace = true
 serde_json.workspace = true
 station-contracts.workspace = true
 station-playout.workspace = true
+# The reviewed forecast lexicon (weather words for levels and evidence).
+station-narration = { path = "../narration" }
 # Time zone rules for the on-air clock. The database is compiled in
 # (jiff-tzdb, pinned by Cargo.lock), so nothing reads the host zoneinfo.
 jiff = { version = "=0.2.24", default-features = false, features = [

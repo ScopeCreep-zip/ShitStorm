@@ -28,6 +28,54 @@ fn cards(list: Vec<VulnerabilityCard>, cr: &[&str]) -> Vec<String> {
 }
 
 #[test]
+fn a_card_says_what_to_do_only_from_its_credited_guidance_claim() {
+    let e = env();
+    let said = |claim_credit: &str, on_page: bool| {
+        let mut c = card("CVE-2026-12345");
+        c.action_claim_id = Some("claim-action".into());
+        let body = PageBody::Vulnerabilities { cards: vec![c] };
+        let mut s = scene(
+            "vulnerabilities",
+            0,
+            120,
+            body,
+            &["kev", "epss", "nvd", "owasp"],
+        );
+        if on_page {
+            s.pages[0].claims = vec![PublishedClaim {
+                claim_id: "claim-action".into(),
+                text: "Apply the vendor update and restrict the management interface. \
+                       Guidance: OWASP Cheat Sheet Series 2026."
+                    .into(),
+                kind: "local".into(),
+                verification: "local".into(),
+                credit_ids: ids(&[claim_credit]),
+            }];
+        }
+        let scenes = vec![s];
+        let p = plan(scenes.clone());
+        let cues = run(&e, scenes);
+        check_invariants(&e, &p, &cues);
+        captions(&cues)
+            .into_iter()
+            .filter(|t| t.starts_with("What to do"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        said("owasp", true),
+        ["What to do: Apply the vendor update and restrict the management interface, says OWASP."]
+    );
+    assert!(
+        said("owasp", false).is_empty(),
+        "no claim on the page, no line"
+    );
+    assert!(
+        said("kev", true).is_empty(),
+        "only the guidance source backs an action"
+    );
+}
+
+#[test]
 fn each_vulnerability_claim_names_only_its_own_source() {
     let text = cards(vec![card("CVE-2026-12345")], &["kev", "epss", "nvd"]);
     let with = |needle: &str| -> &String {
@@ -36,11 +84,7 @@ fn each_vulnerability_claim_names_only_its_own_source() {
             .unwrap_or_else(|| panic!("{needle} not said: {text:?}"))
     };
     // Catalog listing, date, deadline and ransomware use: CISA only.
-    for claim in [
-        "known exploited vulnerabilities catalog",
-        "remediation deadline",
-        "ransomware",
-    ] {
+    for claim in ["known exploited list", "Fix by", "ransomware"] {
         let t = with(claim);
         assert!(t.contains("CISA"), "{t}");
         assert!(
@@ -49,12 +93,12 @@ fn each_vulnerability_claim_names_only_its_own_source() {
         );
     }
     // Probability: FIRST EPSS only. Score: the record that scored it only.
-    let t = with("probability");
+    let t = with("chance of exploitation");
     assert!(
         t.contains("FIRST EPSS") && !t.contains("CISA") && !t.contains("NIST"),
         "{t}"
     );
-    let t = with("severity score");
+    let t = with("technical severity");
     assert!(
         t.contains("NIST NVD") && !t.contains("CISA") && !t.contains("FIRST"),
         "{t}"
@@ -86,7 +130,7 @@ fn each_vulnerability_claim_names_only_its_own_source() {
     assert_eq!(
         text[1..],
         [
-            "According to FIRST EPSS, the estimated probability that CVE-2026-12345 will be exploited in the next thirty days is 3.2 percent."
+            "FIRST EPSS puts the chance that CVE-2026-12345 is exploited at 3.2 percent over the next thirty days."
         ]
     );
 
@@ -109,7 +153,7 @@ fn each_vulnerability_claim_names_only_its_own_source() {
     };
     assert_eq!(
         cards(vec![record], &["cve"])[1],
-        "According to the CVE Program, CVE-2026-5555 affects Example Gateway."
+        "The CVE Program says CVE-2026-5555 affects Example Gateway."
     );
 }
 
@@ -136,10 +180,10 @@ fn a_package_ecosystem_is_never_spoken_as_a_vendor() {
     assert_eq!(
         text,
         [
-            "Now, your patch outlook.",
-            "According to the GitHub Advisory Database, example-bindings, a Python package, is fixed in version 1.4.2.",
-            "The GitHub Advisory Database has published a security advisory for example-crate, a Rust crate.",
-            "According to the GitHub Advisory Database, left-pad, a JavaScript package, is fixed in version 2.0.0.",
+            "And now, your extended patch forecast.",
+            "Relief for example-bindings, a Python package: the GitHub Advisory Database lists the fix in version 1.4.2.",
+            "The GitHub Advisory Database has posted a security advisory for example-crate, a Rust crate.",
+            "Relief for left-pad, a JavaScript package: the GitHub Advisory Database lists the fix in version 2.0.0.",
         ]
     );
     for t in &text {
@@ -172,8 +216,8 @@ fn a_record_with_no_typed_claim_is_not_spoken() {
     assert_eq!(
         text,
         [
-            "Here is your consumer security advisory.",
-            "CISA issued a security advisory covering CVE-2026-1111.",
+            "Now, the outlook for home users.",
+            "CISA has posted an advisory covering CVE-2026-1111.",
         ]
     );
     let text = one_page(
@@ -184,7 +228,7 @@ fn a_record_with_no_typed_claim_is_not_spoken() {
         },
         &["wire", "daily"],
     );
-    assert_eq!(text, ["And now, the cybersecurity news desk."]);
+    assert_eq!(text, ["And now, from the cyber news desk."]);
     // The same claim twice on a page is said once.
     let text = one_page(
         "news",
@@ -198,6 +242,47 @@ fn a_record_with_no_typed_claim_is_not_spoken() {
         &["wire"],
     );
     assert_eq!(text.len(), 2, "{text:?}");
+}
+
+#[test]
+fn an_unknown_audience_is_said_with_its_reason_or_generically_without_one() {
+    let unknown = |scope, reason| ScopeAssessment {
+        unknown_reason: reason,
+        ..row(
+            scope,
+            CurrentCondition::Unknown,
+            ThreatOutlook::Unknown,
+            &[],
+        )
+    };
+    let rows = vec![
+        unknown(Scope::Consumer, Some(UnknownReason::Stale)),
+        unknown(Scope::Enterprise, Some(UnknownReason::Conflict)),
+        unknown(Scope::Developer, Some(UnknownReason::Stale)),
+        unknown(
+            Scope::InternetInfrastructure,
+            Some(UnknownReason::IncidentUnconfirmed),
+        ),
+        unknown(Scope::CriticalInfrastructure, None),
+        row(
+            Scope::EmergingTechnology,
+            CurrentCondition::NoNewReports,
+            ThreatOutlook::Unknown,
+            &[],
+        ),
+    ];
+    let text = one_page("conditions", 60, PageBody::Conditions { rows }, &[]);
+    assert_eq!(
+        text,
+        [
+            "Now, your current cyber conditions.",
+            "Calm for emerging technology, with no new reports in the sources PacketWeather monitors.",
+            "Visibility poor for internet infrastructure: a provider incident is open with no recent update.",
+            "Visibility poor for enterprise organizations: sources disagree.",
+            "Visibility poor for consumers and developers: the latest readings are out of date.",
+            "Visibility poor for critical infrastructure: not enough current observations to make the call.",
+        ]
+    );
 }
 
 #[test]
@@ -249,18 +334,17 @@ fn conditions_group_audiences_by_state_and_attribute_once() {
     assert_eq!(
         text,
         [
-            "And now, your current cyber conditions.",
-            "PacketWeather's assessment, based on observations from Cloudflare Radar and CISA: localized incidents affecting consumers, enterprise organizations, developers and internet infrastructure.",
-            "A threat watch is in effect for enterprise organizations.",
-            "A research advisory is in effect for developers.",
-            "There is not enough current evidence to assess critical infrastructure or emerging technology.",
+            "Now, your current cyber conditions.",
+            "Right now, scattered disruptions for consumers, enterprise organizations, developers and internet infrastructure, going by reports from Cloudflare Radar and CISA.",
+            "Looking ahead, a cyber watch for enterprise organizations.",
+            "Further out, a disturbance on the horizon for developers.",
+            "Visibility poor for critical infrastructure and emerging technology: not covered by monitored sources.",
         ]
     );
     let all = text.join(" ");
-    assert_eq!(all.matches("PacketWeather").count(), 1);
-    assert_eq!(all.matches("based on observations from").count(), 1);
+    assert_eq!(all.matches("going by reports from").count(), 1);
     assert_eq!(
-        all.matches("localized").count(),
+        all.matches("scattered").count(),
         1,
         "one sentence per state"
     );
@@ -296,12 +380,12 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
     assert_eq!(
         text,
         [
-            "CISA has set a remediation deadline of December 12 for CVE-2026-142748; apply the vendor's update or mitigation before then."
+            "Due December 12: the fix-by date from CISA for CVE-2026-142748, so apply the vendor's update or mitigation before then."
         ]
     );
     assert_eq!(
         cues[0].spoken,
-        "The Cybersecurity and Infrastructure Security Agency has set a remediation deadline of December twelfth for C V E twenty twenty-six, one four two seven four eight; apply the vendor's update or mitigation before then."
+        "Due December twelfth: the fix-by date from the Cybersecurity and Infrastructure Security Agency for C V E twenty twenty-six, one four two seven four eight, so apply the vendor's update or mitigation before then."
     );
     // A deadline whose authority is not credited is not stated.
     assert!(briefing(&["vendor"]).0.is_empty());
@@ -316,7 +400,7 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
     );
     assert_eq!(
         text[1],
-        "CISA has set a remediation deadline of December 12 for CVE-2026-142748 in Example Vendor Example Gateway."
+        "Due December 12: the fix-by date from CISA for CVE-2026-142748 in Example Vendor Example Gateway."
     );
 }
 
@@ -331,7 +415,7 @@ fn every_product_opens_with_its_introduction_on_its_first_page_only() {
             "news",
             story(),
             vec!["wire"],
-            "And now, the cybersecurity news desk.",
+            "And now, from the cyber news desk.",
         ),
         (
             "vulnerabilities",
@@ -339,7 +423,7 @@ fn every_product_opens_with_its_introduction_on_its_first_page_only() {
                 cards: vec![card("CVE-2026-12345")],
             },
             vec!["kev", "epss", "nvd"],
-            "Here is the vulnerability board.",
+            "Now, the vulnerability board.",
         ),
         (
             "patch",
@@ -347,7 +431,7 @@ fn every_product_opens_with_its_introduction_on_its_first_page_only() {
                 items: vec![patch("pip", "x", Some("1.0"), &["ghsa"])],
             },
             vec!["ghsa"],
-            "Now, your patch outlook.",
+            "And now, your extended patch forecast.",
         ),
         (
             "conditions",
@@ -360,7 +444,7 @@ fn every_product_opens_with_its_introduction_on_its_first_page_only() {
                 )],
             },
             vec![],
-            "And now, your current cyber conditions.",
+            "Now, your current cyber conditions.",
         ),
         (
             "up-next",
@@ -411,7 +495,10 @@ fn every_product_opens_with_its_introduction_on_its_first_page_only() {
         ],
     );
     let text = captions(&run(&e, vec![s]));
-    assert_eq!(text[0], "This is Security on the 8s.");
+    assert_eq!(
+        text[0],
+        "This is Security on the 8s. Here's a look at your local cyber forecast."
+    );
     assert_eq!(text[1], "First, your current cyber conditions.");
     assert!(
         text.contains(&"Once again, your current cyber conditions.".to_string()),
@@ -459,4 +546,54 @@ fn sentences_are_short_and_pages_carry_few_of_them() {
         &["radar", "kev", "ioda"],
     );
     assert_eq!(text.len(), 2, "{text:?}");
+}
+
+#[test]
+fn a_local_forecast_is_said_as_shown_and_closes_with_its_sources() {
+    let line = |text: &str, credit: &[&str]| ForecastLine {
+        text: text.into(),
+        credit_ids: ids(credit),
+        evidence_ids: vec![],
+    };
+    let page = |lines| LocalForecast {
+        periods: vec![ForecastPeriod {
+            label: "Tonight".into(),
+            lines,
+        }],
+    };
+    let forecast = page(vec![
+        line("A cyber watch for enterprise organizations.", &["kev"]),
+        line(
+            "Scattered disruptions for internet infrastructure.",
+            &["radar", "kev"],
+        ),
+        line("Visibility poor for developers: sources disagree.", &[]),
+    ]);
+    let text = one_page(
+        "conditions",
+        60,
+        PageBody::LocalForecast { forecast },
+        &["kev", "radar"],
+    );
+    assert_eq!(
+        text,
+        [
+            "Now, your current cyber conditions.",
+            "A cyber watch for enterprise organizations.",
+            "Scattered disruptions for internet infrastructure.",
+            "Visibility poor for developers: sources disagree.",
+            "That forecast is from CISA and Cloudflare Radar.",
+        ]
+    );
+
+    // Nothing on the page rests on a source: no closing attribution.
+    let forecast = page(vec![line(
+        "Visibility poor for developers: sources disagree.",
+        &[],
+    )]);
+    let text = one_page("conditions", 60, PageBody::LocalForecast { forecast }, &[]);
+    assert!(
+        text.iter().all(|t| !t.contains("forecast is from")),
+        "{text:?}"
+    );
 }

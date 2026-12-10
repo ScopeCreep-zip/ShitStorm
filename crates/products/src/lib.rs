@@ -18,9 +18,11 @@
 //!   air this block.
 
 mod bulletin;
+mod draft;
 #[cfg(test)]
 mod editorial_tests;
 mod feature;
+mod forecast;
 mod limits;
 mod present;
 mod rotation;
@@ -32,6 +34,9 @@ mod ticker;
 mod tile;
 pub mod time;
 mod views;
+pub use draft::needs_credit;
+pub(crate) use draft::{Draft, body_words};
+use views::lead;
 
 use station_contracts::publication::{PUBLICATION_SCHEMA_VERSION, Publication};
 use station_contracts::scene::{BlockPlan, Page, PageBody, RejectedPage, Scene, UpNextEntry};
@@ -39,10 +44,10 @@ use station_contracts::{Design, Fallback};
 use station_playout::{Cue, FeatureMode, Rundown};
 
 pub use bulletin::BULLETIN_COOLDOWN_SECONDS;
+pub use forecast::{extended_forecast, local_forecast};
 pub use limits::{LIMITS, PageLimits};
 pub use present::{PageCheck, Presenter};
 pub use rotation::{AiredHistory, COOLDOWN_SECONDS};
-use sourced::{Credits, Sourced, word_count};
 pub use sources::{RegisteredSource, SOURCE_PRODUCTS_PATH, SOURCE_REGISTRY_PATH, SourceDirectory};
 pub use station::{Audience, LoadError, Station, Tip};
 use tile::SceneInfo;
@@ -50,9 +55,6 @@ use tile::SceneInfo;
 pub const STATION_PATH: &str = "config/station.json";
 pub const EVERGREEN_PATH: &str = "production/evergreen.json";
 
-/// No page is on screen for less than this, except a briefing part whose
-/// length the flavor contract fixes.
-pub const MIN_PAGE_SECONDS: u64 = 6;
 /// Initial measured reading speed from the production design.
 pub const READING_WORDS_PER_MINUTE: u64 = 150;
 /// A full-screen bulletin is on air for at most this long.
@@ -61,102 +63,6 @@ pub const BULLETIN_MAX_SECONDS: u64 = 30;
 pub const TIP_PAGE_SECONDS: u64 = 20;
 /// Reviewed tips must stay under this many characters.
 pub const TIP_MAX_CHARS: usize = 240;
-
-// ---------------------------------------------------------------------------
-// Pages
-// ---------------------------------------------------------------------------
-
-/// A page before it is given a frame range.
-#[derive(Debug, Clone)]
-struct Draft {
-    title: String,
-    body: PageBody,
-    credits: Credits,
-}
-
-impl Draft {
-    fn local(title: impl Into<String>, body: PageBody) -> Self {
-        Self::sourced(title, body, Credits::default())
-    }
-
-    fn sourced(title: impl Into<String>, body: PageBody, credits: Credits) -> Self {
-        Self {
-            title: title.into(),
-            body,
-            credits,
-        }
-    }
-
-    /// A page back into a draft, keeping its resolved credits.
-    fn from_page(page: Page) -> Self {
-        Self {
-            title: page.title,
-            body: page.body,
-            credits: Credits {
-                display: page.credits,
-                spoken: page.spoken_credits,
-                as_of: page.as_of_unix,
-                ids: page.credit_ids,
-                evidence: page.evidence_ids,
-                expires: page.expires_unix,
-            },
-        }
-    }
-
-    fn into_page(self, start_frame: u64, end_frame: u64) -> Page {
-        Page {
-            start_frame,
-            end_frame,
-            title: self.title,
-            body: self.body,
-            credits: self.credits.display,
-            spoken_credits: self.credits.spoken,
-            as_of_unix: self.credits.as_of,
-            credit_ids: self.credits.ids,
-            evidence_ids: self.credits.evidence,
-            expires_unix: self.credits.expires,
-        }
-    }
-}
-
-/// True for bodies that state sourced facts and so must carry a credit.
-#[must_use]
-pub fn needs_credit(body: &PageBody) -> bool {
-    !matches!(
-        body,
-        PageBody::Ident { .. }
-            | PageBody::Tip { .. }
-            | PageBody::UpNext { .. }
-            | PageBody::SourceStatus { .. }
-    )
-}
-
-fn body_words(body: &PageBody) -> u64 {
-    match body {
-        PageBody::Ident { tagline } => 2 + word_count(tagline),
-        PageBody::Conditions { rows } => rows.iter().map(Sourced::words).sum(),
-        PageBody::Incidents { items } => items.iter().map(Sourced::words).sum(),
-        PageBody::Outages { items } => items.iter().map(Sourced::words).sum(),
-        PageBody::Vulnerabilities { cards } => cards.iter().map(Sourced::words).sum(),
-        PageBody::Patches { items } => items.iter().map(Sourced::words).sum(),
-        PageBody::Advisories { items } => items.iter().map(Sourced::words).sum(),
-        PageBody::News { items } => items.iter().map(Sourced::words).sum(),
-        PageBody::Media { items } => items.iter().map(Sourced::words).sum(),
-        PageBody::Trend { trend } => trend.words(),
-        PageBody::Tip { heading, text } => word_count(heading) + word_count(text),
-        PageBody::UpNext { entries } => 3 * entries.len() as u64,
-        PageBody::SourceStatus { sources, .. } => 12 + 4 * sources.len() as u64,
-        PageBody::Bulletin { item } => item.words(),
-        PageBody::Correction { item } => item.words(),
-        // Spoken: the conditions and the action (narration's recap).
-        PageBody::Recap {
-            conditions, action, ..
-        } => {
-            conditions.iter().map(Sourced::words).sum::<u64>()
-                + action.as_deref().map_or(0, Sourced::words)
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------
 // The compiler
@@ -543,10 +449,10 @@ impl Compiler<'_> {
 
         let built = match cue.product_id.as_str() {
             "station-id" => Built::Local(vec![self.ident()]),
-            "conditions" => Built::Data(self.conditions(&title)),
+            "conditions" => Built::Data(lead(self.local_forecast(), self.conditions(&title))),
             "radar" => Built::Data(self.radar(&title, false)),
             "vulnerabilities" => Built::Data(self.vulnerabilities(&title)),
-            "patch" => Built::Data(self.patches(&title)),
+            "patch" => Built::Data(lead(self.extended_forecast(), self.patches(&title))),
             "consumer" => Built::Data(self.advisories(&title)),
             "news" => Built::Data(self.headlines(&title)),
             "up-next" => Built::Local(vec![self.up_next(cue)]),

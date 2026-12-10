@@ -60,6 +60,8 @@ fn fix(id: i64, source: &str, cve: &str, published: i64, withdrawn: bool) -> Sto
         first_received: published + MINUTE,
         last_received: published + MINUTE,
         superseded: false,
+        tombstone: false,
+        facts: Vec::new(),
         obs: Observation {
             schema_version: OBSERVATION_SCHEMA_VERSION,
             source_id: source.into(),

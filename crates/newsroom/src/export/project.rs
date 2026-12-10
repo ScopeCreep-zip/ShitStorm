@@ -103,6 +103,7 @@ pub(crate) fn correction_value(c: &CorrectionItem) -> Value {
         "credit_ids": c.credit_ids,
         "corrects_report_id": c.prior_publication_id,
         "corrects_revision": c.prior_revision,
+        "aired": c.aired,
     })
 }
 

@@ -4,9 +4,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::time::Duration;
 
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use station_contracts::extension::Facts;
 use station_contracts::observation::{Observation, Payload};
 use station_contracts::publication::{CorrectionItem, Credit, Publication};
 
@@ -15,83 +15,11 @@ use crate::error::{Error, Result};
 use crate::timeutil::DAY;
 
 mod claims;
+mod extensions;
 mod receipts;
+mod schema;
 
-/// Applied in order; the index + 1 is the schema version it produces.
-const MIGRATIONS: &[&str] = &[
-    "CREATE TABLE observations (
-        id INTEGER PRIMARY KEY,
-        source_id TEXT NOT NULL,
-        record_id TEXT NOT NULL,
-        digest TEXT NOT NULL,
-        kind TEXT NOT NULL,
-        subject TEXT,
-        first_received_unix INTEGER NOT NULL,
-        last_received_unix INTEGER NOT NULL,
-        body TEXT NOT NULL,
-        UNIQUE (source_id, record_id, digest)
-     );
-     CREATE INDEX observations_kind_subject ON observations (kind, subject);
-     CREATE INDEX observations_last_received ON observations (last_received_unix);
-     CREATE TABLE applied_files (
-        name TEXT NOT NULL,
-        sha256 TEXT NOT NULL,
-        applied_unix INTEGER NOT NULL,
-        observations INTEGER NOT NULL,
-        PRIMARY KEY (name, sha256)
-     );
-     CREATE TABLE publications (
-        revision INTEGER PRIMARY KEY,
-        publication_id TEXT NOT NULL,
-        created_unix INTEGER NOT NULL,
-        valid_until_unix INTEGER NOT NULL,
-        body TEXT NOT NULL
-     );
-     CREATE TABLE publication_evidence (
-        revision INTEGER NOT NULL REFERENCES publications (revision) ON DELETE CASCADE,
-        observation_id INTEGER NOT NULL REFERENCES observations (id),
-        PRIMARY KEY (revision, observation_id)
-     );
-     CREATE INDEX publication_evidence_observation ON publication_evidence (observation_id);
-     CREATE TABLE published_items (
-        key TEXT PRIMARY KEY,
-        kind TEXT NOT NULL,
-        source_id TEXT NOT NULL,
-        label TEXT NOT NULL,
-        facts TEXT NOT NULL,
-        active INTEGER NOT NULL,
-        last_revision INTEGER NOT NULL,
-        last_published_unix INTEGER NOT NULL
-     );
-     CREATE TABLE corrections (
-        correction_id TEXT PRIMARY KEY,
-        issued_unix INTEGER NOT NULL,
-        item TEXT NOT NULL,
-        credits TEXT NOT NULL
-     );",
-    // Receipt records (02 "Polling and persistence"): what was fetched or
-    // checked, when, by which parser; and the resolver's rejections per
-    // publication (02 "Resolver contract", step 5).
-    "CREATE TABLE receipts (
-        receipt_id TEXT PRIMARY KEY,
-        source_id TEXT NOT NULL,
-        retrieved_unix INTEGER NOT NULL,
-        outcome TEXT NOT NULL,
-        http_status INTEGER NOT NULL,
-        sha256 TEXT,
-        observations INTEGER NOT NULL,
-        parser_version TEXT NOT NULL,
-        applied_unix INTEGER NOT NULL
-     );
-     CREATE INDEX receipts_source ON receipts (source_id, retrieved_unix);
-     CREATE TABLE publication_rejections (
-        revision INTEGER NOT NULL REFERENCES publications (revision) ON DELETE CASCADE,
-        evidence_id TEXT NOT NULL,
-        reason TEXT NOT NULL,
-        PRIMARY KEY (revision, evidence_id, reason)
-     );",
-    claims::MIGRATION,
-];
+use schema::{BUSY_TIMEOUT, MIGRATIONS};
 
 /// One stored observation revision with the times this store saw it.
 #[derive(Debug, Clone, PartialEq)]
@@ -103,10 +31,21 @@ pub struct StoredObservation {
     pub last_received: i64,
     /// A different digest of the same record was seen more recently.
     pub superseded: bool,
+    /// A local tombstone: the issuer withdrew this record in a form the
+    /// version 2 contract has no field for (see `legacy`).
+    pub tombstone: bool,
+    /// Station sidecar facts delivered for this exact revision.
+    pub facts: Vec<Facts>,
     pub obs: Observation,
 }
 
 impl StoredObservation {
+    /// The issuer has withdrawn the record, by its own lifecycle state or
+    /// by a local tombstone.
+    pub fn withdrawn(&self) -> bool {
+        self.tombstone || crate::resolver::withdrawn(&self.obs.payload)
+    }
+
     /// Stable public evidence identifier: source, record and digest prefix.
     pub fn evidence_id(&self) -> String {
         let d = &self.obs.digest;
@@ -166,6 +105,9 @@ pub struct Prior {
     pub corrections: Vec<StoredCorrection>,
     /// The newest claim id per (subject, predicate), for supersession.
     pub claims: BTreeMap<(String, String), String>,
+    /// Playout's aired-items index; `None` when it could not be read
+    /// (airing unknown). Not stored: `publish` reads it from the state.
+    pub aired: Option<station_contracts::aired::AiredIndex>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -196,7 +138,7 @@ impl Store {
             std::fs::create_dir_all(dir)?;
         }
         let conn = Connection::open(path)?;
-        conn.busy_timeout(Duration::from_secs(10))?;
+        conn.busy_timeout(BUSY_TIMEOUT)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         // FULL: a spool file is deleted only after its commit is durable.
         conn.pragma_update(None, "synchronous", "FULL")?;
@@ -234,6 +176,11 @@ impl Store {
             tx.execute(
                 "INSERT INTO schema_version (version) VALUES (?1)",
                 [i64::try_from(i + 1).expect("migration number fits in SQLite INTEGER")],
+            )?;
+            tx.pragma_update(
+                None,
+                "user_version",
+                i64::try_from(i + 1).expect("migration number fits in SQLite INTEGER"),
             )?;
             tx.commit()?;
         }
@@ -286,6 +233,24 @@ impl Store {
         obs: &Observation,
         received_unix: i64,
     ) -> Result<()> {
+        Self::upsert(tx, obs, received_unix, false)
+    }
+
+    /// As [`Store::upsert_observation`], recording a local tombstone when
+    /// the delivery marked the record withdrawn.
+    pub fn upsert(
+        tx: &Transaction<'_>,
+        obs: &Observation,
+        received_unix: i64,
+        withdrawn: bool,
+    ) -> Result<()> {
+        if withdrawn {
+            tx.prepare_cached(
+                "INSERT OR IGNORE INTO withdrawals (source_id, record_id, digest)
+                 VALUES (?1, ?2, ?3)",
+            )?
+            .execute(params![obs.source_id, obs.record_id, obs.digest])?;
+        }
         let body = serde_json::to_string(obs)?;
         let kind = obs.payload.kind();
         tx.prepare_cached(
@@ -348,7 +313,12 @@ impl Store {
     /// use them. `superseded` is left false; `Snapshot::new` computes it.
     pub fn load_observations(&self, as_of: i64) -> Result<Vec<StoredObservation>> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, first_received_unix, last_received_unix, body FROM observations
+            "SELECT id, first_received_unix, last_received_unix, body,
+                    EXISTS (SELECT 1 FROM withdrawals w
+                            WHERE w.source_id = observations.source_id
+                              AND w.record_id = observations.record_id
+                              AND w.digest = observations.digest)
+             FROM observations
              WHERE first_received_unix <= ?1
                AND (kind != 'epss' OR subject IN (
                     SELECT subject FROM observations
@@ -361,21 +331,25 @@ impl Store {
                 r.get::<_, i64>(1)?,
                 r.get::<_, i64>(2)?,
                 r.get::<_, String>(3)?,
+                r.get::<_, bool>(4)?,
             ))
         })?;
+        let mut facts = self.load_facts()?;
         let mut out = Vec::new();
         for row in rows {
-            let (id, first_received, last_received, body) = row?;
+            let (id, first_received, last_received, body, tombstone) = row?;
             // Rows stored before the v0.21 contract are read through the
             // version 1 mapping; their body is left as stored.
-            let (obs, _) = crate::legacy::parse(&body)
+            let parsed = crate::legacy::parse(&body)
                 .map_err(|e| Error::Invalid(format!("stored observation {id}: {e}")))?;
             out.push(StoredObservation {
                 id,
                 first_received,
                 last_received,
                 superseded: false,
-                obs,
+                tombstone: tombstone || parsed.withdrawn,
+                facts: facts.remove(&id).unwrap_or_default(),
+                obs: parsed.obs,
             });
         }
         Ok(out)

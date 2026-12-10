@@ -89,6 +89,8 @@ pub struct Station {
     pub name: String,
     pub tagline: String,
     pub timezone: String,
+    /// The zone `timezone` names, for the forecast's periods and days.
+    pub zone: Zone,
     pub tips: Vec<Tip>,
     /// Registered sources and the products they feed, for source-status.
     pub sources: SourceDirectory,
@@ -124,12 +126,13 @@ impl Station {
                 "station name is empty".into(),
             ));
         }
-        Zone::named(&station.timezone)
+        let zone = Zone::named(&station.timezone)
             .map_err(|why| LoadError::Invalid(root.join(STATION_PATH), why))?;
         Ok(Self {
             name: station.name,
             tagline: station.tagline,
             timezone: station.timezone,
+            zone,
             tips: evergreen.tips,
             sources: SourceDirectory::load(root)?,
         })

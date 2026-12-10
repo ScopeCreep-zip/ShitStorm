@@ -26,12 +26,12 @@ fn without_the_credit_table_only_unambiguous_pages_are_attributed_per_item() {
     // One credited source on the page: attributed to it.
     assert_eq!(
         go(vec![scene("news", 0, 60, story(), &["wire"])])[1],
-        "Example Wire reports on CVE-2026-0001."
+        "Example Wire is reporting on CVE-2026-0001."
     );
     // Two sources: the compiler cannot tell whose report it is.
     assert_eq!(
         go(vec![scene("news", 0, 60, story(), &["wire", "daily"])]),
-        ["And now, the cybersecurity news desk."]
+        ["And now, from the cyber news desk."]
     );
     // Station assessments fall back to the station-only form.
     let rows = vec![row(
@@ -44,8 +44,8 @@ fn without_the_credit_table_only_unambiguous_pages_are_attributed_per_item() {
     assert_eq!(
         go(vec![scene("conditions", 0, 60, page, &["kev", "wire"])])[1..],
         [
-            "PacketWeather assesses that severe disruption has been documented for enterprise organizations.",
-            "A threat watch is in effect for enterprise organizations.",
+            "Right now, PacketWeather sees a storm of severe disruption over enterprise organizations.",
+            "Looking ahead, a cyber watch for enterprise organizations.",
         ]
     );
     // A card's fields have different sources: without the table none is
@@ -55,10 +55,10 @@ fn without_the_credit_table_only_unambiguous_pages_are_attributed_per_item() {
     };
     assert_eq!(
         go(vec![scene("vulnerabilities", 0, 60, cards, &["kev"])]),
-        ["Here is the vulnerability board."]
+        ["Now, the vulnerability board."]
     );
     // Mismatched display/spoken credit lists are not trusted.
     let mut s = scene("news", 0, 60, story(), &["wire"]);
     s.pages[0].spoken_credits.clear();
-    assert_eq!(go(vec![s]), ["And now, the cybersecurity news desk."]);
+    assert_eq!(go(vec![s]), ["And now, from the cyber news desk."]);
 }

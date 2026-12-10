@@ -4,11 +4,11 @@ use station_contracts::media::FRAME_BYTES;
 use station_contracts::publication::{
     ActionUrgency, AdvisoryItem, BulletinItem, CorrectionItem, CurrentCondition, IncidentItem,
     IncidentPhase, IncidentSeverity, KevDay, KevTrend, MediaItem, NewsItem, OutageItem, PatchItem,
-    Scope, ScopeAssessment, StrategicSignificance, ThreatOutlook, VulnerabilityCard,
+    Scope, ScopeAssessment, StrategicSignificance, ThreatOutlook, UnknownReason, VulnerabilityCard,
 };
 use station_contracts::scene::{PageBody, SourceRow, SourceState, UpNextEntry};
 use station_renderer::canvas::BULLETIN_HI;
-use station_renderer::{BUG_LEFT, SAFE_LEFT, TITLE_BOTTOM, TITLE_TOP, look};
+use station_renderer::{CLOCK_LEFT, SAFE_LEFT, TITLE_BOTTOM, TITLE_TOP, look};
 
 /// Text chosen to break naive layout: very long, unbroken, non-Latin, with
 /// control and bidirectional override characters.
@@ -51,6 +51,8 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                 CurrentCondition::SevereObserved,
                 CurrentCondition::Recovering,
             ][i % 6],
+            // Only the first of every six is unknown.
+            unknown_reason: (i % 6 == 0).then_some(UnknownReason::NoCoverage),
             outlook: [
                 ThreatOutlook::SevereThreatWarning,
                 ThreatOutlook::ScopedWarning,
@@ -132,6 +134,9 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                     withheld: vec![],
                     cvss_vector: None,
                     epss_model_version: None,
+                    ssvc: None,
+                    kev_forensic_triage: None,
+                    action_claim_id: None,
                 })
                 .collect(),
         },
@@ -256,6 +261,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                 credit_ids: c(),
                 prior_publication_id: None,
                 prior_revision: None,
+                aired: station_contracts::aired::AiredStatus::Unknown,
             },
         },
     ]
@@ -347,7 +353,13 @@ fn empty_plans_and_wrong_buffers_are_handled() {
     let slate = frame(&mut renderer, &plan, 0, None, NOW);
     assert_opaque(&slate);
     assert!(
-        ink(&slate, SAFE_LEFT, BUG_LEFT, TITLE_TOP + 8, TITLE_BOTTOM - 8) > 500,
+        ink(
+            &slate,
+            SAFE_LEFT,
+            CLOCK_LEFT,
+            TITLE_TOP + 8,
+            TITLE_BOTTOM - 8
+        ) > 500,
         "slate names the station"
     );
     plan.scenes.clear();

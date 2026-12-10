@@ -1,0 +1,214 @@
+//! The news desk: reports air only as station-written briefs, built from
+//! structured evidence or a reviewed low-risk template; everything else
+//! stays discovery-only with its reason.
+
+#[expect(
+    dead_code,
+    reason = "these tests derive; the store and publication fixtures serve others"
+)]
+mod common;
+
+use common::*;
+use station_contracts::observation::*;
+use station_contracts::publication::*;
+use station_newsroom::timeutil::{DAY, HOUR, MINUTE};
+
+fn news(source: &str, id: &str, title: &str, at: i64) -> Observation {
+    published(
+        obs(
+            source,
+            id,
+            at + MINUTE,
+            Payload::News(News {
+                native_id: id.into(),
+                title: title.into(),
+                excerpt: None,
+                url: None,
+                cves: vec![],
+                content_class: ContentClass::Unknown,
+            }),
+        ),
+        at,
+    )
+}
+
+#[test]
+fn a_report_naming_a_catalogued_cve_airs_the_catalog_entry() {
+    let cfg = config(&["kev", "msrc", "vendor_b"]);
+    let t = now();
+    let d = derive_from(
+        &cfg,
+        &[
+            kev("CVE-2026-0001", t - 3 * DAY, t - 10 * MINUTE, None),
+            news(
+                "msrc",
+                "a",
+                "Acme vulnerability CVE-2026-0001 patched",
+                t - HOUR,
+            ),
+            news(
+                "vendor_b",
+                "b",
+                "CVE-2026-0001 vulnerability in Acme Thing",
+                t - 30 * MINUTE,
+            ),
+            news(
+                "cisa",
+                "c",
+                "Hackers exploit Acme Thing vulnerability",
+                t - 20 * MINUTE,
+            ),
+        ],
+        t,
+    );
+    let text = |id: &str| {
+        d.claims
+            .iter()
+            .find(|c| c.claim_id == id)
+            .unwrap()
+            .text
+            .clone()
+    };
+    assert_eq!(d.views.briefs.len(), 1, "{:?}", d.rejected);
+    let b = &d.views.briefs[0];
+    assert_eq!(b.basis, BriefBasis::Structured);
+    assert_eq!(
+        text(&b.headline_claim_id),
+        format!(
+            "CISA lists Acme Thing vulnerability CVE-2026-0001 in its Known Exploited Vulnerabilities catalog, added {}.",
+            day(t - 3 * DAY)
+        )
+    );
+    let body: Vec<String> = b.body_claim_ids.iter().map(|id| text(id)).collect();
+    assert!(
+        body.contains(&"Vendor B and Microsoft MSRC are reporting on it.".to_string()),
+        "{body:?}"
+    );
+    assert_eq!(d.views.news[0].title, text(&b.headline_claim_id));
+    // Exploitation asserted by a report alone stays discovery-only.
+    assert!(
+        d.rejected
+            .iter()
+            .any(|(id, why)| id.starts_with("cisa:") && why == "discovery_only:high_impact:exploit"),
+        "{:?}",
+        d.rejected
+    );
+    let publication = station_newsroom::publish::build(&cfg, &d, 1, t).unwrap();
+    assert!(publication.claim(&b.headline_claim_id).is_some());
+}
+
+#[test]
+fn undated_and_stale_reports_are_discovery_only() {
+    let cfg = config(&["kev", "msrc"]);
+    let t = now();
+    let mut undated = news("msrc", "u", "Acme Thing vulnerability disclosed", t - HOUR);
+    (undated.published_at, undated.observed_at) = (None, None);
+    let d = derive_from(
+        &cfg,
+        &[
+            kev("CVE-2026-0001", t - 3 * DAY, t - 10 * MINUTE, None),
+            seal(undated),
+            news(
+                "msrc",
+                "s",
+                "Acme Thing vulnerability disclosed",
+                t - 25 * HOUR,
+            ),
+        ],
+        t,
+    );
+    assert!(d.views.briefs.is_empty());
+    let reasons: Vec<&str> = d.rejected.iter().map(|(_, r)| r.as_str()).collect();
+    assert!(reasons.contains(&"discovery_only:undated"), "{reasons:?}");
+    assert!(
+        reasons.contains(&"discovery_only:not_current"),
+        "{reasons:?}"
+    );
+}
+
+#[test]
+fn a_low_risk_report_airs_as_an_attributed_template() {
+    let cfg = config(&["kev", "msrc"]);
+    let t = now();
+    let d = derive_from(
+        &cfg,
+        &[
+            kev("CVE-2026-0001", t - 3 * DAY, t - 10 * MINUTE, None),
+            news(
+                "msrc",
+                "v",
+                "Researchers detail Acme Thing vulnerability",
+                t - HOUR,
+            ),
+        ],
+        t,
+    );
+    let b = &d.views.briefs[0];
+    assert_eq!(
+        (b.basis, b.body_claim_ids.len()),
+        (BriefBasis::AttributedReport, 0)
+    );
+    // The reviewed phrasing may be restyled: the attribution, the entity
+    // and the template topic are what the rule guarantees.
+    let title = &d.views.news[0].title;
+    assert!(title.contains("Microsoft MSRC reports"), "{title}");
+    assert!(
+        title.contains("Acme") && title.contains("vulnerability"),
+        "{title}"
+    );
+    // No structured record backs it: the fixed clause follows the template.
+    assert!(
+        title.ends_with(" This report is not independently confirmed."),
+        "{title}"
+    );
+}
+
+#[test]
+fn hedged_or_negated_reports_stay_discovery_only_with_the_cue() {
+    let cfg = config(&["kev", "msrc", "vendor_b"]);
+    let t = now();
+    let d = derive_from(
+        &cfg,
+        &[
+            kev("CVE-2026-0001", t - 3 * DAY, t - 10 * MINUTE, None),
+            news(
+                "msrc",
+                "h",
+                "Acme Thing vulnerability reportedly found by researchers",
+                t - HOUR,
+            ),
+            news(
+                "vendor_b",
+                "n",
+                "Researchers say Acme denies the vulnerability",
+                t - 2 * HOUR,
+            ),
+        ],
+        t,
+    );
+    assert!(d.views.briefs.is_empty());
+    let reason = |source: &str| {
+        d.rejected
+            .iter()
+            .find(|(id, _)| id.starts_with(&format!("{source}:")))
+            .map(|(_, why)| why.as_str())
+    };
+    assert_eq!(reason("msrc"), Some("discovery_only:hedged:reportedly"));
+    assert_eq!(reason("vendor_b"), Some("discovery_only:negated:denies"));
+
+    // Not only / no longer are pseudo-triggers, not cues.
+    let d = derive_from(
+        &cfg,
+        &[
+            kev("CVE-2026-0001", t - 3 * DAY, t - 10 * MINUTE, None),
+            news(
+                "msrc",
+                "p",
+                "Not only Acme: researchers detail Thing vulnerability",
+                t - HOUR,
+            ),
+        ],
+        t,
+    );
+    assert_eq!(d.views.briefs.len(), 1, "{:?}", d.rejected);
+}

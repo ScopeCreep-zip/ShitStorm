@@ -178,7 +178,7 @@ pub fn parse(
         );
         d.published_at = Some(published.clone());
         d.effective_date = Some(score_day.clone());
-        sink(d.finish(receipt)?)?;
+        sink(d.finish(receipt)?.into())?;
     }
     if seen.is_empty() {
         return Err(ParseError::malformed("no score rows"));

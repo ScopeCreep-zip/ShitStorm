@@ -130,6 +130,15 @@ fn is_identifier(word: &str) -> bool {
 }
 
 impl NewsRelevance {
+    /// The listed security and outage terms, each as lowercase words: the
+    /// anchors the news desk scopes negation and hedge cues to.
+    pub(crate) fn security_terms(&self) -> impl Iterator<Item = &[String]> {
+        self.terms
+            .iter()
+            .chain(&self.outage_terms)
+            .map(|(_, p)| p.as_slice())
+    }
+
     pub fn from_json(text: &str) -> Result<Self> {
         let f: RuleFile = serde_json::from_str(text)
             .map_err(|e| Error::Invalid(format!("{RELEVANCE_PATH}: {e}")))?;

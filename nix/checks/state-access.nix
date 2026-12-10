@@ -31,7 +31,7 @@ let
   groupsOf = user: (table.services.${user} or { }).groups or [ ];
 
   # Crate scan.
-  stateDirs = "spool|acquisition|parsers|newsroom|publication|export|playout|speech|control|run|backup";
+  stateDirs = "spool|acquisition|parsers|newsroom|publication|export|playout|aired|speech|control|run|backup";
   literal = "\"((${stateDirs})/[^\"]*)\"";
   joined = "state(_dir)?\\.join\\(\"(${stateDirs})\"\\)";
   captures = regex: text: lib.filter lib.isList (builtins.split regex text);

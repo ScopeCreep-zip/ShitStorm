@@ -1,0 +1,25 @@
+{
+  "version": "1",
+  "rule_id": "news-hedges-1",
+  "note": "Reviewed build-time cue lists for the news desk's negation and hedge check (NegEx style: Chapman et al. 2001; CoNLL-2010 hedge cues; research_notes 'status_news_telemetry' Q5). A cue counts only within `window` words of an anchor (the brief's entity, its template topic term, or a news-relevance security term) in the same clause; clauses end at . ; : ! ? and at the words in `terminators`. A cue word inside a matching pseudo-trigger phrase is not a cue. Negation and hedge cues keep an attributed_report brief discovery-only; they never promote anything, so a false positive only withholds a brief. `unconfirmed_clause` is appended to every attributed_report brief headline, which by definition has no structured record behind it (BBC Editorial Guidelines 3.4.6, applied without run-time judgement); it must contain 'not independently confirmed'. Cue lists are station synthesis: no security-domain list with published accuracy exists.",
+  "window": 5,
+  "unconfirmed_clause": "This report is not independently confirmed.",
+  "negation_cues": [
+    "no", "not", "never", "none", "nothing", "neither", "nor", "without",
+    "deny", "denies", "denied", "false", "debunked", "refute", "refutes", "refuted",
+    "no evidence", "not affected", "unaffected", "isn t", "wasn t", "aren t", "doesn t", "didn t", "won t"
+  ],
+  "hedge_cues": [
+    "may", "might", "could", "would", "likely", "unlikely", "possibly", "possible", "perhaps",
+    "reportedly", "allegedly", "alleged", "allege", "alleges", "purportedly", "purported",
+    "claim", "claims", "claimed", "suspected", "suspect", "suspects", "believed", "believes",
+    "apparent", "apparently", "appears", "seems", "seemingly", "unconfirmed", "unverified",
+    "potential", "potentially", "rumor", "rumors", "rumoured", "rumored", "speculation",
+    "unknown", "unclear", "according to sources"
+  ],
+  "pseudo_triggers": [
+    "no doubt", "without doubt", "without a doubt", "not only", "not just", "no longer",
+    "could not be reached", "would not comment", "did not respond", "not immediately respond", "nothing new"
+  ],
+  "terminators": ["but", "however", "although", "though", "while", "whereas", "yet"]
+}

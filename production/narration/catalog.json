@@ -2,7 +2,7 @@
   "station-id": [
     {
       "id": "station-id.ident",
-      "text": "You are watching {station}. {tagline}",
+      "text": "You're watching {station}. {tagline}",
       "fields": [
         "station",
         "tagline"
@@ -13,7 +13,7 @@
     },
     {
       "id": "station-id.hour",
-      "text": "This is {station}, with cybersecurity conditions around the clock.",
+      "text": "This is {station}, with your cyber forecast around the clock.",
       "fields": [
         "station"
       ],
@@ -24,8 +24,28 @@
   ],
   "conditions": [
     {
+      "id": "conditions.forecast_line",
+      "text": "{text}",
+      "fields": [
+        "text"
+      ],
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "a Local Forecast line spoken as shown: built from the forecast lexicon; its sources are named once for the page by conditions.forecast_sources"
+    },
+    {
+      "id": "conditions.forecast_sources",
+      "text": "That forecast is from {sources}.",
+      "fields": [
+        "sources"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "the union of the credits behind the Local Forecast lines on the page, as its credits band shows them"
+    },
+    {
       "id": "conditions.intro",
-      "text": "And now, your current cyber conditions.",
+      "text": "Now, your current cyber conditions.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -33,11 +53,10 @@
     },
     {
       "id": "conditions.no_harm",
-      "text": "{station}'s assessment, based on observations from {sources}: widespread harm has not been established for {scope}.",
+      "text": "Right now, {condition}, going by reports from {sources}.",
       "fields": [
-        "station",
-        "sources",
-        "scope"
+        "condition",
+        "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -45,11 +64,10 @@
     },
     {
       "id": "conditions.localized",
-      "text": "{station}'s assessment, based on observations from {sources}: localized incidents affecting {scope}.",
+      "text": "Right now, {condition}, going by reports from {sources}.",
       "fields": [
-        "station",
-        "sources",
-        "scope"
+        "condition",
+        "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -57,11 +75,10 @@
     },
     {
       "id": "conditions.severe",
-      "text": "{station}'s assessment, based on observations from {sources}: severe disruption has been documented for {scope}.",
+      "text": "Right now, {condition}, as documented by {sources}.",
       "fields": [
-        "station",
-        "sources",
-        "scope"
+        "condition",
+        "sources"
       ],
       "attribution": "source",
       "authorization": "approved_scoped_severe_fact",
@@ -69,9 +86,19 @@
     },
     {
       "id": "conditions.unknown",
-      "text": "There is not enough current evidence to assess {scope}.",
+      "text": "{condition}: not enough current observations to make the call.",
       "fields": [
-        "scope"
+        "condition"
+      ],
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "conditions.unknown_reason",
+      "text": "{condition}.",
+      "fields": [
+        "condition"
       ],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -79,11 +106,10 @@
     },
     {
       "id": "conditions.watch",
-      "text": "{station}'s assessment, based on observations from {sources}: a threat watch is in effect for {scope}.",
+      "text": "Looking ahead, {condition}, going by reports from {sources}.",
       "fields": [
-        "station",
-        "sources",
-        "scope"
+        "condition",
+        "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -91,7 +117,7 @@
     },
     {
       "id": "conditions.migration",
-      "text": "Accelerated cryptographic migration is advised by {source}.",
+      "text": "{source} advises speeding up the move to new cryptography.",
       "fields": [
         "source"
       ],
@@ -101,7 +127,7 @@
     },
     {
       "id": "conditions.strategic",
-      "text": "{station} assesses that this development has significant strategic implications.",
+      "text": "{station} sees significant strategic implications in this development.",
       "fields": [
         "station"
       ],
@@ -111,10 +137,10 @@
     },
     {
       "id": "conditions.no_new_reports",
-      "text": "{station} has no new reports for {scope} in monitored sources.",
+      "text": "{condition}, with no new reports in the sources {station} monitors.",
       "fields": [
-        "station",
-        "scope"
+        "condition",
+        "station"
       ],
       "attribution": "station",
       "authorization": "approved_claim_required",
@@ -122,10 +148,10 @@
     },
     {
       "id": "conditions.no_harm_short",
-      "text": "{station} assesses that widespread harm has not been established for {scope}.",
+      "text": "Right now, {station} sees {condition}.",
       "fields": [
         "station",
-        "scope"
+        "condition"
       ],
       "attribution": "station",
       "authorization": "approved_claim_required",
@@ -133,10 +159,10 @@
     },
     {
       "id": "conditions.localized_short",
-      "text": "{station} assesses localized incidents affecting {scope}.",
+      "text": "Right now, {station} sees {condition}.",
       "fields": [
         "station",
-        "scope"
+        "condition"
       ],
       "attribution": "station",
       "authorization": "approved_claim_required",
@@ -144,10 +170,10 @@
     },
     {
       "id": "conditions.severe_short",
-      "text": "{station} assesses that severe disruption has been documented for {scope}.",
+      "text": "Right now, {station} sees {condition}.",
       "fields": [
         "station",
-        "scope"
+        "condition"
       ],
       "attribution": "station",
       "authorization": "approved_scoped_severe_fact",
@@ -155,11 +181,10 @@
     },
     {
       "id": "conditions.recovering",
-      "text": "{station}'s assessment, based on observations from {sources}: recovery from an earlier disruption for {scope}.",
+      "text": "Right now, {condition}, going by reports from {sources}.",
       "fields": [
-        "station",
-        "sources",
-        "scope"
+        "condition",
+        "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -167,10 +192,10 @@
     },
     {
       "id": "conditions.recovering_short",
-      "text": "{station} assesses recovery from an earlier disruption for {scope}.",
+      "text": "Right now, {station} sees {condition}.",
       "fields": [
         "station",
-        "scope"
+        "condition"
       ],
       "attribution": "station",
       "authorization": "approved_claim_required",
@@ -178,11 +203,10 @@
     },
     {
       "id": "conditions.research_advisory",
-      "text": "{station}'s assessment, based on observations from {sources}: a research advisory is in effect for {scope}.",
+      "text": "Looking ahead, {condition}, going by reports from {sources}.",
       "fields": [
-        "station",
-        "sources",
-        "scope"
+        "condition",
+        "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -190,10 +214,10 @@
     },
     {
       "id": "conditions.research_advisory_short",
-      "text": "{station} has a research advisory in effect for {scope}.",
+      "text": "Looking ahead, {station} sees {condition}.",
       "fields": [
         "station",
-        "scope"
+        "condition"
       ],
       "attribution": "station",
       "authorization": "approved_claim_required",
@@ -201,10 +225,10 @@
     },
     {
       "id": "conditions.watch_short",
-      "text": "{station} has a threat watch in effect for {scope}.",
+      "text": "Looking ahead, {station} has {condition}.",
       "fields": [
         "station",
-        "scope"
+        "condition"
       ],
       "attribution": "station",
       "authorization": "approved_claim_required",
@@ -212,11 +236,10 @@
     },
     {
       "id": "conditions.scoped_warning",
-      "text": "{station}'s assessment, based on observations from {sources}: a scoped threat warning is in effect for {scope}.",
+      "text": "Looking ahead, {condition}, going by reports from {sources}.",
       "fields": [
-        "station",
-        "sources",
-        "scope"
+        "condition",
+        "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -224,10 +247,10 @@
     },
     {
       "id": "conditions.scoped_warning_short",
-      "text": "{station} has a scoped threat warning in effect for {scope}.",
+      "text": "Looking ahead, {station} has {condition}.",
       "fields": [
         "station",
-        "scope"
+        "condition"
       ],
       "attribution": "station",
       "authorization": "approved_claim_required",
@@ -235,11 +258,10 @@
     },
     {
       "id": "conditions.severe_warning",
-      "text": "{station}'s assessment, based on observations from {sources}: a severe threat warning is in effect for {scope}.",
+      "text": "Looking ahead, {condition}, going by reports from {sources}.",
       "fields": [
-        "station",
-        "sources",
-        "scope"
+        "condition",
+        "sources"
       ],
       "attribution": "source",
       "authorization": "approved_scoped_severe_fact",
@@ -247,10 +269,10 @@
     },
     {
       "id": "conditions.severe_warning_short",
-      "text": "{station} has a severe threat warning in effect for {scope}.",
+      "text": "Looking ahead, {station} has {condition}.",
       "fields": [
         "station",
-        "scope"
+        "condition"
       ],
       "attribution": "station",
       "authorization": "approved_scoped_severe_fact",
@@ -258,9 +280,9 @@
     },
     {
       "id": "conditions.severe_cont",
-      "text": "Severe disruption has been documented for {scope}.",
+      "text": "Also, {condition}.",
       "fields": [
-        "scope"
+        "condition"
       ],
       "attribution": "none",
       "authorization": "approved_scoped_severe_fact",
@@ -268,9 +290,9 @@
     },
     {
       "id": "conditions.localized_cont",
-      "text": "Localized incidents are affecting {scope}.",
+      "text": "Also, {condition}.",
       "fields": [
-        "scope"
+        "condition"
       ],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -278,11 +300,10 @@
     },
     {
       "id": "conditions.localized_one",
-      "text": "{station}'s assessment, based on observations from {sources}: a localized incident affecting {scope}.",
+      "text": "Right now, {condition}, going by reports from {sources}.",
       "fields": [
-        "station",
-        "sources",
-        "scope"
+        "condition",
+        "sources"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -290,10 +311,10 @@
     },
     {
       "id": "conditions.localized_one_short",
-      "text": "{station} assesses a localized incident affecting {scope}.",
+      "text": "Right now, {station} sees {condition}.",
       "fields": [
         "station",
-        "scope"
+        "condition"
       ],
       "attribution": "station",
       "authorization": "approved_claim_required",
@@ -301,9 +322,9 @@
     },
     {
       "id": "conditions.localized_one_cont",
-      "text": "A localized incident is affecting {scope}.",
+      "text": "Also, {condition}.",
       "fields": [
-        "scope"
+        "condition"
       ],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -311,9 +332,9 @@
     },
     {
       "id": "conditions.recovering_cont",
-      "text": "Recovery from an earlier disruption is under way for {scope}.",
+      "text": "Also, {condition}.",
       "fields": [
-        "scope"
+        "condition"
       ],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -321,9 +342,9 @@
     },
     {
       "id": "conditions.no_harm_cont",
-      "text": "Widespread harm has not been established for {scope}.",
+      "text": "Also, {condition}.",
       "fields": [
-        "scope"
+        "condition"
       ],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -331,9 +352,9 @@
     },
     {
       "id": "conditions.watch_cont",
-      "text": "A threat watch is in effect for {scope}.",
+      "text": "Looking ahead, {condition}.",
       "fields": [
-        "scope"
+        "condition"
       ],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -341,9 +362,9 @@
     },
     {
       "id": "conditions.research_advisory_cont",
-      "text": "A research advisory is in effect for {scope}.",
+      "text": "Further out, {condition}.",
       "fields": [
-        "scope"
+        "condition"
       ],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -351,9 +372,9 @@
     },
     {
       "id": "conditions.scoped_warning_cont",
-      "text": "A scoped threat warning is in effect for {scope}.",
+      "text": "Looking ahead, {condition}.",
       "fields": [
-        "scope"
+        "condition"
       ],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -361,9 +382,9 @@
     },
     {
       "id": "conditions.severe_warning_cont",
-      "text": "A severe threat warning is in effect for {scope}.",
+      "text": "Looking ahead, {condition}.",
       "fields": [
-        "scope"
+        "condition"
       ],
       "attribution": "none",
       "authorization": "approved_scoped_severe_fact",
@@ -373,7 +394,7 @@
   "radar": [
     {
       "id": "radar.intro",
-      "text": "Now, a look at internet connectivity.",
+      "text": "Now, a look at the internet radar.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -381,7 +402,7 @@
     },
     {
       "id": "radar.outage",
-      "text": "Connectivity observations from {source} indicate reduced connectivity in {region}.",
+      "text": "Scattered trouble on the radar: {source} measures reduced connectivity in {region}.",
       "fields": [
         "source",
         "region"
@@ -392,10 +413,10 @@
     },
     {
       "id": "radar.recovery",
-      "text": "Connectivity observations from {source} indicate recovery in {region}.",
+      "text": "Clearing in {region}: {source} measures connectivity coming back.",
       "fields": [
-        "source",
-        "region"
+        "region",
+        "source"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -403,7 +424,7 @@
     },
     {
       "id": "radar.unknown",
-      "text": "Current connectivity measurements are unavailable for {region}.",
+      "text": "Visibility poor over {region}: current connectivity measurements are unavailable.",
       "fields": [
         "region"
       ],
@@ -413,7 +434,7 @@
     },
     {
       "id": "radar.none",
-      "text": "{station} has no new connectivity outage reports in monitored sources.",
+      "text": "Calm on the radar: {station} has no new outage reports in monitored sources.",
       "fields": [
         "station"
       ],
@@ -423,11 +444,11 @@
     },
     {
       "id": "radar.provider_incident",
-      "text": "According to {source}, {provider} reports a service disruption that it rates as {severity}.",
+      "text": "An isolated disruption at {provider}, which rates it {severity}, according to {source}.",
       "fields": [
-        "source",
         "provider",
-        "severity"
+        "severity",
+        "source"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -435,10 +456,10 @@
     },
     {
       "id": "radar.provider_recovering",
-      "text": "According to {source}, {provider} reports that a fix is in place and that it is monitoring recovery.",
+      "text": "Clearing at {provider}, which reports a fix in place and is monitoring recovery, according to {source}.",
       "fields": [
-        "source",
-        "provider"
+        "provider",
+        "source"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -446,10 +467,10 @@
     },
     {
       "id": "radar.provider_resolved",
-      "text": "According to {source}, {provider} reports that its service incident is resolved.",
+      "text": "Clearing at {provider}, which reports its incident resolved, according to {source}.",
       "fields": [
-        "source",
-        "provider"
+        "provider",
+        "source"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -457,7 +478,7 @@
     },
     {
       "id": "radar.provider_incident_direct",
-      "text": "{source} reports a service disruption that it rates as {severity}.",
+      "text": "An isolated disruption at {source}, which rates it {severity}.",
       "fields": [
         "source",
         "severity"
@@ -467,8 +488,29 @@
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
+      "id": "radar.provider_incident_unrated",
+      "text": "An isolated disruption at {provider}, which has not rated its severity, according to {source}.",
+      "fields": [
+        "provider",
+        "source"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "radar.provider_incident_unrated_direct",
+      "text": "An isolated disruption at {source}, which has not rated its severity.",
+      "fields": [
+        "source"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
       "id": "radar.provider_recovering_direct",
-      "text": "{source} reports that a fix is in place and that it is monitoring recovery.",
+      "text": "Clearing at {source}, which reports a fix in place and is monitoring recovery.",
       "fields": [
         "source"
       ],
@@ -478,7 +520,7 @@
     },
     {
       "id": "radar.provider_resolved_direct",
-      "text": "{source} reports that its service incident is resolved.",
+      "text": "Clearing at {source}, which reports its incident resolved.",
       "fields": [
         "source"
       ],
@@ -490,7 +532,7 @@
   "vulnerabilities": [
     {
       "id": "vulnerabilities.intro",
-      "text": "Here is the vulnerability board.",
+      "text": "Now, the vulnerability board.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -498,10 +540,10 @@
     },
     {
       "id": "vulnerabilities.kev",
-      "text": "According to {source}, {cve} was added to the known exploited vulnerabilities catalog on {date}.",
+      "text": "An exploitation watch on {cve}: {source} added it to the known exploited list on {date}.",
       "fields": [
-        "source",
         "cve",
+        "source",
         "date"
       ],
       "attribution": "source",
@@ -510,7 +552,7 @@
     },
     {
       "id": "vulnerabilities.severity",
-      "text": "The technical severity score published by {source} is {score} out of ten.",
+      "text": "{source} scores its technical severity at {score} out of ten.",
       "fields": [
         "source",
         "score"
@@ -521,7 +563,7 @@
     },
     {
       "id": "vulnerabilities.epss",
-      "text": "According to {source}, the estimated probability of exploitation in the next thirty days is {percent} percent.",
+      "text": "{source} puts the chance of exploitation at {percent} percent over the next thirty days.",
       "fields": [
         "source",
         "percent"
@@ -532,7 +574,7 @@
     },
     {
       "id": "vulnerabilities.ransomware",
-      "text": "{source} lists known use of this vulnerability in ransomware campaigns.",
+      "text": "A ransomware watch: {source} lists known use in ransomware campaigns.",
       "fields": [
         "source"
       ],
@@ -542,10 +584,10 @@
     },
     {
       "id": "vulnerabilities.deadline",
-      "text": "The remediation deadline published by {source} is {date}.",
+      "text": "Fix by {date}, according to {source}.",
       "fields": [
-        "source",
-        "date"
+        "date",
+        "source"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -553,7 +595,7 @@
     },
     {
       "id": "vulnerabilities.fix_available",
-      "text": "According to {source}, a fix is available.",
+      "text": "Some relief: {source} says a fix is available.",
       "fields": [
         "source"
       ],
@@ -562,12 +604,23 @@
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
-      "id": "vulnerabilities.kev_product",
-      "text": "According to {source}, {cve}, affecting {product}, was added to the known exploited vulnerabilities catalog on {date}.",
+      "id": "vulnerabilities.action",
+      "text": "What to do: {action}, says {source}.",
       "fields": [
+        "action",
+        "source"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "vulnerabilities.kev_product",
+      "text": "An exploitation watch for {product}: {source} added {cve} to the known exploited list on {date}.",
+      "fields": [
+        "product",
         "source",
         "cve",
-        "product",
         "date"
       ],
       "attribution": "source",
@@ -576,7 +629,7 @@
     },
     {
       "id": "vulnerabilities.affected",
-      "text": "According to {source}, {cve} affects {product}.",
+      "text": "{source} says {cve} affects {product}.",
       "fields": [
         "source",
         "cve",
@@ -588,7 +641,7 @@
     },
     {
       "id": "vulnerabilities.epss_lead",
-      "text": "According to {source}, the estimated probability that {cve} will be exploited in the next thirty days is {percent} percent.",
+      "text": "{source} puts the chance that {cve} is exploited at {percent} percent over the next thirty days.",
       "fields": [
         "source",
         "cve",
@@ -600,7 +653,7 @@
     },
     {
       "id": "vulnerabilities.severity_lead",
-      "text": "{source} rates the technical severity of {cve} at {score} out of ten.",
+      "text": "{source} scores the technical severity of {cve} at {score} out of ten.",
       "fields": [
         "source",
         "cve",
@@ -614,7 +667,7 @@
   "patch": [
     {
       "id": "patch.intro",
-      "text": "Now, your patch outlook.",
+      "text": "And now, your extended patch forecast.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -622,10 +675,10 @@
     },
     {
       "id": "patch.deadline",
-      "text": "The remediation deadline published by {source} is {date}.",
+      "text": "Due {date}, according to {source}.",
       "fields": [
-        "source",
-        "date"
+        "date",
+        "source"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -633,7 +686,7 @@
     },
     {
       "id": "patch.unknown",
-      "text": "Patch availability has not been established. Consult the vendor advisory.",
+      "text": "Visibility poor on patches: availability has not been established, so check the vendor advisory.",
       "fields": [],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -641,11 +694,11 @@
     },
     {
       "id": "patch.package_fixed",
-      "text": "According to {source}, {product}, a {ecosystem}, is fixed in version {version}.",
+      "text": "Relief for {product}, a {ecosystem}: {source} lists the fix in version {version}.",
       "fields": [
-        "source",
         "product",
         "ecosystem",
+        "source",
         "version"
       ],
       "attribution": "source",
@@ -654,7 +707,7 @@
     },
     {
       "id": "patch.package_advisory",
-      "text": "{source} has published a security advisory for {product}, a {ecosystem}.",
+      "text": "{source} has posted a security advisory for {product}, a {ecosystem}.",
       "fields": [
         "source",
         "product",
@@ -666,10 +719,10 @@
     },
     {
       "id": "patch.fixed",
-      "text": "According to {source}, {product} is fixed in version {version}.",
+      "text": "Relief for {product}: {source} lists the fix in version {version}.",
       "fields": [
-        "source",
         "product",
+        "source",
         "version"
       ],
       "attribution": "source",
@@ -678,7 +731,7 @@
     },
     {
       "id": "patch.advisory",
-      "text": "{source} has published a security advisory for {product}.",
+      "text": "{source} has posted a security advisory for {product}.",
       "fields": [
         "source",
         "product"
@@ -689,10 +742,10 @@
     },
     {
       "id": "patch.kev",
-      "text": "{source} has set a remediation deadline of {date} for {cve} in {product}.",
+      "text": "Due {date}: the fix-by date from {source} for {cve} in {product}.",
       "fields": [
-        "source",
         "date",
+        "source",
         "cve",
         "product"
       ],
@@ -702,10 +755,10 @@
     },
     {
       "id": "patch.kev_short",
-      "text": "{source} has set a remediation deadline of {date} for {cve}.",
+      "text": "Due {date}: the fix-by date from {source} for {cve}.",
       "fields": [
-        "source",
         "date",
+        "source",
         "cve"
       ],
       "attribution": "source",
@@ -716,7 +769,7 @@
   "consumer": [
     {
       "id": "consumer.intro",
-      "text": "Here is your consumer security advisory.",
+      "text": "Now, the outlook for home users.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -740,7 +793,7 @@
     },
     {
       "id": "consumer.scope",
-      "text": "This advisory applies to {scope}.",
+      "text": "This one is for {scope}.",
       "fields": [
         "scope"
       ],
@@ -750,7 +803,7 @@
     },
     {
       "id": "consumer.advisory_cve",
-      "text": "{source} issued a security advisory covering {cve}.",
+      "text": "{source} has posted an advisory covering {cve}.",
       "fields": [
         "source",
         "cve"
@@ -763,7 +816,7 @@
   "news": [
     {
       "id": "news.intro",
-      "text": "And now, the cybersecurity news desk.",
+      "text": "And now, from the cyber news desk.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -782,7 +835,7 @@
     },
     {
       "id": "news.confirmed",
-      "text": "{source} has confirmed a service disruption affecting {scope}.",
+      "text": "{source} confirms a service disruption for {scope}.",
       "fields": [
         "source",
         "scope"
@@ -793,7 +846,7 @@
     },
     {
       "id": "news.unverified",
-      "text": "The reported extent of the incident has not been independently established.",
+      "text": "The reported extent has not been independently established.",
       "fields": [],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -801,7 +854,7 @@
     },
     {
       "id": "news.cve",
-      "text": "{source} reports on {cve}.",
+      "text": "{source} is reporting on {cve}.",
       "fields": [
         "source",
         "cve"
@@ -814,7 +867,7 @@
   "feature": [
     {
       "id": "feature.intro",
-      "text": "Next, a closer look at developments in cybersecurity.",
+      "text": "Next, a closer look at the bigger picture.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -830,7 +883,7 @@
     },
     {
       "id": "feature.research",
-      "text": "The findings may have long term implications. Practical compromise has not been established.",
+      "text": "This could matter in the long run, but practical compromise has not been established.",
       "fields": [],
       "attribution": "none",
       "authorization": "approved_claim_required",
@@ -838,7 +891,7 @@
     },
     {
       "id": "feature.strategic_potential",
-      "text": "{station} assesses potential strategic significance for {scope}.",
+      "text": "{station} sees potential strategic significance for {scope}.",
       "fields": [
         "station",
         "scope"
@@ -849,7 +902,7 @@
     },
     {
       "id": "feature.strategic_realized",
-      "text": "{station} assesses realized strategic significance for {scope}.",
+      "text": "{station} sees realized strategic significance for {scope}.",
       "fields": [
         "station",
         "scope"
@@ -870,7 +923,7 @@
     },
     {
       "id": "up-next.next",
-      "text": "Coming up, your next security briefing.",
+      "text": "Coming up, your next cyber forecast.",
       "fields": [],
       "attribution": "none",
       "authorization": "local_verified_schedule",
@@ -910,7 +963,7 @@
   "briefing": [
     {
       "id": "briefing.intro",
-      "text": "This is Security on the 8s.",
+      "text": "This is Security on the 8s. Here's a look at your local cyber forecast.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -918,7 +971,7 @@
     },
     {
       "id": "briefing.scope",
-      "text": "Here are the latest approved observations for {scope}.",
+      "text": "Here's the latest for {scope}.",
       "fields": [
         "scope"
       ],
@@ -928,7 +981,7 @@
     },
     {
       "id": "briefing.no_harm",
-      "text": "{station} assesses that widespread harm has not been established in the available observations.",
+      "text": "Quiet overall: {station} finds no widespread harm established in the available observations.",
       "fields": [
         "station"
       ],
@@ -970,10 +1023,10 @@
     },
     {
       "id": "briefing.action_cve",
-      "text": "{source} has set a remediation deadline of {date} for {cve}; apply the vendor's update or mitigation before then.",
+      "text": "Due {date}: the fix-by date from {source} for {cve}, so apply the vendor's update or mitigation before then.",
       "fields": [
-        "source",
         "date",
+        "source",
         "cve"
       ],
       "attribution": "source",
@@ -982,10 +1035,10 @@
     },
     {
       "id": "briefing.action_product",
-      "text": "{source} has set a remediation deadline of {date} for {product}; apply the vendor's update or mitigation before then.",
+      "text": "Due {date}: the fix-by date from {source} for {product}, so apply the vendor's update or mitigation before then.",
       "fields": [
-        "source",
         "date",
+        "source",
         "product"
       ],
       "attribution": "source",
@@ -996,7 +1049,7 @@
   "continuity": [
     {
       "id": "continuity.ident",
-      "text": "You are watching {station}.",
+      "text": "You're watching {station}.",
       "fields": [
         "station"
       ],
@@ -1006,7 +1059,7 @@
     },
     {
       "id": "continuity.return",
-      "text": "Your next cybersecurity forecast is coming up.",
+      "text": "Your next cyber forecast is coming right up.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -1016,7 +1069,7 @@
   "media": [
     {
       "id": "media.intro",
-      "text": "Here is a look at cybersecurity coverage in the news.",
+      "text": "Now, a look at the news coverage.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -1024,7 +1077,7 @@
     },
     {
       "id": "media.share",
-      "text": "Media coverage measured by {source}: {topic} accounted for {percent} percent of monitored news coverage.",
+      "text": "{source} measures {topic} at {percent} percent of monitored news coverage.",
       "fields": [
         "source",
         "topic",
@@ -1044,7 +1097,7 @@
     },
     {
       "id": "media.unavailable",
-      "text": "Media coverage measurements for {topic} are unavailable.",
+      "text": "Coverage measurements for {topic} are unavailable.",
       "fields": [
         "topic"
       ],
@@ -1056,7 +1109,7 @@
   "trends": [
     {
       "id": "trends.intro",
-      "text": "Now, a look at recent trends.",
+      "text": "Now, your weekly cyber trends.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -1064,7 +1117,7 @@
     },
     {
       "id": "trends.kev",
-      "text": "According to {source}, the known exploited vulnerabilities catalog recorded {count} additions during the last {days} days.",
+      "text": "{source} logged {count} new known exploited listings over the last {days} days.",
       "fields": [
         "source",
         "count",
@@ -1076,7 +1129,7 @@
     },
     {
       "id": "trends.caveat",
-      "text": "Catalog additions do not represent the number of attacks.",
+      "text": "Catalog listings are not a count of attacks.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -1084,11 +1137,11 @@
     },
     {
       "id": "trends.previous",
-      "text": "{source} recorded {count} additions in the {days} days before that.",
+      "text": "That compares with {count} in the {days} days before, according to {source}.",
       "fields": [
-        "source",
         "count",
-        "days"
+        "days",
+        "source"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -1098,7 +1151,7 @@
   "regional": [
     {
       "id": "regional.intro",
-      "text": "Here are your regional internet conditions.",
+      "text": "Now, your regional internet conditions.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -1106,10 +1159,10 @@
     },
     {
       "id": "regional.observed",
-      "text": "Connectivity observations from {source} indicate disruption in {region}.",
+      "text": "Scattered trouble in {region}: {source} measures a connectivity disruption.",
       "fields": [
-        "source",
-        "region"
+        "region",
+        "source"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -1117,7 +1170,7 @@
     },
     {
       "id": "regional.unknown",
-      "text": "There are insufficient current measurements for {region}.",
+      "text": "Visibility poor over {region}: not enough current measurements.",
       "fields": [
         "region"
       ],
@@ -1129,7 +1182,7 @@
   "education": [
     {
       "id": "education.intro",
-      "text": "Here is your security tip.",
+      "text": "Now, your cyber safety tip.",
       "fields": [],
       "attribution": "none",
       "authorization": "reviewed_local",
@@ -1165,7 +1218,7 @@
   "bulletin": [
     {
       "id": "bulletin.intro",
-      "text": "A {station} security bulletin follows.",
+      "text": "This is a {station} security bulletin.",
       "fields": [
         "station"
       ],
@@ -1175,10 +1228,10 @@
     },
     {
       "id": "bulletin.warning",
-      "text": "According to an advisory from {source}, confirmed exploitation has been reported for {product}.",
+      "text": "A cyber warning for {product}: an advisory from {source} reports confirmed exploitation.",
       "fields": [
-        "source",
-        "product"
+        "product",
+        "source"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -1197,7 +1250,7 @@
     },
     {
       "id": "bulletin.disruption",
-      "text": "{station}'s assessment is that severe disruption has been documented in {scope}.",
+      "text": "{station}'s assessment: severe disruption has been documented in {scope}.",
       "fields": [
         "station",
         "scope"
@@ -1208,7 +1261,7 @@
     },
     {
       "id": "bulletin.issued",
-      "text": "{source} issued a security bulletin for {scope}.",
+      "text": "{source} has issued a security bulletin for {scope}.",
       "fields": [
         "source",
         "scope"
@@ -1276,7 +1329,7 @@
   "fallback": [
     {
       "id": "fallback.unavailable",
-      "text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "text": "Visibility poor: current information is unavailable. We'll be back with this report when new observations come in.",
       "fields": [],
       "attribution": "none",
       "authorization": "local_runtime_state",
@@ -1284,7 +1337,7 @@
     },
     {
       "id": "fallback.stale",
-      "text": "The latest observations are out of date. Current conditions cannot be established.",
+      "text": "Visibility poor: the latest observations are out of date, so current conditions can't be established.",
       "fields": [],
       "attribution": "none",
       "authorization": "local_runtime_state",
@@ -1300,7 +1353,7 @@
     },
     {
       "id": "fallback.product_unavailable",
-      "text": "Current approved information for {product} is unavailable.",
+      "text": "Visibility poor: current information for {product} is unavailable.",
       "fields": [
         "product"
       ],
@@ -1321,7 +1374,7 @@
     },
     {
       "id": "fallback.no_items",
-      "text": "{station} has no new reports for this segment in monitored sources.",
+      "text": "Calm for now: {station} has no new reports for this segment in monitored sources.",
       "fields": [
         "station"
       ],

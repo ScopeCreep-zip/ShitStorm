@@ -1,6 +1,7 @@
 //! Corrections beyond KEV (02 "Corrections and as-aired evidence ledger"): a
 //! rejected CVE record, a revised CVSS or EPSS score on an aired card, a fix
-//! record whose fixed version changed or that was withdrawn.
+//! record whose fixed version changed or that was withdrawn, a withdrawn
+//! advisory, a revised provider rating on an aired incident.
 
 #[expect(
     dead_code,
@@ -11,6 +12,7 @@ mod pipeline;
 
 use common::*;
 use pipeline::Pipeline;
+use station_contracts::aired::{AIRED_INDEX_PATH, AiredIndex, AiredItem, AiredStatus};
 use station_contracts::observation::*;
 use station_contracts::publication::*;
 use station_newsroom::timeutil::{DAY, HOUR, MINUTE, format_rfc3339};
@@ -43,6 +45,8 @@ fn corrected(
             Some(first.publication_id.as_str())
         );
         assert_eq!(c.prior_revision, Some(first.revision));
+        // No playout index in this state: nothing has aired.
+        assert_eq!(c.aired, AiredStatus::NotYetAired);
         assert!(second.credit(&c.credit_ids[0]).is_some());
     }
     new
@@ -177,5 +181,167 @@ fn a_changed_fixed_version_and_a_withdrawn_fix_record_are_corrected() {
         new.iter()
             .any(|c| c.replacement.as_deref().unwrap().contains("withdrawn")),
         "{new:?}"
+    );
+}
+
+/// A version 1 advisory line, as spooled before v0.21; only version 1
+/// could state an advisory's withdrawal.
+fn v1_advisory(id: &str, withdrawn: bool, at: i64) -> String {
+    serde_json::json!({
+        "schema_version": 1, "source_id": "msrc", "record_id": id,
+        "revision": format!("{id}:{withdrawn}"), "received_at": format_rfc3339(at),
+        "event_at": null, "published_at": format_rfc3339(at), "observed_at": null,
+        "effective_date": null, "digest": "0".repeat(64), "kind": "advisory",
+        "payload": {"advisory_id": id, "title": "Security update for Example Server",
+                    "cve_ids": ["CVE-2026-0001"], "summary": null, "url": null,
+                    "updated_at": format_rfc3339(at), "withdrawn": withdrawn}
+    })
+    .to_string()
+}
+
+#[test]
+fn a_withdrawn_advisory_is_corrected_and_leaves_the_air() {
+    let t = now();
+    let cfg = config(&["msrc"]);
+    let mut p = Pipeline::new("advisory-withdrawn");
+    p.deliver_lines(&[v1_advisory("MS-26-001", false, t - HOUR)], t);
+    let first = p.publish(&cfg, t);
+    assert_eq!(first.views.advisories.len(), 1);
+    p.deliver_lines(
+        &[v1_advisory("MS-26-001", true, t + 10 * MINUTE)],
+        t + 10 * MINUTE,
+    );
+    let second = p.publish(&cfg, t + 11 * MINUTE);
+    assert!(
+        second.views.advisories.is_empty(),
+        "a withdrawn advisory is not aired"
+    );
+    let new: Vec<_> = second
+        .views
+        .corrections
+        .iter()
+        .filter(|c| c.issued_unix == second.created_unix)
+        .collect();
+    assert_eq!(new.len(), 1, "{new:?}");
+    assert!(new[0].replacement.as_deref().unwrap().contains("withdrawn"));
+    assert_eq!(new[0].prior_revision, Some(first.revision));
+}
+
+#[test]
+fn a_revised_provider_rating_is_corrected() {
+    let t = now();
+    let rated = |rating: &str, at: i64| {
+        let mut o = incident("github_status", "inc-1", IncidentState::Identified, at);
+        if let Payload::Outage(s) = &mut o.payload {
+            s.observed_impact = Some(rating.into());
+        }
+        seal(o)
+    };
+    let new = corrected(
+        "incident-rating",
+        &["github_status"],
+        &[rated("major", t)],
+        &[rated("minor", t + 20 * MINUTE)],
+    );
+    assert_eq!(new.len(), 1, "{new:?}");
+    assert!(new[0].withdrawn.contains("rating major"), "{new:?}");
+    assert!(
+        new[0]
+            .replacement
+            .as_deref()
+            .unwrap()
+            .contains("revised to minor"),
+        "{new:?}"
+    );
+}
+
+#[test]
+fn a_consumer_advisory_page_is_built_from_station_claims() {
+    let t = now();
+    let cfg = config(&["msrc"]);
+    let mut p = Pipeline::new("consumer-page");
+    let mut line: serde_json::Value =
+        serde_json::from_str(&v1_advisory("MS-26-002", false, t - HOUR)).unwrap();
+    line["payload"]["title"] =
+        "Windows Graphics Component Remote Code Execution Vulnerability".into();
+    p.deliver_lines(&[line.to_string()], t);
+    let publication = p.publish(&cfg, t);
+    let page = &publication.views.consumer_advisories[0];
+    let text = |id: &str| publication.claim(id).unwrap().text.clone();
+    assert_eq!(
+        text(&page.title_claim_id),
+        "Microsoft MSRC has published a security advisory for Windows users."
+    );
+    assert_eq!(
+        page.body_claim_ids
+            .iter()
+            .map(|id| text(id))
+            .collect::<Vec<_>>(),
+        ["The advisory covers CVE-2026-0001."]
+    );
+    assert_eq!(
+        text(&page.action_claim_ids[0]),
+        "Install the latest Windows updates from Settings, then restart."
+    );
+    // The issuer's title, which names the flaw's effect, is not the page's.
+    assert!(!text(&page.title_claim_id).contains("Remote Code Execution"));
+}
+
+/// Playout's aired-items index says which revision the corrected card
+/// last aired in; the correction cites it. An unreadable index (here a
+/// symbolic link) leaves airing unknown rather than "not aired".
+#[test]
+fn a_correction_cites_the_revision_the_card_last_aired_in() {
+    let t = now();
+    let cfg = config(&["kev", "cve"]);
+    let mut p = Pipeline::new("correction-aired");
+    p.deliver(&[record("cve", "CVE-2026-0001", 9.8, t - DAY)], t);
+    let first = p.publish(&cfg, t);
+    let aired = AiredItem {
+        publication_id: first.publication_id.clone(),
+        publication_revision: first.revision,
+        aired_unix: t + 5 * MINUTE,
+    };
+    let mut index = AiredIndex::default();
+    index
+        .items
+        .insert("cve:CVE-2026-0001".into(), aired.clone());
+    let path = p.state.join(AIRED_INDEX_PATH);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, serde_json::to_vec(&index).unwrap()).unwrap();
+    p.deliver(
+        &[rejected("CVE-2026-0001", t + 10 * MINUTE)],
+        t + 10 * MINUTE,
+    );
+    let second = p.publish(&cfg, t + 11 * MINUTE);
+    let new: Vec<&CorrectionItem> = second
+        .views
+        .corrections
+        .iter()
+        .filter(|c| c.issued_unix == second.created_unix)
+        .collect();
+    assert!(!new.is_empty());
+    assert!(
+        new.iter()
+            .all(|c| c.aired == AiredStatus::Aired(aired.clone()))
+    );
+
+    let mut q = Pipeline::new("correction-aired-unreadable");
+    q.deliver(&[record("cve", "CVE-2026-0001", 9.8, t - DAY)], t);
+    q.publish(&cfg, t);
+    let link = q.state.join(AIRED_INDEX_PATH);
+    std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&path, &link).unwrap();
+    q.deliver(
+        &[rejected("CVE-2026-0001", t + 10 * MINUTE)],
+        t + 10 * MINUTE,
+    );
+    let second = q.publish(&cfg, t + 11 * MINUTE);
+    assert!(
+        second
+            .views
+            .corrections
+            .iter()
+            .all(|c| c.aired == AiredStatus::Unknown)
     );
 }

@@ -6,16 +6,17 @@
 //! text on air below 30 px. A page lays out only what fits at those sizes;
 //! whatever does not fit is counted and reported, never squeezed.
 
-use super::chrome::{BODY_PX, LEFT, RIGHT, TOP};
+use super::chrome::{BODY_PX, LEFT, META_PX, RIGHT, TOP};
 use crate::canvas::{Painter, Rgb};
-use crate::text::{Face, Fonts};
+use crate::text::Fonts;
 
 /// Line pitch of 42 px body text.
 pub(super) const LEADING: f32 = 54.0;
 /// Extra space between two blocks of a text page: half a line.
 pub(super) const BLOCK_GAP: f32 = LEADING / 2.0;
-/// Lowest baseline any body line may use; the footer rule is below it.
-pub(super) const BODY_BOTTOM: f32 = 700.0;
+/// Lowest baseline any body line may use: the body region ends at y768 and
+/// the credits have their own region below it.
+pub(super) const BODY_BOTTOM: f32 = 748.0;
 
 /// The lowest body baseline on this page, above a raised footer.
 pub(super) fn body_bottom(p: &Painter) -> f32 {
@@ -123,17 +124,17 @@ pub(super) fn flow(
         }
         let room = room as usize;
         let heading = upper(&block.heading);
-        let (head, _) = fonts.wrap(Face::Display, &heading, BODY_PX, &[width], 2);
+        let (head, _) = fonts.wrap(&heading, BODY_PX, &[width], 2);
         let text = upper(&block.text);
         let all = usize::MAX / 4;
-        let (body, _) = fonts.wrap(Face::Display, &text, BODY_PX, &[width], all);
+        let (body, _) = fonts.wrap(&text, BODY_PX, &[width], all);
         if head.len() + body.len() > room {
             if placed > 0 {
                 break;
             }
             // The first block alone is too long: the wrap records the cut.
             let left = room.saturating_sub(head.len()).max(1);
-            let (cut, _) = fonts.wrap(Face::Display, &text, BODY_PX, &[width], left);
+            let (cut, _) = fonts.wrap(&text, BODY_PX, &[width], left);
             push(&mut lines, &head, &mut y, block.heading_color);
             push(&mut lines, &cut, &mut y, block.text_color);
             placed = 1;
@@ -160,14 +161,7 @@ fn push(lines: &mut Vec<Line>, texts: &[String], y: &mut f32, color: Rgb) {
 /// Draw laid-out lines from `x` in the character-generator face.
 pub(super) fn draw_lines(p: &mut Painter, lines: &[Line], x: f32) {
     for line in lines {
-        p.text(
-            Face::Display,
-            &line.text,
-            x,
-            line.baseline,
-            BODY_PX,
-            line.color,
-        );
+        p.text(&line.text, x, line.baseline, BODY_PX, line.color);
     }
 }
 
@@ -183,18 +177,20 @@ pub(super) fn measure_row(
     (label_color, value_color): (Rgb, Rgb),
 ) -> f32 {
     let label = upper(label);
-    let end = p.text(Face::Display, &label, left, baseline, BODY_PX, label_color);
+    let end = p.text(&label, left, baseline, BODY_PX, label_color);
     let room = right - end - 24.0;
+    // A long value (an identifier list) may step down to the metadata
+    // role, never below it.
     let px = p
-        .fit(Face::Display, value, &[BODY_PX, 36.0], room)
-        .unwrap_or(36.0);
-    if p.measure(Face::Display, value, px) > room {
+        .fit(value, &[BODY_PX, 36.0, META_PX], room)
+        .unwrap_or(META_PX);
+    if p.measure(value, px) > room {
         p.fonts.record.push(crate::validate::Issue::Cut {
             text: value.to_string(),
         });
         return right;
     }
-    p.text_right(Face::Display, value, right, baseline, px, value_color)
+    p.text_right(value, right, baseline, px, value_color)
 }
 
 /// The full text-page width.

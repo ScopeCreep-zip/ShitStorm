@@ -1,15 +1,21 @@
 use crate::canvas::{GOLD, Painter, WHITE};
-use crate::text::Face;
-use crate::{Renderer, SAFE_LEFT, SAFE_RIGHT, TICKER_BAND, TICKER_SPEED, WIDTH, text};
+use crate::{
+    Renderer, SAFE_LEFT, SAFE_RIGHT, TICKER_BAND, TICKER_BOTTOM, TICKER_PIXELS_PER_SECOND,
+    TICKER_TOP, WIDTH, geometry, text,
+};
 use station_contracts::scene::BlockPlan;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::Hasher;
 
-const TICKER_PX: f32 = 36.0;
-const TICKER_STRIP_HEIGHT: usize = 64;
-const TICKER_STRIP_TOP: usize = 941;
-const TICKER_MAX_WIDTH: usize = 60_000;
-const TICKER_GAP: usize = 96;
+const TICKER_PX: f32 = geometry::TICKER_PX;
+/// The lower display line inside its 3 px bevels.
+const TICKER_STRIP_TOP: usize = TICKER_TOP as usize + 3;
+const TICKER_STRIP_HEIGHT: usize = (TICKER_BOTTOM - TICKER_TOP) as usize - 6;
+const BASELINE: f32 = 33.0;
+/// A crawl of at most one block's travel (600 s at 90 px/s), so every
+/// entry of a block's ticker is on screen within that block.
+const TICKER_MAX_WIDTH: usize = 54_000;
+const TICKER_GAP: usize = geometry::TICKER_GAP_PX;
 
 pub(super) struct TickerStrip {
     key: u64,
@@ -29,7 +35,7 @@ impl Renderer {
     /// it carries on across page, scene and block changes.
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "the modulo offset is smaller than the allocated ticker strip, at most 60,000 pixels, and the page index is below the page count"
+        reason = "the modulo offset is smaller than the allocated ticker strip, at most 54,000 pixels, and the page index is below the page count"
     )]
     pub(super) fn draw_ticker(&mut self, plan: &BlockPlan, absolute_frame: u64, out: &mut [u8]) {
         let mut hasher = DefaultHasher::new();
@@ -58,7 +64,9 @@ impl Renderer {
             }
             return;
         }
-        let offset = ((absolute_frame.wrapping_mul(TICKER_SPEED)) % strip.width as u64) as usize;
+        // Advanced from the absolute frame index (`motion.ticker.rule`).
+        let travelled = absolute_frame.wrapping_mul(TICKER_PIXELS_PER_SECOND) / self.fps.max(1);
+        let offset = (travelled % strip.width as u64) as usize;
         for row in 0..TICKER_STRIP_HEIGHT {
             let src_row = &strip.data[row * strip.width * 4..][..strip.width * 4];
             let dst_start = ((TICKER_STRIP_TOP + row) * WIDTH + window_left) * 4;
@@ -80,7 +88,7 @@ impl Renderer {
         clippy::cast_possible_wrap,
         clippy::cast_precision_loss,
         clippy::cast_sign_loss,
-        reason = "the measured width rounds up to whole pixels and strips are capped at 60,000x64 before drawing"
+        reason = "the measured width rounds up to whole pixels and strips are capped at 54,000x48 before drawing"
     )]
     fn build_ticker(&mut self, plan: &BlockPlan, key: u64) -> TickerStrip {
         // Measure first so the strip is exactly as wide as its entries.
@@ -91,8 +99,7 @@ impl Renderer {
             if entry.is_empty() {
                 continue;
             }
-            let width =
-                self.fonts.width(Face::Display, &entry, TICKER_PX).ceil() as usize + TICKER_GAP;
+            let width = self.fonts.width(&entry, TICKER_PX).ceil() as usize + TICKER_GAP;
             if total + width > TICKER_MAX_WIDTH {
                 break;
             }
@@ -124,15 +131,8 @@ impl Renderer {
         let mut x = 0usize;
         for (entry, entry_width) in &entries {
             // Square separator mark, then the entry.
-            painter.rect(x as i32 + 22, 24, 14, 14, GOLD);
-            painter.text(
-                Face::Display,
-                entry,
-                (x + 64) as f32,
-                45.0,
-                TICKER_PX,
-                WHITE,
-            );
+            painter.rect(x as i32 + 22, 17, 14, 14, GOLD);
+            painter.text(entry, (x + 64) as f32, BASELINE, TICKER_PX, WHITE);
             x += entry_width;
         }
         TickerStrip {
@@ -149,24 +149,22 @@ impl Renderer {
         clippy::cast_possible_truncation,
         clippy::cast_possible_wrap,
         clippy::cast_precision_loss,
-        reason = "the ticker window is 1728x64 pixels"
+        reason = "the ticker window is 1728x48 pixels"
     )]
     fn ticker_pages(&mut self, entries: &[(String, usize)]) -> Vec<Vec<u8>> {
         let room = (WINDOW - 64 - 16) as f32;
         let mut pages = Vec::new();
         for (entry, _) in entries {
-            let (lines, _) = self
-                .fonts
-                .wrap(Face::Display, entry, TICKER_PX, &[room], usize::MAX);
+            let (lines, _) = self.fonts.wrap(entry, TICKER_PX, &[room], usize::MAX);
             for (index, line) in lines.iter().enumerate() {
                 let mut data = vec![0u8; WINDOW * TICKER_STRIP_HEIGHT * 4];
                 let mut painter =
                     Painter::new(&mut data, WINDOW, TICKER_STRIP_HEIGHT, &mut self.fonts);
                 painter.rect(0, 0, WINDOW as i32, TICKER_STRIP_HEIGHT as i32, TICKER_BAND);
                 if index == 0 {
-                    painter.rect(22, 24, 14, 14, GOLD);
+                    painter.rect(22, 17, 14, 14, GOLD);
                 }
-                painter.text(Face::Display, line, 64.0, 45.0, TICKER_PX, WHITE);
+                painter.text(line, 64.0, BASELINE, TICKER_PX, WHITE);
                 pages.push(data);
             }
         }

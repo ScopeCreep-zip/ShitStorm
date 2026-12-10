@@ -5,10 +5,12 @@
 //! as `outage` observations. `scheduled_maintenances` is a separate array and
 //! is never read, so maintenance is never reported as an incident. The
 //! provider's status maps one to one; anything outside the documented
-//! enumeration becomes `Unknown`. The provider-declared `impact` and the
-//! update history have no field in the observation contract and are not
-//! read: incident state alone does not establish impact (evidence-rules
-//! `outage`).
+//! enumeration becomes `Unknown`. The provider's own impact rating
+//! (`minor`, `major`, `critical`) is carried verbatim in `observed_impact`
+//! as an attributed label; it sets no impact predicate (evidence-rules
+//! `outage`: incident state alone does not establish impact). `none` and
+//! unrecognised ratings leave it null. The update history has no field in
+//! the observation contract and is not read.
 
 use std::collections::HashSet;
 
@@ -40,6 +42,8 @@ struct Incident {
     #[serde(default)]
     status: Option<String>,
     #[serde(default)]
+    impact: Option<String>,
+    #[serde(default)]
     created_at: Option<String>,
     #[serde(default)]
     started_at: Option<String>,
@@ -59,6 +63,13 @@ struct Component {
 }
 
 #[must_use]
+/// The provider's impact rating when it is one of Statuspage's stated
+/// levels above `none`.
+fn provider_rating(s: Option<&str>) -> Option<String> {
+    s.filter(|r| matches!(*r, "minor" | "major" | "critical"))
+        .map(str::to_string)
+}
+
 pub fn map_status(s: Option<&str>) -> IncidentState {
     match s {
         Some("investigating") => IncidentState::Investigating,
@@ -135,7 +146,7 @@ pub fn parse(
             state,
             components,
             region_ids: Vec::new(),
-            observed_impact: None,
+            observed_impact: provider_rating(inc.impact.as_deref()),
             cause: None,
             url: inc.shortlink.as_deref().and_then(https_url),
             update_at: update_at.clone(),
@@ -147,7 +158,7 @@ pub fn parse(
         out.push(d.finish(receipt)?);
     }
     for o in out {
-        sink(o)?;
+        sink(o.into())?;
     }
     Ok(())
 }

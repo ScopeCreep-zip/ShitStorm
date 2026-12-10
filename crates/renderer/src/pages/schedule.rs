@@ -6,7 +6,6 @@ use super::chrome::{
 use crate::canvas::{
     BEVEL_DARK, CREAM, HEADING_HI, HEADING_LO, PALE_BLUE, Painter, TITLE_YELLOW, WHITE,
 };
-use crate::text::Face::Display;
 use crate::{PageContext, SAFE_LEFT, SAFE_RIGHT, WIDTH};
 use station_contracts::scene::{Scene, UpNextEntry};
 use station_products::time;
@@ -72,15 +71,13 @@ pub(super) fn ident(
     }
     let px = p
         .fit(
-            Display,
             title,
             &[128.0, 112.0, 96.0, 84.0, TITLE_PX, PRIMARY_PX],
             room,
         )
         .unwrap_or(SECONDARY_PX);
-    p.fits_whole(Display, title, px, room);
+    p.fits_whole(title, px, room);
     p.text_center(
-        Display,
         title,
         name_center,
         band_top as f32 + band_h as f32 / 2.0 + px * 0.36,
@@ -89,10 +86,9 @@ pub(super) fn ident(
     );
     let (lines, _) = p
         .fonts
-        .wrap(Display, tagline, SECONDARY_PX, &[BODY_WIDTH - 120.0], 2);
+        .wrap(tagline, SECONDARY_PX, &[BODY_WIDTH - 120.0], 2);
     for (index, line) in lines.iter().enumerate() {
         p.text_center(
-            Display,
             line,
             center,
             band_top as f32 + band_h as f32 + 84.0 + index as f32 * 56.0,
@@ -102,9 +98,9 @@ pub(super) fn ident(
     }
     if title != context.identity.name {
         let name = context.identity.name.clone();
-        if p.fits_whole(Display, &name, SMALL_PX, BODY_WIDTH) {
+        if p.fits_whole(&name, SMALL_PX, BODY_WIDTH) {
             let y = body_bottom(p);
-            p.text_center(Display, &name, center, y, SMALL_PX, PALE_BLUE);
+            p.text_center(&name, center, y, SMALL_PX, PALE_BLUE);
         }
     }
 }
@@ -125,7 +121,6 @@ pub(super) fn up_next(p: &mut Painter, entries: &[UpNextEntry], page_start_unix:
         let base = ROW_FIRST + 10.0 + f32::from(index) * 84.0;
         let starts = page_start_unix.saturating_add(i64::from(entry.starts_in_seconds));
         p.text(
-            Display,
             &time::clock_hms(starts),
             LEFT,
             base,
@@ -137,9 +132,8 @@ pub(super) fn up_next(p: &mut Painter, entries: &[UpNextEntry], page_start_unix:
             entry.starts_in_seconds / 60,
             entry.starts_in_seconds % 60
         );
-        let wait_left = p.text_right(Display, &wait, RIGHT, base, BODY_PX, PALE_BLUE);
+        let wait_left = p.text_right(&wait, RIGHT, base, BODY_PX, PALE_BLUE);
         p.text_whole(
-            Display,
             &upper(&entry.title),
             TITLE_X,
             base,

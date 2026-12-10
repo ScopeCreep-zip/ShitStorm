@@ -89,9 +89,9 @@ impl Compiler<'_> {
                 let room = scene.end_frame - start;
                 // The whole budget with a readable remainder, or the rest of
                 // the slot when that is within the budget and readable.
-                let end = if room == length || room >= length + self.min_frames() {
+                let end = if room == length || room >= length + self.min_frames(&scene.product_id) {
                     start + length
-                } else if room < length && room >= self.min_frames() {
+                } else if room < length && room >= self.min_frames("bulletin") {
                     scene.end_frame
                 } else {
                     continue;

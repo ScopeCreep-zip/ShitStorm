@@ -104,6 +104,7 @@ pub fn credits() -> Vec<Credit> {
         c("vendor", "msrc", "Acme PSIRT", "Acme P SIRT"),
         c("status", "github_status", "Example Cloud", "Example Cloud"),
         c("evil", "cisa", "see https://evil.example", "evil"),
+        c("owasp", "owasp_guidance", "OWASP", "OWASP"),
     ]
 }
 
@@ -141,6 +142,7 @@ pub fn scene(
             credit_ids: page_credits.iter().map(ToString::to_string).collect(),
             evidence_ids: vec![],
             expires_unix: None,
+            claims: vec![],
         }],
     }
 }
@@ -188,14 +190,18 @@ pub fn row(
     outlook: ThreatOutlook,
     c: &[&str],
 ) -> ScopeAssessment {
+    let unknown = ScopeAssessment::unknown(scope);
     ScopeAssessment {
         current,
+        unknown_reason: unknown
+            .unknown_reason
+            .filter(|_| current == CurrentCondition::Unknown),
         outlook,
         current_event_count: 1,
         outlook_event_count: 1,
         evidence_unix: Some(1_796_774_000),
         credit_ids: ids(c),
-        ..ScopeAssessment::unknown(scope)
+        ..unknown
     }
 }
 

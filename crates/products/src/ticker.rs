@@ -1,7 +1,9 @@
-//! The lower display line: attributed entries from the live publication,
-//! or, with nothing to report, source-status and evergreen lines phrased
-//! for viewers (05 "Programming clock": "For empty lists substitute
-//! explicit source-status or evergreen guidance").
+//! The lower display line: attributed entries from the live publication in
+//! the forecast voice (the lexicon's words for the conditions, the EPSS
+//! chance, the weekly trend, KEV listings and provider incidents), or, with
+//! nothing to report, source-status and evergreen lines phrased for viewers
+//! (05 "Programming clock": "For empty lists substitute explicit
+//! source-status or evergreen guidance").
 //!
 //! Statements are never shortened. A statement longer than an entry is
 //! split at sentence, then clause, boundaries into consecutive whole
@@ -9,8 +11,7 @@
 //! further stays whole. The entry limit counts statements, so a split
 //! statement is never left half on air.
 
-use station_contracts::publication::IncidentPhase;
-
+use crate::forecast::{incident_ticker_text, kev_ticker, ticker_statements};
 use crate::sourced::Credits;
 use crate::{Audience, Compiler, LIMITS};
 
@@ -84,7 +85,16 @@ impl Compiler<'_> {
         let Some(publication) = self.live else {
             return Vec::new();
         };
-        let sources = |credits: Credits| credits.display;
+        // An unknown audience with no source behind it is the station's
+        // own statement of what it cannot see.
+        let station = &self.station.name;
+        let sources = |credits: Credits| {
+            if credits.display.is_empty() {
+                vec![station.clone()]
+            } else {
+                credits.display
+            }
+        };
         let mut out = Vec::new();
 
         for item in self.corrections() {
@@ -97,23 +107,16 @@ impl Compiler<'_> {
             out.push(entries(&statement, &sources(credits)));
         }
 
+        for (statement, credits) in ticker_statements(publication) {
+            out.push(entries(&statement, &sources(credits)));
+        }
+
         let kev = self
             .vulnerability_cards()
             .into_iter()
             .filter(|c| c.kev_date_added.is_some());
         for card in kev.take(LIMITS.ticker_kev) {
-            let date = card.kev_date_added.as_deref().unwrap_or_default();
-            let what = [card.vendor.as_deref(), card.product.as_deref()]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" ");
-            let statement = if what.is_empty() {
-                format!("Listed as known exploited {date}: {}", card.cve_id)
-            } else {
-                format!("Listed as known exploited {date}: {} {what}", card.cve_id)
-            };
-            let credits = Credits::of(publication, std::slice::from_ref(&card));
+            let (statement, credits) = kev_ticker(publication, &card);
             out.push(entries(&statement, &sources(credits)));
         }
 
@@ -122,12 +125,7 @@ impl Compiler<'_> {
             .into_iter()
             .take(LIMITS.ticker_incidents)
         {
-            let phase = match item.phase {
-                IncidentPhase::Disruption => "reports a disruption:",
-                IncidentPhase::Recovering => "reports recovery in progress:",
-                IncidentPhase::Resolved => "reports an incident resolved:",
-            };
-            let statement = format!("{} {phase} {}", item.provider, item.title.trim());
+            let statement = incident_ticker_text(&item);
             let credits = Credits::of(publication, std::slice::from_ref(&item));
             out.push(entries(&statement, &sources(credits)));
         }
@@ -144,7 +142,7 @@ impl Compiler<'_> {
     fn no_report_statements(&mut self) -> Vec<Vec<String>> {
         let station = std::slice::from_ref(&self.station.name);
         let mut out = vec![entries(
-            "No new reports from monitored sources. This is not an all-clear.",
+            "Calm, with no new reports from monitored sources. No report is not the same as no risk.",
             station,
         )];
         let frames = TICKER_TIPS as u64 * crate::TIP_PAGE_SECONDS * self.fps;

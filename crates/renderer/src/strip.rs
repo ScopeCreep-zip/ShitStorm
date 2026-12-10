@@ -16,7 +16,6 @@
 
 use crate::canvas::{ALERT_RED, CREAM, GOLD, INK, Painter, Rgb, WHITE};
 use crate::pages::cg::upper;
-use crate::text::Face;
 use crate::{Renderer, SAFE_LEFT, SAFE_RIGHT, STRIP_BOTTOM, STRIP_TOP, WIDTH, text};
 use station_contracts::publication::CorrectionItem;
 use station_contracts::scene::{AlertNotice, BlockPlan, PageBody};
@@ -114,7 +113,7 @@ impl Renderer {
     fn tag_width(&mut self) -> f32 {
         let widest = [CORRECTION_TAG, ALERT_TAG]
             .iter()
-            .map(|tag| self.fonts.width(Face::Display, tag, STRIP_PX))
+            .map(|tag| self.fonts.width(tag, STRIP_PX))
             .fold(0.0, f32::max);
         widest.ceil() + 40.0
     }
@@ -130,9 +129,7 @@ impl Renderer {
         let mut lines = Vec::new();
         for statement in statements {
             let statement = upper(&text::clean(statement));
-            let (wrapped, _) =
-                self.fonts
-                    .wrap(Face::Display, &statement, STRIP_PX, &[room], MAX_LINES);
+            let (wrapped, _) = self.fonts.wrap(&statement, STRIP_PX, &[room], MAX_LINES);
             lines.extend(wrapped.into_iter().map(|text| Line {
                 tag,
                 field,
@@ -197,15 +194,8 @@ impl Renderer {
             p.rect(0, 0, tag_width as i32, h, line.field);
             p.rect(0, h - 3, w, 3, line.field);
             let baseline = h as f32 / 2.0 + STRIP_PX * 0.35;
-            p.text_flat(Face::Display, line.tag, 20.0, baseline, STRIP_PX, line.ink);
-            p.text_flat(
-                Face::Display,
-                &line.text,
-                tag_width + 20.0,
-                baseline,
-                STRIP_PX,
-                INK,
-            );
+            p.text_flat(line.tag, 20.0, baseline, STRIP_PX, line.ink);
+            p.text_flat(&line.text, tag_width + 20.0, baseline, STRIP_PX, INK);
             parts.push(data);
         }
         CorrectionStrip { key, parts }

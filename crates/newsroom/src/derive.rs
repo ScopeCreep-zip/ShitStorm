@@ -7,12 +7,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use station_contracts::observation::{IncidentState, Payload};
 use station_contracts::publication::{
-    BulletinItem, Credit, Freshness, KevDay, KevTrend, MediaItem, OutageItem, Scope, SourceHealth,
-    Views,
+    BulletinItem, ConsumerAdvisory, Credit, Freshness, KevDay, KevTrend, MediaItem, OutageItem,
+    Scope, SourceHealth, Views,
 };
 
 pub use crate::assess::{gate_current, gate_outlook};
-use crate::claims::{ClaimRecord, claims};
+use crate::claims::{ClaimDraft, ClaimRecord, claims};
 use crate::config::Config;
 use crate::lineage::{Lineage, LineageBook};
 use crate::relevance;
@@ -168,6 +168,9 @@ pub(crate) struct Deriver<'a> {
     pub evidence: BTreeSet<i64>,
     pub rejected: BTreeSet<(String, String)>,
     pub lineage: LineageBook,
+    /// Station-written claims (briefs, consumer advisory pages) whose ids
+    /// view items are given once the claims are built.
+    pub drafts: Vec<ClaimDraft>,
 }
 
 impl<'a> Deriver<'a> {
@@ -238,6 +241,7 @@ impl<'a> Deriver<'a> {
             evidence: BTreeSet::new(),
             rejected,
             lineage: LineageBook::new(),
+            drafts: Vec::new(),
         }
     }
 
@@ -722,7 +726,9 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
     let vulnerabilities = d.vulnerability_cards(&kev, &mut ledger);
     let (patches, guidance) = d.patches(&kev, &mut ledger);
     let advisories = d.advisories(&kev, &mut ledger);
-    let news = d.news();
+    let (mut news, mut briefs, brief_keys) =
+        d.news_desk(&kev, &vulnerabilities, prior, &mut ledger);
+    let consumer_keys = d.consumer_pages(&advisories);
     let (bulletins, official) = d.bulletins();
     let kev_trend = d.kev_trend(&kev);
 
@@ -749,7 +755,7 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
     let conditions = d.assess(&inputs);
     let media = d.media();
 
-    let (corrections, new_corrections) = d.corrections(prior, &kev, &mut ledger);
+    let (corrections, new_corrections) = d.corrections(prior, &kev, &all_incidents, &mut ledger);
     let mut incidents = Vec::new();
     for (item, ledger_item) in rows.items {
         // What is on air now replaces any older ledger entry for the item.
@@ -762,7 +768,9 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
         vulnerabilities,
         patches,
         advisories,
-        news,
+        news: Vec::new(),
+        briefs: Vec::new(),
+        consumer_advisories: Vec::new(),
         incidents,
         outages: outage_rows.into_iter().map(|(item, _)| item).collect(),
         media,
@@ -772,7 +780,68 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
         source_health: d.source_health(),
     };
     let credits: Vec<Credit> = d.book.into_values().collect();
-    let claims = claims(cfg, &views, &credits, &d.lineage, prior, snapshot.as_of);
+    for draft in &d.drafts {
+        if draft.lineage_key != draft.key
+            && let Some(l) = d.lineage.get(&draft.lineage_key).cloned()
+        {
+            d.lineage.insert(draft.key.clone(), l);
+        }
+    }
+    let claims = claims(
+        cfg,
+        &views,
+        &d.drafts,
+        &credits,
+        &d.lineage,
+        prior,
+        snapshot.as_of,
+    );
+    let mut views = views;
+    let by_key = crate::claims::ids_by_key(&claims);
+    let id = |key: &str| by_key.get(key).map(|c| c.claim_id.clone());
+    for ((brief, item), keys) in briefs.iter_mut().zip(news.iter_mut()).zip(&brief_keys) {
+        brief.headline_claim_id = id(&keys.headline).unwrap_or_default();
+        brief.body_claim_ids = keys.body.iter().filter_map(|k| id(k)).take(8).collect();
+        if let Some(c) = by_key.get(keys.headline.as_str()) {
+            item.title.clone_from(&c.text);
+            // The page credits every reporting origin when the brief names
+            // them, else the headline's source.
+            let credited = keys
+                .body
+                .iter()
+                .filter(|k| k.ends_with(":reporting"))
+                .find_map(|k| by_key.get(k.as_str()))
+                .unwrap_or(c);
+            let mut ids: Vec<String> = credited
+                .credits
+                .iter()
+                .map(|k| k.credit_id.clone())
+                .collect();
+            let shown = ids.len().min(cfg.provenance.max_display_credits);
+            item.overflow_credit_ids = ids.split_off(shown);
+            item.credit_ids = ids;
+        }
+    }
+    briefs.retain(|b| !b.headline_claim_id.is_empty());
+    news.retain(|n| !n.title.is_empty());
+    views.news = news;
+    views.briefs = briefs;
+    for card in &mut views.vulnerabilities {
+        card.action_claim_id = id(&crate::owasp::card_key(&card.cve_id));
+    }
+    views.consumer_advisories = consumer_keys
+        .into_iter()
+        .filter_map(|k| {
+            Some(ConsumerAdvisory {
+                advisory_id: k.advisory_id,
+                title_claim_id: id(&k.title)?,
+                body_claim_ids: k.body.iter().filter_map(|b| id(b)).collect(),
+                action_claim_ids: std::iter::once(id(&k.action)?)
+                    .chain(k.guidance.as_deref().and_then(id))
+                    .collect(),
+            })
+        })
+        .collect();
     Derived {
         views,
         credits,

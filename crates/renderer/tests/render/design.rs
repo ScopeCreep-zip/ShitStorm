@@ -1,9 +1,10 @@
-//! The v0.14 design rules the layout must keep: minimum type sizes, the
+//! The v0.21 design rules the layout must keep: minimum type sizes, the
 //! caption band left alone, the correction strip as an overlay, and honest
 //! page capacity with a visible "continued" count.
 
 use super::common::{
-    NOW, assert_opaque, dump, fixture_plan, frame, ink, region, renderer, single_page_plan,
+    NOW, assert_opaque, count_color, dump, fixture_plan, frame, ink, region, renderer,
+    single_page_plan,
 };
 use station_contracts::publication::{
     ActionUrgency, BulletinItem, CurrentCondition, IncidentItem, IncidentPhase, IncidentSeverity,
@@ -12,16 +13,9 @@ use station_contracts::publication::{
 use station_contracts::scene::{BlockPlan, PageBody};
 use station_renderer::canvas::{CREAM, GOLD};
 use station_renderer::{
-    CAPTION_BOTTOM, CAPTION_TOP, PANEL_BOTTOM, SAFE_LEFT, SAFE_RIGHT, STRIP_BOTTOM, STRIP_TOP,
-    TICKER_TOP, active_correction,
+    CAPTION_BOTTOM, CAPTION_TOP, CREDITS_BOTTOM, PANEL_BOTTOM, SAFE_LEFT, SAFE_RIGHT, STRIP_BOTTOM,
+    STRIP_TOP, TICKER_TOP, active_correction,
 };
-
-fn count_color(frame: &[u8], x0: i32, x1: i32, y0: i32, y1: i32, color: [u8; 3]) -> usize {
-    region(frame, x0, x1, y0, y1)
-        .chunks_exact(4)
-        .filter(|px| px[..3] == color)
-        .count()
-}
 
 fn mid(plan: &BlockPlan, scene: usize, page: usize) -> u64 {
     let page = &plan.scenes[scene].pages[page];
@@ -52,6 +46,7 @@ fn assessment(scope: Scope, current: CurrentCondition, outlook: ThreatOutlook) -
     ScopeAssessment {
         scope,
         current,
+        unknown_reason: None,
         outlook,
         action_urgency: ActionUrgency::Recommended,
         strategic_significance: StrategicSignificance::Potential,
@@ -180,8 +175,8 @@ fn pages_draw_what_fits_and_say_how_many_more() {
     assert_eq!(renderer.page_capacity("vulnerability.table", page), 6);
     let out = frame(&mut renderer, &board, 150, None, NOW);
     dump("design-board-continued", &out);
-    // The gold "continued" count sits on the footer's second line.
-    let marker = count_color(&out, 900, SAFE_RIGHT - 8, 770, 800, GOLD);
+    // The gold "continued" count sits on the credits band's second line.
+    let marker = count_color(&out, 900, SAFE_RIGHT - 8, 822, CREDITS_BOTTOM, GOLD);
     assert!(marker > 300, "continued marker: {marker}");
 
     let detail = single_page_plan(

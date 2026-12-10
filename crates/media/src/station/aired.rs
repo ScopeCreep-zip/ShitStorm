@@ -6,6 +6,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::Arc;
 
+use station_contracts::aired::{AIRED_INDEX_PATH, AiredIndex};
 use station_contracts::scene::{
     AiredMusic, AiredPage, AiredVariant, PageBody, SpeechCue, Substitution,
 };
@@ -317,6 +318,7 @@ pub(super) fn write(
     let Some(page) = record(ended, fps, manifests) else {
         return;
     };
+    update_index(state, &page);
     let line = match serde_json::to_string(&page) {
         Ok(line) => line,
         Err(err) => {
@@ -335,5 +337,42 @@ pub(super) fn write(
         .and_then(|mut file| writeln!(file, "{line}"));
     if let Err(err) = written {
         eprintln!("station: as-aired log: {err}");
+    }
+}
+
+/// Note the page's items in the newsroom's read-only aired-items index,
+/// replaced by rename so a reader never sees a partial file. An unreadable
+/// index is logged and rebuilt from this page on: it is a projection of
+/// the log, which stays complete.
+fn update_index(state: &Path, page: &AiredPage) {
+    let path = state.join(AIRED_INDEX_PATH);
+    let mut index = match std::fs::read_to_string(&path) {
+        Ok(text) => AiredIndex::from_json(&text).unwrap_or_else(|err| {
+            eprintln!("station: aired index unreadable, rebuilding: {err}");
+            AiredIndex::default()
+        }),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => AiredIndex::default(),
+        Err(err) => {
+            eprintln!("station: aired index not read: {err}");
+            return;
+        }
+    };
+    if !index.record(page) {
+        return;
+    }
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let tmp = path.with_extension("json.tmp");
+    let written = serde_json::to_vec(&index)
+        .map_err(std::io::Error::from)
+        .and_then(|bytes| {
+            let mut file = std::fs::File::create(&tmp)?;
+            file.write_all(&bytes)?;
+            file.sync_all()
+        })
+        .and_then(|()| std::fs::rename(&tmp, &path));
+    if let Err(err) = written {
+        eprintln!("station: aired index {}: {err}", path.display());
     }
 }

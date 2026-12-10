@@ -1,0 +1,1511 @@
+{
+  "format_version": "1",
+  "release": "2026.12.10",
+  "note": "Reviewed OWASP guidance for vulnerability pages. Each action sentence is written by the station, not copied from OWASP. A CVE resolves through the CWE ids its KEV or CVE record names; an observation also gets the guidance of every category it matches (kind, package ecosystem, or a term on whole-word boundaries in vendor, product and name or title, unless an exclusion also matches). CWEs with no fitting OWASP document are listed as gaps and get no CWE line. Built by tools/owasp-guidance.py from pinned sources; do not edit the generated file.",
+  "credit_format": "Guidance: OWASP {project} {version}",
+  "projects": {
+    "cheat-sheets": {
+      "name": "Cheat Sheet Series",
+      "version": "2026-12-10",
+      "licence": "CC-BY-SA-4.0",
+      "attribution": "©Copyright - Cheat Sheets Series Team - This work is licensed under Creative Commons Attribution-ShareAlike 4.0 International."
+    },
+    "top10": {
+      "name": "Top 10",
+      "version": "2025",
+      "licence": "CC-BY-SA-4.0",
+      "attribution": "Copyright © 2003-2025 The OWASP® Foundation, Inc. This document is released under the Creative Commons Attribution Share-Alike 4.0 license. For any reuse or distribution, you must make it clear to others the license terms of this work."
+    },
+    "asvs": {
+      "name": "ASVS",
+      "version": "5.0.0",
+      "licence": "CC-BY-SA-4.0",
+      "attribution": "Copyright © 2008-2025 The OWASP Foundation. This document is released under the Creative Commons Attribution-ShareAlike 4.0 International License. For any reuse or distribution, you must clearly communicate the license terms of this work to others."
+    },
+    "api-top10": {
+      "name": "API Security Top 10",
+      "version": "2023",
+      "licence": "CC-BY-SA-4.0",
+      "attribution": "Copyright © 2003-2023 The OWASP Foundation. This document is released under the Creative Commons Attribution Share-Alike 4.0 license. For any reuse or distribution, you must make it clear to others the license terms of this work."
+    },
+    "masvs": {
+      "name": "MASVS",
+      "version": "2.1.0",
+      "licence": "CC-BY-SA-4.0",
+      "attribution": "Copyright © The OWASP Foundation. This work is licensed under a Creative Commons Attribution-ShareAlike 4.0 International License. For any reuse or distribution, you must make clear to others the license terms of this work."
+    },
+    "mastg": {
+      "name": "MASTG",
+      "version": "2.0.0",
+      "licence": "CC-BY-SA-4.0",
+      "attribution": "Copyright © The OWASP Foundation. This work is licensed under a Creative Commons Attribution-ShareAlike 4.0 International License. For any reuse or distribution, you must make clear to others the license terms of this work."
+    },
+    "llm-top10": {
+      "name": "Top 10 for LLM Applications",
+      "version": "2026",
+      "licence": "CC-BY-SA-4.0",
+      "attribution": "OWASP GenAI Security Project. (2026). OWASP Top 10 for Large Language Model Applications (Version 2026). OWASP Foundation. https://doi.org/10.5281/zenodo.22109014"
+    },
+    "aibom": {
+      "name": "AIBOM",
+      "version": "2026-10-17",
+      "licence": "Apache-2.0",
+      "attribution": "Copyright 2026 OWASP Foundation - AI SBOM Generator and contributors. Licensed under the Apache License 2.0."
+    },
+    "cyclonedx": {
+      "name": "CycloneDX",
+      "version": "1.7",
+      "licence": "Apache-2.0",
+      "attribution": "CycloneDX Specification is Copyright (c) OWASP Foundation. All Rights Reserved. Permission to modify and redistribute is granted under the terms of the Apache License 2.0."
+    },
+    "scvs": {
+      "name": "SCVS",
+      "version": "1.0",
+      "licence": "CC-BY-SA-4.0",
+      "attribution": "Copyright © 2020 The OWASP Foundation. This document is released under the Creative Commons Attribution ShareAlike 4.0 license. For any reuse or distribution, you must make clear to others the license terms of this work."
+    }
+  },
+  "guidance": {
+    "aibom": {
+      "project": "aibom",
+      "title": "OWASP AIBOM Initiative",
+      "path": "README.md",
+      "url": "https://genai.owasp.org/initiatives/ai-sbom-initiative/",
+      "audience": "emerging_technology",
+      "action": "Record the models, datasets and their sources inside an AI product in an AI bill of materials."
+    },
+    "api1": {
+      "project": "api-top10",
+      "title": "API1:2023 Broken Object Level Authorization",
+      "path": "editions/2023/en/0xa1-broken-object-level-authorization.md",
+      "url": "https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/",
+      "audience": "developer",
+      "action": "Check on every API call that the caller may act on the specific object whose ID it sends."
+    },
+    "api2": {
+      "project": "api-top10",
+      "title": "API2:2023 Broken Authentication",
+      "path": "editions/2023/en/0xa2-broken-authentication.md",
+      "url": "https://api-security.owasp.org/editions/2023/en/0xa2-broken-authentication/",
+      "audience": "developer",
+      "action": "Authenticate every API endpoint with a standard mechanism, and rate-limit sign-in and token endpoints."
+    },
+    "api5": {
+      "project": "api-top10",
+      "title": "API5:2023 Broken Function Level Authorization",
+      "path": "editions/2023/en/0xa5-broken-function-level-authorization.md",
+      "url": "https://api-security.owasp.org/editions/2023/en/0xa5-broken-function-level-authorization/",
+      "audience": "developer",
+      "action": "Deny administrative API functions by default and grant them only to roles that need them."
+    },
+    "asvs-v1-4": {
+      "project": "asvs",
+      "title": "ASVS 5.0.0 V1.4 Memory, String, and Unmanaged Code",
+      "path": "5.0/en/0x10-V1-Encoding-and-Sanitization.md",
+      "url": "https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x10-V1-Encoding-and-Sanitization.md",
+      "audience": "developer",
+      "action": "Use memory-safe string and copy functions, check integer ranges, and clear pointers once their memory is freed."
+    },
+    "asvs-v1-4-integers": {
+      "project": "asvs",
+      "title": "ASVS 5.0.0 V1.4 Memory, String, and Unmanaged Code",
+      "path": "5.0/en/0x10-V1-Encoding-and-Sanitization.md",
+      "url": "https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x10-V1-Encoding-and-Sanitization.md",
+      "audience": "developer",
+      "action": "Check the sign and range of every number before arithmetic, indexing or allocation, so values cannot wrap around."
+    },
+    "asvs-v13": {
+      "project": "asvs",
+      "title": "ASVS 5.0.0 V13 Configuration",
+      "path": "5.0/en/0x22-V13-Configuration.md",
+      "url": "https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x22-V13-Configuration.md",
+      "audience": "developer",
+      "action": "Ship secure defaults, with no default passwords, debug features off and services bound only where they are needed."
+    },
+    "asvs-v15-3": {
+      "project": "asvs",
+      "title": "ASVS 5.0.0 V15.3 Defensive Coding",
+      "path": "5.0/en/0x24-V15-Secure-Coding-and-Architecture.md",
+      "url": "https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md",
+      "audience": "developer",
+      "action": "Check that every value has the expected type and compare values strictly, so one kind of data cannot pass for another."
+    },
+    "asvs-v15-4": {
+      "project": "asvs",
+      "title": "ASVS 5.0.0 V15.4 Safe Concurrency",
+      "path": "5.0/en/0x24-V15-Secure-Coding-and-Architecture.md",
+      "url": "https://github.com/OWASP/ASVS/blob/v5.0.0_release/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md",
+      "audience": "developer",
+      "action": "Make each check on a shared resource and the action that depends on it one atomic, consistently locked operation."
+    },
+    "cdx-sbom": {
+      "project": "cyclonedx",
+      "title": "CycloneDX 1.7 (ECMA-424) software bill of materials",
+      "path": "schema/bom-1.7.schema.json",
+      "url": "https://owasp.org/www-project-cyclonedx/",
+      "audience": "developer",
+      "action": "Publish a CycloneDX SBOM with each release so users can tell whether they ship an affected package."
+    },
+    "cdx-vex": {
+      "project": "cyclonedx",
+      "title": "CycloneDX 1.7 (ECMA-424) vulnerability exploitability exchange",
+      "path": "schema/bom-1.7.schema.json",
+      "url": "https://owasp.org/www-project-cyclonedx/",
+      "audience": "developer",
+      "action": "Publish a VEX statement saying whether your product is affected, so customers can triage without guessing."
+    },
+    "cs-authn": {
+      "project": "cheat-sheets",
+      "title": "Authentication Cheat Sheet",
+      "path": "cheatsheets/Authentication_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Enforce authentication on the server for every sensitive function, with no alternate path that skips it."
+    },
+    "cs-authz": {
+      "project": "cheat-sheets",
+      "title": "Authorization Cheat Sheet",
+      "path": "cheatsheets/Authorization_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Deny by default and check the caller's permission on the server for every request and every function."
+    },
+    "cs-cors": {
+      "project": "cheat-sheets",
+      "title": "CORS Security Cheat Sheet",
+      "path": "cheatsheets/CORS_Security_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/CORS_Security_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Allow cross-origin access only from a fixed list of trusted origins, never by echoing the request's origin."
+    },
+    "cs-crypto": {
+      "project": "cheat-sheets",
+      "title": "Cryptographic Storage Cheat Sheet",
+      "path": "cheatsheets/Cryptographic_Storage_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Protect sensitive data with current, vetted algorithms and a secure random source, and keep keys apart from the data."
+    },
+    "cs-csrf": {
+      "project": "cheat-sheets",
+      "title": "Cross-Site Request Forgery Prevention Cheat Sheet",
+      "path": "cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Protect every state-changing request with an anti-forgery token and SameSite cookies, and check its origin."
+    },
+    "cs-deser": {
+      "project": "cheat-sheets",
+      "title": "Deserialization Cheat Sheet",
+      "path": "cheatsheets/Deserialization_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Never deserialize untrusted data into native objects; accept a plain data format checked against a strict schema."
+    },
+    "cs-dos": {
+      "project": "cheat-sheets",
+      "title": "Denial of Service Cheat Sheet",
+      "path": "cheatsheets/Denial_of_Service_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Cap the memory, processing time, request size and request rate that any one client can use."
+    },
+    "cs-errors": {
+      "project": "cheat-sheets",
+      "title": "Error Handling Cheat Sheet",
+      "path": "cheatsheets/Error_Handling_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Handle errors in one place, fail closed, and never show stack traces or internal details to users."
+    },
+    "cs-idor": {
+      "project": "cheat-sheets",
+      "title": "Insecure Direct Object Reference Prevention Cheat Sheet",
+      "path": "cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Check that the signed-in user may access each record they ask for, not only that the record exists."
+    },
+    "cs-injection": {
+      "project": "cheat-sheets",
+      "title": "Injection Prevention Cheat Sheet",
+      "path": "cheatsheets/Injection_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Injection_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Keep untrusted data out of commands, queries and code by passing it through interfaces that treat it only as data."
+    },
+    "cs-input": {
+      "project": "cheat-sheets",
+      "title": "Input Validation Cheat Sheet",
+      "path": "cheatsheets/Input_Validation_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Validate every input on the server against an allow-list of the expected type, length, range and format."
+    },
+    "cs-logging": {
+      "project": "cheat-sheets",
+      "title": "Logging Cheat Sheet",
+      "path": "cheatsheets/Logging_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Log security events with enough detail to investigate them, and keep passwords, tokens and keys out of the logs."
+    },
+    "cs-mfa": {
+      "project": "cheat-sheets",
+      "title": "Multifactor Authentication Cheat Sheet",
+      "path": "cheatsheets/Multifactor_Authentication_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Require multi-factor authentication, at least for administrator and remote-access accounts."
+    },
+    "cs-network-seg": {
+      "project": "cheat-sheets",
+      "title": "Network Segmentation Cheat Sheet",
+      "path": "cheatsheets/Network_Segmentation_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Network_Segmentation_Cheat_Sheet.html",
+      "audience": "critical_infrastructure",
+      "action": "Keep control systems and management interfaces on separate network segments that the internet cannot reach."
+    },
+    "cs-oscmd": {
+      "project": "cheat-sheets",
+      "title": "OS Command Injection Defense Cheat Sheet",
+      "path": "cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Call operating system features through library functions instead of a shell, and allow-list any argument a user supplies."
+    },
+    "cs-password": {
+      "project": "cheat-sheets",
+      "title": "Password Storage Cheat Sheet",
+      "path": "cheatsheets/Password_Storage_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Store passwords only as salted hashes from a slow algorithm such as Argon2id, never in a form that can be reversed."
+    },
+    "cs-path": {
+      "project": "cheat-sheets",
+      "title": "Path Traversal Prevention Cheat Sheet",
+      "path": "cheatsheets/Path_Traversal_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Path_Traversal_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Resolve each requested file path to its canonical form and refuse anything outside the intended directory."
+    },
+    "cs-proto": {
+      "project": "cheat-sheets",
+      "title": "Prototype Pollution Prevention Cheat Sheet",
+      "path": "cheatsheets/Prototype_Pollution_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Prototype_Pollution_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Keep user-supplied keys away from object prototypes by holding untrusted data in maps or prototype-free objects."
+    },
+    "cs-redirect": {
+      "project": "cheat-sheets",
+      "title": "Unvalidated Redirects and Forwards Cheat Sheet",
+      "path": "cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Redirect only to allow-listed destinations, never to a URL taken directly from the request."
+    },
+    "cs-secrets": {
+      "project": "cheat-sheets",
+      "title": "Secrets Management Cheat Sheet",
+      "path": "cheatsheets/Secrets_Management_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Remove hard-coded passwords and keys from code and images, and load secrets from a managed store at run time."
+    },
+    "cs-session": {
+      "project": "cheat-sheets",
+      "title": "Session Management Cheat Sheet",
+      "path": "cheatsheets/Session_Management_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Issue a new random session ID at sign-in, protect session cookies, and end sessions on logout and after idle time."
+    },
+    "cs-smuggling": {
+      "project": "cheat-sheets",
+      "title": "HTTP Request Smuggling Prevention Cheat Sheet",
+      "path": "cheatsheets/HTTP_Request_Smuggling_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Request_Smuggling_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Make every proxy and server in the chain parse requests the same way, and reject ambiguous message lengths."
+    },
+    "cs-sqli": {
+      "project": "cheat-sheets",
+      "title": "SQL Injection Prevention Cheat Sheet",
+      "path": "cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Build database queries with bound parameters, never by joining user input into the query text."
+    },
+    "cs-sscs": {
+      "project": "cheat-sheets",
+      "title": "Software Supply Chain Security Cheat Sheet",
+      "path": "cheatsheets/Software_Supply_Chain_Security_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Software_Supply_Chain_Security_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Take code, updates and build tools only from trusted sources, and verify their signatures before use."
+    },
+    "cs-ssrf": {
+      "project": "cheat-sheets",
+      "title": "Server-Side Request Forgery Prevention Cheat Sheet",
+      "path": "cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Let the server contact only allow-listed destinations, and block internal and cloud metadata addresses."
+    },
+    "cs-ssti": {
+      "project": "cheat-sheets",
+      "title": "Server-Side Template Injection Prevention Cheat Sheet",
+      "path": "cheatsheets/Server_Side_Template_Injection_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Template_Injection_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Never build templates from user input; pass user data into fixed templates only as values."
+    },
+    "cs-tls": {
+      "project": "cheat-sheets",
+      "title": "Transport Layer Security Cheat Sheet",
+      "path": "cheatsheets/Transport_Layer_Security_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Validate the full certificate chain and the host name on every TLS connection."
+    },
+    "cs-toolchain": {
+      "project": "cheat-sheets",
+      "title": "C-Based Toolchain Hardening Cheat Sheet",
+      "path": "cheatsheets/C-Based_Toolchain_Hardening_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/C-Based_Toolchain_Hardening_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Build native code with the compiler's hardening flags and warnings on, and test it with sanitizers before release."
+    },
+    "cs-upload": {
+      "project": "cheat-sheets",
+      "title": "File Upload Cheat Sheet",
+      "path": "cheatsheets/File_Upload_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Allow-list the file types you accept, give stored uploads new names, and keep them outside the web root."
+    },
+    "cs-vdm": {
+      "project": "cheat-sheets",
+      "title": "Vulnerable Dependency Management Cheat Sheet",
+      "path": "cheatsheets/Vulnerable_Dependency_Management_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Vulnerable_Dependency_Management_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Track every third-party package your software ships and upgrade it as soon as a fixed release appears."
+    },
+    "cs-virtual-patching": {
+      "project": "cheat-sheets",
+      "title": "Virtual Patching Cheat Sheet",
+      "path": "cheatsheets/Virtual_Patching_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Virtual_Patching_Cheat_Sheet.html",
+      "audience": "enterprise",
+      "action": "Until the fix is installed, block the known attack path with a virtual patch in a firewall or reverse proxy."
+    },
+    "cs-xml": {
+      "project": "cheat-sheets",
+      "title": "XML Security Cheat Sheet",
+      "path": "cheatsheets/XML_Security_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/XML_Security_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Validate XML against a strict schema and build XML documents with a library, not by joining strings."
+    },
+    "cs-xss": {
+      "project": "cheat-sheets",
+      "title": "Cross Site Scripting Prevention Cheat Sheet",
+      "path": "cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Encode untrusted data for the exact place it appears in a page, and add a Content Security Policy as a second layer."
+    },
+    "cs-xxe": {
+      "project": "cheat-sheets",
+      "title": "XML External Entity Prevention Cheat Sheet",
+      "path": "cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.md",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html",
+      "audience": "developer",
+      "action": "Disable DTDs and external entity resolution in every XML parser that reads untrusted input."
+    },
+    "llm01": {
+      "project": "llm-top10",
+      "title": "LLM01:2026 Prompt Injection",
+      "path": "2026/final/LLM01_PromptInjection.md",
+      "url": "https://genai.owasp.org/llm2026/llm012026-prompt-injection/",
+      "audience": "emerging_technology",
+      "action": "Treat text a model reads as untrusted, and limit what an AI assistant's tools may do on its behalf."
+    },
+    "llm03": {
+      "project": "llm-top10",
+      "title": "LLM03:2026 Excessive Agency",
+      "path": "2026/final/LLM03_ExcessiveAgency.md",
+      "url": "https://genai.owasp.org/llm2026/llm032026-excessive-agency/",
+      "audience": "emerging_technology",
+      "action": "Give AI agents only the tools and permissions their task needs, and confirm high-impact actions."
+    },
+    "llm10": {
+      "project": "llm-top10",
+      "title": "LLM10:2026 Improper Output Handling",
+      "path": "2026/final/LLM10_ImproperOutputHandling.md",
+      "url": "https://genai.owasp.org/llm2026/llm102026-improper-output-handling/",
+      "audience": "emerging_technology",
+      "action": "Validate and encode model output before it reaches a shell, a database or a web page."
+    },
+    "mastg-best-0010": {
+      "project": "mastg",
+      "title": "MASTG-BEST-0010 Use Up-to-Date minSdkVersion",
+      "path": "best-practices/MASTG-BEST-0010.md",
+      "url": "https://mas.owasp.org/MASTG/best-practices/MASTG-BEST-0010/",
+      "audience": "developer",
+      "action": "Raise your app's minimum supported platform version so it does not run on phones missing security fixes."
+    },
+    "masvs-code-1": {
+      "project": "masvs",
+      "title": "MASVS-CODE-1 The app requires an up-to-date platform version",
+      "path": "controls/MASVS-CODE-1.md",
+      "url": "https://mas.owasp.org/MASVS/controls/MASVS-CODE-1/",
+      "audience": "consumer",
+      "action": "Install system updates on your phone promptly, because secure apps rely on a current, patched platform."
+    },
+    "masvs-code-2": {
+      "project": "masvs",
+      "title": "MASVS-CODE-2 The app has a mechanism for enforcing app updates",
+      "path": "controls/MASVS-CODE-2.md",
+      "url": "https://mas.owasp.org/MASVS/controls/MASVS-CODE-2/",
+      "audience": "consumer",
+      "action": "Accept app updates when they arrive, or turn on automatic updates in your app store."
+    },
+    "scvs-v1": {
+      "project": "scvs",
+      "title": "SCVS 1.0 V1 Inventory",
+      "path": "en/0x10-V1-Inventory.md",
+      "url": "https://scvs.owasp.org/scvs/v1-inventory/",
+      "audience": "developer",
+      "action": "Keep a complete, machine-readable inventory of every component, direct and transitive, in what you build."
+    },
+    "top10-a01": {
+      "project": "top10",
+      "title": "A01:2025 Broken Access Control",
+      "path": "2025/docs/en/A01_2025-Broken_Access_Control.md",
+      "url": "https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/",
+      "audience": "developer",
+      "action": "Deny access by default and enforce every permission check on the server, not in the client."
+    },
+    "top10-a02": {
+      "project": "top10",
+      "title": "A02:2025 Security Misconfiguration",
+      "path": "2025/docs/en/A02_2025-Security_Misconfiguration.md",
+      "url": "https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/",
+      "audience": "developer",
+      "action": "Ship hardened defaults, turn off unused features and accounts, and review settings in every environment."
+    },
+    "top10-a03": {
+      "project": "top10",
+      "title": "A03:2025 Software Supply Chain Failures",
+      "path": "2025/docs/en/A03_2025-Software_Supply_Chain_Failures.md",
+      "url": "https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/",
+      "audience": "developer",
+      "action": "Inventory the components you ship, take them from trusted sources, and patch them promptly."
+    },
+    "top10-a04": {
+      "project": "top10",
+      "title": "A04:2025 Cryptographic Failures",
+      "path": "2025/docs/en/A04_2025-Cryptographic_Failures.md",
+      "url": "https://top10.owasp.org/2025/A04_2025-Cryptographic_Failures/",
+      "audience": "developer",
+      "action": "Use current, well-reviewed cryptography with sound key management, and never invent your own."
+    },
+    "top10-a05": {
+      "project": "top10",
+      "title": "A05:2025 Injection",
+      "path": "2025/docs/en/A05_2025-Injection.md",
+      "url": "https://top10.owasp.org/2025/A05_2025-Injection/",
+      "audience": "developer",
+      "action": "Keep untrusted input separate from commands and queries, and validate it on the server."
+    },
+    "top10-a06": {
+      "project": "top10",
+      "title": "A06:2025 Insecure Design",
+      "path": "2025/docs/en/A06_2025-Insecure_Design.md",
+      "url": "https://top10.owasp.org/2025/A06_2025-Insecure_Design/",
+      "audience": "developer",
+      "action": "Threat-model features before building them, and design in least privilege, limits and safe defaults."
+    },
+    "top10-a07": {
+      "project": "top10",
+      "title": "A07:2025 Authentication Failures",
+      "path": "2025/docs/en/A07_2025-Authentication_Failures.md",
+      "url": "https://top10.owasp.org/2025/A07_2025-Authentication_Failures/",
+      "audience": "developer",
+      "action": "Use multi-factor authentication, reject default and weak passwords, and protect session tokens."
+    },
+    "top10-a08": {
+      "project": "top10",
+      "title": "A08:2025 Software or Data Integrity Failures",
+      "path": "2025/docs/en/A08_2025-Software_or_Data_Integrity_Failures.md",
+      "url": "https://top10.owasp.org/2025/A08_2025-Software_or_Data_Integrity_Failures/",
+      "audience": "developer",
+      "action": "Verify the signature or integrity of updates, plugins and serialized data before trusting them."
+    },
+    "top10-a09": {
+      "project": "top10",
+      "title": "A09:2025 Security Logging and Alerting Failures",
+      "path": "2025/docs/en/A09_2025-Security_Logging_and_Alerting_Failures.md",
+      "url": "https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/",
+      "audience": "developer",
+      "action": "Log security-relevant events, protect the logs, and make sure an alert reaches someone during an attack."
+    },
+    "top10-a10": {
+      "project": "top10",
+      "title": "A10:2025 Mishandling of Exceptional Conditions",
+      "path": "2025/docs/en/A10_2025-Mishandling_of_Exceptional_Conditions.md",
+      "url": "https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/",
+      "audience": "developer",
+      "action": "Check every error and unusual condition, and make the program fail closed rather than open."
+    }
+  },
+  "cwe": {
+    "CWE-19": [
+      "cs-input"
+    ],
+    "CWE-20": [
+      "cs-input",
+      "top10-a05"
+    ],
+    "CWE-22": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-23": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-24": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-25": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-27": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-35": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-36": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-39": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-40": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-44": [
+      "cs-path"
+    ],
+    "CWE-55": [
+      "cs-path"
+    ],
+    "CWE-59": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-61": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-73": [
+      "cs-path",
+      "top10-a06"
+    ],
+    "CWE-74": [
+      "cs-injection",
+      "top10-a05"
+    ],
+    "CWE-77": [
+      "cs-oscmd",
+      "top10-a05"
+    ],
+    "CWE-78": [
+      "cs-oscmd",
+      "top10-a05"
+    ],
+    "CWE-79": [
+      "cs-xss",
+      "top10-a05"
+    ],
+    "CWE-80": [
+      "cs-xss",
+      "top10-a05"
+    ],
+    "CWE-84": [
+      "cs-xss",
+      "top10-a05"
+    ],
+    "CWE-88": [
+      "cs-oscmd",
+      "top10-a05"
+    ],
+    "CWE-89": [
+      "cs-sqli",
+      "top10-a05"
+    ],
+    "CWE-91": [
+      "cs-xml",
+      "top10-a05"
+    ],
+    "CWE-93": [
+      "cs-injection",
+      "top10-a05"
+    ],
+    "CWE-94": [
+      "cs-injection",
+      "top10-a05"
+    ],
+    "CWE-95": [
+      "cs-injection",
+      "top10-a05"
+    ],
+    "CWE-96": [
+      "cs-injection",
+      "top10-a05"
+    ],
+    "CWE-98": [
+      "cs-input",
+      "top10-a05"
+    ],
+    "CWE-114": [
+      "cs-oscmd",
+      "top10-a05"
+    ],
+    "CWE-116": [
+      "cs-xss",
+      "top10-a05"
+    ],
+    "CWE-119": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-120": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-121": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-122": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-123": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-124": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-125": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-129": [
+      "asvs-v1-4",
+      "cs-input"
+    ],
+    "CWE-130": [
+      "asvs-v1-4",
+      "cs-input"
+    ],
+    "CWE-131": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-134": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-138": [
+      "cs-injection",
+      "cs-input"
+    ],
+    "CWE-140": [
+      "cs-injection",
+      "cs-input"
+    ],
+    "CWE-158": [
+      "cs-injection",
+      "cs-input"
+    ],
+    "CWE-176": [
+      "cs-input"
+    ],
+    "CWE-177": [
+      "cs-input"
+    ],
+    "CWE-178": [
+      "cs-input"
+    ],
+    "CWE-184": [
+      "cs-input"
+    ],
+    "CWE-189": [
+      "asvs-v1-4-integers",
+      "cs-toolchain"
+    ],
+    "CWE-190": [
+      "asvs-v1-4-integers",
+      "cs-toolchain"
+    ],
+    "CWE-191": [
+      "asvs-v1-4-integers",
+      "cs-toolchain"
+    ],
+    "CWE-193": [
+      "asvs-v1-4-integers",
+      "cs-toolchain"
+    ],
+    "CWE-197": [
+      "asvs-v1-4-integers",
+      "cs-toolchain"
+    ],
+    "CWE-200": [
+      "top10-a01",
+      "cs-errors"
+    ],
+    "CWE-203": [
+      "cs-authn",
+      "top10-a01"
+    ],
+    "CWE-209": [
+      "cs-errors",
+      "top10-a10"
+    ],
+    "CWE-244": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-248": [
+      "cs-errors",
+      "top10-a10"
+    ],
+    "CWE-250": [
+      "top10-a06"
+    ],
+    "CWE-252": [
+      "top10-a10"
+    ],
+    "CWE-255": [
+      "cs-secrets",
+      "cs-password"
+    ],
+    "CWE-257": [
+      "cs-password",
+      "top10-a06"
+    ],
+    "CWE-259": [
+      "cs-secrets",
+      "top10-a07"
+    ],
+    "CWE-264": [
+      "cs-authz"
+    ],
+    "CWE-266": [
+      "top10-a06"
+    ],
+    "CWE-267": [
+      "top10-a06"
+    ],
+    "CWE-269": [
+      "top10-a06"
+    ],
+    "CWE-273": [
+      "top10-a10"
+    ],
+    "CWE-274": [
+      "top10-a10"
+    ],
+    "CWE-276": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-280": [
+      "top10-a10"
+    ],
+    "CWE-281": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-282": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-284": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-285": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-287": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-288": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-290": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-294": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-295": [
+      "cs-tls",
+      "top10-a07"
+    ],
+    "CWE-303": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-305": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-306": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-308": [
+      "cs-mfa",
+      "top10-a07"
+    ],
+    "CWE-310": [
+      "cs-crypto"
+    ],
+    "CWE-311": [
+      "cs-crypto",
+      "top10-a06"
+    ],
+    "CWE-312": [
+      "cs-crypto",
+      "top10-a06"
+    ],
+    "CWE-321": [
+      "cs-secrets",
+      "top10-a04"
+    ],
+    "CWE-324": [
+      "cs-crypto",
+      "top10-a04"
+    ],
+    "CWE-326": [
+      "cs-crypto",
+      "top10-a04"
+    ],
+    "CWE-330": [
+      "cs-crypto",
+      "top10-a04"
+    ],
+    "CWE-338": [
+      "cs-crypto",
+      "top10-a04"
+    ],
+    "CWE-340": [
+      "cs-crypto",
+      "top10-a04"
+    ],
+    "CWE-345": [
+      "top10-a08"
+    ],
+    "CWE-346": [
+      "cs-csrf",
+      "top10-a07"
+    ],
+    "CWE-347": [
+      "top10-a04"
+    ],
+    "CWE-351": [
+      "top10-a08"
+    ],
+    "CWE-352": [
+      "cs-csrf",
+      "top10-a01"
+    ],
+    "CWE-353": [
+      "top10-a08"
+    ],
+    "CWE-356": [
+      "top10-a01"
+    ],
+    "CWE-357": [
+      "top10-a06"
+    ],
+    "CWE-358": [
+      "top10-a06"
+    ],
+    "CWE-362": [
+      "asvs-v15-4"
+    ],
+    "CWE-367": [
+      "asvs-v15-4"
+    ],
+    "CWE-384": [
+      "cs-session",
+      "top10-a07"
+    ],
+    "CWE-388": [
+      "cs-errors"
+    ],
+    "CWE-390": [
+      "top10-a10"
+    ],
+    "CWE-394": [
+      "top10-a10"
+    ],
+    "CWE-399": [
+      "cs-dos"
+    ],
+    "CWE-400": [
+      "cs-dos"
+    ],
+    "CWE-401": [
+      "cs-dos"
+    ],
+    "CWE-404": [
+      "cs-dos"
+    ],
+    "CWE-406": [
+      "cs-dos"
+    ],
+    "CWE-407": [
+      "cs-dos"
+    ],
+    "CWE-415": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-416": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-420": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-424": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-425": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-426": [
+      "top10-a08"
+    ],
+    "CWE-427": [
+      "top10-a08"
+    ],
+    "CWE-434": [
+      "cs-upload",
+      "top10-a06"
+    ],
+    "CWE-436": [
+      "cs-smuggling",
+      "top10-a06"
+    ],
+    "CWE-441": [
+      "cs-ssrf",
+      "top10-a01"
+    ],
+    "CWE-444": [
+      "cs-smuggling",
+      "top10-a06"
+    ],
+    "CWE-451": [
+      "top10-a06"
+    ],
+    "CWE-456": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-470": [
+      "cs-input",
+      "top10-a05"
+    ],
+    "CWE-472": [
+      "cs-input",
+      "top10-a06"
+    ],
+    "CWE-473": [
+      "asvs-v15-3"
+    ],
+    "CWE-476": [
+      "top10-a10",
+      "cs-toolchain"
+    ],
+    "CWE-494": [
+      "cs-sscs",
+      "top10-a08"
+    ],
+    "CWE-497": [
+      "top10-a01",
+      "cs-errors"
+    ],
+    "CWE-502": [
+      "cs-deser",
+      "top10-a08"
+    ],
+    "CWE-506": [
+      "cs-sscs",
+      "top10-a08"
+    ],
+    "CWE-521": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-522": [
+      "cs-password",
+      "top10-a06"
+    ],
+    "CWE-528": [
+      "top10-a01"
+    ],
+    "CWE-532": [
+      "cs-logging",
+      "top10-a09"
+    ],
+    "CWE-552": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-565": [
+      "top10-a08",
+      "cs-session"
+    ],
+    "CWE-591": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-601": [
+      "cs-redirect",
+      "top10-a01"
+    ],
+    "CWE-610": [
+      "cs-ssrf",
+      "top10-a05"
+    ],
+    "CWE-611": [
+      "cs-xxe",
+      "top10-a02"
+    ],
+    "CWE-636": [
+      "cs-errors",
+      "top10-a10"
+    ],
+    "CWE-639": [
+      "cs-idor",
+      "top10-a01"
+    ],
+    "CWE-641": [
+      "cs-path"
+    ],
+    "CWE-642": [
+      "top10-a06"
+    ],
+    "CWE-645": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-647": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-648": [
+      "top10-a06"
+    ],
+    "CWE-653": [
+      "top10-a06"
+    ],
+    "CWE-665": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-667": [
+      "asvs-v15-4"
+    ],
+    "CWE-668": [
+      "top10-a01"
+    ],
+    "CWE-674": [
+      "cs-dos"
+    ],
+    "CWE-690": [
+      "top10-a10",
+      "cs-toolchain"
+    ],
+    "CWE-693": [
+      "top10-a06"
+    ],
+    "CWE-697": [
+      "asvs-v15-3"
+    ],
+    "CWE-703": [
+      "top10-a10"
+    ],
+    "CWE-704": [
+      "asvs-v15-3",
+      "cs-toolchain"
+    ],
+    "CWE-706": [
+      "cs-path"
+    ],
+    "CWE-707": [
+      "cs-injection"
+    ],
+    "CWE-732": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-749": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-754": [
+      "top10-a10"
+    ],
+    "CWE-755": [
+      "cs-errors",
+      "top10-a10"
+    ],
+    "CWE-770": [
+      "cs-dos"
+    ],
+    "CWE-772": [
+      "cs-dos"
+    ],
+    "CWE-778": [
+      "cs-logging",
+      "top10-a09"
+    ],
+    "CWE-782": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-785": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-787": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-789": [
+      "cs-dos"
+    ],
+    "CWE-790": [
+      "cs-injection",
+      "cs-input"
+    ],
+    "CWE-798": [
+      "cs-secrets",
+      "top10-a07"
+    ],
+    "CWE-807": [
+      "top10-a06"
+    ],
+    "CWE-822": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-823": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-824": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-829": [
+      "cs-sscs",
+      "top10-a08"
+    ],
+    "CWE-835": [
+      "cs-dos"
+    ],
+    "CWE-836": [
+      "cs-password",
+      "top10-a07"
+    ],
+    "CWE-841": [
+      "top10-a06"
+    ],
+    "CWE-843": [
+      "asvs-v15-3",
+      "cs-toolchain"
+    ],
+    "CWE-862": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-863": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-908": [
+      "asvs-v1-4",
+      "cs-toolchain"
+    ],
+    "CWE-912": [
+      "cs-sscs"
+    ],
+    "CWE-913": [
+      "cs-deser"
+    ],
+    "CWE-917": [
+      "cs-injection",
+      "top10-a05"
+    ],
+    "CWE-918": [
+      "cs-ssrf",
+      "top10-a01"
+    ],
+    "CWE-923": [
+      "top10-a01"
+    ],
+    "CWE-940": [
+      "top10-a07"
+    ],
+    "CWE-942": [
+      "cs-cors",
+      "top10-a02"
+    ],
+    "CWE-943": [
+      "cs-injection",
+      "top10-a05"
+    ],
+    "CWE-1023": [
+      "asvs-v15-3"
+    ],
+    "CWE-1173": [
+      "cs-input",
+      "top10-a05"
+    ],
+    "CWE-1188": [
+      "asvs-v13"
+    ],
+    "CWE-1220": [
+      "cs-authz",
+      "top10-a01"
+    ],
+    "CWE-1284": [
+      "cs-input",
+      "top10-a05"
+    ],
+    "CWE-1285": [
+      "asvs-v1-4",
+      "cs-input"
+    ],
+    "CWE-1287": [
+      "cs-input",
+      "top10-a05"
+    ],
+    "CWE-1321": [
+      "cs-proto",
+      "asvs-v15-3"
+    ],
+    "CWE-1325": [
+      "cs-dos"
+    ],
+    "CWE-1327": [
+      "asvs-v13"
+    ],
+    "CWE-1333": [
+      "cs-dos"
+    ],
+    "CWE-1336": [
+      "cs-ssti",
+      "top10-a05"
+    ],
+    "CWE-1386": [
+      "cs-path",
+      "top10-a01"
+    ],
+    "CWE-1390": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-1393": [
+      "cs-authn",
+      "top10-a07"
+    ],
+    "CWE-1419": [
+      "asvs-v13"
+    ]
+  },
+  "gaps": {
+    "CWE-254": "A grouping ('7PK - Security Features') that CWE prohibits for mapping; it says nothing about which protection failed, so no single OWASP document fits.",
+    "CWE-664": "A pillar covering every resource-lifetime weakness; too broad for one action, and KEV records naming it carry no narrower CWE.",
+    "CWE-669": "A class ('Incorrect Resource Transfer Between Spheres') spanning uploads, downloads and IPC; no OWASP document addresses it as a whole.",
+    "CWE-783": "Operator precedence logic errors are ordinary programming mistakes; OWASP publishes no guidance specific to them."
+  },
+  "categories": [
+    {
+      "id": "known_exploited",
+      "label": "Known exploited vulnerability",
+      "evidence_kinds": [
+        "kev"
+      ],
+      "ecosystems": [],
+      "terms": [],
+      "exclusions": [],
+      "guidance": [
+        "cs-virtual-patching"
+      ]
+    },
+    {
+      "id": "mobile",
+      "label": "Phone or mobile app",
+      "evidence_kinds": [],
+      "ecosystems": [],
+      "terms": [
+        "iphone",
+        "ipad",
+        "ipados",
+        "ios",
+        "android",
+        "pixel",
+        "mobile devices",
+        "smartphone",
+        "watchos"
+      ],
+      "exclusions": [
+        "cisco",
+        "ios xe",
+        "ios xr",
+        "ios software",
+        "android studio"
+      ],
+      "guidance": [
+        "masvs-code-1",
+        "masvs-code-2",
+        "mastg-best-0010"
+      ]
+    },
+    {
+      "id": "ai_llm",
+      "label": "AI or LLM product",
+      "evidence_kinds": [],
+      "ecosystems": [],
+      "terms": [
+        "llm",
+        "large language model",
+        "langflow",
+        "langchain",
+        "llamaindex",
+        "ollama",
+        "model context protocol",
+        "mcp server",
+        "mlflow",
+        "comfyui",
+        "hugging face",
+        "ai agent",
+        "generative ai",
+        "chatgpt",
+        "openai"
+      ],
+      "exclusions": [],
+      "guidance": [
+        "llm01",
+        "llm03",
+        "llm10",
+        "aibom"
+      ]
+    },
+    {
+      "id": "package_ecosystem",
+      "label": "Software supply chain package",
+      "evidence_kinds": [],
+      "ecosystems": [
+        "npm",
+        "pip",
+        "rust",
+        "maven",
+        "composer",
+        "nuget",
+        "go",
+        "rubygems",
+        "pub",
+        "erlang",
+        "swift",
+        "actions"
+      ],
+      "terms": [
+        "npm package",
+        "pypi package",
+        "crates io"
+      ],
+      "exclusions": [],
+      "guidance": [
+        "scvs-v1",
+        "cdx-sbom",
+        "cdx-vex",
+        "cs-vdm",
+        "top10-a03"
+      ]
+    },
+    {
+      "id": "web_api",
+      "label": "Web API",
+      "evidence_kinds": [],
+      "ecosystems": [],
+      "terms": [
+        "api",
+        "apis",
+        "rest api",
+        "graphql",
+        "web service",
+        "web services"
+      ],
+      "exclusions": [],
+      "guidance": [
+        "api1",
+        "api2",
+        "api5"
+      ]
+    },
+    {
+      "id": "industrial_control",
+      "label": "Industrial control system",
+      "evidence_kinds": [],
+      "ecosystems": [],
+      "terms": [
+        "scada",
+        "plc",
+        "simatic",
+        "hmi",
+        "industrial control",
+        "programmable logic controller",
+        "rtu",
+        "modbus"
+      ],
+      "exclusions": [],
+      "guidance": [
+        "cs-network-seg"
+      ]
+    }
+  ]
+}

@@ -72,6 +72,14 @@ pub const CORRECTION_LIFETIME: i64 = 24 * HOUR;
 /// cover a provider's ordinary update gaps; the provider's own resolution
 /// ends it sooner.
 pub const UNCONFIRMED_INCIDENT_HOLD: i64 = 24 * HOUR;
+/// A still-listed, unresolved incident whose provider has said nothing for
+/// longer than this leaves current conditions and is recorded as a stale
+/// open incident; until then its scopes stay unknown.
+pub const STALE_OPEN_INCIDENT: i64 = 72 * HOUR;
+/// Why a scope is held unknown by a quiet open incident, and why one older
+/// than `STALE_OPEN_INCIDENT` left current conditions (publication ledger).
+pub const OPEN_NO_RECENT_UPDATE: &str = "provider_incident_open_no_recent_update";
+pub const STALE_OPEN: &str = "stale_open_incident_provider_never_resolved";
 /// Short on purpose: playout falls back if the newsroom stops publishing.
 pub const PUBLICATION_VALIDITY: i64 = 30 * MINUTE;
 /// `run` republishes when the live publication has less than this left.
@@ -317,7 +325,9 @@ pub const BULLETIN_ALLOW_LIST: &[(&str, &str, Scope)] =
 
 // ---- recommendations -------------------------------------------------------
 
-/// Who a KEV due date binds: CISA Binding Operational Directive 22-01 makes
-/// the catalog's due dates mandatory for these agencies.
+/// Who a KEV due date binds: since 2026-06-10, CISA Binding Operational
+/// Directive 26-04 makes the catalog's due dates (3 or 14 days after
+/// `dateAdded`) mandatory for these agencies. The deadline aired is always
+/// the catalog's own `dueDate`, never computed from that rule.
 pub const KEV_DEADLINE_POPULATION: &str =
-    "U.S. federal civilian executive branch agencies (CISA BOD 22-01)";
+    "U.S. federal civilian executive branch agencies (CISA BOD 26-04)";

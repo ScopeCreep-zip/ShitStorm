@@ -83,7 +83,8 @@ fn acquisition_fixtures_reproduce_the_expected_observations() {
         &receipt("cve", "cve_release", "vulnerability identity", &cve_body),
     )
     .unwrap()
-    .unwrap();
+    .unwrap()
+    .0;
     let mut ours: Vec<Observation> = vec![cve];
     for (source, adapter, role, file) in [
         ("kev", "kev_json", "", "kev.json"),
@@ -151,7 +152,8 @@ fn every_parser_fixture_validates_against_the_schema() {
             &receipt("cve", "cve_release", "vulnerability identity", &body),
         )
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .0;
         schema.check(&o);
         seen += 1;
     }

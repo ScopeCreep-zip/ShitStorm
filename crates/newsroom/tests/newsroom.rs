@@ -211,6 +211,8 @@ fn derive_from(cfg: &Config, observations: &[Observation], as_of: i64) -> Derive
                 first_received: received,
                 last_received: received,
                 superseded: false,
+                tombstone: false,
+                facts: Vec::new(),
                 obs: o.clone(),
             }
         })
@@ -311,7 +313,7 @@ fn reingesting_a_file_is_a_no_op() {
     ingest::ingest_spool(&mut store, &state, now()).unwrap();
     assert_eq!(store.load_observations(now()).unwrap(), before);
     assert_eq!(store.observation_count().unwrap(), 2);
-    assert_eq!(store.schema_version().unwrap(), 3);
+    assert_eq!(store.schema_version().unwrap(), 5);
 }
 
 #[test]
@@ -1012,14 +1014,20 @@ fn news_and_advisories_expire_dedupe_and_admit_bulletins() {
     let d = derive_from(
         &cfg,
         &[
-            news("bleeping", "n-old", "Old story", t - 25 * HOUR),
-            news("bleeping", "n-new", "New\u{0007} story\n here", t - HOUR),
+            news("bleeping", "n-old", "Cisco patches switches", t - 25 * HOUR),
             news(
                 "bleeping",
                 "n-new",
-                "New story here (updated)",
+                "Cisco\u{0007} patches\n routers",
+                t - HOUR,
+            ),
+            news(
+                "bleeping",
+                "n-new",
+                "Cisco patches routers (updated)",
                 t - 2 * HOUR,
             ),
+            vulnerability("CVE-2026-0003", "Cisco", t - 2 * DAY),
             advisory(
                 "cisa",
                 "ED-27-01",
@@ -1038,10 +1046,9 @@ fn news_and_advisories_expire_dedupe_and_admit_bulletins() {
         t,
     );
     let titles: Vec<&str> = d.views.news.iter().map(|n| n.title.as_str()).collect();
-    assert_eq!(
-        titles,
-        ["New story here"],
-        "24 hour expiry, same guid collapses, control chars removed"
+    assert!(
+        matches!(titles[..], [t] if t.contains("BleepingComputer reports") && t.contains("Cisco") && t.contains("security updates")),
+        "24 hour expiry, same guid collapses, the publisher's title never airs: {titles:?}"
     );
     assert!(d.views.news[0].story_id.starts_with("story-"));
     let ids: Vec<&str> = d
@@ -1069,21 +1076,42 @@ fn syndicated_copies_count_as_one_origin() {
     let cfg = config(&[]);
     let t = now();
     let observations = [
-        news("wire_a", "a-1", "Big data breach at Example Corp", t - HOUR),
+        news(
+            "wire_a",
+            "a-1",
+            "Cisco router vulnerability at Example Corp",
+            t - HOUR,
+        ),
         news(
             "wire_b",
             "b-9",
-            "Big Data Breach at Example Corp!",
+            "Cisco Router Vulnerability at Example Corp!",
             t - 30 * MINUTE,
         ),
     ];
-    let d = derive_from(&cfg, &observations, t);
-    assert_eq!(d.views.news.len(), 1, "same normalized title is one story");
+    // The CVE record puts "Cisco" in the station's vocabulary.
+    let mut all = observations.to_vec();
+    all.push(vulnerability("CVE-2026-0001", "Cisco", t - 2 * DAY));
+    let d = derive_from(&cfg, &all, t);
+    assert_eq!(d.views.news.len(), 1, "linked copies are one brief");
+    let title = &d.views.news[0].title;
+    assert!(
+        title.contains("Wire B reports") && title.contains("Cisco"),
+        "{title}"
+    );
+    assert!(
+        title.contains("vulnerability") && !title.contains('{'),
+        "{title}"
+    );
+    assert!(!title.contains("Wire A"), "{title}");
     assert_eq!(
         d.views.news[0].credit_ids,
         vec![format!("wire_b@{}", t - 30 * MINUTE)]
     );
-    assert_eq!(d.evidence.len(), 2, "both copies stay in the lineage");
+    assert!(
+        d.evidence.contains(&1) && d.evidence.contains(&2),
+        "both copies stay in the lineage"
+    );
 
     let rows: Vec<StoredObservation> = observations
         .iter()
@@ -1102,6 +1130,8 @@ fn syndicated_copies_count_as_one_origin() {
             first_received: t - MINUTE,
             last_received: t - MINUTE,
             superseded: false,
+            tombstone: false,
+            facts: Vec::new(),
             obs: o.clone(),
         })
         .collect();
@@ -1143,20 +1173,23 @@ fn an_item_without_an_eligible_credit_is_withheld() {
                 t - 5 * HOUR,
                 t - 5 * HOUR,
             ),
-            // Registered and eligible: published.
-            news("bleeping", "ok", "Attributed headline", t - HOUR),
+            // Registered and current, but naming nothing the station's
+            // vocabulary knows: discovery only.
+            news("bleeping", "ok", "Mystery patches its gadget", t - HOUR),
         ],
         t,
     );
-    assert_eq!(d.views.news.len(), 1);
-    assert_eq!(d.views.news[0].title, "Attributed headline");
+    assert!(d.views.news.is_empty(), "no recognised entity");
+    assert!(
+        d.rejected
+            .iter()
+            .any(|(_, why)| why == "discovery_only:no_entity"),
+        "{:?}",
+        d.rejected
+    );
     assert!(d.views.vulnerabilities.is_empty());
     assert!(d.views.incidents.is_empty());
-    assert_eq!(d.credits.len(), 1);
-    assert_eq!(
-        d.credits[0].display_name, "BleepingComputer",
-        "name from the registry"
-    );
+    assert!(d.credits.is_empty(), "nothing unaired is credited");
     assert!(
         d.views
             .source_health
@@ -1169,6 +1202,8 @@ fn an_item_without_an_eligible_credit_is_withheld() {
         first_received: t,
         last_received: t,
         superseded: false,
+        tombstone: false,
+        facts: Vec::new(),
         obs: news("unregistered_blog", "u1", "x", t),
     };
     let stale = StoredObservation {
@@ -1176,6 +1211,8 @@ fn an_item_without_an_eligible_credit_is_withheld() {
         first_received: t - 5 * HOUR,
         last_received: t - 5 * HOUR,
         superseded: false,
+        tombstone: false,
+        facts: Vec::new(),
         obs: incident(
             "cloudflare_status",
             "i1",
@@ -1189,6 +1226,8 @@ fn an_item_without_an_eligible_credit_is_withheld() {
         first_received: t + HOUR,
         last_received: t + HOUR,
         superseded: false,
+        tombstone: false,
+        facts: Vec::new(),
         obs: news("bleeping", "f", "x", t),
     };
     assert_eq!(
@@ -1366,11 +1405,16 @@ fn rich_inputs(t: i64) -> Vec<Vec<Observation>> {
             d_outage_only(t),
         ],
         vec![
-            news("wire_a", "a-1", "Big data breach at Example Corp", t - HOUR),
+            news(
+                "wire_a",
+                "a-1",
+                "Cisco router vulnerability at Example Corp",
+                t - HOUR,
+            ),
             news(
                 "wire_b",
                 "b-9",
-                "Big data breach at Example Corp",
+                "Cisco router vulnerability at Example Corp",
                 t - 30 * MINUTE,
             ),
             media(120, 48_000, t - HOUR, t - 10 * MINUTE),

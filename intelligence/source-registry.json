@@ -197,15 +197,13 @@
         "application/json"
       ],
       "endpoint_status": "needs_parameters",
-      "endpoint_note": "needs lastModStartDate/lastModEndDate windows and pagination; no parser yet",
+      "endpoint_note": "needs lastModStartDate/lastModEndDate windows and pagination; no parser yet; NVD relays CNA and CISA-ADP data (metrics.ssvcV203, affected): a relay, never independent corroboration; only metrics whose source is nvd@nist.gov are NVD-authored",
       "attribution": {
         "display_name": "NIST NVD",
         "spoken_name": "NIST NVD",
         "spoken_name_status": "audition pending",
         "publisher_group": "nvd",
-        "claim_authority_candidates": [
-          "severity"
-        ],
+        "claim_authority_candidates": [],
         "authority_review": "pending",
         "independence": "resolve per evidence origin; publisher group alone insufficient"
       },
@@ -784,8 +782,8 @@
       "url": "https://isc.sans.edu/rssfeed_full.xml",
       "method": "GET",
       "adapter": "syndication",
-      "poll_minutes": 30,
-      "role": "advisory discovery",
+      "poll_minutes": 60,
+      "role": "media discovery",
       "auth": "none",
       "activation": "onboarding",
       "publication_rights": "review required",
@@ -819,10 +817,11 @@
         "verification": "documented contract or candidate; actual response bytes and rights not validated",
         "publication_mode": "discovery_only",
         "fixture": "rss.xml",
-        "classification": "official_advisory_discovery"
+        "classification": "expert_commentary"
       },
       "rights_profile": "noncommercial-public",
-      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed.",
+      "endpoint_note": "ISC handler diaries and podcast entries: expert commentary, not advisories. The feed declares ttl 30 but serves max-age=3600, so a 60-minute poll sees every change."
     },
     {
       "id": "cloudflare_status",

@@ -3,7 +3,7 @@
 use station_contracts::publication::Credit;
 use station_contracts::scene::{BlockPlan, Scene, SpeechCue};
 
-use super::{Ctx, GAP_MS, GUARD_MS, Unit, fit, page_units, total};
+use super::{Ctx, GAP_MS, GUARD_MS, TRANSITION_FRAMES, Unit, fit, page_units, total};
 use crate::caption::{self, CaptionFit};
 use crate::catalog::Catalog;
 use crate::format::{self, Slot};
@@ -115,8 +115,9 @@ pub fn compile_speech_with_credits(
 
 /// Samples the narration of `scene.pages[page_index]` wants when time is
 /// not limited: every sentence the compiler would say there (still within
-/// the sentence cap), the gaps between them and the guard on both sides.
-/// Zero when nothing would be said. The product compiler sizes pages with
+/// the sentence cap), the gaps between them, the guard on both sides and
+/// the quiet transition at the page's start. Zero when nothing would be
+/// said. The product compiler sizes pages with
 /// it so narration is not dropped for lack of time.
 #[must_use]
 pub fn page_speech_samples(
@@ -146,7 +147,9 @@ pub fn page_speech_samples(
     if units.is_empty() {
         return 0;
     }
-    total(&units, timebase.ms_to_samples(GAP_MS)) + 2 * timebase.ms_to_samples(GUARD_MS)
+    total(&units, timebase.ms_to_samples(GAP_MS))
+        + 2 * timebase.ms_to_samples(GUARD_MS)
+        + timebase.frame_to_sample(TRANSITION_FRAMES)
 }
 
 fn compile(
@@ -172,7 +175,9 @@ fn compile(
     let mut floor = 0u64;
     for scene in &plan.scenes {
         for (i, page) in scene.pages.iter().enumerate() {
-            let start = tb.frame_to_sample(page.start_frame).max(floor);
+            let start = tb
+                .frame_to_sample(page.start_frame + TRANSITION_FRAMES)
+                .max(floor);
             let end = tb.frame_to_sample(page.end_frame);
             floor = floor.max(end);
             let Some(budget) = end

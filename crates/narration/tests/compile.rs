@@ -271,78 +271,78 @@ fn every_page_body_yields_attributed_sentences() {
 
     assert_eq!(
         text(0),
-        ["You are watching PacketWeather. Your forecast for a connected world."]
+        ["You're watching PacketWeather. Your forecast for a connected world."]
     );
     assert_eq!(
         text(1),
         [
-            "And now, your current cyber conditions.",
-            "PacketWeather's assessment, based on observations from CISA, Example Wire and IODA: severe disruption has been documented for internet infrastructure.",
-            "A localized incident is affecting enterprise organizations.",
-            "A threat watch is in effect for enterprise organizations.",
-            "PacketWeather has no new reports for consumers in monitored sources.",
-            "There is not enough current evidence to assess developers.",
+            "Now, your current cyber conditions.",
+            "Right now, a storm of severe disruption over internet infrastructure, as documented by CISA, Example Wire and IODA.",
+            "Also, an isolated disruption for enterprise organizations.",
+            "Looking ahead, a cyber watch for enterprise organizations.",
+            "Calm for consumers, with no new reports in the sources PacketWeather monitors.",
+            "Visibility poor for developers: not covered by monitored sources.",
         ]
     );
     assert!(spoken(1)[1].contains(
-        "based on observations from the Cybersecurity and Infrastructure Security Agency, Example Wire and I O D A:"
+        "as documented by the Cybersecurity and Infrastructure Security Agency, Example Wire and I O D A."
     ));
     assert_eq!(
         text(2),
         [
-            "Now, a look at internet connectivity.",
-            "Example Cloud reports a service disruption that it rates as major.",
-            "According to Example Wire, Other Host reports that a fix is in place and that it is monitoring recovery.",
-            "According to Example Wire, Third Host reports that its service incident is resolved.",
+            "Now, a look at the internet radar.",
+            "An isolated disruption at Example Cloud, which rates it major.",
+            "Clearing at Other Host, which reports a fix in place and is monitoring recovery, according to Example Wire.",
+            "Clearing at Third Host, which reports its incident resolved, according to Example Wire.",
         ]
     );
     assert_eq!(
         text(3),
         [
-            "Now, a look at internet connectivity.",
-            "Connectivity observations from IODA indicate reduced connectivity in Freedonia.",
-            "Connectivity observations from IODA indicate recovery in Sylvania.",
+            "Now, a look at the internet radar.",
+            "Scattered trouble on the radar: IODA measures reduced connectivity in Freedonia.",
+            "Clearing in Sylvania: IODA measures connectivity coming back.",
         ]
     );
     assert_eq!(
         spoken(3)[1],
-        "Connectivity observations from I O D A indicate reduced connectivity in Freedonia."
+        "Scattered trouble on the radar: I O D A measures reduced connectivity in Freedonia."
     );
     assert_eq!(
         text(4),
         [
-            "Here is the vulnerability board.",
-            "According to CISA, CVE-2026-12345, affecting Acme Router OS, was added to the known exploited vulnerabilities catalog on December 2.",
-            "The remediation deadline published by CISA is January 4, 2027.",
-            "CISA lists known use of this vulnerability in ransomware campaigns.",
-            "According to FIRST EPSS, the estimated probability of exploitation in the next thirty days is 3.2 percent.",
-            "The technical severity score published by NIST NVD is 9.8 out of ten.",
+            "Now, the vulnerability board.",
+            "An exploitation watch for Acme Router OS: CISA added CVE-2026-12345 to the known exploited list on December 2.",
+            "Fix by January 4, 2027, according to CISA.",
+            "A ransomware watch: CISA lists known use in ransomware campaigns.",
+            "FIRST EPSS puts the chance of exploitation at 3.2 percent over the next thirty days.",
+            "NIST NVD scores its technical severity at 9.8 out of ten.",
         ]
     );
     assert_eq!(
         spoken(4)[1],
-        "According to the Cybersecurity and Infrastructure Security Agency, C V E twenty twenty-six, one two three four five, affecting Acme Router OS, was added to the known exploited vulnerabilities catalog on December second."
+        "An exploitation watch for Acme Router OS: the Cybersecurity and Infrastructure Security Agency added C V E twenty twenty-six, one two three four five to the known exploited list on December second."
     );
     assert_eq!(
         spoken(4)[2],
-        "The remediation deadline published by the Cybersecurity and Infrastructure Security Agency is January fourth, twenty twenty-seven."
+        "Fix by January fourth, twenty twenty-seven, according to the Cybersecurity and Infrastructure Security Agency."
     );
-    assert!(spoken(4)[4].ends_with("is three point two percent."));
-    assert!(spoken(4)[5].ends_with("is nine point eight out of ten."));
+    assert!(spoken(4)[4].contains("at three point two percent over"));
+    assert!(spoken(4)[5].ends_with("at nine point eight out of ten."));
     assert_eq!(
         text(5),
         [
-            "Now, your patch outlook.",
-            "According to Acme PSIRT, Acme Router OS is fixed in version 1.2.3.",
-            "The remediation deadline published by CISA is December 23.",
+            "And now, your extended patch forecast.",
+            "Relief for Acme Router OS: Acme PSIRT lists the fix in version 1.2.3.",
+            "Due December 23, according to CISA.",
         ]
     );
     assert!(spoken(5)[1].ends_with("in version one point two point three."));
     assert_eq!(
         text(6),
         [
-            "Here is your consumer security advisory.",
-            "CISA issued a security advisory covering CVE-2026-12345."
+            "Now, the outlook for home users.",
+            "CISA has posted an advisory covering CVE-2026-12345."
         ]
     );
     assert!(spoken(6)[1].ends_with("covering C V E twenty twenty-six, one two three four five."));
@@ -350,8 +350,8 @@ fn every_page_body_yields_attributed_sentences() {
     assert_eq!(
         text(7),
         [
-            "And now, the cybersecurity news desk.",
-            "Example Daily reports on CVE-2026-0001.",
+            "And now, from the cyber news desk.",
+            "Example Daily is reporting on CVE-2026-0001.",
         ]
     );
     assert!(
@@ -369,26 +369,29 @@ fn assert_coverage_and_station_sentences(
     assert_eq!(
         text(8),
         [
-            "Here is a look at cybersecurity coverage in the news.",
-            "Media coverage measured by GDELT: ransomware accounted for 97.3 percent of monitored news coverage.",
-            "Media coverage measurements for phishing are unavailable.",
+            "Now, a look at the news coverage.",
+            "GDELT measures ransomware at 97.3 percent of monitored news coverage.",
+            "Coverage measurements for phishing are unavailable.",
             "News coverage is not a measure of technical severity.",
         ]
     );
     assert_eq!(
         text(9),
         [
-            "Now, a look at recent trends.",
-            "According to CISA, the known exploited vulnerabilities catalog recorded 12 additions during the last 7 days.",
-            "CISA recorded 5 additions in the 7 days before that.",
-            "Catalog additions do not represent the number of attacks.",
+            "Now, your weekly cyber trends.",
+            "CISA logged 12 new known exploited listings over the last 7 days.",
+            "That compares with 5 in the 7 days before, according to CISA.",
+            "Catalog listings are not a count of attacks.",
         ]
     );
-    assert!(spoken(9)[1].contains("recorded twelve additions during the last seven days"));
+    assert!(
+        spoken(9)[1]
+            .contains("logged twelve new known exploited listings over the last seven days")
+    );
     assert_eq!(
         text(10),
         [
-            "Here is your security tip.",
+            "Now, your cyber safety tip.",
             "Use a unique password for each account. Never reuse a password after a breach."
         ]
     );
@@ -404,7 +407,7 @@ fn assert_coverage_and_station_sentences(
     assert_eq!(
         text(12),
         [
-            "Current approved information for Internet radar is unavailable.",
+            "Visibility poor: current information for Internet radar is unavailable.",
             "1 of 3 monitored sources are reporting current data."
         ]
     );
@@ -415,8 +418,8 @@ fn assert_coverage_and_station_sentences(
     assert_eq!(
         text(13),
         [
-            "A PacketWeather security bulletin follows.",
-            "CISA issued a security bulletin for enterprise organizations.",
+            "This is a PacketWeather security bulletin.",
+            "CISA has issued a security bulletin for enterprise organizations.",
             "CISA advises: Apply the vendor update or disconnect affected devices.",
         ]
     );
@@ -450,7 +453,7 @@ fn compilation_is_deterministic_and_the_station_name_comes_from_config() {
     assert!(
         renamed
             .iter()
-            .any(|cue| cue.caption.contains("Test Station's assessment"))
+            .any(|cue| cue.caption.contains("Test Station"))
     );
     // A hostile station name silences station-attributed sentences only.
     other.station.name = "<script>".into();
@@ -488,21 +491,18 @@ fn language_rules() {
     assert_eq!(
         captions(&cues),
         [
-            "And now, your current cyber conditions.",
-            "PacketWeather has no new reports for consumers, enterprise organizations, developers, critical infrastructure, internet infrastructure and emerging technology in monitored sources."
+            "Now, your current cyber conditions.",
+            "Calm for consumers, enterprise organizations, developers, critical infrastructure, internet infrastructure and emerging technology, with no new reports in the sources PacketWeather monitors."
         ]
     );
+    // "Calm" is the lexicon's word for no new reports and always carries
+    // that qualifier; nothing implies safety.
     for c in &cues {
         let l = c.spoken.to_lowercase();
-        for w in [
-            "clear",
-            "safe",
-            "secure",
-            "calm",
-            "quiet",
-            "all is well",
-            "no threat",
-        ] {
+        if l.contains("calm") {
+            assert!(l.contains("no new reports"), "{l}");
+        }
+        for w in ["clear", "safe", "secure", "all is well", "no threat"] {
             assert!(!l.contains(w), "{w}: {l}");
         }
     }
@@ -525,7 +525,7 @@ fn language_rules() {
     );
     assert_eq!(
         captions(&cues)[1],
-        "There is not enough current evidence to assess consumers."
+        "Visibility poor for consumers: not covered by monitored sources."
     );
     // Stale sources: unavailable.
     let stale = PageBody::SourceStatus {
@@ -543,7 +543,7 @@ fn language_rules() {
     assert_eq!(
         captions(&cues),
         [
-            "Current approved information for Vulnerability board is unavailable.",
+            "Visibility poor: current information for Vulnerability board is unavailable.",
             "0 of 1 monitored sources are reporting current data."
         ]
     );
@@ -574,8 +574,8 @@ fn catalog_and_coverage_language_rules() {
         .map(|c| c.spoken.to_lowercase())
         .collect::<Vec<_>>()
         .join(" ");
-    assert!(all.contains("was added to the known exploited vulnerabilities catalog on"));
-    assert!(all.contains("the estimated probability of exploitation in the next thirty days is"));
+    assert!(all.contains("to the known exploited list on"));
+    assert!(all.contains("puts the chance of exploitation at"));
     for w in [
         "attacked",
         "attack",
@@ -607,7 +607,7 @@ fn catalog_and_coverage_language_rules() {
     );
     assert_eq!(
         cues.last().unwrap().caption,
-        "Catalog additions do not represent the number of attacks."
+        "Catalog listings are not a count of attacks."
     );
 
     // Media volume, however large, never yields warning or urgency language.
@@ -739,7 +739,7 @@ fn overflow_drops_whole_sentences_in_order() {
     assert_eq!(conditions(30)[1].template_ids, ["conditions.localized_one"]);
     assert_eq!(
         captions(&conditions(9)),
-        ["PacketWeather assesses a localized incident affecting enterprise organizations."]
+        ["Right now, PacketWeather sees an isolated disruption for enterprise organizations."]
     );
     // A caveat goes when the fact it qualifies goes; the intro may stay.
     let m = PageBody::Media {
@@ -780,9 +780,9 @@ fn hostile_or_invalid_slot_values_produce_no_cue() {
         assert_eq!(
             captions(&cues),
             [
-                "And now, the cybersecurity news desk.",
-                "Example Wire reports on CVE-2026-0001.",
-                "Example Wire reports on CVE-2026-0002.",
+                "And now, from the cyber news desk.",
+                "Example Wire is reporting on CVE-2026-0001.",
+                "Example Wire is reporting on CVE-2026-0002.",
             ],
             "{h:?}"
         );
@@ -867,14 +867,16 @@ fn pages_and_guards_across_a_multi_page_scene() {
     assert_eq!(
         captions(&cues),
         [
-            "And now, the cybersecurity news desk.",
-            "Example Wire reports on CVE-2026-0001.",
-            "Example Wire reports on CVE-2026-0002.",
+            "And now, from the cyber news desk.",
+            "Example Wire is reporting on CVE-2026-0001.",
+            "Example Wire is reporting on CVE-2026-0002.",
         ]
     );
-    assert_eq!(cues[0].start_sample, 10 * 48_000 + 12_000);
+    // Each page is quiet for its 15-frame transition, then the guard.
+    let lead = 15 * 1_600 + 12_000;
+    assert_eq!(cues[0].start_sample, 10 * 48_000 + lead);
     assert_eq!(cues[1].start_sample, cues[0].end_sample + 14_400);
-    assert_eq!(cues[2].start_sample, 25 * 48_000 + 12_000);
+    assert_eq!(cues[2].start_sample, 25 * 48_000 + lead);
     // A fallback scene gets no product intro.
     let mut fallback = scene(
         "news",
@@ -903,6 +905,6 @@ fn pages_and_guards_across_a_multi_page_scene() {
     );
     assert_eq!(
         captions(&run(&environment, vec![continuity])),
-        ["You are watching PacketWeather."]
+        ["You're watching PacketWeather."]
     );
 }

@@ -4,10 +4,13 @@
 //! lost. Spool lines still in version 1 are mapped the same way and then
 //! stored as version 2 records with their own content id.
 //!
-//! The mapping keeps every fact the version 2 contract has a field for. What
-//! it has none for (SSVC points, the provider's impact label, a remediation
-//! category, an advisory's `withdrawn` flag, the update history) stays in the
-//! stored body and is not read. docs/08 "Newsroom notes" lists the choices.
+//! The mapping keeps every fact the version 2 contract has a field for. An
+//! advisory or fix record's `withdrawn` flag has none; it is returned beside
+//! the record as a local tombstone (the store keeps it in `withdrawals`), so
+//! a withdrawn record never airs again after conversion. What else has no
+//! field (SSVC points, a remediation category, the update history) stays in
+//! the stored body and is not read. docs/08 "Newsroom notes" lists the
+//! choices.
 
 use serde_json::{Map, Value, json};
 use station_contracts::observation::Observation;
@@ -153,11 +156,17 @@ fn service_status(p: &mut Map<String, Value>, env: &Envelope) -> Result<Mapped, 
     ])
     .ok_or_else(|| "service status has no time".to_string())?;
     // v1 status records named no provider; the registry source stands in.
+    // The provider's rating carries over as the adapter now maps it.
+    let rating = take(p, "impact");
+    let rating = match rating.as_str() {
+        Some("minor" | "major" | "critical") => rating,
+        _ => Value::Null,
+    };
     let body = json!({
         "incident_id": take(p, "incident_id"), "provider": env.source_id,
         "title": take(p, "name"), "state": take(p, "status"),
         "components": take(p, "components"), "region_ids": [],
-        "observed_impact": null, "cause": null, "url": null, "update_at": update_at,
+        "observed_impact": rating, "cause": null, "url": null, "update_at": update_at,
     });
     Ok(("outage", body, None))
 }
@@ -255,14 +264,33 @@ pub fn upgrade(mut v: Value) -> Result<Observation, String> {
     serde_json::from_value(v).map_err(|e| format!("v1 record does not map to v2: {e}"))
 }
 
+/// A stored or spooled observation, read in either schema version.
+#[derive(Debug)]
+pub struct Parsed {
+    pub obs: Observation,
+    /// Read through the version 1 mapping.
+    pub legacy: bool,
+    /// The version 1 record was marked withdrawn by its issuer.
+    pub withdrawn: bool,
+}
+
 /// Parse a stored or spooled observation of either schema version.
-pub fn parse(text: &str) -> Result<(Observation, bool), String> {
+pub fn parse(text: &str) -> Result<Parsed, String> {
     let v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
     if v.get("schema_version").and_then(Value::as_u64) == Some(1) {
-        return upgrade(v).map(|o| (o, true));
+        let withdrawn = v.pointer("/payload/withdrawn") == Some(&Value::Bool(true));
+        return upgrade(v).map(|obs| Parsed {
+            obs,
+            legacy: true,
+            withdrawn,
+        });
     }
     serde_json::from_value(v)
-        .map(|o| (o, false))
+        .map(|obs| Parsed {
+            obs,
+            legacy: false,
+            withdrawn: false,
+        })
         .map_err(|e| e.to_string())
 }
 
@@ -283,7 +311,7 @@ mod tests {
 
     #[test]
     fn v1_kev_and_status_rows_read_as_v2() {
-        let (o, legacy) = parse(&envelope(
+        let Parsed { obs: o, legacy, .. } = parse(&envelope(
             "kev",
             &json!({"cve_id": "CVE-2026-0001", "vendor_project": "V", "product": "P",
                    "vulnerability_name": "N", "date_added": "2026-12-09", "due_date": null,
@@ -301,20 +329,22 @@ mod tests {
         // The stored digest is kept: it identifies the stored row.
         assert_eq!(o.digest, "a".repeat(64));
 
-        let (o, _) = parse(&envelope(
+        let o = parse(&envelope(
             "service_status",
             &json!({"incident_id": "i1", "name": "API errors", "status": "monitoring",
                    "impact": "major", "components": ["API"], "started_at": "2026-12-09T16:00:00Z",
                    "updated_at": null, "resolved_at": null,
                    "updates": [{"update_id": "u1", "status": "investigating", "at": null}]}),
         ))
-        .unwrap();
+        .unwrap()
+        .obs;
         let Payload::Outage(s) = &o.payload else {
             panic!("kind")
         };
         assert_eq!(s.state, IncidentState::Monitoring);
         assert_eq!(s.update_at, "2026-12-09T16:00:00Z");
         assert_eq!(s.provider, "src");
+        assert_eq!(s.observed_impact.as_deref(), Some("major"));
     }
 
     #[test]
@@ -359,21 +389,28 @@ mod tests {
             ),
         ];
         for (kind, payload) in rows {
-            let (o, legacy) =
-                parse(&envelope(kind, &payload)).unwrap_or_else(|e| panic!("{kind}: {e}"));
-            assert!(legacy, "{kind}");
+            let parsed = parse(&envelope(kind, &payload)).unwrap_or_else(|e| panic!("{kind}: {e}"));
+            assert!(parsed.legacy, "{kind}");
+            // The withdrawn v1 vendor and advisory rows keep their tombstone.
+            assert_eq!(
+                parsed.withdrawn,
+                payload.get("withdrawn") == Some(&Value::Bool(true)),
+                "{kind}"
+            );
+            let o = parsed.obs;
             // Apart from the stored digest, the mapped record meets every
             // v2 limit.
             let mut sealed = o.clone();
             sealed.digest = observation::content_digest(&o).unwrap();
             observation::validate(&sealed).unwrap_or_else(|e| panic!("{kind}: {e}"));
         }
-        let (o, _) = parse(&envelope(
+        let o = parse(&envelope(
             "advisory",
             &json!({"advisory_id": "A-1", "title": "T",
             "url": null, "cve_ids": [], "updated_at": "2026-12-09T10:00:00Z"}),
         ))
-        .unwrap();
+        .unwrap()
+        .obs;
         assert_eq!(o.observed_at.as_deref(), Some("2026-12-09T10:00:00Z"));
     }
 

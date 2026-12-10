@@ -6,11 +6,11 @@
 //! upstream: it is never shortened or marked with an ellipsis here.
 
 use crate::canvas::{BLACK, PALE_BLUE, Painter, WHITE};
-use crate::text::{Face, Fonts};
+use crate::text::Fonts;
 use crate::{CAPTION_BOTTOM, CAPTION_TOP, HEIGHT, Renderer, SAFE_LEFT, SAFE_RIGHT, WIDTH};
 
 /// Caption type: the ticker size, in the condensed text face.
-pub const CAPTION_PX: f32 = 36.0;
+pub const CAPTION_PX: f32 = crate::geometry::TICKER_PX;
 /// Lines the band shows at once.
 pub const CAPTION_LINES: usize = 2;
 /// Usable line width: the title-safe width less the band's padding.
@@ -19,20 +19,14 @@ pub const CAPTION_LINES: usize = 2;
     reason = "the title-safe width is 1728 pixels"
 )]
 pub const CAPTION_WIDTH: f32 = (SAFE_RIGHT - SAFE_LEFT - 64) as f32;
-const LINE_PITCH: f32 = 42.0;
+const LINE_PITCH: f32 = 40.0;
 
 /// The band's lines for `text`, and whether it fits them.
 pub(crate) fn layout(fonts: &mut Fonts, text: &str) -> (Vec<String>, bool) {
     // Measuring for narration must not count as a cut on a page being
     // validated, so the wrap runs outside any recording.
     let recording = fonts.record.pause();
-    let (lines, truncated) = fonts.wrap(
-        Face::Primary,
-        text,
-        CAPTION_PX,
-        &[CAPTION_WIDTH],
-        CAPTION_LINES,
-    );
+    let (lines, truncated) = fonts.wrap(text, CAPTION_PX, &[CAPTION_WIDTH], CAPTION_LINES);
     fonts.record.resume(recording);
     (lines, !truncated)
 }
@@ -78,14 +72,13 @@ impl Renderer {
         );
         let center = (SAFE_LEFT + SAFE_RIGHT) as f32 / 2.0;
         let first = if lines.len() < 2 {
-            CAPTION_TOP as f32 + 61.0
+            CAPTION_TOP as f32 + 52.0
         } else {
-            CAPTION_TOP as f32 + 40.0
+            CAPTION_TOP as f32 + 32.0
         };
         for (index, line) in lines.iter().enumerate() {
-            let x = center - painter.measure(Face::Primary, line, CAPTION_PX) / 2.0;
+            let x = center - painter.measure(line, CAPTION_PX) / 2.0;
             painter.text_flat(
-                Face::Primary,
                 line,
                 x,
                 first + index as f32 * LINE_PITCH,

@@ -1,11 +1,15 @@
-use super::common::{NOW, assert_opaque, fixture_plan, frame, ink, pixel, region, renderer, root};
+use super::common::{
+    NOW, assert_opaque, count_color, fixture_plan, frame, ink, pixel, region, renderer, root,
+    wipe_page_start,
+};
 use station_contracts::media::FRAME_WIDTH;
 use station_contracts::publication::{CurrentCondition, ThreatOutlook};
 use station_contracts::scene::PageBody;
+use station_renderer::geometry::WIPE_SWAP;
 use station_renderer::{
-    BUG_LEFT, CAPTION_BOTTOM, CAPTION_TOP, PANEL_BOTTOM, PANEL_TOP, SAFE_LEFT, SAFE_RIGHT,
-    TICKER_BOTTOM, TICKER_SPEED, TICKER_TOP, TITLE_BOTTOM, TITLE_TOP, WIDTH, WIPE_FRAMES,
-    active_correction, current_status, outlook_status,
+    CAPTION_BOTTOM, CAPTION_TOP, CLOCK_LEFT, CREDITS_BOTTOM, CREDITS_TOP, PANEL_BOTTOM, PANEL_TOP,
+    SAFE_LEFT, SAFE_RIGHT, TICKER_BOTTOM, TICKER_PIXELS_PER_SECOND, TICKER_TOP, TITLE_BOTTOM,
+    TITLE_TOP, WIDTH, WIPE_FIELD, WIPE_FRAMES, active_correction, current_status, outlook_status,
 };
 
 #[test]
@@ -35,7 +39,7 @@ fn whole_fixture_block_renders_every_page_with_chrome_credits_and_ticker() {
                     ink(
                         &out,
                         SAFE_LEFT + 100,
-                        BUG_LEFT - 8,
+                        CLOCK_LEFT - 8,
                         TITLE_TOP + 8,
                         TITLE_BOTTOM - 8
                     ) > 1500,
@@ -45,7 +49,7 @@ fn whole_fixture_block_renders_every_page_with_chrome_credits_and_ticker() {
                 assert!(
                     ink(
                         &out,
-                        BUG_LEFT + 8,
+                        CLOCK_LEFT + 8,
                         SAFE_RIGHT - 8,
                         TITLE_TOP + 8,
                         TITLE_BOTTOM - 8
@@ -65,11 +69,17 @@ fn whole_fixture_block_renders_every_page_with_chrome_credits_and_ticker() {
                 );
                 // Body content inside the panel.
                 assert!(
-                    ink(&out, SAFE_LEFT + 8, SAFE_RIGHT - 8, PANEL_TOP + 8, 716) > 4000,
+                    ink(
+                        &out,
+                        SAFE_LEFT + 8,
+                        SAFE_RIGHT - 8,
+                        PANEL_TOP + 8,
+                        PANEL_BOTTOM - 8
+                    ) > 4000,
                     "{name}: body"
                 );
-                // Credits line in the page footer for every sourced page.
-                let credit_ink = ink(&out, SAFE_LEFT + 8, SAFE_RIGHT - 8, 730, 764);
+                // Credits line in the credits band for every sourced page.
+                let credit_ink = ink(&out, SAFE_LEFT + 8, SAFE_RIGHT - 8, CREDITS_TOP + 4, 820);
                 if matches!(page.body, PageBody::Ident { .. }) {
                     // A title card has no footer at all.
                 } else if page.credits.is_empty() {
@@ -80,7 +90,7 @@ fn whole_fixture_block_renders_every_page_with_chrome_credits_and_ticker() {
                     assert!(credit_ink > 600, "{name}: credits");
                     assert!(page.as_of_unix.is_some(), "{name}: as-of");
                     assert!(
-                        ink(&out, 1200, SAFE_RIGHT - 8, 766, PANEL_BOTTOM - 6) > 300,
+                        ink(&out, 1200, SAFE_RIGHT - 8, 822, CREDITS_BOTTOM - 2) > 300,
                         "{name}: as-of line"
                     );
                 }
@@ -152,7 +162,8 @@ fn ticker_crawls_continuously_across_scene_and_block_changes() {
     let mut renderer = renderer();
     let boundary = plan.scenes[2].start_frame;
     let (y0, y1) = (TICKER_TOP + 24, TICKER_BOTTOM - 24);
-    let shift = i32::try_from(TICKER_SPEED).unwrap();
+    // 90 px/s at 30 fps is 3 px a frame.
+    let shift = i32::try_from(TICKER_PIXELS_PER_SECOND / 30).unwrap();
     for (a, b) in [
         (boundary - 1, boundary),
         (boundary + 400, boundary + 401),
@@ -203,7 +214,7 @@ fn clock_shows_wall_time_and_changes_only_the_bug_box() {
             i32::try_from(index / WIDTH).unwrap(),
         );
         assert!(
-            (BUG_LEFT..SAFE_RIGHT).contains(&x) && (TITLE_TOP..TITLE_BOTTOM).contains(&y),
+            (CLOCK_LEFT..SAFE_RIGHT).contains(&x) && (TITLE_TOP..TITLE_BOTTOM).contains(&y),
             "pixel {x},{y} changed"
         );
     }
@@ -291,41 +302,57 @@ fn an_overflowing_caption_stops_debug_builds() {
 }
 
 #[test]
-fn scene_change_wipes_for_a_bounded_number_of_frames_inside_the_new_scene() {
-    const { assert!(WIPE_FRAMES <= 15) };
+fn a_wipe_closes_on_the_old_page_and_opens_on_the_new_one_never_mixing_them() {
     let plan = fixture_plan(0, true);
     let mut renderer = renderer();
-    let start = plan.scenes[3].start_frame;
-    let body = |f: &[u8]| region(f, SAFE_LEFT, SAFE_RIGHT, TITLE_TOP, PANEL_BOTTOM);
-    // Compare with the clock frozen so only the transition differs.
-    let old = body(&frame(&mut renderer, &plan, start - 1, None, NOW));
-    let settled = body(&frame(&mut renderer, &plan, start + WIPE_FRAMES, None, NOW));
-    assert!(old != settled);
-    let mut previous_new_pixels = 0;
+    let field = [WIPE_FIELD[0], WIPE_FIELD[1], WIPE_FIELD[2]];
+    // The body and credits bands, which the wipe crosses edge to edge (the
+    // title band's clock field stays as it is).
+    let covered = |f: &[u8]| region(f, SAFE_LEFT, SAFE_RIGHT, PANEL_TOP, CREDITS_BOTTOM);
+    let cover = |f: &[u8]| count_color(f, SAFE_LEFT, SAFE_RIGHT, PANEL_TOP, CREDITS_BOTTOM, field);
+    let start = wipe_page_start(&plan);
+    let old = frame(&mut renderer, &plan, start - 1, None, NOW);
+    let new = frame(&mut renderer, &plan, start + WIPE_FRAMES, None, NOW);
+    assert!(covered(&old) != covered(&new));
+    let mut last_cover = 0;
     for step in 0..WIPE_FRAMES {
-        let mixed = frame(&mut renderer, &plan, start + step, None, NOW);
-        let mixed = body(&mixed);
-        assert!(
-            mixed != old && mixed != settled,
-            "frame {step} of the wipe is not a mix"
-        );
-        let new_pixels = mixed
+        let out = frame(&mut renderer, &plan, start + step, None, NOW);
+        let now = cover(&out);
+        // Every uncovered pixel belongs to exactly one page: the old one
+        // while closing, the new one while opening.
+        let page = if step < WIPE_SWAP { &old } else { &new };
+        let mixed = covered(&out)
             .chunks_exact(4)
-            .zip(settled.chunks_exact(4))
-            .filter(|(a, b)| a == b)
+            .zip(covered(page).chunks_exact(4))
+            .filter(|(a, b)| a != b && a[..3] != field)
             .count();
-        assert!(
-            new_pixels >= previous_new_pixels,
-            "wipe went backwards at {step}"
-        );
-        previous_new_pixels = new_pixels;
+        assert_eq!(mixed, 0, "frame {step} shows a pixel of the other page");
+        if step < WIPE_SWAP {
+            assert!(now > last_cover, "the field closes at {step}");
+        } else {
+            assert!(
+                now < last_cover || step == WIPE_SWAP,
+                "the field opens at {step}"
+            );
+        }
+        last_cover = now;
     }
-    // Page changes inside a scene are cuts.
-    let scene = plan.scenes.iter().find(|s| s.pages.len() > 1).unwrap();
-    let cut = scene.pages[1].start_frame;
-    let after = body(&frame(&mut renderer, &plan, cut, None, NOW));
-    let later = body(&frame(&mut renderer, &plan, cut + 30, None, NOW));
-    assert!(after == later);
+    // The clock field never takes part in the wipe.
+    let clock = |f: &[u8]| region(f, CLOCK_LEFT, SAFE_RIGHT, TITLE_TOP, TITLE_BOTTOM);
+    let mid = frame(&mut renderer, &plan, start + WIPE_SWAP, None, NOW);
+    assert!(clock(&mid) == clock(&new));
+    // A cut product's page opens on a cut.
+    let design = station_contracts::Design::load(&root()).unwrap();
+    let cut = plan
+        .scenes
+        .iter()
+        .skip(1)
+        .find(|s| design.layouts.transition_frames(&s.product_id) == 0)
+        .expect("a cut product after the first scene")
+        .start_frame;
+    let opened = covered(&frame(&mut renderer, &plan, cut, None, NOW));
+    let later = covered(&frame(&mut renderer, &plan, cut + 30, None, NOW));
+    assert!(opened == later);
 }
 
 #[test]

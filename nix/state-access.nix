@@ -44,7 +44,11 @@
     };
     station-newsroom = {
       crates = [ "newsroom" ];
-      reads = [ "control" ];
+      # Playout's aired-items index: corrections cite what aired (docs/08).
+      reads = [
+        "control"
+        "aired"
+      ];
       writes = [
         "spool/observations"
         "spool/rejected"
@@ -78,6 +82,7 @@
       groups = [ "station-playout-socket" ];
       writes = [
         "playout"
+        "aired"
         "speech/requests"
       ];
     };

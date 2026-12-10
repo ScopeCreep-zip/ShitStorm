@@ -3,12 +3,20 @@
 //! recovered: disappearance is not proof of recovery. Such an incident is
 //! held as unconfirmed, which keeps its scopes' current conditions at
 //! unknown until the provider states a resolution or the hold lapses.
+//!
+//! An open incident is current only while the provider's latest statement
+//! is fresh (evidence-rules `outage`, one hour). A still-listed incident
+//! whose last statement is older keeps its scopes unknown ("provider
+//! incident open, no recent update"), never "no new reports"; after 72
+//! hours without a statement it leaves current conditions and is recorded
+//! as a stale open incident the provider never resolved. Silence is not a
+//! recovery either way.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use station_contracts::observation::{IncidentState, Outage, Payload};
-use station_contracts::publication::{IncidentItem, IncidentPhase, Scope};
+use station_contracts::publication::{IncidentItem, IncidentPhase, IncidentSeverity, Scope};
 
 use crate::derive::{Deriver, ts};
 use crate::resolver::{self, Candidate, Domain, Rejection};
@@ -24,6 +32,16 @@ pub fn incident_phase(state: IncidentState) -> Option<IncidentPhase> {
         IncidentState::Monitoring => Some(IncidentPhase::Recovering),
         IncidentState::Resolved => Some(IncidentPhase::Resolved),
         IncidentState::Unknown | IncidentState::Scheduled => None,
+    }
+}
+
+/// The provider's own rating, as the Statuspage adapter carries it.
+fn provider_severity(rating: Option<&str>) -> Option<IncidentSeverity> {
+    match rating? {
+        "minor" => Some(IncidentSeverity::Minor),
+        "major" => Some(IncidentSeverity::Major),
+        "critical" => Some(IncidentSeverity::Critical),
+        _ => None,
     }
 }
 
@@ -116,16 +134,34 @@ impl<'a> Deriver<'a> {
                 continue;
             };
             let scopes = rules::status_provider_scopes(source_id).to_vec();
-            if phase != IncidentPhase::Resolved && (!incident.eligible || incident.vanished) {
-                unconfirmed.push(scopes);
-                self.evidence.insert(incident.obs.id);
-                continue;
-            }
-            if phase == IncidentPhase::Resolved {
-                let resolved = incident.updated.unwrap_or(incident.obs.first_received);
-                if self.as_of - resolved > rules::RESOLVED_INCIDENT_WINDOW {
+            let statement = incident.updated.unwrap_or(incident.obs.first_received);
+            if phase != IncidentPhase::Resolved {
+                let fresh = self
+                    .cfg
+                    .evidence
+                    .qualifies(&incident.obs.obs, incident.obs.last_received, self.as_of)
+                    .is_some();
+                if !fresh && self.as_of - statement > rules::STALE_OPEN_INCIDENT {
+                    self.rejected
+                        .insert((incident.obs.evidence_id(), rules::STALE_OPEN.into()));
                     continue;
                 }
+                if !fresh || !incident.eligible || incident.vanished {
+                    if !fresh {
+                        self.rejected.insert((
+                            incident.obs.evidence_id(),
+                            rules::OPEN_NO_RECENT_UPDATE.into(),
+                        ));
+                    }
+                    unconfirmed.push(scopes);
+                    self.evidence.insert(incident.obs.id);
+                    continue;
+                }
+            }
+            if phase == IncidentPhase::Resolved
+                && self.as_of - statement > rules::RESOLVED_INCIDENT_WINDOW
+            {
+                continue;
             }
             let Some(source) = self.cfg.source(source_id) else {
                 continue;
@@ -146,8 +182,7 @@ impl<'a> Deriver<'a> {
                 provider,
                 title: text(&s.title),
                 phase,
-                // Observation schema version 2 carries no provider impact.
-                provider_severity: None,
+                provider_severity: provider_severity(s.observed_impact.as_deref()),
                 components: s
                     .components
                     .iter()
@@ -179,7 +214,8 @@ impl<'a> Deriver<'a> {
                 kind: "incident".into(),
                 source_id: source_id.clone(),
                 label: format!("{}: {}", item.provider, item.title),
-                facts: String::new(),
+                // The provider's rating as aired, so a revision is corrected.
+                facts: s.observed_impact.clone().unwrap_or_else(|| "none".into()),
                 active: true,
                 last_revision: None,
                 last_publication_id: None,

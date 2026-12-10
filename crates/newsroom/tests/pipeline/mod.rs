@@ -30,11 +30,18 @@ impl Pipeline {
 
     /// Deliver one spool file and ingest it at `at`.
     pub fn deliver(&mut self, observations: &[Observation], at: i64) {
-        self.files += 1;
-        let text: String = observations
+        let lines: Vec<String> = observations
             .iter()
-            .map(|o| serde_json::to_string(o).unwrap() + "\n")
+            .map(|o| serde_json::to_string(o).unwrap())
             .collect();
+        self.deliver_lines(&lines, at);
+    }
+
+    /// Deliver raw spool lines (such as version 1 records written before
+    /// v0.21) as one file and ingest it at `at`.
+    pub fn deliver_lines(&mut self, lines: &[String], at: i64) {
+        self.files += 1;
+        let text: String = lines.iter().map(|l| l.clone() + "\n").collect();
         let name = format!("{:04}.jsonl", self.files);
         fs::write(self.state.join(ingest::SPOOL_DIR).join(name), text).unwrap();
         let report = ingest::ingest_spool(&mut self.store, &self.state, at).unwrap();

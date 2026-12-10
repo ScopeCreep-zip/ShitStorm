@@ -26,6 +26,9 @@
       "msrc",
       "ubuntu",
       "siemens"
+    ],
+    "action": [
+      "owasp_guidance"
     ]
   },
   "definite_article": [
@@ -53,5 +56,5 @@
     "swift": "Swift package",
     "actions": "GitHub Actions workflow"
   },
-  "note": "Reviewed narration vocabulary. claim_sources: the registry source ids (intelligence/source-registry.json) whose credit may be named for each kind of claim on a vulnerability card or patch item; the newsroom fills each card field from exactly these adapters (KEV date, deadline and ransomware use from kev; EPSS from epss; CVSS from a CVE or NVD record; affected product from a vulnerability record; fixed version from a package or vendor advisory). A claim whose supporting credit is missing or ambiguous is not spoken. definite_article: sources whose names take 'the' in running speech. ecosystems: advisory ecosystem identifiers (GitHub Advisory Database, OSV) and their plain spoken names; an ecosystem is never spoken as a vendor."
+  "note": "Reviewed narration vocabulary. claim_sources: the registry source ids (intelligence/source-registry.json) whose credit may be named for each kind of claim on a vulnerability card or patch item; the newsroom fills each card field from exactly these adapters (KEV date, deadline and ransomware use from kev; EPSS from epss; CVSS from a CVE or NVD record; affected product from a vulnerability record; fixed version from a package or vendor advisory; the action line from the reviewed OWASP guidance, a local claim credited to owasp_guidance). A claim whose supporting credit is missing or ambiguous is not spoken. definite_article: sources whose names take 'the' in running speech. ecosystems: advisory ecosystem identifiers (GitHub Advisory Database, OSV) and their plain spoken names; an ecosystem is never spoken as a vendor."
 }

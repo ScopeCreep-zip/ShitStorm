@@ -2,7 +2,6 @@ use super::cg::{Block, LEADING, draw_lines, flow, upper};
 use super::chrome::{BODY_PX, LEFT, RIGHT, TOP, thousands};
 use super::conditions::outlook_status;
 use crate::canvas::{CREAM, Painter, WHITE};
-use crate::text::Face::Display;
 use crate::text::Fonts;
 use station_contracts::publication::{ScopeAssessment, StrategicSignificance, ThreatOutlook};
 use std::fmt::Write as _;
@@ -58,7 +57,6 @@ pub(super) fn fitted(fonts: &mut Fonts, rows: &[ScopeAssessment]) -> usize {
 /// upper-case text at body size, outlook only.
 pub(super) fn strategic(p: &mut Painter, rows: &[ScopeAssessment]) {
     p.text_center(
-        Display,
         &upper(HORIZON),
         LEFT.midpoint(RIGHT),
         TOP + 50.0,

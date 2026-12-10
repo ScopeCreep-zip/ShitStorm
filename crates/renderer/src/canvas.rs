@@ -3,11 +3,18 @@
 mod shapes;
 
 use crate::assets::Icon;
-use crate::text::{Face, Fonts, visible};
+use crate::text::{Fonts, Mask, visible};
 
 pub type Rgb = [u8; 3];
 
-// Palette from the art direction in design/PacketWeather-v0.14/05-assets-audio.md.
+#[derive(Clone, Copy)]
+enum Pass {
+    Fill,
+    Halo,
+    Shadow,
+}
+
+// Palette from the art direction in design/PacketWeather-v0.21/05-assets-audio.md.
 pub const DEEP_BLUE: Rgb = [0x10, 0x25, 0x4b];
 pub const MID_BLUE: Rgb = [0x28, 0x5b, 0x96];
 pub const PALE_BLUE: Rgb = [0xd6, 0xe6, 0xf5];
@@ -45,10 +52,13 @@ pub const LOWER_BLUE: Rgb = [0x22, 0x3c, 0x86];
 /// Exceptional bulletin field (R06), banded.
 pub const BULLETIN_HI: Rgb = [0x8a, 0x26, 0x16];
 pub const BULLETIN_LO: Rgb = [0x66, 0x1a, 0x0e];
-/// Map layers (R05): blue water, gray land, thin light outlines.
-pub const MAP_WATER: Rgb = [0x22, 0x4c, 0x9a];
-pub const MAP_LAND: Rgb = [0x6c, 0x70, 0x78];
-pub const MAP_BORDER: Rgb = [0xc4, 0xc9, 0xd2];
+/// Map layers (R05; `production/geography.json` `water_rgb`, `land_rgb`,
+/// `border_rgb`, `selected_region_rgb`): blue water, gray land, dark
+/// outlines, and the yellow of a selected area.
+pub const MAP_WATER: Rgb = [0x27, 0x4d, 0x8c];
+pub const MAP_LAND: Rgb = [0x9b, 0xa1, 0xa5];
+pub const MAP_BORDER: Rgb = [0x46, 0x4d, 0x59];
+pub const MAP_SELECTED: Rgb = [0xe4, 0xd4, 0x5e];
 
 /// Status marks. Each status pairs one of these with a written label, so
 /// meaning never depends on colour.
@@ -97,7 +107,7 @@ impl<'a> Painter<'a> {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_possible_wrap,
-        reason = "renderer surfaces are 1920x1080 or ticker strips at most 60,000x64"
+        reason = "renderer surfaces are 1920x1080 or ticker strips at most 54,000x48"
     )]
     pub fn new(data: &'a mut [u8], width: usize, height: usize, fonts: &'a mut Fonts) -> Self {
         debug_assert!(data.len() >= width * height * 4);
@@ -115,7 +125,7 @@ impl<'a> Painter<'a> {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_possible_wrap,
-        reason = "renderer surfaces are 1920x1080 or ticker strips at most 60,000x64"
+        reason = "renderer surfaces are 1920x1080 or ticker strips at most 54,000x48"
     )]
     pub fn set_clip(&mut self, left: i32, top: i32, right: i32, bottom: i32) {
         self.clip = [
@@ -129,7 +139,7 @@ impl<'a> Painter<'a> {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_possible_wrap,
-        reason = "renderer surfaces are 1920x1080 or ticker strips at most 60,000x64"
+        reason = "renderer surfaces are 1920x1080 or ticker strips at most 54,000x48"
     )]
     pub fn clear_clip(&mut self) {
         self.clip = [0, 0, self.width as i32, self.height as i32];
@@ -240,7 +250,7 @@ impl<'a> Painter<'a> {
         clippy::cast_possible_truncation,
         clippy::cast_possible_wrap,
         clippy::cast_sign_loss,
-        reason = "the 1180x466 map and 26px legend swatches fit i32, and destination offsets are clipped before indexing"
+        reason = "the 1722x592 map and 26px legend swatches fit i32, and destination offsets are clipped before indexing"
     )]
     pub fn blit(&mut self, rgba: &[u8], w: usize, h: usize, x: i32, y: i32) {
         let [left, top, right, bottom] = self.clip;
@@ -263,94 +273,101 @@ impl<'a> Painter<'a> {
         }
     }
 
+    /// Blend one glyph mask with its top-left corner at (`gx`, `gy`).
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_possible_wrap,
-        clippy::cast_precision_loss,
         clippy::cast_sign_loss,
-        reason = "glyph bearings and dimensions are for pixel-sized glyphs on surfaces at most 60,000px wide, clipped offsets are nonnegative, and blended channels fit in 0..=255"
+        reason = "glyph masks are a few hundred pixels across on surfaces at most 54,000px wide, clipped offsets are nonnegative, and blended channels fit in 0..=255"
+    )]
+    fn blend(
+        data: &mut [u8],
+        width: usize,
+        clip: [i32; 4],
+        mask: &Mask,
+        (gx, gy): (i32, i32),
+        color: Rgb,
+    ) {
+        let [left, top, right, bottom] = clip;
+        for row in 0..mask.height as i32 {
+            let y = gy + row;
+            if y < top || y >= bottom {
+                continue;
+            }
+            let col0 = (left - gx).max(0);
+            let col1 = (right - gx).min(mask.width as i32);
+            if col0 >= col1 {
+                continue;
+            }
+            let src = &mask.coverage[row as usize * mask.width..][..mask.width];
+            let dst_start = (y as usize * width + (gx + col0) as usize) * 4;
+            let dst = &mut data[dst_start..dst_start + ((col1 - col0) as usize) * 4];
+            for (px_out, cov) in dst
+                .chunks_exact_mut(4)
+                .zip(&src[col0 as usize..col1 as usize])
+            {
+                let a = u32::from(*cov);
+                if a == 0 {
+                    continue;
+                }
+                let inv = 255 - a;
+                for channel in 0..3 {
+                    let value = u32::from(color[channel]) * a + u32::from(px_out[channel]) * inv;
+                    px_out[channel] = ((value + 127) / 255) as u8;
+                }
+                px_out[3] = 255;
+            }
+        }
+    }
+
+    /// One pass over a run: each glyph's fill, halo or shadow (the halo
+    /// moved down and right). Returns the pen position after the run.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        reason = "pen positions are on surfaces at most 54,000px wide"
     )]
     fn glyphs(
         &mut self,
-        face: Face,
         text: &str,
         x: f32,
         baseline: f32,
         px: f32,
         color: Rgb,
+        pass: Pass,
     ) -> f32 {
         let mut pen = x;
-        let [left, top, right, bottom] = self.clip;
+        let (clip, width) = (self.clip, self.width);
         for ch in text.chars().filter_map(visible) {
-            let glyph = self.fonts.glyph(face, ch, px);
-            let gx = (pen + glyph.left as f32).round() as i32;
-            let gy = baseline.round() as i32 - glyph.top;
-            for row in 0..glyph.height as i32 {
-                let y = gy + row;
-                if y < top || y >= bottom {
-                    continue;
-                }
-                let col0 = (left - gx).max(0);
-                let col1 = (right - gx).min(glyph.width as i32);
-                if col0 >= col1 {
-                    continue;
-                }
-                let src = &glyph.coverage[row as usize * glyph.width..][..glyph.width];
-                let dst_start = (y as usize * self.width + (gx + col0) as usize) * 4;
-                let dst = &mut self.data[dst_start..dst_start + ((col1 - col0) as usize) * 4];
-                for (px_out, cov) in dst
-                    .chunks_exact_mut(4)
-                    .zip(&src[col0 as usize..col1 as usize])
-                {
-                    let a = u32::from(*cov);
-                    if a == 0 {
-                        continue;
-                    }
-                    let inv = 255 - a;
-                    for channel in 0..3 {
-                        let value =
-                            u32::from(color[channel]) * a + u32::from(px_out[channel]) * inv;
-                        px_out[channel] = ((value + 127) / 255) as u8;
-                    }
-                    px_out[3] = 255;
-                }
-            }
+            let glyph = self.fonts.glyph(ch, px);
+            let (mask, shift) = match pass {
+                Pass::Fill => (&glyph.fill, 0),
+                Pass::Halo => (&glyph.halo, 0),
+                Pass::Shadow => (&glyph.halo, glyph.shadow),
+            };
+            let gx = (pen + mask.left as f32).round() as i32 + shift;
+            let gy = baseline.round() as i32 - mask.top + shift;
+            Self::blend(self.data, width, clip, mask, (gx, gy), color);
             pen += glyph.advance;
         }
         pen
     }
 
-    /// Text with the hard drop shadow of the period. Returns the pen position
-    /// after the last glyph.
-    pub fn text(
-        &mut self,
-        face: Face,
-        text: &str,
-        x: f32,
-        baseline: f32,
-        px: f32,
-        color: Rgb,
-    ) -> f32 {
-        // Hard drop shadow down and right, about 1/14 of the size (the
-        // reference lettering casts a 2-3 line shadow at 480 lines).
-        let offset = (px / 14.0).round().clamp(2.0, 6.0);
-        self.glyphs(face, text, x + offset, baseline + offset, px, BLACK);
-        let end = self.glyphs(face, text, x, baseline, px, color);
+    /// Lettering in the WeatherSTAR 4000 treatment: a hard black drop
+    /// shadow down and right, a black outline, then the fill. Each pass
+    /// covers the whole run before the next, so an outline never cuts into
+    /// the neighbouring letter. Returns the pen position after the run.
+    pub fn text(&mut self, text: &str, x: f32, baseline: f32, px: f32, color: Rgb) -> f32 {
+        self.glyphs(text, x, baseline, px, BLACK, Pass::Shadow);
+        self.glyphs(text, x, baseline, px, BLACK, Pass::Halo);
+        let end = self.glyphs(text, x, baseline, px, color, Pass::Fill);
         self.note_text(text, x, end, baseline, px);
         end
     }
 
     /// Text without a shadow, for dark-on-light labels.
-    pub fn text_flat(
-        &mut self,
-        face: Face,
-        text: &str,
-        x: f32,
-        baseline: f32,
-        px: f32,
-        color: Rgb,
-    ) -> f32 {
-        let end = self.glyphs(face, text, x, baseline, px, color);
+    pub fn text_flat(&mut self, text: &str, x: f32, baseline: f32, px: f32, color: Rgb) -> f32 {
+        let end = self.glyphs(text, x, baseline, px, color, Pass::Fill);
         self.note_text(text, x, end, baseline, px);
         end
     }
@@ -360,7 +377,7 @@ impl<'a> Painter<'a> {
     /// the title-safe area.
     #[expect(
         clippy::cast_precision_loss,
-        reason = "clip and safe-area edges are pixel coordinates of surfaces at most 60,000px wide"
+        reason = "clip and safe-area edges are pixel coordinates of surfaces at most 54,000px wide"
     )]
     fn note_text(&mut self, text: &str, left: f32, right: f32, baseline: f32, px: f32) {
         if !self.fonts.record.is_active() {
@@ -372,53 +389,45 @@ impl<'a> Painter<'a> {
             bounds[0] = bounds[0].max(crate::SAFE_LEFT as f32);
             bounds[2] = bounds[2].min(crate::SAFE_RIGHT as f32);
         }
-        let rect = [left, baseline - 0.8 * px, right, baseline + 0.2 * px];
+        let (ascent, descent) = self.fonts.vertical(px);
+        let rect = [left, baseline - ascent, right, baseline + descent];
         self.fonts.record.text(text, rect, bounds);
     }
 
     pub fn text_right(
         &mut self,
-        face: Face,
         text: &str,
         right: f32,
         baseline: f32,
         px: f32,
         color: Rgb,
     ) -> f32 {
-        let x = right - self.fonts.width(face, text, px);
-        self.text(face, text, x, baseline, px, color);
+        let x = right - self.fonts.width(text, px);
+        self.text(text, x, baseline, px, color);
         x
     }
 
-    pub fn text_center(
-        &mut self,
-        face: Face,
-        text: &str,
-        center: f32,
-        baseline: f32,
-        px: f32,
-        color: Rgb,
-    ) {
-        let x = center - self.fonts.width(face, text, px) / 2.0;
-        self.text(face, text, x, baseline, px, color);
+    pub fn text_center(&mut self, text: &str, center: f32, baseline: f32, px: f32, color: Rgb) {
+        let x = center - self.fonts.width(text, px) / 2.0;
+        self.text(text, x, baseline, px, color);
     }
 
-    pub fn measure(&mut self, face: Face, text: &str, px: f32) -> f32 {
-        self.fonts.width(face, text, px)
+    pub fn measure(&mut self, text: &str, px: f32) -> f32 {
+        self.fonts.width(text, px)
     }
 
     /// The largest of `sizes` at which `text` fits `max_width`, or `None`.
-    pub fn fit(&mut self, face: Face, text: &str, sizes: &[f32], max_width: f32) -> Option<f32> {
+    pub fn fit(&mut self, text: &str, sizes: &[f32], max_width: f32) -> Option<f32> {
         sizes
             .iter()
             .copied()
-            .find(|px| self.fonts.width(face, text, *px) <= max_width)
+            .find(|px| self.fonts.width(text, *px) <= max_width)
     }
 
     /// Whether `text` fits `max_width` at `px`; when it does not, the run is
     /// recorded as cut for validation.
-    pub fn fits_whole(&mut self, face: Face, text: &str, px: f32, max_width: f32) -> bool {
-        let fits = self.fonts.width(face, text, px) <= max_width;
+    pub fn fits_whole(&mut self, text: &str, px: f32, max_width: f32) -> bool {
+        let fits = self.fonts.width(text, px) <= max_width;
         if !fits {
             self.fonts.record.push(crate::validate::Issue::Cut {
                 text: text.to_string(),
@@ -432,7 +441,6 @@ impl<'a> Painter<'a> {
     /// page; it is never shortened. Returns the pen position.
     pub fn text_whole(
         &mut self,
-        face: Face,
         text: &str,
         x: f32,
         baseline: f32,
@@ -440,10 +448,10 @@ impl<'a> Painter<'a> {
         max_width: f32,
         color: Rgb,
     ) -> f32 {
-        if !self.fits_whole(face, text, px, max_width) {
+        if !self.fits_whole(text, px, max_width) {
             return x;
         }
-        self.text(face, text, x, baseline, px, color)
+        self.text(text, x, baseline, px, color)
     }
 
     /// Draw wrapped lines; returns (lines drawn, whether text was cut).
@@ -457,7 +465,6 @@ impl<'a> Painter<'a> {
     )]
     pub fn paragraph(
         &mut self,
-        face: Face,
         text: &str,
         x: f32,
         first_baseline: f32,
@@ -467,10 +474,9 @@ impl<'a> Painter<'a> {
         max_lines: usize,
         color: Rgb,
     ) -> (usize, bool) {
-        let (lines, truncated) = self.fonts.wrap(face, text, px, &[max_width], max_lines);
+        let (lines, truncated) = self.fonts.wrap(text, px, &[max_width], max_lines);
         for (index, line) in lines.iter().enumerate() {
             self.text(
-                face,
                 line,
                 x,
                 first_baseline + index as f32 * line_height,

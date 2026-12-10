@@ -6,6 +6,7 @@ use std::path::Path;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use crate::forecast::{ForecastLexicon, SHIPPED_FORECAST_LEXICON};
 use crate::format::Slot;
 use crate::lexicon::Lexicon;
 use crate::vocabulary::Vocabulary;
@@ -61,8 +62,8 @@ pub struct Template {
 pub struct Catalog {
     templates: BTreeMap<String, Template>,
     pub vocabulary: Vocabulary,
-    /// SHA-256 of the catalog file followed by the vocabulary file: the
-    /// template version in speech cache keys.
+    /// SHA-256 of the catalog file, the vocabulary file and the forecast
+    /// lexicon: the template version in speech cache keys.
     pub digest: String,
 }
 
@@ -227,6 +228,8 @@ impl Catalog {
                 }
             }
         }
+        // Weather words in a template's own text need a reviewed class.
+        errors.extend(ForecastLexicon::builtin().check_catalog(templates.values()));
         if !errors.is_empty() {
             return Err(errors);
         }
@@ -235,6 +238,7 @@ impl Catalog {
             Sha256::new()
                 .chain_update(bytes)
                 .chain_update(vocabulary_bytes)
+                .chain_update(SHIPPED_FORECAST_LEXICON)
                 .finalize()
         );
         Ok(Catalog {

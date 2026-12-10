@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use common::{fixture, receipt_for};
+use station_contracts::extension::{Extension, Facts};
 use station_contracts::observation::{CheckOutcome, Observation, ReceiptRecord};
 use station_parsers::spool::Spool;
 use station_parsers::{Limits, PARSER_VERSION, canonical};
@@ -75,13 +76,37 @@ fn accepted_body_becomes_jsonl_and_the_raw_pair_is_removed() {
     );
 
     let out = fs::read_to_string(state.path(&format!("spool/observations/{id}.jsonl"))).unwrap();
-    let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 3);
-    for line in lines {
-        let o: Observation = serde_json::from_str(line).unwrap();
-        assert_eq!(o.source_id, "kev");
-        assert_eq!(o.payload.kind(), "kev");
+    // Each KEV observation is followed by the sidecars for its stated
+    // forensicTriage flag and its CWE ids (none for an empty `cwes`),
+    // linked by digest.
+    let mut current: Option<Observation> = None;
+    let mut facts: Vec<(String, Facts)> = Vec::new();
+    for line in out.lines() {
+        if line.starts_with("{\"extension_version\":") {
+            let ext: Extension = serde_json::from_str(line).unwrap();
+            let o = current.as_ref().unwrap();
+            assert_eq!((&ext.record_id, &ext.digest), (&o.record_id, &o.digest));
+            facts.push((ext.record_id, ext.facts));
+        } else {
+            let o: Observation = serde_json::from_str(line).unwrap();
+            assert_eq!((o.source_id.as_str(), o.payload.kind()), ("kev", "kev"));
+            current = Some(o);
+        }
     }
+    let weak = |c: &str| Facts::Weaknesses {
+        cwes: vec![c.into()],
+    };
+    let triage = |t| Facts::KevTriage { forensic_triage: t };
+    assert_eq!(
+        facts,
+        [
+            ("CVE-2026-142748".into(), triage(true)),
+            ("CVE-2026-142748".into(), weak("CWE-77")),
+            ("CVE-2024-4947".into(), triage(false)),
+            ("CVE-2024-4947".into(), weak("CWE-843")),
+            ("CVE-2021-44228".into(), triage(false)),
+        ]
+    );
     assert_eq!(
         files(&state.path("spool/observations")),
         vec![format!("{id}.jsonl"), format!("{id}.receipt.json")]
@@ -245,6 +270,48 @@ fn tampered_or_mismatched_spool_entries_are_rejected() {
 }
 
 #[test]
+fn symlinked_body_or_receipt_is_rejected_as_unsafe_and_never_read() {
+    let state = TempState::new("symlink");
+    let id = enqueue(
+        &state.0,
+        "kev",
+        "kev_json",
+        "exploitation evidence",
+        &fixture("kev.json"),
+    );
+    let dir = state.path("spool/raw/kev");
+    let body = dir.join(format!("{id}.body"));
+    let elsewhere = state.path("elsewhere.json");
+    fs::rename(&body, &elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &body).unwrap();
+
+    let mut linked = receipt_for("kev", "kev_json", "", b"{}");
+    linked.receipt_id = "linked".into();
+    let real = state.path("real.receipt.json");
+    fs::write(&real, serde_json::to_vec(&linked).unwrap()).unwrap();
+    std::os::unix::fs::symlink(
+        &real,
+        dir.join(format!("{}.receipt.json", linked.receipt_id)),
+    )
+    .unwrap();
+
+    let summary = Spool::new(&state.0)
+        .process_once(&Limits::default())
+        .unwrap();
+    assert_eq!((summary.accepted, summary.rejected), (0, 2));
+    for stem in [&id, &linked.receipt_id] {
+        let reason =
+            fs::read_to_string(state.path(&format!("spool/rejected/kev/{stem}.reason.txt")))
+                .unwrap();
+        assert!(
+            reason.starts_with("unsafe_file\nspool file refused: is a symbolic link"),
+            "{reason}"
+        );
+    }
+    assert!(files(&state.path("spool/observations")).is_empty());
+}
+
+#[test]
 fn committed_output_is_not_reprocessed_after_a_crash_before_cleanup() {
     let state = TempState::new("idempotent");
     let id = enqueue(&state.0, "kev", "kev_json", "", &fixture("kev.json"));
@@ -306,8 +373,32 @@ fn archive_adapter_runs_from_the_spool_file() {
         .unwrap();
     assert_eq!((summary.accepted, summary.observations), (1, 1));
     let line = fs::read_to_string(state.path(&format!("spool/observations/{id}.jsonl"))).unwrap();
-    let o: Observation = serde_json::from_str(line.trim_end()).unwrap();
+    let lines: Vec<&str> = line.lines().collect();
+    let o: Observation = serde_json::from_str(lines[0]).unwrap();
     assert_eq!(o.record_id, "CVE-2024-4947");
+    let ext: Extension = serde_json::from_str(lines[1]).unwrap();
+    assert_eq!(ext.digest, o.digest);
+    let Facts::Ssvc(ssvc) = ext.facts else {
+        panic!("unexpected sidecar {:?}", ext.facts);
+    };
+    assert_eq!(
+        (
+            ssvc.exploitation.as_str(),
+            ssvc.automatable.as_str(),
+            ssvc.technical_impact.as_str(),
+            ssvc.version.as_str(),
+            ssvc.assessor.as_str(),
+            ssvc.assessed_at.as_deref(),
+        ),
+        (
+            "active",
+            "no",
+            "total",
+            "2.0.3",
+            "CISA-ADP",
+            Some("2024-05-23T20:01:07Z")
+        )
+    );
 }
 
 #[test]

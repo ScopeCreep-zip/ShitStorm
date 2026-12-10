@@ -214,6 +214,8 @@ pub fn snapshot(observations: &[Observation], as_of: i64) -> Snapshot {
                 first_received: received,
                 last_received: received,
                 superseded: false,
+                tombstone: false,
+                facts: Vec::new(),
                 obs: o.clone(),
             }
         })

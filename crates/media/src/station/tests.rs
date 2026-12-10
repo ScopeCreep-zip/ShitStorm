@@ -29,6 +29,7 @@ pub(super) fn page(start: u64, end: u64, title: &str) -> Page {
         credit_ids: vec!["kev".into()],
         evidence_ids: vec![format!("news:{title}")],
         expires_unix: None,
+        claims: Vec::new(),
     }
 }
 

@@ -1,10 +1,10 @@
 //! Current conditions and the strategic feature, grouped by state.
 //!
 //! The board has one row per audience; the narration has one sentence per
-//! state, naming every audience in it. The first sentence carries the
-//! attribution ("{station}'s assessment, based on observations from …")
-//! once for the whole board; the sentences after it continue that
-//! assessment. Observation (current conditions) and outlook (watches,
+//! state, naming every audience in it, in the forecast lexicon's words
+//! ("a cyber watch for enterprise organizations"). The first sentence
+//! carries the attribution ("…, going by reports from …") once for the
+//! whole board; the sentences after it continue that assessment. Observation (current conditions) and outlook (watches,
 //! advisories, warnings) are separate sentences with separate wording.
 
 use station_contracts::publication::{
@@ -13,6 +13,8 @@ use station_contracts::publication::{
 use station_contracts::scene::Page;
 
 use super::{Class, Ctx, Fill, Sources, scope_list};
+use crate::forecast::{ForecastLexicon, Phrase, UNKNOWN_ORDER};
+use crate::format::Slot;
 
 /// Template stem per current condition, most serious first. `None` for the
 /// states that are not part of the sourced assessment.
@@ -61,16 +63,31 @@ fn most_cited(rows: &[Sources]) -> Option<Sources> {
     })
 }
 
+/// The forecast lexicon's phrase for one level, naming its audiences
+/// (every phrase carries its scope, so no condition is said globally).
+fn condition(ctx: &Ctx<'_>, entry: &Phrase, scopes: &[Scope]) -> Slot {
+    let scope = scope_list(scopes, "and");
+    let display = entry.fill(&[("scope", &scope.display)]);
+    let spoken = ctx.lexicon.apply(&entry.fill(&[("scope", &scope.spoken)]));
+    Slot { display, spoken }
+}
+
 /// One state's sentence: the attributed lead form (with the station-only
 /// form as its shorter alternative) if nothing has been said yet, else the
 /// continuation.
-fn state_sentence(ctx: &mut Ctx<'_>, stem: &str, scopes: &[Scope], sources: Option<&Sources>) {
-    let scope = scope_list(scopes, "and");
+fn state_sentence(
+    ctx: &mut Ctx<'_>,
+    stem: &str,
+    entry: &Phrase,
+    scopes: &[Scope],
+    sources: Option<&Sources>,
+) {
+    let phrase = condition(ctx, entry, scopes);
     if ctx.has_lead() {
         ctx.say_one(
             Class::Supporting,
             &format!("conditions.{stem}_cont"),
-            vec![("scope", scope)],
+            vec![("condition", phrase)],
         );
         return;
     }
@@ -80,10 +97,10 @@ fn state_sentence(ctx: &mut Ctx<'_>, stem: &str, scopes: &[Scope], sources: Opti
     if let Some(src) = sources {
         alts.push((
             &long,
-            vec![("scope", scope.clone()), ("sources", src.slot())],
+            vec![("condition", phrase.clone()), ("sources", src.slot())],
         ));
     }
-    alts.push((&short, vec![("scope", scope)]));
+    alts.push((&short, vec![("condition", phrase)]));
     ctx.say(Class::Lead, &alts);
 }
 
@@ -102,6 +119,7 @@ pub(super) fn conditions_units(ctx: &mut Ctx<'_>, page: &Page, rows: &[ScopeAsse
         .collect();
     let sources = per_row.and_then(|rows| most_cited(&rows));
     let sources = sources.as_ref();
+    let lexicon = ForecastLexicon::builtin();
 
     for state in CURRENT_ORDER {
         let group: Vec<&ScopeAssessment> = rows.iter().filter(|r| r.current == state).collect();
@@ -111,7 +129,7 @@ pub(super) fn conditions_units(ctx: &mut Ctx<'_>, page: &Page, rows: &[ScopeAsse
         let single = group.len() == 1 && group[0].current_event_count <= 1;
         let scopes: Vec<Scope> = group.iter().map(|r| r.scope).collect();
         if let Some(stem) = current_stem(state, single) {
-            state_sentence(ctx, stem, &scopes, sources);
+            state_sentence(ctx, stem, lexicon.current(state, single), &scopes, sources);
         }
     }
     for (state, stem) in OUTLOOK_ORDER {
@@ -121,7 +139,7 @@ pub(super) fn conditions_units(ctx: &mut Ctx<'_>, page: &Page, rows: &[ScopeAsse
             .map(|r| r.scope)
             .collect();
         if !scopes.is_empty() {
-            state_sentence(ctx, stem, &scopes, sources);
+            state_sentence(ctx, stem, lexicon.outlook(state), &scopes, sources);
         }
     }
     let quiet: Vec<Scope> = rows
@@ -131,26 +149,40 @@ pub(super) fn conditions_units(ctx: &mut Ctx<'_>, page: &Page, rows: &[ScopeAsse
         .collect();
     if !quiet.is_empty() {
         let class = lead_or_supporting(ctx);
+        let entry = lexicon.current(CurrentCondition::NoNewReports, false);
+        let phrase = condition(ctx, entry, &quiet);
         ctx.say_one(
             class,
             "conditions.no_new_reports",
-            vec![("scope", scope_list(&quiet, "and"))],
+            vec![("condition", phrase)],
         );
     }
     // No assessment is claimed for an audience with neither a condition
-    // nor an outlook.
-    let unknown: Vec<Scope> = rows
-        .iter()
-        .filter(|r| r.current == CurrentCondition::Unknown && r.outlook == ThreatOutlook::Unknown)
-        .map(|r| r.scope)
-        .collect();
-    if !unknown.is_empty() {
+    // nor an outlook; one sentence per stated reason, and the generic one
+    // where the publication gives none.
+    for reason in UNKNOWN_ORDER.map(Some).into_iter().chain([None]) {
+        let unknown: Vec<Scope> = rows
+            .iter()
+            .filter(|r| {
+                r.current == CurrentCondition::Unknown
+                    && r.outlook == ThreatOutlook::Unknown
+                    && r.unknown_reason == reason
+            })
+            .map(|r| r.scope)
+            .collect();
+        if unknown.is_empty() {
+            continue;
+        }
         let class = lead_or_supporting(ctx);
-        ctx.say_one(
-            class,
-            "conditions.unknown",
-            vec![("scope", scope_list(&unknown, "or"))],
-        );
+        let (id, entry) = match lexicon.unknown_reason(reason) {
+            Some(said) => ("conditions.unknown_reason", &said.phrase),
+            None => (
+                "conditions.unknown",
+                lexicon.current(CurrentCondition::Unknown, false),
+            ),
+        };
+        let phrase = condition(ctx, entry, &unknown);
+        ctx.say_one(class, id, vec![("condition", phrase)]);
     }
 }
 

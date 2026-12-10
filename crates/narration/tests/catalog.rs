@@ -17,7 +17,7 @@ fn vocabulary() -> Vec<u8> {
 fn catalog_declarations_are_exact() {
     let bytes = std::fs::read(root().join(station_narration::CATALOG_PATH)).unwrap();
     let catalog = Catalog::from_bytes(&bytes, &vocabulary()).expect("catalog validates");
-    assert_eq!(catalog.len(), 127);
+    assert_eq!(catalog.len(), 133);
     // Independent check of the declarations against the raw JSON.
     let raw: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let families: Vec<&str> = raw
@@ -240,10 +240,14 @@ fn assert_no_filler(catalog: &Catalog) {
     let claim_bearing = [
         "vulnerabilities.ransomware",
         "vulnerabilities.fix_available",
+        "radar.provider_incident_unrated_direct",
         "radar.provider_recovering_direct",
         "radar.provider_resolved_direct",
         "correction.revised",
         "conditions.migration",
+        // Attributes the Local Forecast lines just said (their own text
+        // carries no source); it names exactly the sources behind them.
+        "conditions.forecast_sources",
     ];
     for t in catalog.iter() {
         let only_source = t
@@ -271,22 +275,22 @@ fn assert_no_filler(catalog: &Catalog) {
 }
 
 #[test]
-fn product_introductions_are_present_in_period_style() {
+fn product_introductions_use_the_forecaster_cadence() {
     let bytes = std::fs::read(root().join(station_narration::CATALOG_PATH)).unwrap();
     let catalog = Catalog::from_bytes(&bytes, &vocabulary()).unwrap();
     for (id, text) in [
-        (
-            "conditions.intro",
-            "And now, your current cyber conditions.",
-        ),
-        ("radar.intro", "Now, a look at internet connectivity."),
-        ("vulnerabilities.intro", "Here is the vulnerability board."),
-        ("patch.intro", "Now, your patch outlook."),
-        ("consumer.intro", "Here is your consumer security advisory."),
-        ("news.intro", "And now, the cybersecurity news desk."),
+        ("conditions.intro", "Now, your current cyber conditions."),
+        ("radar.intro", "Now, a look at the internet radar."),
+        ("vulnerabilities.intro", "Now, the vulnerability board."),
+        ("patch.intro", "And now, your extended patch forecast."),
+        ("consumer.intro", "Now, the outlook for home users."),
+        ("news.intro", "And now, from the cyber news desk."),
         ("up-next.intro", "Coming up next on {station}."),
-        ("briefing.intro", "This is Security on the 8s."),
-        ("station-id.ident", "You are watching {station}. {tagline}"),
+        (
+            "briefing.intro",
+            "This is Security on the 8s. Here's a look at your local cyber forecast.",
+        ),
+        ("station-id.ident", "You're watching {station}. {tagline}"),
     ] {
         assert_eq!(catalog.get(id).map(|t| t.text.as_str()), Some(text), "{id}");
     }

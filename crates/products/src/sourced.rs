@@ -3,8 +3,8 @@
 
 use station_contracts::publication::{
     AdvisoryItem, BulletinItem, CorrectionItem, IncidentItem, IncidentPhase, IncidentSeverity,
-    KevTrend, MediaItem, NewsItem, OutageItem, PatchItem, Publication, ScopeAssessment,
-    VulnerabilityCard,
+    KevTrend, MediaItem, NewsItem, OutageItem, PatchItem, Publication, PublishedClaim,
+    ScopeAssessment, VulnerabilityCard,
 };
 
 /// An item's credits, the newest time it carries, roughly how many words a
@@ -24,6 +24,10 @@ pub(crate) trait Sourced {
     /// unless the record says otherwise.
     fn urgent(&self, _air_unix: i64) -> bool {
         false
+    }
+    /// A published claim the item names by id, shown and spoken with it.
+    fn claim_id(&self) -> Option<&str> {
+        None
     }
 }
 
@@ -79,6 +83,9 @@ impl Sourced for ScopeAssessment {
 impl Sourced for VulnerabilityCard {
     fn credit_ids(&self) -> &[String] {
         &self.credit_ids
+    }
+    fn claim_id(&self) -> Option<&str> {
+        self.action_claim_id.as_deref()
     }
     fn time(&self) -> Option<i64> {
         None
@@ -257,12 +264,60 @@ pub(crate) struct Credits {
     pub ids: Vec<String>,
     pub evidence: Vec<String>,
     pub expires: Option<i64>,
+    /// The claims the items name, with their credits on the page.
+    pub claims: Vec<PublishedClaim>,
 }
 
 impl Credits {
     pub fn add<T: Sourced>(&mut self, publication: &Publication, item: &T) {
+        self.add_parts(
+            publication,
+            item.credit_ids(),
+            item.time(),
+            std::iter::once(item.evidence_id()),
+            item.expires(),
+        );
+        // A named claim that does not resolve is left off, and so unsaid.
+        let claim = item.claim_id().and_then(|id| publication.claim(id));
+        if let Some(claim) = claim.filter(|c| !self.claims.contains(c)) {
+            self.add_parts(
+                publication,
+                &claim.credit_ids,
+                None,
+                std::iter::empty(),
+                None,
+            );
+            self.claims.push(claim.clone());
+        }
+    }
+
+    /// A statement that carries its own credit and evidence ids (a
+    /// forecast line or panel); its time is its credits' evidence time.
+    pub fn add_ids(
+        &mut self,
+        publication: &Publication,
+        credit_ids: &[String],
+        evidence: &[String],
+    ) {
+        self.add_parts(
+            publication,
+            credit_ids,
+            None,
+            evidence.iter().cloned(),
+            None,
+        );
+    }
+
+    fn add_parts(
+        &mut self,
+        publication: &Publication,
+        credit_ids: &[String],
+        time: Option<i64>,
+        evidence_keys: impl Iterator<Item = String>,
+        expires: Option<i64>,
+    ) {
         let mut evidence = None;
-        for id in item.credit_ids() {
+        for id in credit_ids {
             if let Some(credit) = publication.credit(id) {
                 evidence = newest(evidence, credit.evidence_unix);
                 if !self.display.contains(&credit.display_name) {
@@ -275,14 +330,15 @@ impl Credits {
             }
         }
         // An item's own time is more specific than its credit's fetch time.
-        self.as_of = newest(self.as_of, item.time().or(evidence));
-        let key = item.evidence_id();
-        if !self.evidence.contains(&key) {
-            self.evidence.push(key);
+        self.as_of = newest(self.as_of, time.or(evidence));
+        for key in evidence_keys {
+            if !self.evidence.contains(&key) {
+                self.evidence.push(key);
+            }
         }
         self.expires = earliest(
             self.expires,
-            earliest(item.expires(), Some(publication.valid_until_unix)),
+            earliest(expires, Some(publication.valid_until_unix)),
         );
     }
 

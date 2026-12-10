@@ -1,7 +1,7 @@
 //! Page templates: the static layers of one page. Everything here is drawn
 //! once per page into the cache; nothing depends on the frame index.
 //!
-//! The look follows the v0.14 art direction (05-assets-audio.md) and the
+//! The look follows the v0.21 art direction (05-assets-audio.md) and the
 //! per-product reference map (references/visual/README.md): a WeatherSTAR
 //! 4000 style orange heading field with mixed-case yellow titles, a deep
 //! blue recessed panel with a square bevel, and upper-case character-
@@ -15,6 +15,9 @@
 //! - radar, regional: full-width map, legend in the heading field, labels
 //!   on the geography (R05, R07)
 //! - news, consumer, education: fixed-leading text pages (R08)
+//! - Local Forecast (first page of conditions and of the briefing's
+//!   conditions part): period paragraphs at fixed leading (R08); Extended
+//!   Forecast (first page of patch): three tall day panels (R03)
 //! - media, trends: stepped, labelled bars (R04, R03)
 //! - strategic outlook: centred horizon label and restrained text (R09)
 //! - up next, ident, continuity: station slate (R10, R11, R01)
@@ -30,6 +33,7 @@ pub(crate) mod cg;
 mod chrome;
 mod conditions;
 mod feature;
+mod forecast;
 mod news;
 mod patches;
 mod radar;
@@ -48,10 +52,11 @@ use self::radar::{incidents, outages};
 use self::schedule::{ident, up_next};
 use self::trends::{media, trend_chart};
 use self::vulnerabilities::vulnerabilities;
-use crate::canvas::Painter;
+use crate::PageContext;
+use crate::canvas::{BULLETIN_HI, BULLETIN_LO, Painter};
+use crate::geometry::{self, CONTENT_CLIP, Layer, Op};
 use crate::map::WorldMap;
 use crate::text::Fonts;
-use crate::{PANEL_BOTTOM, PANEL_TOP, PageContext, SAFE_LEFT, SAFE_RIGHT};
 use station_contracts::Fallback;
 use station_contracts::scene::{BlockPlan, Page, PageBody};
 
@@ -92,6 +97,8 @@ pub(crate) fn capacity(
         PageBody::Media { .. } => MEDIA_ROWS,
         PageBody::UpNext { .. } => UP_NEXT_ROWS,
         PageBody::SourceStatus { .. } => SOURCE_ROWS,
+        PageBody::LocalForecast { forecast } => forecast::local_fitted(fonts, forecast),
+        PageBody::ExtendedForecast { .. } => conditions::PANELS,
         PageBody::Ident { .. }
         | PageBody::Trend { .. }
         | PageBody::Tip { .. }
@@ -115,12 +122,32 @@ pub(crate) fn item_count(body: &PageBody) -> usize {
         PageBody::Media { items } => items.len(),
         PageBody::UpNext { entries } => entries.len(),
         PageBody::SourceStatus { sources, .. } => sources.len(),
+        PageBody::LocalForecast { forecast } => forecast::line_count(forecast),
+        PageBody::ExtendedForecast { forecast } => forecast.panels.len(),
         PageBody::Ident { .. }
         | PageBody::Trend { .. }
         | PageBody::Tip { .. }
         | PageBody::Bulletin { .. }
         | PageBody::Correction { .. }
         | PageBody::Recap { .. } => 1,
+    }
+}
+
+/// The z10 chrome and z90 field of a page's draw plan (`geometry`): the
+/// body panel, the credits band and, for a bulletin or correction, the
+/// field over the body.
+pub(crate) fn panels(p: &mut Painter, body: &PageBody) {
+    for node in geometry::page_nodes(geometry::Kind::of(body), 0) {
+        if !matches!(node.layer, Layer::Chrome | Layer::Bulletin) {
+            continue;
+        }
+        let [left, top, width, height] = node.rect;
+        match node.op {
+            Op::Panel => p.panel(left, top, width, height),
+            Op::Rect(color) => p.rect(left, top, width, height, color),
+            Op::BulletinField => p.bands(left, top, width, height, BULLETIN_HI, BULLETIN_LO, 54),
+            _ => {}
+        }
     }
 }
 
@@ -146,19 +173,10 @@ pub(crate) fn render(
         return;
     }
     chrome(p, context, &page.title);
-    p.panel(
-        SAFE_LEFT,
-        PANEL_TOP,
-        SAFE_RIGHT - SAFE_LEFT,
-        PANEL_BOTTOM - PANEL_TOP,
-    );
-    // Whatever the content, nothing below is drawn outside the panel.
-    p.set_clip(
-        SAFE_LEFT + 8,
-        PANEL_TOP + 8,
-        SAFE_RIGHT - 8,
-        PANEL_BOTTOM - 8,
-    );
+    panels(p, &page.body);
+    // Whatever the content, nothing below is drawn outside the body.
+    let [left, top, width, height] = CONTENT_CLIP;
+    p.set_clip(left, top, left + width, top + height);
 
     // An ident has no footer to raise.
     if context.correction_strip && !matches!(page.body, PageBody::Ident { .. }) {
@@ -229,6 +247,14 @@ pub(crate) fn render(
         } => {
             source_status(p, product_title, &sources[..shown]);
             Some("Unknown is not the same as safe.".into())
+        }
+        PageBody::LocalForecast { forecast } => {
+            forecast::local_forecast(p, forecast);
+            Some("Forecast lines restate attributed reports.".into())
+        }
+        PageBody::ExtendedForecast { forecast } => {
+            forecast::extended_forecast(p, context, forecast);
+            Some("Gray days: not enough evidence.".into())
         }
         PageBody::Bulletin { .. } => None,
         PageBody::Correction { item } => {

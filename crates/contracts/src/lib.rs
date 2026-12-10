@@ -4,11 +4,16 @@
 //! The JSON files are owned by the design documents in `docs/`; this crate only
 //! reads them. Unknown fields are rejected so a contract cannot drift silently.
 
+pub mod aired;
+pub mod extension;
+pub mod layouts;
 pub mod locator;
 pub mod media;
 pub mod observation;
+pub mod owasp_guidance;
 pub mod publication;
 pub mod scene;
+pub mod spool_file;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -22,7 +27,7 @@ pub const FLAVORS_PATH: &str = "production/flavors.json";
 pub const TRANSMISSION_PATH: &str = "production/transmission-profile.json";
 
 /// The feature-rotation entry that is a mode of the feature slot rather than a
-/// product of its own (see `design/PacketWeather-v0.14/04-production.md`).
+/// product of its own (see `design/PacketWeather-v0.21/04-production.md`, 04:106).
 pub const STRATEGIC_MODE: &str = "strategic";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -156,6 +161,7 @@ pub struct Design {
     pub catalog: ProductCatalog,
     pub flavor: Flavor,
     pub transmission: TransmissionProfile,
+    pub layouts: layouts::Layouts,
 }
 
 impl Design {
@@ -165,6 +171,7 @@ impl Design {
             catalog: load_json(root, PRODUCTS_PATH)?,
             flavor: load_json(root, FLAVORS_PATH)?,
             transmission: load_json(root, TRANSMISSION_PATH)?,
+            layouts: load_json(root, layouts::LAYOUTS_PATH)?,
         })
     }
 
@@ -173,9 +180,33 @@ impl Design {
         self.catalog.products.iter().find(|p| p.id == id)
     }
 
+    /// Problems between the catalog, the clock and `layouts.json`: every
+    /// product has a recipe, and the briefing parts are the recipe's phases.
+    fn layout_problems(&self) -> Vec<String> {
+        let mut problems: Vec<String> = self
+            .catalog
+            .products
+            .iter()
+            .filter(|p| !self.layouts.templates.contains_key(&p.id))
+            .map(|p| format!("product `{}` has no layout recipe", p.id))
+            .collect();
+        let phases = self
+            .layouts
+            .templates
+            .get("briefing")
+            .map(|t| t.recipe.phase_seconds.as_slice());
+        let parts = self.flavor.briefing_parts_seconds.as_slice();
+        if phases != Some(parts) {
+            problems.push(format!(
+                "briefing parts {parts:?} differ from the layout phases {phases:?}"
+            ));
+        }
+        problems
+    }
+
     /// Check every cross-contract invariant and return all violations found.
     pub fn validate(&self) -> Result<(), Vec<String>> {
-        let mut problems = Vec::new();
+        let mut problems = self.layout_problems();
         let flavor = &self.flavor;
         let tx = &self.transmission;
 

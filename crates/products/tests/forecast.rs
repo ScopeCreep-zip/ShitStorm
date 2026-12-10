@@ -1,0 +1,356 @@
+//! The forecast pages and the forecast-voice ticker: every weather word
+//! matches its typed level, every fact is credited, and the future holds
+//! only what is scheduled.
+
+pub mod common;
+
+use common::*;
+use station_contracts::scene::{ForecastLine, LocalForecast};
+use station_products::time::Zone;
+use station_products::{extended_forecast, local_forecast};
+
+fn utc() -> Zone {
+    Zone::named("UTC").unwrap()
+}
+
+/// The synthetic publication with KEV deadlines today (2099-01-02) and
+/// tomorrow, and none the day after.
+fn with_deadlines() -> Publication {
+    let mut p = publication(3);
+    for (item, date) in p
+        .views
+        .patches
+        .iter_mut()
+        .zip(["2099-01-02", "2099-01-03", "2099-01-03"])
+    {
+        item.deadline = Some(date.into());
+        item.credit_ids = ids("kev");
+    }
+    p
+}
+
+fn lines(forecast: &LocalForecast) -> Vec<&ForecastLine> {
+    forecast.periods.iter().flat_map(|p| &p.lines).collect()
+}
+
+#[test]
+fn the_local_forecast_runs_now_tonight_tomorrow_and_credits_every_fact() {
+    let forecast = local_forecast(&with_deadlines(), NOW, &utc());
+    let labels: Vec<&str> = forecast.periods.iter().map(|p| p.label.as_str()).collect();
+    assert_eq!(labels, ["This afternoon", "Tonight", "Tomorrow"]);
+    let tonight = &forecast.periods[1].lines;
+    // Shown and said bare: the credits band and the narration's closing
+    // sentence name the source.
+    assert_eq!(
+        tonight[0].text,
+        "A patch deadline for Example Corp Router 0."
+    );
+    assert_eq!(tonight[0].credit_ids, ids("kev"));
+    assert_eq!(
+        forecast.periods[2].lines[0].text,
+        "A patch deadline for Example Corp Router 1 and Example Corp Router 2."
+    );
+    for line in lines(&forecast) {
+        let unknown = line.text.starts_with("Visibility poor");
+        assert_eq!(line.credit_ids.is_empty(), unknown, "{}", line.text);
+        if unknown {
+            assert!(line.text.contains("not enough current observations"));
+        }
+        for word in ["storm", "severe", "warning", "clear", "safe"] {
+            assert!(!line.text.to_lowercase().contains(word), "{}", line.text);
+        }
+    }
+    let now: Vec<&str> = forecast.periods[0]
+        .lines
+        .iter()
+        .map(|l| l.text.as_str())
+        .collect();
+    assert!(
+        now.contains(&"A cyber watch for consumers and critical infrastructure."),
+        "{now:?}"
+    );
+    assert!(
+        now.contains(&"A front of 28 new exploited-catalog listings this week, up from last week.")
+    );
+}
+
+#[test]
+fn a_period_with_nothing_scheduled_is_left_out() {
+    let mut p = publication(3);
+    for item in &mut p.views.patches {
+        item.deadline = None;
+    }
+    let forecast = local_forecast(&p, NOW, &utc());
+    let labels: Vec<&str> = forecast.periods.iter().map(|p| p.label.as_str()).collect();
+    assert_eq!(labels, ["This afternoon"]);
+}
+
+#[test]
+fn a_storm_needs_the_severe_level_and_is_always_scoped() {
+    let mut p = publication(1);
+    p.views.conditions[1].current = CurrentCondition::SevereObserved;
+    let forecast = local_forecast(&p, NOW, &utc());
+    let storm: Vec<&str> = lines(&forecast)
+        .into_iter()
+        .map(|l| l.text.as_str())
+        .filter(|t| t.contains("storm"))
+        .collect();
+    assert_eq!(
+        storm,
+        ["A storm of severe disruption over enterprise organizations."]
+    );
+}
+
+#[test]
+fn the_chance_of_exploitation_compares_one_epss_model_and_credits_epss_only() {
+    let mut p = publication(3);
+    for (card, (version, probability)) in p.views.vulnerabilities.iter_mut().zip([
+        ("v2025.01.01", 0.9),
+        ("v2026.06.15", 0.3412),
+        ("v2026.06.15", 0.2),
+    ]) {
+        card.epss_model_version = Some(version.into());
+        card.epss_probability = Some(probability);
+    }
+    let forecast = local_forecast(&p, NOW, &utc());
+    let chance: Vec<&ForecastLine> = lines(&forecast)
+        .into_iter()
+        .filter(|l| l.text.contains("chance"))
+        .collect();
+    assert_eq!(chance.len(), 1);
+    assert_eq!(
+        chance[0].text,
+        "A 34 percent chance of exploitation for Example Corp Gateway 1 over the next 30 days."
+    );
+    assert_eq!(chance[0].credit_ids, ids("epss"));
+}
+
+#[test]
+fn the_extended_forecast_shows_scheduled_days_and_unknown_skies_otherwise() {
+    let forecast = extended_forecast(&with_deadlines(), NOW, &utc());
+    let days: Vec<(&str, &str)> = forecast
+        .panels
+        .iter()
+        .map(|p| (p.day_label.as_str(), p.condition.as_str()))
+        .collect();
+    // Today has a watch on the board; Saturday has two deadlines; Sunday
+    // has nothing scheduled, which is unknown, not calm.
+    assert_eq!(
+        days,
+        [
+            ("FRI", "WATCH"),
+            ("SAT", "WATCH"),
+            ("SUN", "VISIBILITY POOR")
+        ]
+    );
+    assert_eq!(forecast.panels[1].figures, ["2 patch deadlines"]);
+    assert_eq!(forecast.panels[1].credit_ids, ids("kev"));
+    assert_eq!(forecast.panels[1].sky_icon, "sky.watch");
+    assert_eq!(forecast.panels[2].figures, ["No deadlines set"]);
+    assert_eq!(forecast.panels[2].fallback_icon, "mosaic.unknown");
+    assert!(forecast.panels[2].credit_ids.is_empty());
+    assert_eq!(forecast.panels[0].figures, ["1 patch deadline"]);
+}
+
+#[test]
+fn patch_tuesday_is_the_second_tuesday() {
+    // 2099-01-12 is a Monday; the 13th is the month's second Tuesday.
+    let monday = NOW + 10 * 86_400;
+    let forecast = extended_forecast(&publication(0), monday, &utc());
+    assert_eq!(forecast.panels[1].day_label, "TUE");
+    assert!(
+        forecast.panels[1]
+            .figures
+            .contains(&"Patch Tuesday".to_string())
+    );
+    assert!(
+        !forecast.panels[2]
+            .figures
+            .contains(&"Patch Tuesday".to_string())
+    );
+    let local = local_forecast(&publication(0), monday, &utc());
+    let tomorrow = local
+        .periods
+        .iter()
+        .find(|p| p.label == "Tomorrow")
+        .unwrap();
+    assert_eq!(
+        tomorrow.lines[0].text,
+        "Patch Tuesday, the scheduled monthly vendor update day."
+    );
+}
+
+#[test]
+fn the_ticker_speaks_in_the_forecast_voice_with_its_sources() {
+    let p = publication(2);
+    let plan = plan(BLOCK, Some(&p), NOW);
+    assert!(
+        plan.ticker
+            .iter()
+            .any(|e| e == "A cyber watch for consumers and critical infrastructure. - Example KEV"),
+        "{:?}",
+        plan.ticker
+    );
+    assert!(plan.ticker.iter().any(|e| e
+        == "An exploitation watch for Example Corp Gateway 0: CVE-2099-1000 listed as known exploited 2099-01-01. - Example KEV"));
+    assert!(plan.ticker.iter().any(|e| e
+        == "Scattered disruptions at Example Cloud 0: Synthetic elevated error rates - Example Cloud Status"));
+}
+
+/// `publication(3)` with the audiences at `at` unknown for `reason`, with
+/// no credits behind them.
+fn with_unknown(at: &[(usize, Option<UnknownReason>)]) -> Publication {
+    let mut p = publication(3);
+    for (i, reason) in at {
+        let row = &mut p.views.conditions[*i];
+        row.current = CurrentCondition::Unknown;
+        row.outlook = ThreatOutlook::Unknown;
+        row.unknown_reason = *reason;
+        row.credit_ids.clear();
+    }
+    p
+}
+
+#[test]
+fn an_unknown_audience_is_shown_with_its_reason() {
+    let p = with_unknown(&[
+        (0, Some(UnknownReason::Stale)),
+        (2, None),
+        (3, Some(UnknownReason::IncidentUnconfirmed)),
+        (5, Some(UnknownReason::Stale)),
+    ]);
+    let forecast = local_forecast(&p, NOW, &utc());
+    let unknown: Vec<(&str, usize)> = forecast.periods[0]
+        .lines
+        .iter()
+        .filter(|l| l.text.starts_with("Visibility poor"))
+        .map(|l| (l.text.as_str(), l.credit_ids.len()))
+        .collect();
+    assert_eq!(
+        unknown,
+        [
+            (
+                "Visibility poor for critical infrastructure: a provider incident is open with no recent update.",
+                0
+            ),
+            (
+                "Visibility poor for consumers and emerging technology: the latest readings are out of date.",
+                0
+            ),
+            (
+                "Visibility poor for developers: not enough current observations.",
+                0
+            ),
+        ]
+    );
+
+    // The ticker carries the stated reasons, in the station's name; an
+    // audience with no reason is left to the page.
+    let plan = plan(BLOCK, Some(&p), NOW);
+    let station = "Visibility poor for consumers and emerging technology: the latest readings are out of date. - ";
+    assert!(
+        plan.ticker
+            .iter()
+            .any(|e| e.starts_with(station) && !e.ends_with(" - ")),
+        "{:?}",
+        plan.ticker
+    );
+    assert!(
+        !plan
+            .ticker
+            .iter()
+            .any(|e| e.contains("not enough current observations"))
+    );
+}
+
+#[test]
+fn an_unknown_today_shows_its_reason_on_the_extended_forecast() {
+    let all = |reason| (0..6).map(|i| (i, reason)).collect::<Vec<_>>();
+    let mut at = all(Some(UnknownReason::Stale));
+    at[4].1 = Some(UnknownReason::Conflict);
+    let today = &extended_forecast(&with_unknown(&at), NOW, &utc()).panels[0];
+    assert_eq!(today.condition, "VISIBILITY POOR");
+    assert_eq!(
+        today.figures[0], "Sources disagree",
+        "the most specific reason leads"
+    );
+
+    let today = &extended_forecast(&with_unknown(&all(None)), NOW, &utc()).panels[0];
+    assert_eq!(today.condition, "VISIBILITY POOR");
+    let reasons = [
+        "No coverage",
+        "Readings out of date",
+        "Sources disagree",
+        "Incident unconfirmed",
+    ];
+    assert!(
+        !today.figures.iter().any(|f| reasons.contains(&f.as_str())),
+        "no reason is stated: {:?}",
+        today.figures
+    );
+}
+
+/// The audiences on the conditions board's pages, and each page's credits.
+fn board(
+    p: &Publication,
+) -> (
+    Vec<(Scope, Option<UnknownReason>)>,
+    Vec<Vec<String>>,
+    String,
+) {
+    let plan = plan(BLOCK, Some(p), NOW);
+    let scene = scene(&plan, "conditions");
+    assert!(scene.fallback.is_none(), "the board airs, not its fallback");
+    let mut rows = Vec::new();
+    let mut credits = Vec::new();
+    for page in &scene.pages {
+        if let PageBody::Conditions { rows: on } = &page.body {
+            rows.extend(on.iter().map(|r| (r.scope, r.unknown_reason)));
+            credits.push(page.credits.clone());
+        }
+    }
+    (rows, credits, plan.station_name.clone())
+}
+
+#[test]
+fn uncredited_unknown_audiences_air_on_the_board_with_their_reasons() {
+    // Two covered audiences go unknown with nothing to credit, beside the
+    // stale and uncovered ones: every audience is still on the board.
+    let p = with_unknown(&[
+        (1, Some(UnknownReason::Conflict)),
+        (3, Some(UnknownReason::Stale)),
+        (4, Some(UnknownReason::IncidentUnconfirmed)),
+        (5, Some(UnknownReason::NoCoverage)),
+    ]);
+    let (rows, credits, station) = board(&p);
+    assert_eq!(rows.len(), 6, "{rows:?}");
+    assert!(rows.contains(&(Scope::Enterprise, Some(UnknownReason::Conflict))));
+    assert!(rows.contains(&(
+        Scope::InternetInfrastructure,
+        Some(UnknownReason::IncidentUnconfirmed)
+    )));
+    // A page with a sourced row names its sources; a page of uncovered
+    // audiences is the station's own statement.
+    assert!(
+        credits
+            .iter()
+            .any(|c| c.contains(&"Example KEV".to_string()))
+    );
+    assert!(credits.iter().all(|c| !c.is_empty()));
+    for c in credits
+        .iter()
+        .filter(|c| !c.contains(&"Example KEV".to_string()))
+    {
+        assert_eq!(c, std::slice::from_ref(&station));
+    }
+
+    // Nothing observed anywhere: source health, not a board of unknowns.
+    let all: Vec<_> = (0..6)
+        .map(|i| (i, Some(UnknownReason::NoCoverage)))
+        .collect();
+    let plan = plan(BLOCK, Some(&with_unknown(&all)), NOW);
+    assert_eq!(
+        scene(&plan, "conditions").fallback,
+        Some(Fallback::SourceStatus)
+    );
+}

@@ -6,12 +6,6 @@ all-features = true
 
 [advisories]
 yanked = "deny"
-ignore = [
-  # fontdue -> ttf-parser. It parses only the bundled fonts, which are
-  # hash-checked against assets/fonts/manifest.json before loading; no
-  # untrusted font ever reaches it. Revisit if fontdue moves to skrifa.
-  { id = "RUSTSEC-2026-0192", reason = "parses only bundled, hash-pinned fonts" },
-]
 
 [bans]
 multiple-versions = "warn"

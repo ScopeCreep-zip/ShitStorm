@@ -59,21 +59,25 @@ fn live_publication_airs_the_mapped_products() {
     let plan = plan(BLOCK, Some(&publication), NOW);
     assert_eq!(plan.publication_id.as_deref(), Some("synthetic-test"));
     assert_eq!(plan.publication_revision, Some(7));
+    // The forecast pages lead conditions (Local) and patch (Extended).
     let expect = [
-        ("station-id", "ident"),
-        ("conditions", "conditions"),
-        ("radar", "outages"),
-        ("vulnerabilities", "vulnerabilities"),
-        ("patch", "patches"),
-        ("consumer", "advisories"),
-        ("news", "news"),
-        ("up-next", "up_next"),
-        ("continuity", "tip"),
+        ("station-id", None, "ident"),
+        ("conditions", Some("local_forecast"), "conditions"),
+        ("radar", None, "outages"),
+        ("vulnerabilities", None, "vulnerabilities"),
+        ("patch", Some("extended_forecast"), "patches"),
+        ("consumer", None, "advisories"),
+        ("news", None, "news"),
+        ("up-next", None, "up_next"),
+        ("continuity", None, "tip"),
     ];
-    for (product, body) in expect {
+    for (product, lead, body) in expect {
         let scene = scene(&plan, product);
         assert_eq!(scene.fallback, None, "{product}");
-        for page in &scene.pages {
+        if let Some(lead) = lead {
+            assert_eq!(kind(&scene.pages[0].body), lead, "{product}");
+        }
+        for page in scene.pages.iter().skip(usize::from(lead.is_some())) {
             assert_eq!(kind(&page.body), body, "{product}");
             if needs_credit(&page.body) {
                 assert!(!page.credits.is_empty(), "{product}");
@@ -119,6 +123,7 @@ fn condition_pages(scene: &Scene) -> Vec<Vec<ScopeAssessment>> {
     scene
         .pages
         .iter()
+        .filter(|p| !matches!(p.body, PageBody::LocalForecast { .. }))
         .map(|p| match &p.body {
             PageBody::Conditions { rows } => rows.clone(),
             other => panic!("{other:?}"),
@@ -204,7 +209,7 @@ fn no_or_expired_publication_means_fallbacks_everywhere() {
             other => panic!("{other:?}"),
         }
         assert_eq!(scene(&plan, "feature").product_id, "education");
-        assert!(plan.ticker[0].contains("not an all-clear"));
+        assert!(plan.ticker[0].contains("not the same as no risk"));
         assert!(plan.ticker[0].ends_with(&plan.station_name));
     }
 }
@@ -288,13 +293,24 @@ fn uncredited_scope_is_unknown_and_all_unknown_is_source_status() {
         .into_iter()
         .flatten()
         .collect();
+    // The Local Forecast leads the slot, so the board's last page may
+    // rotate to a later block; every audience that airs is as published or
+    // unknown, never left looking calm.
     rows.sort_by_key(|r| r.scope);
-    assert_eq!(rows.len(), 6);
-    for index in [0, 5] {
-        assert_eq!(rows[index].current, CurrentCondition::Unknown);
-        assert_eq!(rows[index].outlook, ThreatOutlook::Unknown);
+    assert!(rows.len() >= 4, "{}", rows.len());
+    for row in &rows {
+        let uncredited = row.scope == Scope::ALL[0] || row.scope == Scope::ALL[5];
+        assert_eq!(
+            row.current == CurrentCondition::Unknown,
+            uncredited,
+            "{:?}",
+            row.scope
+        );
+        if uncredited {
+            assert_eq!(row.outlook, ThreatOutlook::Unknown);
+        }
     }
-    assert_ne!(rows[1].current, CurrentCondition::Unknown);
+    assert!(rows.iter().any(|r| r.scope == Scope::ALL[0]));
     for row in &mut publication.views.conditions {
         row.current = CurrentCondition::Unknown;
         row.outlook = ThreatOutlook::Unknown;
@@ -348,7 +364,6 @@ fn feature_rotation_produces_each_mode() {
 #[test]
 fn no_page_is_shorter_than_the_minimum_except_fixed_briefing_parts() {
     let design = design();
-    let min = MIN_PAGE_SECONDS * 30;
     for size in [0usize, 1, 9, 60] {
         let mut publication = publication(size);
         publication.views.corrections.push(correction());
@@ -370,8 +385,15 @@ fn no_page_is_shorter_than_the_minimum_except_fixed_briefing_parts() {
                             page.end_frame <= bounds[part + 1],
                             "page {index} crosses a part"
                         );
-                        assert!(bounds.contains(&page.start_frame) || length >= min);
+                        assert!(
+                            bounds.contains(&page.start_frame)
+                                || length
+                                    >= u64::from(design.layouts.minimum_page_seconds("briefing"))
+                                        * 30
+                        );
                     } else {
+                        let min =
+                            u64::from(design.layouts.minimum_page_seconds(&scene.product_id)) * 30;
                         assert!(
                             length >= min,
                             "{} page {index} lasts {length} frames",

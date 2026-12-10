@@ -38,7 +38,13 @@ fn briefing_parts_match_the_flavor_contract() {
     for (publication, expect) in [
         (
             Some(publication(6)),
-            ["ident", "conditions", "vulnerabilities", "patches", "recap"],
+            [
+                "ident",
+                "local_forecast",
+                "vulnerabilities",
+                "patches",
+                "recap",
+            ],
         ),
         (
             None,
@@ -116,10 +122,10 @@ fn briefing_action_uses_an_open_published_deadline() {
 fn briefing_recap_summarises_the_parts_instead_of_repeating_one() {
     let plan = plan(BLOCK, Some(&publication(6)), NOW);
     let briefing = scene(&plan, "briefing");
-    let conditions = briefing
+    let forecast = briefing
         .pages
         .iter()
-        .find(|p| kind(&p.body) == "conditions")
+        .find(|p| kind(&p.body) == "local_forecast")
         .unwrap();
     let vulnerability = briefing
         .pages
@@ -138,7 +144,7 @@ fn briefing_recap_summarises_the_parts_instead_of_repeating_one() {
         })
         .unwrap();
     let recap = briefing.pages.last().unwrap();
-    assert_ne!(recap.body, conditions.body);
+    assert_ne!(recap.body, forecast.body);
     match &recap.body {
         PageBody::Recap {
             conditions: rows,
@@ -146,14 +152,16 @@ fn briefing_recap_summarises_the_parts_instead_of_repeating_one() {
             action: patch,
             ..
         } => {
-            assert_eq!(PageBody::Conditions { rows: rows.clone() }, conditions.body);
+            // The forecast restated the board; the recap names the board's
+            // lead audience.
+            assert_eq!(rows.len(), 1);
             assert_eq!(card.as_deref(), Some(vulnerability));
             assert_eq!(patch.as_deref(), Some(action));
         }
         other => panic!("{other:?}"),
     }
-    // Credited to every source of what it restates.
-    for name in conditions.credits.iter().chain(&briefing.pages[3].credits) {
+    // Credited to the sources of the action it restates.
+    for name in &briefing.pages[3].credits {
         assert!(
             recap.credits.contains(name),
             "{name} missing from the recap"

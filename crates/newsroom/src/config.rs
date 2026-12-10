@@ -8,9 +8,15 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::consumer::{CONSUMER_ACTIONS_PATH, ConsumerActions, SHIPPED_ACTIONS};
+use crate::desk::hedges::{HEDGE_RULES_PATH, HedgeRules, SHIPPED_HEDGE_RULES};
+use crate::desk::templates::{BRIEF_RULES_PATH, BriefRules, SHIPPED_BRIEF_RULES};
 use crate::error::{Error, Result};
+use crate::evidence::{EVIDENCE_RULES_PATH, EvidenceRules, SHIPPED_EVIDENCE_RULES};
 use crate::export::SiteInputs;
 use crate::relevance::{NewsRelevance, RELEVANCE_PATH, SHIPPED_RULE};
+use station_contracts::owasp_guidance::{
+    OWASP_GUIDANCE_PATH, OwaspGuidance, SHIPPED_OWASP_GUIDANCE,
+};
 
 pub const REGISTRY_PATH: &str = "intelligence/source-registry.json";
 pub const IMPACT_POLICY_PATH: &str = "intelligence/impact-policy.json";
@@ -46,6 +52,10 @@ pub struct ImpactPolicy {
     pub version: String,
     pub public_severe_labels_enabled: bool,
     pub media_allowed_in_classifier: bool,
+    /// Dimension -> effect -> severity grade.
+    pub effect_classes: BTreeMap<String, BTreeMap<String, String>>,
+    /// The dimensions whose effects can grade severity.
+    pub consequence_dimensions: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -89,6 +99,14 @@ pub struct Config {
     pub relevance: NewsRelevance,
     /// The reviewed consumer-advisory categories and actions.
     pub consumer: ConsumerActions,
+    /// Per-kind evidence freshness and source rules.
+    pub evidence: EvidenceRules,
+    /// The reviewed news brief templates.
+    pub briefs: BriefRules,
+    /// The reviewed negation and hedge cues for news briefs.
+    pub hedges: HedgeRules,
+    /// The reviewed OWASP guidance snapshot for vulnerability actions.
+    pub owasp: OwaspGuidance,
 }
 
 impl Config {
@@ -108,6 +126,10 @@ impl Config {
         cfg.site = SiteInputs::load(root)?;
         cfg.relevance = NewsRelevance::from_json(&read(RELEVANCE_PATH)?)?;
         cfg.consumer = ConsumerActions::from_json(&read(CONSUMER_ACTIONS_PATH)?)?;
+        cfg.evidence = EvidenceRules::from_json(&read(EVIDENCE_RULES_PATH)?)?;
+        cfg.briefs = BriefRules::from_json(&read(BRIEF_RULES_PATH)?)?;
+        cfg.hedges = HedgeRules::from_json(&read(HEDGE_RULES_PATH)?)?;
+        cfg.owasp = owasp(&read(OWASP_GUIDANCE_PATH)?)?;
         Ok(cfg)
     }
 
@@ -150,6 +172,10 @@ impl Config {
             site: SiteInputs::default(),
             relevance: NewsRelevance::from_json(SHIPPED_RULE)?,
             consumer: ConsumerActions::from_json(SHIPPED_ACTIONS)?,
+            evidence: EvidenceRules::from_json(SHIPPED_EVIDENCE_RULES)?,
+            briefs: BriefRules::from_json(SHIPPED_BRIEF_RULES)?,
+            hedges: HedgeRules::from_json(SHIPPED_HEDGE_RULES)?,
+            owasp: owasp(SHIPPED_OWASP_GUIDANCE)?,
         })
     }
 
@@ -170,10 +196,16 @@ impl Config {
     /// Identifies the policies and ruleset a publication was derived under.
     pub fn policy_version(&self) -> String {
         format!(
-            "cicm-{}+provenance-{}+{}",
+            "cicm-{}+provenance-{}+{}+owasp-{}",
             self.impact.version,
             self.provenance.version,
-            crate::rules::RULESET_VERSION
+            crate::rules::RULESET_VERSION,
+            self.owasp.library_id
         )
     }
+}
+
+fn owasp(text: &str) -> Result<OwaspGuidance> {
+    OwaspGuidance::from_json(text)
+        .map_err(|e| Error::Invalid(format!("{OWASP_GUIDANCE_PATH}: {e}")))
 }

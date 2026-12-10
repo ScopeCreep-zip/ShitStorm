@@ -2,15 +2,16 @@
 //! earlier publications said, as recorded in the ledger of published items,
 //! against what the evidence says now, and issue a correction where an aired
 //! statement no longer holds. History is never rewritten: the correction
-//! names the last publication that carried the statement.
+//! names the last publication that carried the statement, and the revision
+//! in which it last aired or that it has not aired (`aired`).
 //!
 //! What can be corrected: a KEV entry gone from a complete fresh catalog; on
 //! an aired vulnerability card, a rejected or withdrawn vulnerability
 //! record, a revised CVSS score or vector from the same issuer, a revised
 //! EPSS score for the same date, or fix statements that no longer state a
-//! fix; a fix record whose fixed version changed or that was withdrawn.
-//! Observation schema version 2 carries no incident impact and no advisory
-//! withdrawal, so those statements are no longer corrected (docs/08).
+//! fix; a fix record whose fixed version changed or that was withdrawn; a
+//! withdrawn advisory (by a local tombstone, see `legacy`); a provider's
+//! revised impact rating on an aired incident.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -20,8 +21,9 @@ use station_contracts::observation::{Payload, RecordState};
 use station_contracts::publication::CorrectionItem;
 
 use crate::derive::{Deriver, KevState};
-use crate::resolver::{credit_for_source, evidence_time, vulnerability_cves, withdrawn};
+use crate::resolver::{credit_for_source, evidence_time, vulnerability_cves};
 use crate::rules;
+use crate::status::Incident;
 use crate::store::{LedgerItem, Prior, StoredCorrection, StoredObservation};
 use crate::timeutil::format_rfc3339;
 use crate::util::sha256_hex;
@@ -175,7 +177,7 @@ impl<'a> Deriver<'a> {
         let facts: Value = serde_json::from_str(&item.facts).ok()?;
         let o = self.current(&item.source_id, facts["record"].as_str()?)?;
         let was = facts["fixed_version"].as_str();
-        let replacement = if withdrawn(&o.obs.payload) {
+        let replacement = if o.withdrawn() {
             "withdrawn by the issuer".to_string()
         } else {
             // The fixed versions the record now gives for the same product.
@@ -208,10 +210,51 @@ impl<'a> Deriver<'a> {
         ))
     }
 
+    fn incident_change(
+        &mut self,
+        item: &LedgerItem,
+        incidents: &BTreeMap<(String, String), Incident<'a>>,
+    ) -> Option<Change> {
+        // Silence is not a retraction.
+        let incident = incidents
+            .iter()
+            .find_map(|((s, id), i)| (format!("incident:{s}:{id}") == item.key).then_some(i))?;
+        let now = incident.status.observed_impact.as_deref().unwrap_or("none");
+        if now == item.facts {
+            return None;
+        }
+        self.evidence.insert(incident.obs.id);
+        Some((
+            format!("{}: provider rating {}", item.label, item.facts),
+            Some(format!("{}: provider rating revised to {now}", item.label)),
+            incident.updated,
+            LedgerItem {
+                active: now != "none",
+                facts: now.into(),
+                ..item.clone()
+            },
+        ))
+    }
+
+    fn advisory_change(&mut self, item: &LedgerItem) -> Option<Change> {
+        let o = self.current(&item.source_id, &item.facts)?;
+        if !o.withdrawn() {
+            return None;
+        }
+        self.evidence.insert(o.id);
+        Some((
+            format!("{}: published advisory", item.label),
+            Some(format!("{}: withdrawn by the issuer", item.label)),
+            evidence_time(o),
+            retired(item),
+        ))
+    }
+
     pub(crate) fn corrections(
         &mut self,
         prior: &Prior,
         kev: &KevState<'a>,
+        incidents: &BTreeMap<(String, String), Incident<'a>>,
         ledger: &mut BTreeMap<String, LedgerItem>,
     ) -> (Vec<CorrectionItem>, Vec<StoredCorrection>) {
         let mut new = Vec::new();
@@ -224,6 +267,8 @@ impl<'a> Deriver<'a> {
                 "kev" => self.kev_change(item, kev, &name),
                 "card" => self.card_change(item),
                 "patch" => self.patch_change(item),
+                "advisory" => self.advisory_change(item),
+                "incident" => self.incident_change(item, incidents),
                 _ => None,
             };
             let Some((withdrawn, replacement, evidence_unix, update)) = change else {
@@ -249,6 +294,7 @@ impl<'a> Deriver<'a> {
                     credit_ids: vec![credit.id.clone()],
                     prior_publication_id: item.last_publication_id.clone(),
                     prior_revision: item.last_revision,
+                    aired: crate::aired::status(prior.aired.as_ref(), item),
                 },
                 credits: vec![credit],
             });

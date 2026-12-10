@@ -7,11 +7,12 @@ use std::collections::BTreeSet;
 use station_contracts::observation::Payload;
 use station_contracts::publication::{
     ActionUrgency, CurrentCondition, Freshness, Obligation, Scope, ScopeAssessment,
-    StrategicSignificance, ThreatOutlook,
+    StrategicSignificance, ThreatOutlook, UnknownReason,
 };
 
 use crate::config::Config;
 use crate::derive::{Deriver, KevState, SourceState};
+use crate::impact::station::{self, Predicate, ScopeLabels};
 use crate::resolver::{self, Candidate, Domain, credit_for_source, evidence_time};
 use crate::rules::{self, SourceClass};
 use crate::store::StoredObservation;
@@ -26,6 +27,43 @@ pub fn gate_current(cfg: &Config, c: CurrentCondition) -> CurrentCondition {
     } else {
         c
     }
+}
+
+/// Why an unknown current condition is unknown, most specific first. `None`
+/// only when the rule table could not be evaluated (logged by `labels`).
+fn unknown_reason(
+    held: bool,
+    conflict: bool,
+    feeding: &[(String, SourceState)],
+) -> Option<UnknownReason> {
+    if held {
+        Some(UnknownReason::IncidentUnconfirmed)
+    } else if conflict {
+        Some(UnknownReason::Conflict)
+    } else if feeding
+        .iter()
+        .all(|(_, s)| matches!(s.freshness, Freshness::Disabled | Freshness::Unavailable))
+    {
+        // No monitor, or none has ever delivered.
+        Some(UnknownReason::NoCoverage)
+    } else if feeding
+        .iter()
+        .any(|(_, s)| s.freshness != Freshness::Current)
+    {
+        Some(UnknownReason::Stale)
+    } else {
+        None
+    }
+}
+
+/// The rule table's labels for one scope, with the evidence behind each.
+struct Labels<'a> {
+    current: CurrentCondition,
+    current_conflict: bool,
+    current_evidence: Vec<&'a StoredObservation>,
+    outlook: ThreatOutlook,
+    outlook_count: u32,
+    outlook_evidence: Vec<&'a StoredObservation>,
 }
 
 pub fn gate_outlook(cfg: &Config, o: ThreatOutlook) -> ThreatOutlook {
@@ -183,22 +221,25 @@ impl<'a> Deriver<'a> {
                     .iter()
                     .all(|(_, s)| s.freshness == Freshness::Current);
             let held = inputs.unconfirmed.iter().any(|s| s.contains(&scope));
-            let (current, current_evidence) = if !disruptions.is_empty() {
-                (CurrentCondition::LocalizedIncident, disruptions)
-            } else if held {
-                // An open incident went quiet without a stated resolution.
-                (CurrentCondition::Unknown, Vec::new())
-            } else if !recovering.is_empty() {
-                (CurrentCondition::Recovering, recovering)
-            } else if monitoring_fresh {
-                (CurrentCondition::NoNewReports, Vec::new())
-            } else {
-                // Missing or stale monitoring is unknown, never "all clear".
-                (CurrentCondition::Unknown, Vec::new())
-            };
-
-            // -- threat outlook: prospective, from exploitation evidence only
-            let (outlook, outlook_count, outlook_evidence) = outlook_for(inputs, scope);
+            let Labels {
+                current,
+                current_conflict,
+                current_evidence,
+                outlook,
+                outlook_count,
+                outlook_evidence,
+            } = self.labels(
+                inputs,
+                scope,
+                disruptions,
+                recovering,
+                monitoring_fresh && !held,
+                held,
+            );
+            let current = gate_current(self.cfg, current);
+            let unknown_reason = (current == CurrentCondition::Unknown)
+                .then(|| unknown_reason(held, current_conflict, &feeding))
+                .flatten();
 
             // -- action urgency: dated guidance that applies to the scope
             let guidance: Vec<_> = inputs
@@ -291,7 +332,8 @@ impl<'a> Deriver<'a> {
             overflow_credit_ids.retain(|id| !credit_ids.contains(id));
             out.push(ScopeAssessment {
                 scope,
-                current: gate_current(self.cfg, current),
+                current,
+                unknown_reason,
                 outlook: gate_outlook(self.cfg, outlook),
                 // No stored observation states prospective severity, and no
                 // calibrated gate exists (impact-policy `numeric_thresholds`
@@ -309,6 +351,87 @@ impl<'a> Deriver<'a> {
             });
         }
         out
+    }
+
+    /// The scope's labels from the rule table, per event (03;
+    /// impact-policy `decision_order`, `aggregate`), with the evidence of
+    /// the current condition and of the outlook and the outlook's event
+    /// count. `coverage` is fresh monitoring with no open incident gone
+    /// quiet; `held` is such an incident.
+    fn labels(
+        &self,
+        inputs: &ClassifierInputs<'a>,
+        scope: Scope,
+        disruptions: Vec<&'a StoredObservation>,
+        recovering: Vec<&'a StoredObservation>,
+        coverage: bool,
+        held: bool,
+    ) -> Labels<'a> {
+        // -- the rule table, per event (03; impact-policy decision_order)
+        let mut events: Vec<(String, Predicate, String)> = Vec::new();
+        for (list, p, tag) in [
+            (&disruptions, Predicate::ObservedHarm, "harm"),
+            (&recovering, Predicate::Recovery, "recovery"),
+        ] {
+            for o in list {
+                events.push((format!("{tag}:{}", o.evidence_id()), p, o.evidence_id()));
+            }
+        }
+        // Fresh monitoring with no current event is complete coverage;
+        // an open incident gone quiet is not.
+        if disruptions.is_empty() && recovering.is_empty() && coverage {
+            events.push((
+                "coverage".into(),
+                Predicate::CoverageComplete,
+                "monitoring".into(),
+            ));
+        }
+        let outlook_events = outlook_events(inputs, scope);
+        for (id, p, o) in &outlook_events {
+            events.push((id.clone(), *p, o.evidence_id()));
+        }
+        let labels = station::decide(&self.cfg.impact, &scope_key(scope), self.as_of, &events)
+            .unwrap_or_else(|e| {
+                eprintln!("assess: {} left unknown: {e}", scope_key(scope));
+                ScopeLabels {
+                    current: "unknown".into(),
+                    current_conflict: false,
+                    outlook: "unknown".into(),
+                    outlook_events: 0,
+                }
+            });
+        let mut current = label(&labels.current).unwrap_or(CurrentCondition::Unknown);
+        // An open incident gone quiet without a stated resolution keeps
+        // the scope unknown below an observed incident.
+        if held && current != CurrentCondition::LocalizedIncident {
+            current = CurrentCondition::Unknown;
+        }
+        let current_evidence = match current {
+            CurrentCondition::LocalizedIncident => disruptions,
+            CurrentCondition::Recovering => recovering,
+            _ => Vec::new(),
+        };
+        let outlook = label(&labels.outlook).unwrap_or(ThreatOutlook::Unknown);
+        let top = match outlook {
+            ThreatOutlook::ScopedWarning => Some(Predicate::OfficialWarning),
+            ThreatOutlook::Watch => Some(Predicate::CredibleHazard),
+            ThreatOutlook::ResearchAdvisory => Some(Predicate::Research),
+            _ => None,
+        };
+        let outlook_evidence: Vec<&'a StoredObservation> = outlook_events
+            .iter()
+            .filter(|(_, p, _)| Some(*p) == top)
+            .map(|(_, _, o)| *o)
+            .collect();
+        let outlook_count = u32::try_from(labels.outlook_events).unwrap_or(u32::MAX);
+        Labels {
+            current,
+            current_conflict: labels.current_conflict,
+            current_evidence,
+            outlook,
+            outlook_count,
+            outlook_evidence,
+        }
     }
 
     /// "No new reports" rests on fresh monitoring: credit the monitors, with
@@ -360,35 +483,49 @@ pub(crate) fn scope_key(scope: Scope) -> String {
         .unwrap_or_default()
 }
 
-/// The threat outlook for one scope, its distinct-event count and evidence.
-/// Each level rests on its own evidence; a stale catalog only removes what
-/// the catalog itself would have supported.
-fn outlook_for<'a>(
+/// The scope's outlook events: one per distinct flagged id and predicate.
+/// Each rests on its own evidence; a stale catalog only removes what the
+/// catalog itself would have supported (research needs it present).
+fn outlook_events<'a>(
     inputs: &ClassifierInputs<'a>,
     scope: Scope,
-) -> (ThreatOutlook, u32, Vec<&'a StoredObservation>) {
-    let pick = |lists: &[&Flagged<'a>]| {
-        let hits: Vec<_> = lists
-            .iter()
-            .flat_map(|l| l.iter())
-            .filter(|(s, _, _)| s.contains(&scope))
-            .collect();
-        let ids: BTreeSet<&String> = hits.iter().map(|(_, id, _)| id).collect();
+) -> Vec<(String, Predicate, &'a StoredObservation)> {
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+    let lists: [(&Flagged<'a>, Predicate, &str, bool); 4] = [
         (
-            u32::try_from(ids.len()).unwrap_or(u32::MAX),
-            hits.iter().map(|(_, _, o)| *o).collect::<Vec<_>>(),
-        )
-    };
-    let (warn_n, warn) = pick(&[&inputs.warnings]);
-    let (watch_n, watch) = pick(&[&inputs.watches, &inputs.kev_watches]);
-    let (research_n, research) = pick(&[&inputs.research]);
-    if warn_n > 0 {
-        (ThreatOutlook::ScopedWarning, warn_n, warn)
-    } else if watch_n > 0 {
-        (ThreatOutlook::Watch, watch_n, watch)
-    } else if inputs.kev_known && research_n > 0 {
-        (ThreatOutlook::ResearchAdvisory, research_n, research)
-    } else {
-        (ThreatOutlook::Unknown, 0, Vec::new())
+            &inputs.warnings,
+            Predicate::OfficialWarning,
+            "warning",
+            true,
+        ),
+        (&inputs.watches, Predicate::CredibleHazard, "hazard", true),
+        (
+            &inputs.kev_watches,
+            Predicate::CredibleHazard,
+            "hazard",
+            true,
+        ),
+        (
+            &inputs.research,
+            Predicate::Research,
+            "research",
+            inputs.kev_known,
+        ),
+    ];
+    for (list, p, tag, usable) in lists {
+        for (scopes, id, o) in list.iter().filter(|_| usable) {
+            let event = format!("{tag}:{id}");
+            if scopes.contains(&scope) && seen.insert(event.clone()) {
+                out.push((event, p, *o));
+            }
+        }
     }
+    out
+}
+
+/// A rule-table label as its typed enum; the table only emits labels the
+/// publication contract names.
+fn label<T: serde::de::DeserializeOwned>(s: &str) -> Option<T> {
+    serde_json::from_value(serde_json::Value::String(s.into())).ok()
 }

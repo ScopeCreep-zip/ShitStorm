@@ -34,9 +34,14 @@ pub(super) fn incidents_units(ctx: &mut Ctx<'_>, page: &Page, items: &[IncidentI
         };
         let direct = src.is_only(&provider.display);
         let (id, mut slots): (&str, Vec<(&str, Slot)>) = match (item.phase, direct) {
-            // The catalog's disruption wording states the provider's rating;
-            // with no rating there is no approved sentence, so none is said.
-            (IncidentPhase::Disruption, _) if item.provider_severity.is_none() => continue,
+            // A disruption the provider has not rated says so; no rating
+            // is inferred.
+            (IncidentPhase::Disruption, false) if item.provider_severity.is_none() => {
+                ("radar.provider_incident_unrated", vec![])
+            }
+            (IncidentPhase::Disruption, true) if item.provider_severity.is_none() => {
+                ("radar.provider_incident_unrated_direct", vec![])
+            }
             (IncidentPhase::Disruption, false) => (
                 "radar.provider_incident",
                 vec![("severity", severity_word(item.provider_severity))],

@@ -159,6 +159,45 @@ fn record_with(edit: impl Fn(&mut serde_json::Value)) -> Vec<u8> {
 }
 
 #[test]
+fn cna_cwe_ids_travel_as_a_weaknesses_sidecar_in_record_order() {
+    use station_contracts::extension::Facts;
+    use station_parsers::{Output, parse_outputs};
+    let weaknesses = |body: &[u8]| -> Vec<Vec<String>> {
+        let receipt = common::receipt_for("cve", "cve_release", "vulnerability identity", body);
+        parse_outputs(body, &receipt, &Limits::default())
+            .unwrap()
+            .into_iter()
+            .filter_map(|o| match o {
+                Output::Extension(e) => match e.facts {
+                    Facts::Weaknesses { cwes } => Some(cwes),
+                    _ => None,
+                },
+                Output::Observation(_) => None,
+            })
+            .collect()
+    };
+    let body = record_with(|v| {
+        v["containers"]["cna"]["problemTypes"] = serde_json::json!([
+            {"descriptions": [
+                {"lang": "en", "type": "CWE", "cweId": "CWE-843", "description": "Type Confusion"},
+                {"lang": "en", "description": "free text, no id"}
+            ]},
+            {"descriptions": [
+                {"lang": "en", "type": "CWE", "cweId": "NVD-CWE-Other", "description": "Other"},
+                {"lang": "en", "type": "CWE", "cweId": "CWE-787", "description": "OOB write"},
+                {"lang": "en", "type": "CWE", "cweId": "CWE-843", "description": "again"}
+            ]}
+        ]);
+    });
+    assert_eq!(
+        weaknesses(&body),
+        [vec!["CWE-843".to_string(), "CWE-787".into()]]
+    );
+    // The fixture's problem type names no CWE id: no sidecar at all.
+    assert!(weaknesses(&record_with(|_| {})).is_empty());
+}
+
+#[test]
 fn scores_outside_the_record_rules_are_absent_not_guessed() {
     // A score from a container that is not CISA's is ignored.
     let out = parse(&record_with(|v| {

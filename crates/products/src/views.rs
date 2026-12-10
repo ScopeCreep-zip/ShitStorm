@@ -4,14 +4,66 @@
 
 use station_contracts::publication::{
     AdvisoryItem, CorrectionItem, CurrentCondition, IncidentItem, IncidentPhase, NewsItem,
-    OutageItem, Scope, ScopeAssessment, StrategicSignificance, ThreatOutlook, VulnerabilityCard,
+    OutageItem, ScopeAssessment, StrategicSignificance, ThreatOutlook, VulnerabilityCard,
 };
-use station_contracts::scene::PageBody;
+use station_contracts::scene::{ForecastLine, LocalForecast, PageBody};
 
 use crate::limits::{LIMITS, geographic, significance};
 use crate::rotation::rotate;
 use crate::sourced::{Credits, Sourced, eligible, has_credit};
 use crate::{Compiler, Draft, time};
+
+/// Titles of the forecast pages (05 R08, R03).
+const LOCAL_FORECAST_TITLE: &str = "Local Forecast";
+const EXTENDED_FORECAST_TITLE: &str = "Extended Forecast";
+
+/// A product's own pages with forecast pages around them: the first leads,
+/// the rest follow the product's pages (and rotate out first when the slot
+/// is full). Forecast pages resting on no credited evidence are left out,
+/// so they never take the product to its fallback; without pages of its
+/// own the product falls back, as the forecast restates them.
+pub(crate) fn lead(forecast: Vec<Draft>, own: Option<Vec<Draft>>) -> Option<Vec<Draft>> {
+    let own = own?;
+    let mut forecast = forecast
+        .into_iter()
+        .filter(|d| !d.credits.display.is_empty());
+    let Some(first) = forecast.next() else {
+        return Some(own);
+    };
+    Some(std::iter::once(first).chain(own).chain(forecast).collect())
+}
+
+/// The credits behind a Local Forecast: every line's sources.
+pub(crate) fn forecast_credits(
+    publication: &station_contracts::publication::Publication,
+    forecast: &LocalForecast,
+) -> Credits {
+    let mut credits = Credits::default();
+    for line in forecast.periods.iter().flat_map(|p| &p.lines) {
+        credits.add_ids(publication, &line.credit_ids, &line.evidence_ids);
+    }
+    credits
+}
+
+/// The given lines of `forecast` (with their period index) as a forecast
+/// of their own, each period keeping its label.
+pub(crate) fn forecast_part(
+    lines: &[(usize, &ForecastLine)],
+    forecast: &LocalForecast,
+) -> LocalForecast {
+    let mut part = LocalForecast::default();
+    for (period, line) in lines {
+        let label = &forecast.periods[*period].label;
+        match part.periods.last_mut() {
+            Some(last) if &last.label == label => last.lines.push((*line).clone()),
+            _ => part.periods.push(station_contracts::scene::ForecastPeriod {
+                label: label.clone(),
+                lines: vec![(*line).clone()],
+            }),
+        }
+    }
+    part
+}
 
 impl Compiler<'_> {
     pub(crate) fn list<T: Sourced + Clone>(
@@ -35,29 +87,17 @@ impl Compiler<'_> {
         )
     }
 
-    /// The six-scope board. Scopes the publication does not cover, or covers
-    /// without a resolvable credit, are shown as unknown rather than left out.
-    /// `None` when no scope has a sourced assessment.
+    /// Every audience, as the forecast pages see it: credited rows as
+    /// published, an uncredited row that states nothing kept with its
+    /// reason, and an audience the publication omits unknown. `None` when
+    /// no audience has a sourced condition or outlook: with nothing
+    /// observed the scene shows source health instead.
     pub(crate) fn condition_rows(&self) -> Option<Vec<ScopeAssessment>> {
-        let publication = self.live?;
-        let mut rows = Vec::new();
-        let mut any = false;
-        for scope in Scope::ALL {
-            let found = publication
-                .views
-                .conditions
-                .iter()
-                .find(|row| row.scope == scope && has_credit(publication, *row));
-            match found {
-                Some(row) => {
-                    any |= row.current != CurrentCondition::Unknown
-                        || row.outlook != ThreatOutlook::Unknown;
-                    rows.push(row.clone());
-                }
-                None => rows.push(ScopeAssessment::unknown(scope)),
-            }
-        }
-        any.then_some(rows)
+        let rows = crate::forecast::rows(self.live?);
+        let stated = |r: &ScopeAssessment| {
+            r.current != CurrentCondition::Unknown || r.outlook != ThreatOutlook::Unknown
+        };
+        rows.iter().any(stated).then_some(rows)
     }
 
     /// The most significant audience alone on the first page, then the
@@ -78,6 +118,15 @@ impl Compiler<'_> {
             self.list(title, &rows, LIMITS.condition_rows, body)
                 .unwrap_or_default(),
         );
+        // A page of only unknown audiences, beside the sourced ones, is the
+        // station's own statement of what it cannot see, valid as long as
+        // the publication.
+        let publication = self.live?;
+        for draft in drafts.iter_mut().filter(|d| d.credits.display.is_empty()) {
+            draft.credits.display = vec![self.station.name.clone()];
+            draft.credits.spoken = vec![self.station.name.clone()];
+            draft.credits.expires = Some(publication.valid_until_unix);
+        }
         Some(drafts)
     }
 
@@ -339,6 +388,56 @@ impl Compiler<'_> {
             PageBody::Patches { items: vec![item] },
             credits,
         ))
+    }
+
+    /// The Local Forecast for when the scene airs, in the station zone,
+    /// `LIMITS.forecast_lines` lines to a page; every page is credited to
+    /// the sources of its own lines.
+    pub(crate) fn local_forecast(&self) -> Vec<Draft> {
+        let Some(publication) = self.live else {
+            return Vec::new();
+        };
+        let forecast =
+            crate::forecast::local_forecast(publication, self.air_unix, &self.station.zone);
+        let lines: Vec<(usize, &ForecastLine)> = forecast
+            .periods
+            .iter()
+            .enumerate()
+            .flat_map(|(i, p)| p.lines.iter().map(move |l| (i, l)))
+            .collect();
+        lines
+            .chunks(LIMITS.forecast_lines.max(1))
+            .map(|chunk| {
+                let part = forecast_part(chunk, &forecast);
+                let credits = forecast_credits(publication, &part);
+                Draft::sourced(
+                    LOCAL_FORECAST_TITLE,
+                    PageBody::LocalForecast { forecast: part },
+                    credits,
+                )
+            })
+            .collect()
+    }
+
+    /// The Extended Forecast: today and the next two days.
+    pub(crate) fn extended_forecast(&self) -> Vec<Draft> {
+        let Some(publication) = self.live else {
+            return Vec::new();
+        };
+        let forecast =
+            crate::forecast::extended_forecast(publication, self.air_unix, &self.station.zone);
+        if forecast.panels.is_empty() {
+            return Vec::new();
+        }
+        let mut credits = Credits::default();
+        for panel in &forecast.panels {
+            credits.add_ids(publication, &panel.credit_ids, &[]);
+        }
+        vec![Draft::sourced(
+            EXTENDED_FORECAST_TITLE,
+            PageBody::ExtendedForecast { forecast },
+            credits,
+        )]
     }
 
     pub(crate) fn corrections(&self) -> Vec<CorrectionItem> {

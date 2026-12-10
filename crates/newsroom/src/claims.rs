@@ -21,6 +21,11 @@ use crate::store::{Prior, StoredObservation};
 use crate::timeutil::format_rfc3339;
 use crate::util::sha256_hex;
 
+mod drafts;
+
+pub(crate) use drafts::ClaimDraft;
+pub use drafts::ids_by_key;
+
 /// `kind` in the provenance schema.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClaimKind {
@@ -235,9 +240,10 @@ fn label<T: serde::Serialize>(v: &T) -> String {
 }
 
 /// Every claim of a derivation.
-pub fn claims(
+pub(crate) fn claims(
     cfg: &Config,
     views: &Views,
+    drafts: &[ClaimDraft],
     credits: &[Credit],
     lineage: &LineageBook,
     prior: &Prior,
@@ -254,6 +260,19 @@ pub fn claims(
     b.security(views);
     b.publications(views);
     b.services(views);
+    for d in drafts {
+        b.push(
+            &d.key,
+            &d.key,
+            d.predicate,
+            d.value.clone(),
+            &d.text,
+            d.kind,
+            d.credit_ids.clone(),
+            false,
+            None,
+        );
+    }
     b.out
 }
 
@@ -424,35 +443,6 @@ impl Builder<'_> {
                 &key,
                 &key,
                 "advisory",
-                value,
-                &text,
-                ClaimKind::External,
-                ids,
-                false,
-                None,
-            );
-        }
-        for i in &views.news {
-            let key = format!("news:{}", i.story_id);
-            let text = format!("{} reports: {}", self.names(&i.credit_ids), i.title);
-            // The relevance rule, version and signal that admitted it, read
-            // against the publisher of its first credit.
-            let source = i
-                .credit_ids
-                .first()
-                .and_then(|id| self.credits.get(id.as_str()));
-            let relevance = source.and_then(|c| {
-                let rule = &self.cfg.relevance;
-                rule.admit(&c.source_id, &i.title, &i.cve_ids)
-                    .map(|s| rule.stamp(&s))
-            });
-            let value = json!({"title": i.title, "cve_ids": i.cve_ids,
-                "published": i.published_unix.map(format_rfc3339), "relevance": relevance});
-            let ids = joined(&i.credit_ids, &i.overflow_credit_ids);
-            self.push(
-                &key,
-                &key,
-                "reported",
                 value,
                 &text,
                 ClaimKind::External,

@@ -192,7 +192,7 @@ pub fn check(cfg: &Config, o: &StoredObservation, as_of: i64) -> Result<(), Reje
     if as_of - o.last_received > rules::evidence_max_age(source, &o.obs.payload) {
         return Err(Rejection::Stale);
     }
-    if withdrawn(&o.obs.payload) {
+    if o.withdrawn() {
         return Err(Rejection::Withdrawn);
     }
     Ok(())

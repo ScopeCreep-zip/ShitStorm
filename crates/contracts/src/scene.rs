@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::Fallback;
 use crate::publication::{
     AdvisoryItem, BulletinItem, CorrectionItem, IncidentItem, KevTrend, MediaItem, NewsItem,
-    OutageItem, PatchItem, Scope, ScopeAssessment, VulnerabilityCard,
+    OutageItem, PatchItem, PublishedClaim, Scope, ScopeAssessment, VulnerabilityCard,
 };
 
 /// Everything needed to render and narrate one ten-minute block.
@@ -100,6 +100,10 @@ pub struct Page {
     /// pages.
     #[serde(default)]
     pub expires_unix: Option<i64>,
+    /// The published claims the page's items name by id (a card's
+    /// `action_claim_id`), so the page can show and speak their text.
+    #[serde(default)]
+    pub claims: Vec<PublishedClaim>,
 }
 
 /// Typed page content. Text inside the items is bounded plain text; nothing
@@ -162,6 +166,14 @@ pub enum PageBody {
     Correction {
         item: CorrectionItem,
     },
+    /// The Local Forecast (R08): period paragraphs of forecast lines.
+    LocalForecast {
+        forecast: LocalForecast,
+    },
+    /// The Extended Forecast (R03): three day panels.
+    ExtendedForecast {
+        forecast: ExtendedForecast,
+    },
     /// Security on the 8s recap (04 "Programming clock": 15 s recap): the
     /// briefing's own items once more, one line each, so the last part
     /// summarises the briefing instead of repeating a page of it.
@@ -176,6 +188,64 @@ pub enum PageBody {
         action: Option<Box<PatchItem>>,
         guidance: Option<String>,
     },
+}
+
+/// The Local Forecast page (05 R08): plain-language period paragraphs
+/// ("This evening", "Tonight", "Tomorrow"), each line one station sentence
+/// in the forecast lexicon's words with its sources named in the text, so
+/// the line is shown and spoken as is. Built only from typed evidence: a
+/// period with nothing scheduled or observed is left out, never filled.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LocalForecast {
+    pub periods: Vec<ForecastPeriod>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForecastPeriod {
+    /// "This evening", "Tonight", "Tomorrow", or a weekday name.
+    pub label: String,
+    pub lines: Vec<ForecastLine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForecastLine {
+    /// The sentence as shown and said, without its sources: the page's
+    /// credits band names them, as on the WS4000 Local Forecast, and the
+    /// narration closes the page with one sentence naming them.
+    pub text: String,
+    /// Publication credits behind the sentence; empty only for an unknown
+    /// ("visibility poor") line, which rests on no evidence.
+    pub credit_ids: Vec<String>,
+    /// Canonical ids of the records the line counts or names.
+    pub evidence_ids: Vec<String>,
+}
+
+/// The Extended Forecast page (05 R03): three tall panels, today and the
+/// next two days in the station zone.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtendedForecast {
+    pub panels: Vec<ForecastPanel>,
+}
+
+/// One R03 panel: day label, sky icon, condition and at most two figures.
+/// A future day shows only what is scheduled for it (published deadlines,
+/// the vendor patch calendar); with nothing scheduled its sky is the
+/// unknown one, never calm.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForecastPanel {
+    /// Three-letter weekday, upper case ("WED").
+    pub day_label: String,
+    /// ISO date of the day in the station zone.
+    pub date: String,
+    /// Sky asset id from the forecast lexicon (`sky.watch`), and the
+    /// acquired icon to draw until that asset exists (`mosaic.notice`).
+    pub sky_icon: String,
+    pub fallback_icon: String,
+    /// Condition label from the lexicon ("WATCH", "VISIBILITY POOR").
+    pub condition: String,
+    /// "6 patch deadlines", "Patch Tuesday": at most two.
+    pub figures: Vec<String>,
+    pub credit_ids: Vec<String>,
 }
 
 /// One source on a source-status page.

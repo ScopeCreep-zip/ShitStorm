@@ -16,7 +16,7 @@ use station_contracts::scene::{Page, PageBody, RejectedPage};
 
 use crate::present::PageCheck;
 use crate::sourced::Credits;
-use crate::{Compiler, Draft, MIN_PAGE_SECONDS, READING_WORDS_PER_MINUTE, body_words};
+use crate::{Compiler, Draft, READING_WORDS_PER_MINUTE, body_words};
 
 /// Splitting halves a page each round, so this bounds the work for any
 /// page count a ten-minute slot can hold.
@@ -31,14 +31,23 @@ pub(crate) struct SceneInfo<'s> {
 }
 
 impl Compiler<'_> {
-    pub(crate) fn min_frames(&self) -> u64 {
-        MIN_PAGE_SECONDS * self.fps
+    /// The shortest a page of `product_id` may be on screen: 10 s, the
+    /// ident 8 s (`layouts.json` `rules.minimum_page_seconds` and
+    /// `minimum_page_exceptions`, 04:43). Briefing parts have the fixed
+    /// lengths of the flavor contract instead.
+    pub(crate) fn min_frames(&self, product_id: &str) -> u64 {
+        u64::from(self.design.layouts.minimum_page_seconds(product_id)) * self.fps
     }
 
     /// The presenter's view of page `index` of `pages` in `info`'s scene.
     /// Built from copies of the compiler's fields so the presenter can be
     /// borrowed while the view is alive.
-    fn page_check<'p>(&self, info: SceneInfo<'p>, pages: &'p [Page], index: usize) -> PageCheck<'p>
+    pub(crate) fn page_check<'p>(
+        &self,
+        info: SceneInfo<'p>,
+        pages: &'p [Page],
+        index: usize,
+    ) -> PageCheck<'p>
     where
         Self: 'p,
     {
@@ -71,7 +80,7 @@ impl Compiler<'_> {
                 let narration = self.presenter.narration_frames(&check);
                 let reading =
                     body_words(&drafts[index].body) * 60 * self.fps / READING_WORDS_PER_MINUTE;
-                reading.max(narration).max(self.min_frames())
+                reading.max(narration).max(self.min_frames(info.product_id))
             })
             .collect()
     }
@@ -138,6 +147,12 @@ impl Compiler<'_> {
             };
             let draft = drafts.remove(index);
             match self.split(&draft) {
+                // A Local Forecast continues after the product's own pages,
+                // so it never pushes the product off the air.
+                Some((first, second)) if matches!(draft.body, PageBody::LocalForecast { .. }) => {
+                    drafts.insert(index, first);
+                    drafts.push(second);
+                }
                 Some((first, second)) => {
                     drafts.insert(index, second);
                     drafts.insert(index, first);
@@ -173,7 +188,7 @@ impl Compiler<'_> {
 
     /// Two pages holding the first and second half of a draft's items, each
     /// with its own credits; `None` for a page of one item.
-    fn split(&self, draft: &Draft) -> Option<(Draft, Draft)> {
+    pub(crate) fn split(&self, draft: &Draft) -> Option<(Draft, Draft)> {
         let sourced = |items_a, items_b, credits_a: Credits, credits_b: Credits| {
             Some((
                 Draft::sourced(&draft.title, items_a, credits_a),
@@ -244,7 +259,42 @@ impl Compiler<'_> {
                     draft.credits.clone(),
                 )
             }
+            PageBody::LocalForecast { forecast } => {
+                let lines: Vec<(usize, &station_contracts::scene::ForecastLine)> = forecast
+                    .periods
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(i, p)| p.lines.iter().map(move |l| (i, l)))
+                    .collect();
+                if lines.len() < 2 {
+                    return None;
+                }
+                // Break between periods when one is near the middle, else
+                // between lines; a line is never cut.
+                let middle = lines.len().div_ceil(2);
+                let cut = (1..lines.len())
+                    .filter(|&k| lines[k].0 != lines[k - 1].0)
+                    .min_by_key(|k| k.abs_diff(middle))
+                    .unwrap_or(middle);
+                let (a, b) = lines.split_at(cut);
+                let (a, b) = (
+                    crate::views::forecast_part(a, forecast),
+                    crate::views::forecast_part(b, forecast),
+                );
+                let credits = |part: &station_contracts::scene::LocalForecast| match publication {
+                    Some(p) => crate::views::forecast_credits(p, part),
+                    None => draft.credits.clone(),
+                };
+                let (credits_a, credits_b) = (credits(&a), credits(&b));
+                sourced(
+                    PageBody::LocalForecast { forecast: a },
+                    PageBody::LocalForecast { forecast: b },
+                    credits_a,
+                    credits_b,
+                )
+            }
             PageBody::Ident { .. }
+            | PageBody::ExtendedForecast { .. }
             | PageBody::Trend { .. }
             | PageBody::Tip { .. }
             | PageBody::Bulletin { .. }

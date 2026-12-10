@@ -251,6 +251,8 @@ mod tests {
             "2026-13-01T00:00:00Z",
             "2026-12-09",
             "0001-01-01T00:00:00Z",
+            // Ubuntu notices.json `published`: no zone, so no instant.
+            "2026-12-10T03:46:37.068801",
             "١٢",
         ] {
             assert_eq!(normalize(bad), None, "{bad}");

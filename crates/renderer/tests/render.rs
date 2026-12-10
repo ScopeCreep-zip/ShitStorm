@@ -13,6 +13,8 @@ mod design;
 mod extreme;
 #[path = "render/golden.rs"]
 mod golden;
+#[path = "render/layout_plan.rs"]
+mod layout_plan;
 #[path = "render/overlays.rs"]
 mod overlays;
 #[path = "render/world_map.rs"]

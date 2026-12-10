@@ -7,7 +7,6 @@ use crate::canvas::{
     ALERT_RED, BEVEL_DARK, BEVEL_LIGHT, CREAM, GOLD, GRAY, PALE_BLUE, PANEL_FRAME, Painter, Rgb,
     Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE,
 };
-use crate::text::Face::Display;
 use station_contracts::publication::{
     ActionUrgency, CurrentCondition, ScopeAssessment, StrategicSignificance, ThreatOutlook,
 };
@@ -85,7 +84,7 @@ fn as_of(row: &ScopeAssessment) -> String {
 }
 
 /// Audience panels per page (R03).
-const PANELS: usize = 3;
+pub(super) const PANELS: usize = 3;
 
 /// How many assessment rows a conditions page draws: one audience as the
 /// dominant page (R02), otherwise up to three panels (R03).
@@ -97,7 +96,6 @@ pub(super) fn conditions(p: &mut Painter, context: &PageContext, rows: &[ScopeAs
     match rows {
         [] => {
             p.text_center(
-                Display,
                 "NO ASSESSMENTS",
                 LEFT.midpoint(RIGHT),
                 TOP + 200.0,
@@ -130,12 +128,10 @@ const MEASURE_LEFT: f32 = 820.0;
 fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
     let (label, shape, color) = current_status(row.current);
     let label = upper(label);
-    let (lines, _) = p
-        .fonts
-        .wrap(Display, &label, PRIMARY_PX, &[ILLUSTRATION_ROOM], 2);
+    let (lines, _) = p.fonts.wrap(&label, PRIMARY_PX, &[ILLUSTRATION_ROOM], 2);
     let mut y = TOP + 70.0;
     for line in &lines {
-        p.text_center(Display, line, ILLUSTRATION_CENTER, y, PRIMARY_PX, WHITE);
+        p.text_center(line, ILLUSTRATION_CENTER, y, PRIMARY_PX, WHITE);
         y += 64.0;
     }
     let scale = 8;
@@ -155,7 +151,6 @@ fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
         ),
     }
     p.text_center(
-        Display,
         "OBSERVED NOW",
         ILLUSTRATION_CENTER,
         body_bottom(p) - 30.0,
@@ -171,14 +166,7 @@ fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
     );
 
     let scope = upper(row.scope.label());
-    p.text(
-        Display,
-        &scope,
-        MEASURE_LEFT,
-        TOP + 60.0,
-        SECONDARY_PX,
-        TITLE_YELLOW,
-    );
+    p.text(&scope, MEASURE_LEFT, TOP + 60.0, SECONDARY_PX, TITLE_YELLOW);
     let span = (MEASURE_LEFT, RIGHT);
     let ink = (CREAM, WHITE);
     let count = |n: u32| thousands(u64::from(n));
@@ -210,11 +198,34 @@ fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
 }
 
 // R03: three tall bordered panels.
-const PANEL_TOP: f32 = TOP + 4.0;
+pub(super) const PANEL_TOP: f32 = TOP + 4.0;
 const PANEL_GAP: f32 = 34.0;
 const PANEL_FILL_HI: Rgb = [0x3a, 0x5c, 0xc4];
 const PANEL_FILL_LO: Rgb = [0x1a, 0x32, 0x86];
 const PANEL_LEADING: f32 = 48.0;
+
+/// Draw the bordered box of R03 panel `index` (of three) in a banded
+/// `fill`, with its drop shadow; returns its left edge and width.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "three panels inside the 1920px frame"
+)]
+pub(super) fn panel_box(p: &mut Painter, index: usize, fill: (Rgb, Rgb)) -> (f32, f32) {
+    let width = (RIGHT - LEFT - 2.0 * PANEL_GAP) / PANELS as f32;
+    let left = LEFT + index as f32 * (width + PANEL_GAP);
+    let (box_x, box_y, box_w, box_h) = (
+        left as i32,
+        PANEL_TOP as i32,
+        width as i32,
+        (body_bottom(p) - PANEL_TOP) as i32,
+    );
+    p.rect(box_x + 6, box_y + 6, box_w, box_h, BEVEL_DARK);
+    p.bands(box_x, box_y, box_w, box_h, fill.0, fill.1, 34);
+    p.outline(box_x, box_y, box_w, box_h, 3, BEVEL_LIGHT);
+    p.outline(box_x + 3, box_y + 3, box_w - 6, box_h - 6, 2, PANEL_FRAME);
+    (left, width)
+}
 
 /// One audience panel (R03): audience at the top, a small shaded icon, the
 /// observed condition, then the threat outlook and the evidence time.
@@ -225,37 +236,19 @@ const PANEL_LEADING: f32 = 48.0;
     reason = "three panels and sprites at most 256px per side at scale three fit the 1920x1080 frame"
 )]
 fn panel(p: &mut Painter, context: &PageContext, row: &ScopeAssessment, index: usize) {
-    let width = (RIGHT - LEFT - 2.0 * PANEL_GAP) / PANELS as f32;
-    let left = LEFT + index as f32 * (width + PANEL_GAP);
-    let (box_x, box_y, box_w, box_h) = (
-        left as i32,
-        PANEL_TOP as i32,
-        width as i32,
-        (body_bottom(p) - PANEL_TOP) as i32,
-    );
-    p.rect(box_x + 6, box_y + 6, box_w, box_h, BEVEL_DARK);
-    p.bands(box_x, box_y, box_w, box_h, PANEL_FILL_HI, PANEL_FILL_LO, 34);
-    p.outline(box_x, box_y, box_w, box_h, 3, BEVEL_LIGHT);
-    p.outline(box_x + 3, box_y + 3, box_w - 6, box_h - 6, 2, PANEL_FRAME);
+    let (left, width) = panel_box(p, index, (PANEL_FILL_HI, PANEL_FILL_LO));
     let center = left + width / 2.0;
     let room = width - 40.0;
 
     let scope = upper(row.scope.label());
-    let (lines, _) = p.fonts.wrap(Display, &scope, BODY_PX, &[room], 2);
+    let (lines, _) = p.fonts.wrap(&scope, BODY_PX, &[room], 2);
     let first = if lines.len() > 1 {
         PANEL_TOP + 46.0
     } else {
         PANEL_TOP + 64.0
     };
     for (n, line) in lines.iter().enumerate() {
-        p.text_center(
-            Display,
-            line,
-            center,
-            first + n as f32 * 44.0,
-            BODY_PX,
-            TITLE_YELLOW,
-        );
+        p.text_center(line, center, first + n as f32 * 44.0, BODY_PX, TITLE_YELLOW);
     }
     let scale = 3;
     let (label, shape, color) = current_status(row.current);
@@ -269,49 +262,33 @@ fn panel(p: &mut Painter, context: &PageContext, row: &ScopeAssessment, index: u
     }
 
     let mut y = PANEL_TOP + 210.0;
-    p.text_center(Display, "NOW", center, y, META_PX, HEADING_INK);
-    let (lines, _) = p.fonts.wrap(Display, &upper(label), BODY_PX, &[room], 2);
+    p.text_center("NOW", center, y, META_PX, HEADING_INK);
+    let (lines, _) = p.fonts.wrap(&upper(label), BODY_PX, &[room], 2);
     y += 44.0;
     for (n, line) in lines.iter().enumerate() {
-        p.text_center(
-            Display,
-            line,
-            center,
-            y + n as f32 * PANEL_LEADING,
-            BODY_PX,
-            WHITE,
-        );
+        p.text_center(line, center, y + n as f32 * PANEL_LEADING, BODY_PX, WHITE);
     }
 
     let mut y = PANEL_TOP + 350.0;
-    p.text_center(Display, "OUTLOOK", center, y, META_PX, HEADING_INK);
+    p.text_center("OUTLOOK", center, y, META_PX, HEADING_INK);
     let (label, shape, color) = outlook_status(row.outlook);
     let mark = 44.0;
-    let (lines, _) = p
-        .fonts
-        .wrap(Display, &upper(label), BODY_PX, &[room - mark], 2);
+    let (lines, _) = p.fonts.wrap(&upper(label), BODY_PX, &[room - mark], 2);
     y += 44.0;
     for (n, line) in lines.iter().enumerate() {
-        let line_width = p.measure(Display, line, BODY_PX);
+        let line_width = p.measure(line, BODY_PX);
         let baseline = y + n as f32 * PANEL_LEADING;
         if n == 0 {
             let x = center - f32::midpoint(line_width, mark);
             p.shape(shape, x + 16.0, baseline - 15.0, 16.0, color);
-            p.text(Display, line, x + mark, baseline, BODY_PX, WHITE);
+            p.text(line, x + mark, baseline, BODY_PX, WHITE);
         } else {
-            p.text_center(Display, line, center, baseline, BODY_PX, WHITE);
+            p.text_center(line, center, baseline, BODY_PX, WHITE);
         }
     }
     let evidence = as_of(row);
-    if !p.fits_whole(Display, &evidence, META_PX, room) {
+    if !p.fits_whole(&evidence, META_PX, room) {
         return;
     }
-    p.text_center(
-        Display,
-        &evidence,
-        center,
-        body_bottom(p) - 22.0,
-        META_PX,
-        PALE_BLUE,
-    );
+    p.text_center(&evidence, center, body_bottom(p) - 22.0, META_PX, PALE_BLUE);
 }

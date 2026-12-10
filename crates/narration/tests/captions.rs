@@ -8,7 +8,7 @@ use station_contracts::scene::*;
 use station_narration::caption::{
     self, CaptionFit, MIN_CAPTION_PART_MS, READING_WPM, reading_samples, retime_caption_parts,
 };
-use station_narration::compile::GUARD_MS;
+use station_narration::compile::{GUARD_MS, TRANSITION_FRAMES};
 use station_narration::page_speech_samples;
 
 /// The evergreen tip that aired cut short as "...subscribe to security
@@ -179,7 +179,10 @@ fn page_speech_samples_is_the_span_the_page_speaks() {
         &e.tb,
         &mut TestBand,
     );
-    assert_eq!(wanted, span + 2 * guard);
+    let quiet = e.tb.frame_to_sample(TRANSITION_FRAMES);
+    assert_eq!(wanted, span + 2 * guard + quiet);
+    // Nothing is said during the page's opening transition.
+    assert!(cues[0].start_sample >= quiet + guard);
     // A page with nothing to say wants no time.
     let silent = scene(
         "up-next",

@@ -8,8 +8,8 @@ pub use station_contracts::scene::{BlockPlan, Page, PageBody, Scene, SourceRow, 
 pub use station_contracts::{Design, Fallback};
 pub use station_playout::compile_block;
 pub use station_products::{
-    AiredHistory, BULLETIN_COOLDOWN_SECONDS, BULLETIN_MAX_SECONDS, LIMITS, MIN_PAGE_SECONDS,
-    PageCheck, Presenter, Station, check_plan, compile, compile_with_history, needs_credit,
+    AiredHistory, BULLETIN_COOLDOWN_SECONDS, BULLETIN_MAX_SECONDS, LIMITS, PageCheck, Presenter,
+    Station, check_plan, compile, compile_with_history, needs_credit,
 };
 
 /// A presenter for compiler tests: accepts every page and asks no narration
@@ -107,6 +107,7 @@ pub fn publication(n: usize) -> Publication {
                 outlook_event_count: 1,
                 evidence_unix: Some(NOW - 600),
                 credit_ids: ids("kev"),
+                unknown_reason: None,
                 ..ScopeAssessment::unknown(scope)
             });
         }
@@ -231,6 +232,7 @@ pub fn publication(n: usize) -> Publication {
             credit("outages", "Example Outage Monitor"),
             credit("media", "Example Media Index"),
         ],
+        claims: Vec::new(),
         views,
     }
 }
@@ -285,6 +287,8 @@ pub fn kind(body: &PageBody) -> &'static str {
         PageBody::Bulletin { .. } => "bulletin",
         PageBody::Correction { .. } => "correction",
         PageBody::Recap { .. } => "recap",
+        PageBody::LocalForecast { .. } => "local_forecast",
+        PageBody::ExtendedForecast { .. } => "extended_forecast",
     }
 }
 

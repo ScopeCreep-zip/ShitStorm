@@ -6,6 +6,7 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
+use station_contracts::extension::Facts;
 use station_contracts::observation::{Payload, RansomwareUse, Severity};
 use station_contracts::publication::{
     Obligation, PatchItem, Recommendation, Scope, VulnerabilityCard,
@@ -183,6 +184,10 @@ impl<'a> Deriver<'a> {
                 card.kev_due_date.clone_from(&k.due_date);
                 card.known_ransomware_use =
                     (k.ransomware_use == RansomwareUse::Known).then_some(true);
+                card.kev_forensic_triage = o.facts.iter().find_map(|f| match f {
+                    Facts::KevTriage { forensic_triage } => Some(*forensic_triage),
+                    _ => None,
+                });
                 candidates.push(Candidate {
                     priority: 0,
                     domain: Domain::KnownExploitation,
@@ -191,6 +196,7 @@ impl<'a> Deriver<'a> {
             }
             let recs: &[_] = records.get(cve).map_or(&[], Vec::as_slice);
             self.card_records(&mut card, &mut candidates, recs);
+            Self::card_ssvc(&mut card, &mut candidates, recs);
             if let Some(&o) = epss.get(cve)
                 && let Payload::Epss(e) = &o.obs.payload
             {
@@ -217,6 +223,7 @@ impl<'a> Deriver<'a> {
                 ledger.insert(format!("kev:{cve}"), kev_ledger_item(cve, source, added));
             }
             ledger.insert(format!("card:{cve}"), card_ledger_item(&card, &candidates));
+            self.card_guidance(&card, kev.members.get(cve).copied(), recs);
             cards.push(card);
         }
         cards
@@ -292,6 +299,33 @@ impl<'a> Deriver<'a> {
             candidates.push(Candidate {
                 priority: 2,
                 domain: Domain::AffectedVersions,
+                obs: o,
+            });
+        }
+    }
+
+    /// CISA's SSVC assessment from the highest-ranked live record that
+    /// carries one (sidecar facts), credited as attributed evidence. The
+    /// parser sends none for a rejected CVE record.
+    fn card_ssvc(
+        card: &mut VulnerabilityCard,
+        candidates: &mut Vec<Candidate<'a>>,
+        recs: &[&'a StoredObservation],
+    ) {
+        let found = recs.iter().find_map(|&o| {
+            o.facts.iter().find_map(|f| match f {
+                Facts::Ssvc(s) => Some((o, s)),
+                _ => None,
+            })
+        });
+        let Some((o, ssvc)) = found else {
+            return;
+        };
+        card.ssvc = Some(ssvc.clone());
+        if candidates.iter().all(|c| c.obs.id != o.id) {
+            candidates.push(Candidate {
+                priority: 2,
+                domain: Domain::Attributed,
                 obs: o,
             });
         }

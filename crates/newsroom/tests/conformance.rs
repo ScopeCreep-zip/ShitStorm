@@ -223,7 +223,7 @@ fn patch_items_carry_their_recommendation_and_drive_action_urgency() {
         r.affected_population
             .as_deref()
             .unwrap()
-            .contains("BOD 22-01")
+            .contains("BOD 26-04")
     );
     let vendor = d
         .views

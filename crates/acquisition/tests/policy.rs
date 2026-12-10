@@ -1279,7 +1279,7 @@ fn what_the_broker_spools_the_parser_accepts() {
         std::fs::read_to_string(state.0.join(format!("spool/observations/{id}.jsonl")))
             .unwrap()
             .lines()
-            .map(|l| serde_json::from_str(l).unwrap())
+            .filter_map(|l| serde_json::from_str(l).ok()) // skips KEV sidecars
             .collect()
     };
     let kev_obs = read(&kev_id);

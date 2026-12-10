@@ -3,9 +3,8 @@ use super::chrome::{BODY_PX, LEFT, META_PX, RIGHT, chrome_until, column_header, 
 use crate::canvas::{CREAM, PALE_BLUE, Painter, Rgb, Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE};
 use crate::map;
 use crate::map::{Mark, View, WorldMap};
-use crate::text::Face::Display;
 use crate::text::Fonts;
-use crate::{PANEL_BOTTOM, PageContext, SAFE_LEFT, SAFE_RIGHT, TITLE_BOTTOM, TITLE_TOP};
+use crate::{PageContext, TITLE_BOTTOM, TITLE_TOP};
 use station_contracts::publication::{IncidentItem, IncidentPhase, IncidentSeverity, OutageItem};
 use station_contracts::scene::Page;
 use station_products::time;
@@ -45,7 +44,7 @@ const INCIDENT_PITCH_GAP: f32 = 20.0;
 
 fn incident_title_lines(fonts: &mut Fonts, item: &IncidentItem) -> Vec<String> {
     fonts
-        .wrap(Display, &upper(&item.title), BODY_PX, &[RIGHT - LEFT], 2)
+        .wrap(&upper(&item.title), BODY_PX, &[RIGHT - LEFT], 2)
         .0
 }
 
@@ -89,32 +88,24 @@ pub(super) fn incidents(p: &mut Painter, items: &[IncidentItem]) {
         // The provider is the source of the report: step down, do not cut.
         let room = INCIDENT_STATUS_X - LEFT - 24.0;
         let px = p
-            .fit(Display, &item.provider, &[BODY_PX, 36.0, META_PX], room)
+            .fit(&item.provider, &[BODY_PX, 36.0, META_PX], room)
             .unwrap_or(META_PX);
-        p.text_whole(Display, &item.provider, LEFT, y, px, room, TITLE_YELLOW);
+        p.text_whole(&item.provider, LEFT, y, px, room, TITLE_YELLOW);
         let (label, shape, color) = incident_status(item.phase);
         p.shape(shape, INCIDENT_STATUS_X + 14.0, y - 15.0, 15.0, color);
-        p.text(Display, label, INCIDENT_STATUS_X + 42.0, y, BODY_PX, WHITE);
+        p.text(label, INCIDENT_STATUS_X + 42.0, y, BODY_PX, WHITE);
         p.text(
-            Display,
             severity_word(item.provider_severity),
             INCIDENT_SEVERITY_X,
             y,
             BODY_PX,
             WHITE,
         );
-        p.text_right(
-            Display,
-            &short_time(item.updated_unix),
-            RIGHT,
-            y,
-            BODY_PX,
-            CREAM,
-        );
+        p.text_right(&short_time(item.updated_unix), RIGHT, y, BODY_PX, CREAM);
         let lines = incident_title_lines(p.fonts, item);
         for (index, line) in lines.iter().enumerate() {
             let baseline = y + LEADING * (index + 1) as f32;
-            p.text(Display, line, LEFT, baseline, BODY_PX, PALE_BLUE);
+            p.text(line, LEFT, baseline, BODY_PX, PALE_BLUE);
         }
         y += LEADING * (lines.len().max(1) + 1) as f32 + INCIDENT_PITCH_GAP;
     }
@@ -154,7 +145,6 @@ pub(super) fn outages(p: &mut Painter, items: &[OutageItem]) {
     for (index, item) in items.iter().enumerate() {
         let y = row(index);
         p.text_whole(
-            Display,
             &upper(&item.entity_name),
             LEFT,
             y,
@@ -164,7 +154,6 @@ pub(super) fn outages(p: &mut Painter, items: &[OutageItem]) {
         );
         // Codes (ISO 3166, AS numbers) exactly as published.
         p.text_whole(
-            Display,
             &item.entity_code,
             OUTAGE_CODE_X,
             y,
@@ -174,15 +163,16 @@ pub(super) fn outages(p: &mut Painter, items: &[OutageItem]) {
         );
         let (label, shape, color) = outage_status(item.ongoing);
         p.shape(shape, OUTAGE_STATUS_X + 14.0, y - 15.0, 15.0, color);
-        p.text(Display, label, OUTAGE_STATUS_X + 42.0, y, BODY_PX, WHITE);
-        p.text_right(Display, &outage_interval(item), RIGHT, y, BODY_PX, CREAM);
+        p.text(label, OUTAGE_STATUS_X + 42.0, y, BODY_PX, WHITE);
+        p.text_right(&outage_interval(item), RIGHT, y, BODY_PX, CREAM);
     }
 }
 
 // Map pages: the map fills the content width from the heading field to the
 // footer strip (R05); the legend sits in the heading field.
-pub(crate) const MAP_RECT: [i32; 4] = [SAFE_LEFT, 174, SAFE_RIGHT - SAFE_LEFT, 538];
-const FOOTER_TOP: i32 = 712;
+/// The map fills the body region inside its bevel; credits are below it
+/// in their own region.
+pub(crate) const MAP_RECT: [i32; 4] = crate::geometry::CONTENT_CLIP;
 const LEGEND_LEFT: f32 = 900.0;
 /// The world view drops the high Arctic so land fills more of the frame.
 const WORLD_NORTH: f32 = 75.0;
@@ -190,8 +180,8 @@ const WORLD_SOUTH: f32 = -57.0;
 
 fn mark_shape(mark: Mark) -> (Shape, Rgb) {
     match mark {
-        Mark::Ongoing => (Shape::Diamond, WARNING_ORANGE),
-        Mark::Regional => (Shape::TriangleOutline, WARNING_ORANGE),
+        Mark::Ongoing => (Shape::Diamond, map::ONGOING_FILL),
+        Mark::Regional => (Shape::TriangleOutline, map::ONGOING_FILL),
         Mark::Ended => (Shape::Ring, PALE_BLUE),
     }
 }
@@ -250,14 +240,14 @@ fn legend(p: &mut Painter) {
         let mut x = LEGEND_LEFT;
         for (mark, label) in *keys {
             map::swatch(p, *mark, x as i32, (baseline - 24.0) as i32, 26);
-            x = p.text(Display, label, x + 36.0, baseline, META_PX, WHITE) + 22.0;
+            x = p.text(label, x + 36.0, baseline, META_PX, WHITE) + 22.0;
         }
     }
 }
 
 /// A measured-outage page with geography (R05 radar, R07 regional): the
-/// map at full content width with names placed on it; the footer strip
-/// below keeps source and time. Items without geography are counted in the
+/// map fills the body with names placed on it; the credits region below
+/// keeps source and time. Items without geography are counted in the
 /// footer for a text page of their own.
 pub(super) fn map_page(
     p: &mut Painter,
@@ -272,6 +262,7 @@ pub(super) fn map_page(
     };
     chrome_until(p, context, &page.title, LEGEND_LEFT - 32.0);
     legend(p);
+    super::panels(p, &page.body);
     let placed: Vec<(&OutageItem, usize, Mark)> = items
         .iter()
         .filter_map(|item| outage_mark(world, item).map(|(i, m)| (item, i, m)))
@@ -290,13 +281,20 @@ pub(super) fn map_page(
     };
     map::draw(p, world, &view, &marks);
     labels(p, world, &view, &placed);
-
-    p.panel(
-        SAFE_LEFT,
-        FOOTER_TOP,
-        SAFE_RIGHT - SAFE_LEFT,
-        PANEL_BOTTOM - FOOTER_TOP,
+    let [mx, my, _, mh] = MAP_RECT;
+    let (credit_x, credit_y) = (f64::from(mx + 16), f64::from(my + mh - 16));
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "frame coordinates below 1920 are exact in f32"
+    )]
+    p.text(
+        map::CREDIT,
+        credit_x as f32,
+        credit_y as f32,
+        META_PX,
+        WHITE,
     );
+
     let hidden = items.len() - placed.len();
     if hidden > 0 {
         p.fonts.record.push(crate::validate::Issue::Hidden {
@@ -310,7 +308,7 @@ pub(super) fn map_page(
         context,
         page,
         numbering,
-        Some("Measured connectivity outages by region or network."),
+        Some("Yellow marks scope, not severity. Other areas are unassessed."),
         more.as_deref(),
     );
 }
@@ -373,14 +371,11 @@ fn labels(p: &mut Painter, world: &WorldMap, view: &View, placed: &[(&OutageItem
     let mut taken: Vec<[f32; 4]> = Vec::new();
     for (item, index, mark) in placed {
         let name = upper(&item.entity_name);
-        if !p.fits_whole(Display, &name, NAME_PX, 480.0) {
+        if !p.fits_whole(&name, NAME_PX, 480.0) {
             continue;
         }
         let interval = format!("{} UTC", outage_interval(item));
-        let width = p
-            .measure(Display, &name, NAME_PX)
-            .max(p.measure(Display, &interval, META_PX))
-            + 40.0;
+        let width = p.measure(&name, NAME_PX).max(p.measure(&interval, META_PX)) + 40.0;
         let (lx, ly) = view.frame(world.countries[*index].label);
         // Beside the label point first, then above or below it, then to
         // its left: the first place that overlaps no other label.
@@ -408,7 +403,7 @@ fn labels(p: &mut Painter, world: &WorldMap, view: &View, placed: &[(&OutageItem
         let (shape, color) = mark_shape(*mark);
         p.shape(shape, x + 14.0, y - 13.0, 17.0, crate::canvas::BLACK);
         p.shape(shape, x + 12.0, y - 15.0, 14.0, color);
-        p.text(Display, &name, x + 36.0, y, NAME_PX, WHITE);
-        p.text(Display, &interval, x + 36.0, y + 38.0, META_PX, CREAM);
+        p.text(&name, x + 36.0, y, NAME_PX, WHITE);
+        p.text(&interval, x + 36.0, y + 38.0, META_PX, CREAM);
     }
 }

@@ -16,10 +16,11 @@
 //! `rejected/` with a reason file and produces no observations.
 
 use std::fs::{self, File};
-use std::io::{self, BufWriter, Read, Write};
+use std::io::{self, BufWriter, Read, Seek as _, Write};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
+use station_contracts::spool_file::{self, SpoolFileError};
 
 use crate::receipt::is_safe_id;
 use crate::record::{self, CHECK_SUFFIX, RECORD_SUFFIX};
@@ -47,14 +48,9 @@ pub struct Spool {
     acks: PathBuf,
 }
 
-fn is_regular_file(path: &Path) -> bool {
-    fs::symlink_metadata(path)
-        .map(|m| m.file_type().is_file())
-        .unwrap_or(false)
-}
-
-fn hash_file(path: &Path) -> io::Result<(String, u64)> {
-    let mut file = File::open(path)?;
+/// Hash an open body file and rewind it for the parser, so the bytes hashed
+/// are the bytes parsed.
+fn hash_file(file: &mut File) -> io::Result<(String, u64)> {
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     let mut total = 0u64;
@@ -66,6 +62,7 @@ fn hash_file(path: &Path) -> io::Result<(String, u64)> {
         hasher.update(&buf[..n]);
         total += n as u64;
     }
+    file.seek(io::SeekFrom::Start(0))?;
     let hex = format!("{:x}", hasher.finalize());
     Ok((hex, total))
 }
@@ -151,13 +148,20 @@ impl Spool {
         let body_path = dir.join(format!("{stem}.body"));
         let output = self.observations.join(format!("{stem}.jsonl"));
 
-        if is_regular_file(&output) {
+        let committed = match spool_file::open(&output) {
+            Ok(file) => Some(file),
+            Err(e) if e.is_not_found() => None,
+            Err(e) => return Err(e.into()),
+        };
+        if let Some(mut committed) = committed {
             // Already committed by an earlier pass that died before cleanup;
             // finish what that pass would have written after the output.
             if let Ok(receipt) = read_receipt(&receipt_path) {
                 let record_path = self.observations.join(format!("{stem}{RECORD_SUFFIX}"));
-                if !is_regular_file(&record_path) {
-                    let count = fs::read_to_string(&output)?.lines().count();
+                if fs::symlink_metadata(&record_path).is_err() {
+                    let mut text = String::new();
+                    committed.read_to_string(&mut text)?;
+                    let count = text.lines().count();
                     record::write_json(&record_path, &record::accepted(&receipt, count as u64))?;
                 }
             }
@@ -257,12 +261,16 @@ impl Spool {
             )
             .into());
         }
-        if !is_regular_file(body_path) {
-            return Err(
-                ParseError::new("missing_body", "no regular body file beside the receipt").into(),
-            );
-        }
-        let (sha256, bytes) = hash_file(body_path)?;
+        let mut body = match spool_file::open(body_path) {
+            Ok(file) => file,
+            Err(e) if e.is_not_found() => {
+                return Err(
+                    ParseError::new("missing_body", "no body file beside the receipt").into(),
+                );
+            }
+            Err(e) => return Err(unsafe_file(e)),
+        };
+        let (sha256, bytes) = hash_file(&mut body)?;
         if bytes != receipt.bytes || sha256 != receipt.sha256 {
             return Err(ParseError::new(
                 "digest_mismatch",
@@ -276,13 +284,15 @@ impl Spool {
             let mut writer = BufWriter::new(File::create(&tmp)?);
             let mut count = 0u64;
             let mut io_error: Option<io::Error> = None;
-            let parsed = crate::parse_file(body_path, &receipt, limits, &mut |observation| {
-                let written = serde_json::to_writer(&mut writer, &observation)
+            let parsed = crate::parse_open_file(body, body_path, &receipt, limits, &mut |line| {
+                let written = serde_json::to_writer(&mut writer, &line)
                     .map_err(io::Error::from)
                     .and_then(|()| writer.write_all(b"\n"));
                 match written {
                     Ok(()) => {
-                        count += 1;
+                        if matches!(line, crate::Output::Observation(_)) {
+                            count += 1;
+                        }
                         Ok(())
                     }
                     Err(e) => {
@@ -380,12 +390,15 @@ fn remove_pair(receipt_path: &Path, body_path: &Path) -> io::Result<()> {
 
 /// A spool metadata file, at most 64 KiB of UTF-8.
 fn read_bounded(path: &Path) -> Result<String, Outcome> {
-    if !is_regular_file(path) {
-        return Err(ParseError::new("bad_receipt", "receipt is not a regular file").into());
-    }
+    let file = match spool_file::open(path) {
+        Ok(file) => file,
+        Err(e) if e.is_not_found() => {
+            return Err(ParseError::new("bad_receipt", "receipt file is missing").into());
+        }
+        Err(e) => return Err(unsafe_file(e)),
+    };
     let mut text = String::new();
-    File::open(path)?
-        .take(RECEIPT_MAX_BYTES + 1)
+    file.take(RECEIPT_MAX_BYTES + 1)
         .read_to_string(&mut text)
         .map_err(|_| ParseError::new("bad_receipt", "receipt is not UTF-8"))?;
     if text.len() as u64 > RECEIPT_MAX_BYTES {
@@ -398,6 +411,17 @@ fn read_receipt(path: &Path) -> Result<Receipt, Outcome> {
     let text = read_bounded(path)?;
     serde_json::from_str(&text)
         .map_err(|e| ParseError::new("bad_receipt", format!("receipt JSON: {e}")).into())
+}
+
+/// A spool entry that is not a file its writer left (link, FIFO, foreign
+/// owner) is rejected with the cause; any other I/O failure stays an error.
+fn unsafe_file(e: SpoolFileError) -> Outcome {
+    match e {
+        SpoolFileError::Refused { cause, .. } => {
+            ParseError::new("unsafe_file", format!("spool file refused: {cause}")).into()
+        }
+        SpoolFileError::Io { error, .. } => Outcome::Io(error),
+    }
 }
 
 enum Outcome {

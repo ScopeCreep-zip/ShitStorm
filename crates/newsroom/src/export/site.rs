@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use serde_json::{Value, json};
+use station_contracts::aired::AiredStatus;
 use station_contracts::publication::{CorrectionItem, Credit, Publication};
 
 use super::project::headline;
@@ -131,6 +132,21 @@ fn correction_html(c: &CorrectionItem) -> String {
             rev,
             internal(&format!("revisions/{rev}.json"), "as published")
         );
+    }
+    match &c.aired {
+        AiredStatus::Aired(a) => {
+            let _ = write!(
+                out,
+                "<p>Last aired in {} revision {}, {}.</p>",
+                escape(&a.publication_id),
+                a.publication_revision,
+                escape(&format_rfc3339(a.aired_unix))
+            );
+        }
+        AiredStatus::NotYetAired => {
+            out.push_str("<p>The corrected statement had not yet aired.</p>");
+        }
+        AiredStatus::Unknown => {}
     }
     out.push_str("</li>");
     out

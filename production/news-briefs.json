@@ -1,0 +1,43 @@
+{
+  "version": "1",
+  "rule_id": "news-briefs-1",
+  "note": "Reviewed build-time rules for station-written news briefs (02 'news is discovery'; evidence-rules reviewed_evidence: automatic publication blocked for unstructured high-impact claims). A relevance-admitted, fresh report with no structured evidence airs only as an attributed low-risk brief: the first template whose topic term appears in the report title (whole words, case-insensitive, punctuation as word breaks), filled with the publisher's spoken name and an entity the station already knows from its KEV and CVE vocabulary that also appears in the title. A report whose title or excerpt contains any blocked term, or a negation or uncertainty word (the discovery flag), stays discovery-only: it would assert exploitation, harm, attribution or casualties, or hedge a claim the template would flatten. The publisher's sentence is never aired.",
+  "templates": [
+    {
+      "topic": "security update",
+      "terms": ["patch", "patches", "patched", "security update", "security updates", "patch tuesday"],
+      "text": "Patch news for {entity}: {publisher} reports on new security updates."
+    },
+    {
+      "topic": "vulnerability disclosure",
+      "terms": ["vulnerability", "vulnerabilities", "flaw", "flaws", "bug", "bugs", "cve"],
+      "text": "On the radar for {entity}: {publisher} reports on a newly disclosed vulnerability."
+    },
+    {
+      "topic": "security research",
+      "terms": ["research", "researchers", "study", "analysis"],
+      "text": "From the research desk: {publisher} reports on new security research involving {entity}."
+    },
+    {
+      "topic": "security guidance",
+      "terms": ["guidance", "advisory", "advisories", "warns", "warning", "recommends"],
+      "text": "Advice in the outlook for {entity}: {publisher} reports on new security guidance."
+    }
+  ],
+  "blocked_terms": [
+    "exploit", "exploits", "exploited", "exploiting", "exploitation",
+    "zero day", "zero days", "0day", "0 day", "in the wild",
+    "attack", "attacks", "attacked", "attacker", "attackers", "cyberattack", "cyberattacks",
+    "breach", "breached", "breaches", "hack", "hacked", "hacker", "hackers", "hacking",
+    "compromise", "compromised", "intrusion", "intrusions",
+    "ransomware", "extortion", "extorted", "malware", "wiper", "backdoor", "backdoored",
+    "stolen", "theft", "steal", "steals", "leak", "leaked", "leaks", "exposed", "exposes",
+    "outage", "outages", "disruption", "disrupted", "down", "offline",
+    "espionage", "spy", "spies", "spying", "state sponsored", "nation state", "apt",
+    "china", "chinese", "russia", "russian", "iran", "iranian", "north korea", "north korean",
+    "killed", "dead", "death", "deaths", "injured", "casualties", "hospital", "hospitals",
+    "arrest", "arrested", "charged", "sentenced", "indicted", "lawsuit", "fine", "fines", "fined",
+    "critical", "emergency", "urgent", "massive", "millions", "billions"
+  ],
+  "entity_stopwords": ["n/a", "unknown", "multiple", "various", "other", "generic", "internet", "server", "software", "products", "product", "apps", "app", "web", "cloud", "security", "update", "network"]
+}

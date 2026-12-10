@@ -4,24 +4,30 @@
 //! All files are read once in `Renderer::new`; `draw` touches no file and no
 //! network. The static layers of a page (background, chrome, body text,
 //! footer) are rendered once into an off-screen buffer and cached; each frame
-//! copies the cached page and adds only what moves: the scene wipe, the
+//! copies the cached page and adds only what moves: the page wipe, the
 //! ticker crawl, the clock, the alert or correction strip and the caption
-//! band. With `reduced_motion` set in `config/station.json` scenes cut
+//! band. With `reduced_motion` set in `config/station.json` pages cut
 //! instead of wiping and the ticker pages instead of crawling.
 //!
-//! Layout (see design/PacketWeather-v0.14/04-production.md): title band y54-150, content panel
-//! from y174, caption band above the lower display line, ticker y920-1026,
-//! everything inside the 5% title-safe area x96-1824.
+//! Layout (design/PacketWeather-v0.21/04-production.md:41 and
+//! `production/layouts.json`, see `geometry`): title band y54-154, body
+//! y170-768, credits y780-862, captions y874-960, ticker y972-1026,
+//! everything inside the 5% title-safe area x96-1824, in the eleven layers
+//! of 04:117-129.
 //!
 //! Look (05-assets-audio.md, references R01-R13): a WeatherSTAR 4000 style
 //! frame composed natively at 1920x1080. Orange-to-brown heading field with
 //! the station bug at the left and the clock on a blue field at the right,
 //! deep blue recessed content panel with a square bevel, orange-brown frame
-//! sides, and a blue lower display line.
+//! sides, and a blue lower display line; Spleen bitmap lettering with a
+//! black outline and hard drop shadow (`text`).
 
 pub mod assets;
+mod bdf;
+mod builtin_face;
 pub mod canvas;
 mod caption;
+pub mod geometry;
 mod layout;
 pub mod map;
 mod pages;
@@ -29,9 +35,10 @@ mod strip;
 pub mod text;
 mod ticker;
 pub mod validate;
+mod wipe;
 
-use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
 use std::fmt::{self, Write as _};
 use std::fs;
 use std::hash::Hasher;
@@ -43,9 +50,9 @@ use station_contracts::scene::{BlockPlan, Page, PageBody};
 use station_products::time;
 
 use assets::Icon;
-use canvas::{CREAM, GOLD, LOWER_BLUE, Painter, Rgb, TITLE_YELLOW, WHITE};
+use canvas::{CREAM, GOLD, LOWER_BLUE, PANEL_LO, Painter, Rgb, TITLE_YELLOW, WHITE};
 use map::WorldMap;
-use text::{Face, Fonts};
+use text::Fonts;
 use ticker::TickerStrip;
 
 pub use layout::Layout;
@@ -57,31 +64,30 @@ pub const WIDTH: usize = FRAME_WIDTH as usize;
 pub const HEIGHT: usize = FRAME_HEIGHT as usize;
 
 /// Title-safe area: 5% inset.
-pub const SAFE_LEFT: i32 = 96;
-pub const SAFE_RIGHT: i32 = 1824;
-pub const TITLE_TOP: i32 = 54;
-pub const TITLE_BOTTOM: i32 = 150;
-/// Content panel. It stops short of y884 so the caption band has its own
-/// space and never covers page content or credits.
-pub const PANEL_TOP: i32 = 174;
-pub const PANEL_BOTTOM: i32 = 808;
-/// Correction strip (z80): over the foot of the panel, below the footer's
-/// first line and above the caption band.
-pub const STRIP_TOP: i32 = 760;
-pub const STRIP_BOTTOM: i32 = 800;
-pub const CAPTION_TOP: i32 = 816;
-pub const CAPTION_BOTTOM: i32 = 912;
-pub const TICKER_TOP: i32 = 920;
-pub const TICKER_BOTTOM: i32 = 1026;
+pub const SAFE_LEFT: i32 = geometry::TITLE[0];
+pub const SAFE_RIGHT: i32 = geometry::TITLE[0] + geometry::TITLE[2];
+pub const TITLE_TOP: i32 = geometry::TITLE[1];
+pub const TITLE_BOTTOM: i32 = geometry::TITLE[1] + geometry::TITLE[3];
+/// The body panel.
+pub const PANEL_TOP: i32 = geometry::BODY[1];
+pub const PANEL_BOTTOM: i32 = geometry::BODY[1] + geometry::BODY[3];
+pub const CREDITS_TOP: i32 = geometry::CREDITS[1];
+pub const CREDITS_BOTTOM: i32 = geometry::CREDITS[1] + geometry::CREDITS[3];
+pub const CAPTION_TOP: i32 = geometry::CAPTIONS[1];
+pub const CAPTION_BOTTOM: i32 = geometry::CAPTIONS[1] + geometry::CAPTIONS[3];
+pub const TICKER_TOP: i32 = geometry::TICKER[1];
+pub const TICKER_BOTTOM: i32 = geometry::TICKER[1] + geometry::TICKER[3];
+pub const STRIP_TOP: i32 = geometry::STRIP[1];
+pub const STRIP_BOTTOM: i32 = geometry::STRIP[1] + geometry::STRIP[3];
 
-/// Clock box at the right of the title band, on the blue clock field. (The
-/// station bug is at the left of the heading field since v0.14.)
-pub const BUG_LEFT: i32 = 1476;
+/// Left edge of the clock box on the blue clock field.
+pub const CLOCK_LEFT: i32 = geometry::CLOCK[0];
 
-/// A scene opens with a left-to-right wipe from the previous scene.
-pub const WIPE_FRAMES: u64 = 12;
-/// Ticker crawl speed in pixels per frame.
-pub const TICKER_SPEED: u64 = 5;
+pub use geometry::WIPE_FRAMES;
+/// Lower display line crawl speed (`motion.ticker.pixels_per_second`).
+pub const TICKER_PIXELS_PER_SECOND: u64 = 90;
+/// Colour of the opaque wipe that covers title, body and credits.
+pub const WIPE_FIELD: Rgb = PANEL_LO;
 
 pub(crate) const TICKER_BAND: Rgb = LOWER_BLUE;
 const PAGE_CACHE: usize = 4;
@@ -137,6 +143,8 @@ pub struct Renderer {
     icons: HashMap<String, Icon>,
     product_icons: HashMap<String, String>,
     fps: u64,
+    /// Products whose pages open with the opaque wipe (recipe `motion`).
+    wipes: HashSet<String>,
     background: Vec<u8>,
     pages: Vec<CachedPage>,
     ticker: Option<TickerStrip>,
@@ -157,7 +165,8 @@ pub(crate) struct PageContext<'a> {
     pub map: Option<&'a WorldMap>,
     /// Frames per second, for turning page frames into clock times.
     pub fps: u64,
-    /// A correction strip covers the footer's second line on this page.
+    /// The z80 strip is on screen during this page; body content ends
+    /// above it.
     pub correction_strip: bool,
 }
 
@@ -216,10 +225,26 @@ impl Renderer {
             zone,
         };
         let fps = frame_rate(root);
+        let layouts_path = root.join(station_contracts::layouts::LAYOUTS_PATH);
+        let layouts: station_contracts::layouts::Layouts = serde_json::from_str(
+            &fs::read_to_string(&layouts_path)
+                .map_err(|e| RenderError::Io(layouts_path.clone(), e))?,
+        )
+        .map_err(|e| RenderError::Parse(layouts_path.clone(), e))?;
+        let differences = geometry::differences(&layouts);
+        if !differences.is_empty() {
+            return Err(RenderError::Invalid(layouts_path, differences.join("; ")));
+        }
+        let wipes = layouts
+            .templates
+            .keys()
+            .filter(|id| layouts.transition_frames(id) > 0)
+            .cloned()
+            .collect();
         Ok(Self {
             identity,
-            fonts: Fonts::new(loaded.primary_font, loaded.accent_font)
-                .with_display(loaded.display_font),
+            fonts: Fonts::new(loaded.fonts),
+            wipes,
             world_map: loaded.world_map,
             icons: loaded.icons,
             product_icons: loaded.product_icons,
@@ -256,13 +281,10 @@ impl Renderer {
         self.icons.len()
     }
 
-    pub fn has_licensed_fonts(&self) -> bool {
-        self.fonts.has_primary()
-    }
-
-    /// Whether the display face loaded.
-    pub fn has_display_font(&self) -> bool {
-        self.fonts.has_display()
+    /// Whether the hash-checked bitmap face loaded (otherwise the built-in
+    /// 5x7 face draws everything).
+    pub fn has_font(&self) -> bool {
+        self.fonts.has_font()
     }
 
     /// Whether the hash-checked world map loaded. Without it, radar and
@@ -343,25 +365,30 @@ impl Renderer {
             Some((scene_index, page_index)) => {
                 let current = self.page(plan, scene_index, page_index);
                 let scene = &plan.scenes[scene_index];
-                let into_scene = frame_in_block.saturating_sub(scene.start_frame);
-                let wipe = !self.reduced_motion && into_scene < WIPE_FRAMES;
-                let previous = (scene_index > 0 && page_index == 0 && wipe)
-                    .then(|| plan.scenes[scene_index - 1].pages.len().checked_sub(1))
-                    .flatten()
-                    .map(|last| self.page(plan, scene_index - 1, last));
+                let into = frame_in_block.saturating_sub(scene.pages[page_index].start_frame);
+                // Every page of a wipe product opens with the wipe from
+                // whatever was on screen, except the block's first frame
+                // (`presentation_reference.py`: `cut` only at frame 0).
+                let wipe = !self.reduced_motion
+                    && into < WIPE_FRAMES
+                    && self.wipes.contains(&scene.product_id);
+                let previous = if !wipe {
+                    None
+                } else if page_index > 0 {
+                    Some((scene_index, page_index - 1))
+                } else if scene_index > 0 {
+                    plan.scenes[scene_index - 1]
+                        .pages
+                        .len()
+                        .checked_sub(1)
+                        .map(|last| (scene_index - 1, last))
+                } else {
+                    None
+                };
+                let previous = previous.map(|(s, p)| self.page(plan, s, p));
                 match previous {
                     None => out.copy_from_slice(&self.pages[current].data),
-                    Some(previous) => {
-                        // Left-to-right wipe with a hard edge.
-                        let split =
-                            (WIDTH as u64 * (into_scene + 1) / (WIPE_FRAMES + 1)) as usize * 4;
-                        let (new, old) = (&self.pages[current].data, &self.pages[previous].data);
-                        for (row, line) in out.chunks_exact_mut(WIDTH * 4).enumerate() {
-                            let at = row * WIDTH * 4;
-                            line[..split].copy_from_slice(&new[at..at + split]);
-                            line[split..].copy_from_slice(&old[at + split..at + WIDTH * 4]);
-                        }
-                    }
+                    Some(previous) => self.wipe(current, previous, into, out),
                 }
             }
         }
@@ -469,22 +496,20 @@ impl Renderer {
         let time_line = format!("{} {zone}", time::clock_hms(local));
         let date_line = clock_date(local);
         let mut painter = Painter::new(out, WIDTH, HEIGHT, &mut self.fonts);
-        painter.set_clip(BUG_LEFT, TITLE_TOP, SAFE_RIGHT, TITLE_BOTTOM);
+        painter.set_clip(CLOCK_LEFT, TITLE_TOP, SAFE_RIGHT, TITLE_BOTTOM);
         let right = (SAFE_RIGHT - 12) as f32;
         painter.text_right(
-            Face::Display,
             &time_line,
             right,
-            (TITLE_TOP + 42) as f32,
-            44.0,
+            (TITLE_TOP + 44) as f32,
+            geometry::SECONDARY_PX,
             WHITE,
         );
         painter.text_right(
-            Face::Display,
             &date_line,
             right,
-            (TITLE_TOP + 84) as f32,
-            36.0,
+            (TITLE_TOP + 83) as f32,
+            geometry::TICKER_PX,
             WHITE,
         );
     }

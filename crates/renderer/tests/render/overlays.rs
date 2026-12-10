@@ -2,6 +2,7 @@
 
 use super::common::{
     NOW, fixture_plan, frame, ink, pixel, region, renderer, scratch, single_page_plan,
+    wipe_page_start,
 };
 use station_contracts::publication::{KevDay, KevTrend, NewsItem, Scope};
 use station_contracts::scene::{AlertNotice, PageBody};
@@ -26,12 +27,13 @@ fn reduced_motion_renderer() -> Renderer {
 }
 
 #[test]
-fn reduced_motion_cuts_between_scenes_and_pages_the_ticker() {
+fn reduced_motion_cuts_between_pages_and_pages_the_ticker() {
     let plan = fixture_plan(0, true);
     let mut still = reduced_motion_renderer();
-    let start = plan.scenes[3].start_frame;
+    // A later page of a wipe product, which otherwise opens with the wipe.
+    let start = wipe_page_start(&plan);
     let body = |f: &[u8]| region(f, SAFE_LEFT, SAFE_RIGHT, TITLE_TOP, PANEL_BOTTOM);
-    // The first frame of the scene is already the settled page: a cut.
+    // The first frame of the page is already the settled page: a cut.
     let first = body(&frame(&mut still, &plan, start, None, NOW));
     let settled = body(&frame(&mut still, &plan, start + WIPE_FRAMES, None, NOW));
     assert!(first == settled, "reduced motion wiped");
@@ -68,7 +70,13 @@ fn alert_strip_shows_from_its_frame_with_its_scope_and_never_over_captions() {
     let mut without = plan.clone();
     without.alert = None;
     // Find a frame where the strip shows an alert part: red tag field.
-    let red_at = |f: &[u8]| pixel(f, usize::try_from(SAFE_LEFT).unwrap() + 20, 770) == ALERT_RED;
+    let red_at = |f: &[u8]| {
+        pixel(
+            f,
+            usize::try_from(SAFE_LEFT).unwrap() + 20,
+            usize::try_from(STRIP_TOP + 20).unwrap(),
+        ) == ALERT_RED
+    };
     let before = frame(&mut renderer, &plan, 299, Some("A caption."), NOW);
     assert!(!red_at(&before), "the alert showed before its frame");
     let shown = (300..300 + 12 * 30)

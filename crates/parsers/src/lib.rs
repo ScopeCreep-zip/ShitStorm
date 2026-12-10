@@ -26,14 +26,48 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
+use station_contracts::extension::{EXTENSION_VERSION, Extension, Facts};
 use station_contracts::observation::{self, OBSERVATION_SCHEMA_VERSION, Observation, Payload};
 
 pub use error::ParseError;
 pub use limits::Limits;
 pub use receipt::Receipt;
 
-/// Where an adapter delivers each finished observation.
-pub type Sink<'a> = dyn FnMut(Observation) -> Result<(), ParseError> + 'a;
+/// One spool line: an observation, or a sidecar for the observation
+/// emitted just before it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(untagged)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "each output is handed to the sink and dropped at once; observations, the larger variant, outnumber sidecars"
+)]
+pub enum Output {
+    Observation(Observation),
+    Extension(Extension),
+}
+
+impl From<Observation> for Output {
+    fn from(o: Observation) -> Self {
+        Output::Observation(o)
+    }
+}
+
+impl Output {
+    /// A sidecar carrying `facts` for `o`.
+    #[must_use]
+    pub fn sidecar(o: &Observation, facts: Facts) -> Self {
+        Output::Extension(Extension {
+            extension_version: EXTENSION_VERSION,
+            source_id: o.source_id.clone(),
+            record_id: o.record_id.clone(),
+            digest: o.digest.clone(),
+            facts,
+        })
+    }
+}
+
+/// Where an adapter delivers each finished observation and sidecar.
+pub type Sink<'a> = dyn FnMut(Output) -> Result<(), ParseError> + 'a;
 
 /// Adapter names this crate implements. Anything else is rejected with a
 /// reason; the registry uses `unresolved` for sources with no parser yet.
@@ -151,12 +185,28 @@ pub fn parse_into(
     }
 }
 
-/// Parse an in-memory body into a vector; nothing is returned on error.
+/// Parse an in-memory body into its observations, dropping sidecars;
+/// nothing is returned on error.
 pub fn parse_bytes(
     body: &[u8],
     receipt: &Receipt,
     limits: &Limits,
 ) -> Result<Vec<Observation>, ParseError> {
+    Ok(parse_outputs(body, receipt, limits)?
+        .into_iter()
+        .filter_map(|o| match o {
+            Output::Observation(o) => Some(o),
+            Output::Extension(_) => None,
+        })
+        .collect())
+}
+
+/// Parse an in-memory body into every spool line, in order.
+pub fn parse_outputs(
+    body: &[u8],
+    receipt: &Receipt,
+    limits: &Limits,
+) -> Result<Vec<Output>, ParseError> {
     let mut out = Vec::new();
     parse_into(body, receipt, limits, &mut |o| {
         out.push(o);
@@ -165,16 +215,29 @@ pub fn parse_bytes(
     Ok(out)
 }
 
-/// Parse a spooled body file. Small adapters read it whole (bounded); the
-/// archive adapter streams from the file.
+/// Parse a spooled body file, opened through [`station_contracts::spool_file`].
 pub fn parse_file(
     path: &Path,
     receipt: &Receipt,
     limits: &Limits,
     sink: &mut Sink<'_>,
 ) -> Result<(), ParseError> {
+    let file = station_contracts::spool_file::open(path)
+        .map_err(|e| ParseError::new("io", format!("open body: {e}")))?;
+    parse_open_file(file, path, receipt, limits, sink)
+}
+
+/// Parse a body file already opened by the caller; `path` names where the
+/// archive adapter puts its scratch file. Small adapters read it whole
+/// (bounded); the archive adapter streams from the file.
+pub(crate) fn parse_open_file(
+    file: File,
+    path: &Path,
+    receipt: &Receipt,
+    limits: &Limits,
+    sink: &mut Sink<'_>,
+) -> Result<(), ParseError> {
     receipt.validate()?;
-    let file = File::open(path).map_err(|e| ParseError::new("io", format!("open body: {e}")))?;
     let len = file
         .metadata()
         .map_err(|e| ParseError::new("io", format!("stat body: {e}")))?

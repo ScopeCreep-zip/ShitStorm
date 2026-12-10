@@ -14,7 +14,7 @@ use tiny_skia::{
     FillRule, FilterQuality, Paint, PathBuilder, Pattern, Pixmap, SpreadMode, Stroke, Transform,
 };
 
-use crate::canvas::{MAP_BORDER, MAP_LAND, MAP_WATER, PALE_BLUE, Painter, Rgb, WARNING_ORANGE};
+use crate::canvas::{MAP_BORDER, MAP_LAND, MAP_SELECTED, MAP_WATER, PALE_BLUE, Painter, Rgb};
 
 /// Bounds on what a map file may contain.
 const MAX_COUNTRIES: usize = 400;
@@ -76,7 +76,15 @@ pub enum Mark {
     Ended,
 }
 
-pub const ONGOING_FILL: Rgb = WARNING_ORANGE;
+/// On-air map credit (`geography.json` `credit`, naming the pinned build
+/// rather than the package's unverified fixture; docs/08 C8).
+pub const CREDIT: &str = "MADE WITH NATURAL EARTH 1:110M";
+
+/// A marked country is the geographic scope of a measurement, drawn in the
+/// geography contract's selection yellow: never a severity colour, and no
+/// value becomes a colour (`selected_region_semantics`). The fill pattern
+/// and the legend's words give the outage state.
+pub const ONGOING_FILL: Rgb = MAP_SELECTED;
 pub const ENDED_HATCH: Rgb = PALE_BLUE;
 
 impl WorldMap {
@@ -216,7 +224,7 @@ impl View {
     /// grown to the rectangle's aspect and kept inside the map.
     #[expect(
         clippy::cast_precision_loss,
-        reason = "the renderer fits maps inside a rectangle measuring 1180x466 pixels"
+        reason = "the renderer fits maps inside a rectangle measuring 1722x592 pixels"
     )]
     pub fn window(map: &WorldMap, rect: [i32; 4], window: [f32; 4]) -> Self {
         let (w, h) = (rect[2].max(1) as f32, rect[3].max(1) as f32);
@@ -313,7 +321,7 @@ fn country_path(country: &Country, view: &View) -> Option<tiny_skia::Path> {
 #[expect(
     clippy::cast_precision_loss,
     clippy::cast_sign_loss,
-    reason = "the renderer supplies a positive 1180x466 map rectangle on the 1920x1080 canvas"
+    reason = "the renderer supplies a positive 1722x592 map rectangle on the 1920x1080 canvas"
 )]
 pub fn draw(painter: &mut Painter, map: &WorldMap, view: &View, marks: &[(usize, Mark)]) {
     let [x, y, width, height] = view.rect;
