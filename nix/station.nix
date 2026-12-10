@@ -30,6 +30,8 @@ pkgs.rustPlatform.buildRustPackage {
       ../production
       ../intelligence
       ../assets
+      # The conformance tests check the code against the spec's own fixtures.
+      ../design
     ];
   };
   cargoLock.lockFile = ../Cargo.lock;
