@@ -319,7 +319,7 @@ fn every_page_body_yields_attributed_sentences() {
         [
             "Now, the vulnerability board.",
             "An exploitation watch for Acme Router OS: CISA added CVE-2026-12345 to the known exploited list on December 2.",
-            "CISA gave U.S. federal agencies until January 4, 2027 to fix it, and urges all organizations to follow suit.",
+            "Fix it by January 4, 2027.",
             "A ransomware watch: CISA lists known use in ransomware campaigns.",
             "NIST NVD scores its technical severity at 9.8 out of ten.",
         ]
@@ -330,7 +330,7 @@ fn every_page_body_yields_attributed_sentences() {
     );
     assert_eq!(
         spoken(4)[2],
-        "The Cybersecurity and Infrastructure Security Agency gave U S federal agencies until January fourth, twenty twenty-seven to fix it, and urges all organizations to follow suit."
+        "Fix it by January fourth, twenty twenty-seven."
     );
     assert!(spoken(4)[4].ends_with("at nine point eight out of ten."));
     assert_eq!(
@@ -338,7 +338,7 @@ fn every_page_body_yields_attributed_sentences() {
         [
             "And now, your patch outlook.",
             "Relief for Acme Router OS: Acme PSIRT lists the fix in version 1.2.3.",
-            "CISA gave U.S. federal agencies until December 23 to fix it, and urges all organizations to follow suit.",
+            "Fix it by December 23.",
         ]
     );
     assert!(spoken(5)[1].ends_with("in version one point two point three."));

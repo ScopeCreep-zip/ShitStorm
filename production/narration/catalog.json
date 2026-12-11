@@ -626,23 +626,21 @@
     },
     {
       "id": "vulnerabilities.deadline",
-      "text": "{source} gave U.S. federal agencies until {date} to fix it, and urges all organizations to follow suit.",
+      "text": "Fix it by {date}.",
       "fields": [
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "vulnerabilities.deadline_passed",
-      "text": "{source} urges all organizations to fix it; its deadline for U.S. federal agencies passed on {date}.",
+      "text": "Fix it now; the deadline passed on {date}.",
       "fields": [
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     },
@@ -748,23 +746,21 @@
     },
     {
       "id": "patch.deadline",
-      "text": "{source} gave U.S. federal agencies until {date} to fix it, and urges all organizations to follow suit.",
+      "text": "Fix it by {date}.",
       "fields": [
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "patch.deadline_passed",
-      "text": "{source} urges all organizations to fix it; its deadline for U.S. federal agencies passed on {date}.",
+      "text": "Fix it now; the deadline passed on {date}.",
       "fields": [
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     },
@@ -826,51 +822,47 @@
     },
     {
       "id": "patch.kev",
-      "text": "{source} gave U.S. federal agencies until {date} to fix {cve} in {product}; it urges all organizations to follow suit.",
+      "text": "Fix {cve} in {product} by {date}.",
       "fields": [
         "cve",
         "product",
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "patch.kev_passed",
-      "text": "{source} urges all organizations to fix {cve} in {product}; its deadline for U.S. federal agencies passed on {date}.",
+      "text": "Fix {cve} in {product} now; the deadline passed on {date}.",
       "fields": [
         "cve",
         "product",
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     },
     {
       "id": "patch.kev_short",
-      "text": "{source} gave U.S. federal agencies until {date} to fix {cve}; it urges all organizations to follow suit.",
+      "text": "Fix {cve} by {date}.",
       "fields": [
         "cve",
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "patch.kev_short_passed",
-      "text": "{source} urges all organizations to fix {cve}; its deadline for U.S. federal agencies passed on {date}.",
+      "text": "Fix {cve} now; the deadline passed on {date}.",
       "fields": [
         "cve",
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     }
@@ -1213,75 +1205,69 @@
     },
     {
       "id": "briefing.action_cve",
-      "text": "{source} gave U.S. federal agencies until {date} to fix {cve}; it urges all organizations to follow suit.",
+      "text": "Fix {cve} by {date}.",
       "fields": [
         "cve",
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "briefing.action_cve_passed",
-      "text": "{source} urges all organizations to fix {cve}; its deadline for U.S. federal agencies passed on {date}.",
+      "text": "Fix {cve} now; the deadline passed on {date}.",
       "fields": [
         "cve",
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     },
     {
       "id": "briefing.action_product",
-      "text": "{source} gave U.S. federal agencies until {date} to fix {product}; it urges all organizations to follow suit.",
+      "text": "Fix {product} by {date}.",
       "fields": [
         "product",
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "briefing.action_product_passed",
-      "text": "{source} urges all organizations to fix {product}; its deadline for U.S. federal agencies passed on {date}.",
+      "text": "Fix {product} now; the deadline passed on {date}.",
       "fields": [
         "product",
-        "source",
         "date"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     },
     {
       "id": "briefing.action_cve_product",
-      "text": "{source} gave U.S. federal agencies until {date} to fix {cve} in {product}; it urges all organizations to follow suit.",
+      "text": "Fix {cve} in {product} by {date}.",
       "fields": [
-        "source",
         "date",
         "cve",
         "product"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
       "id": "briefing.action_cve_product_passed",
-      "text": "{source} urges all organizations to fix {cve} in {product}; its deadline for U.S. federal agencies passed on {date}.",
+      "text": "Fix {cve} in {product} now; the deadline passed on {date}.",
       "fields": [
         "date",
-        "source",
         "cve",
         "product"
       ],
-      "attribution": "source",
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
     }

@@ -83,8 +83,9 @@ fn each_vulnerability_claim_names_only_its_own_source() {
             .find(|t| t.contains(needle))
             .unwrap_or_else(|| panic!("{needle} not said: {text:?}"))
     };
-    // Catalog listing, date, deadline and ransomware use: CISA only.
-    for claim in ["known exploited list", "federal agencies", "ransomware"] {
+    // Catalog listing, date and ransomware use: CISA only. The deadline
+    // is said without a source, which the page shows.
+    for claim in ["known exploited list", "ransomware"] {
         let t = with(claim);
         assert!(t.contains("CISA"), "{t}");
         assert!(
@@ -366,7 +367,7 @@ fn conditions_group_audiences_by_state_and_attribute_once() {
 }
 
 #[test]
-fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
+fn the_defensive_action_is_said_only_when_its_deadline_authority_is_credited() {
     let e = env();
     let action = |cr: &[&str]| PatchItem {
         vendor: "Example Vendor".into(),
@@ -394,13 +395,11 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
     let (text, cues) = briefing(&["kev"]);
     assert_eq!(
         text,
-        [
-            "CISA gave U.S. federal agencies until December 12 to fix CVE-2026-142748 in Example Vendor Example Gateway; it urges all organizations to follow suit."
-        ]
+        ["Fix CVE-2026-142748 in Example Vendor Example Gateway by December 12."]
     );
     assert_eq!(
         cues[0].spoken,
-        "The Cybersecurity and Infrastructure Security Agency gave U S federal agencies until December twelfth to fix C V E twenty twenty-six, one four two seven four eight in Example Vendor Example Gateway; it urges all organizations to follow suit."
+        "Fix C V E twenty twenty-six, one four two seven four eight in Example Vendor Example Gateway by December twelfth."
     );
     // A deadline whose authority is not credited is not stated.
     assert_eq!(briefing(&["vendor"]).0, Vec::<String>::new());
@@ -415,7 +414,7 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
     );
     assert_eq!(
         text[1],
-        "CISA gave U.S. federal agencies until December 12 to fix CVE-2026-142748 in Example Vendor Example Gateway; it urges all organizations to follow suit."
+        "Fix CVE-2026-142748 in Example Vendor Example Gateway by December 12."
     );
 
     // The page airs on December 8: a deadline the day before has passed,
@@ -435,7 +434,7 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
     assert_eq!(
         captions(&run(&e, vec![s])),
         [
-            "CISA urges all organizations to fix CVE-2026-142748 in Example Vendor Example Gateway; its deadline for U.S. federal agencies passed on December 7."
+            "Fix CVE-2026-142748 in Example Vendor Example Gateway now; the deadline passed on December 7."
         ]
     );
 }
