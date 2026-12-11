@@ -57,9 +57,9 @@ fn github_happy_path() {
     assert_eq!(out[0].revision, "2026-12-09T11:30:00Z");
     assert_eq!(out[0].published_at.as_deref(), Some("2026-12-09T10:00:00Z"));
     assert_eq!(out[0].observed_at.as_deref(), Some("2026-12-09T11:30:00Z"));
-    // Each package with the database's range and first fix; a null CVSS is
-    // no score.
-    assert_eq!(a.severity, []);
+    // Scored in CVSS 4.0 only: the legacy `cvss` is null.
+    assert_eq!(a.severity[0].system, "CVSS 4.0");
+    // Each package with the database's range and first fix.
     let pkgs: Vec<(Option<&str>, &str, Option<&str>, Option<&str>)> = a
         .affected
         .iter()
@@ -120,6 +120,47 @@ fn github_cvss_is_attributed_to_the_database() {
     assert_eq!(
         code(run("github_advisory", "", &bytes(&v))),
         "invalid_field"
+    );
+}
+
+#[test]
+fn github_cvss_4_only_is_kept_and_labelled_as_cvss_4() {
+    // As GitHub serves GHSA-rvqx-wpfh-mfx7 (11 December 2026): `cvss` null,
+    // `cvss_v3` an unscored null vector, the score in `cvss_v4`.
+    let mut v = value("github_advisories.json");
+    v[0]["cvss"] = json!({"score": null, "vector_string": null});
+    v[0]["cvss_severities"] = json!({
+        "cvss_v3": {"score": 0.0, "vector_string": null},
+        "cvss_v4": {"score": 9.3, "vector_string":
+            "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/E:A"},
+    });
+    let out = run("github_advisory", "", &bytes(&v)).unwrap();
+    assert_eq!(
+        vuln(&out[0]).severity,
+        vec![Severity {
+            system: "CVSS 4.0".into(),
+            score: 9.3,
+            vector: Some(
+                "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/E:A".into()
+            ),
+            assessor: "GitHub".into(),
+        }]
+    );
+    // A stated CVSS 3 score still leads, as before.
+    v[0]["cvss_severities"]["cvss_v3"] =
+        json!({"score": 7.5, "vector_string": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"});
+    assert_eq!(
+        vuln(&run("github_advisory", "", &bytes(&v)).unwrap()[0]).severity[0].system,
+        "CVSS 3.1"
+    );
+    // Neither version scored: no score, never a zero.
+    v[0]["cvss_severities"] = json!({
+        "cvss_v3": {"score": 0.0, "vector_string": null},
+        "cvss_v4": {"score": 0.0, "vector_string": null},
+    });
+    assert_eq!(
+        vuln(&run("github_advisory", "", &bytes(&v)).unwrap()[0]).severity,
+        []
     );
 }
 

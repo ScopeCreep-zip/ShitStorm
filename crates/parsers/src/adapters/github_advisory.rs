@@ -3,7 +3,10 @@
 //! Each reviewed advisory yields one `vulnerability` observation (adapter
 //! contract): the GHSA id, its CVE aliases, every affected package with the
 //! database's vulnerable range as version text and the first patched
-//! version when stated, and the database's CVSS score attributed to GitHub.
+//! version when stated, and the database's CVSS score attributed to GitHub:
+//! the legacy `cvss` object, else `cvss_severities.cvss_v3`, else
+//! `cvss_severities.cvss_v4` (GitHub leaves `cvss` null when it scores an
+//! advisory in CVSS 4.0 only), each labelled by its vector's own version.
 //! The database, not the package author, makes the statement, and the
 //! envelope's `source_id` says so. A withdrawn advisory is emitted with state
 //! `withdrawn`, as a revision, so anything that aired from it can be
@@ -45,6 +48,16 @@ struct Item {
     vulnerabilities: Option<Vec<AffectedPackage>>,
     #[serde(default)]
     cvss: Option<Cvss>,
+    #[serde(default)]
+    cvss_severities: Option<CvssSeverities>,
+}
+
+#[derive(Deserialize)]
+struct CvssSeverities {
+    #[serde(default)]
+    cvss_v3: Option<Cvss>,
+    #[serde(default)]
+    cvss_v4: Option<Cvss>,
 }
 
 #[derive(Deserialize)]
@@ -146,7 +159,7 @@ pub fn parse(
             },
             description: Some(clean_required(&item.summary, DESCRIPTION_MAX, "summary")?),
             affected: affected(item.vulnerabilities.as_deref().unwrap_or(&[]))?,
-            severity: severity(item.cvss.as_ref())?,
+            severity: severity(item)?,
             references: item
                 .html_url
                 .as_deref()
@@ -198,13 +211,25 @@ fn affected(list: &[AffectedPackage]) -> Result<Vec<Affected>, ParseError> {
 }
 
 /// The database's CVSS score, attributed to GitHub, with the system read
-/// from the vector's own version prefix; no vector, no score.
-fn severity(cvss: Option<&Cvss>) -> Result<Vec<Severity>, ParseError> {
-    let Some(Cvss {
-        score: Some(score),
-        vector_string: Some(vector),
-    }) = cvss
-    else {
+/// from the vector's own version prefix; no vector, no score. GitHub
+/// writes an unscored version as a null vector with score 0.
+fn severity(item: &Item) -> Result<Vec<Severity>, ParseError> {
+    let listed = item.cvss_severities.as_ref();
+    let scored = [
+        item.cvss.as_ref(),
+        listed.and_then(|c| c.cvss_v3.as_ref()),
+        listed.and_then(|c| c.cvss_v4.as_ref()),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(|c| match c {
+        Cvss {
+            score: Some(score),
+            vector_string: Some(vector),
+        } => Some((score, vector)),
+        _ => None,
+    });
+    let Some((score, vector)) = scored else {
         return Ok(Vec::new());
     };
     let vector = clean(vector, 512)?;
