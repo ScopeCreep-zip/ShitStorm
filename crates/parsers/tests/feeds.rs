@@ -126,6 +126,28 @@ fn rdf_happy_path_and_international_text() {
 }
 
 #[test]
+fn an_updated_rdf_item_stays_one_record_keyed_on_its_resource() {
+    // JPCERT retitles an alert "[Updated]" and keeps its dc:date and
+    // rdf:about (at260036.html, 1 December 2026): the same record, a new
+    // digest, never a second advisory.
+    let text = fixture_text("alerts.rdf.xml");
+    let before = run("syndication", ADVISORY, text.as_bytes()).unwrap();
+    let updated = text.replacen(
+        "<title>Security Alert: Example Vendor",
+        "<title>Security Alert: [Updated] Example Vendor",
+        1,
+    );
+    let after = run("syndication", ADVISORY, updated.as_bytes()).unwrap();
+    assert_eq!(after[0].record_id, before[0].record_id);
+    assert_eq!(
+        after[0].record_id,
+        "https://www.cert.example.jp/english/at/2026/at260031.html"
+    );
+    assert_eq!(after[0].revision, before[0].revision);
+    assert_ne!(after[0].digest, before[0].digest);
+}
+
+#[test]
 fn role_selects_news_or_advisory_and_other_roles_are_refused() {
     let out = run("syndication", NEWS, &fixture("advisories.rss.xml")).unwrap();
     let n = news(&out[0]);
