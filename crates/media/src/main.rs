@@ -197,12 +197,37 @@ fn start_position(args: &Args, design: &Design, fps: u64) -> Result<(Position, D
     Ok((start, start_delay))
 }
 
+/// How the encoder supervisor treats this run.
+fn supervisor_config(
+    args: &Args,
+    tx: &station_contracts::TransmissionProfile,
+    fps: u64,
+) -> SupervisorConfig {
+    let mut config = SupervisorConfig {
+        rotation_frames: Some(
+            args.rotation_seconds
+                .unwrap_or(u64::from(tx.planned_session_rotation_hours) * 3600)
+                * fps,
+        ),
+        // A fast run may legitimately block on a slow consumer.
+        stall_timeout: (!args.fast).then_some(Duration::from_secs(10)),
+        ..SupervisorConfig::default()
+    };
+    if args.fast {
+        // A restart drops and re-times frames: an offline file is the whole
+        // programme or the run fails.
+        config.restart_budget = 0;
+    }
+    config
+}
+
 fn configure_encoder(
     args: &Args,
     ffmpeg_path: &Path,
     tx: &station_contracts::TransmissionProfile,
 ) -> Result<FfmpegConfig, String> {
     let mut base = FfmpegConfig::from_profile(ffmpeg_path, VideoEncoder::X264, tx)?;
+    base.offline = args.fast;
     if let Some(device) = &args.vaapi_device {
         base.vaapi_device.clone_from(device);
     }
@@ -292,19 +317,12 @@ fn run(args: &Args) -> Result<ExitCode, String> {
         tx.gop_frames,
     )?;
 
-    let supervisor_config = SupervisorConfig {
-        rotation_frames: Some(
-            args.rotation_seconds
-                .unwrap_or(u64::from(tx.planned_session_rotation_hours) * 3600)
-                * fps,
-        ),
-        // A fast run may legitimately block on a slow consumer.
-        stall_timeout: (!args.fast).then_some(Duration::from_secs(10)),
-        ..SupervisorConfig::default()
-    };
     let factory = FfmpegFactory::new(encoder_config, Arc::clone(&sinks));
-    let (queue, supervisor) =
-        encoder::spawn(Box::new(factory), supervisor_config, Arc::clone(&counters));
+    let (queue, supervisor) = encoder::spawn(
+        Box::new(factory),
+        supervisor_config(args, tx, fps),
+        Arc::clone(&counters),
+    );
 
     let engine_config = EngineConfig {
         timebase,

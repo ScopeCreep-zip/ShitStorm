@@ -126,3 +126,37 @@ fn missing_executable_is_a_clear_error() {
     let err = resolve_executable(Some(Path::new("/nonexistent/ffmpeg")), "ffmpeg").unwrap_err();
     assert!(err.contains("not an executable"), "{err}");
 }
+
+/// FFmpeg replaced by a script that reads every picture before any sound,
+/// as FFmpeg does while its video encoder's delay fills.
+fn video_first(offline: bool) -> FfmpegConfig {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ffmpeg-video-first.sh");
+    let mut config = FfmpegConfig::from_profile(&script, VideoEncoder::X264, &profile()).unwrap();
+    (config.width, config.height, config.offline) = (16, 16, offline);
+    config
+}
+
+/// More frames of sound than the real-time backlog and the pipe hold.
+fn feed_120_frames(config: &FfmpegConfig) -> io::Result<()> {
+    let sinks = SinkSet::new(Vec::new(), Arc::new(Counters::default()), 60).shared();
+    let mut encoder = FfmpegEncoder::start(config, 1, sinks)?;
+    let picture = vec![0x41u8; config.frame_bytes()];
+    let sound = vec![0.25f32; 1024];
+    for tick in 0..120 {
+        encoder.write(tick, &picture, &sound)?;
+    }
+    Box::new(encoder).finish()
+}
+
+#[test]
+fn an_offline_encode_waits_for_sound_held_behind_the_video() {
+    feed_120_frames(&video_first(true))
+        .expect("every frame reaches the encoder and it ends cleanly");
+}
+
+#[test]
+fn a_real_time_encode_reports_sound_held_past_two_seconds() {
+    let err = feed_120_frames(&video_first(false)).unwrap_err();
+    assert_eq!(err.kind(), io::ErrorKind::TimedOut, "{err}");
+    assert!(err.to_string().contains("stopped reading audio"), "{err}");
+}

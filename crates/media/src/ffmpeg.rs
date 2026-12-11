@@ -12,13 +12,16 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
-use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use station_contracts::TransmissionProfile;
 use station_flv::{Event, Parser};
+
+mod audio;
+
+use audio::AudioQueue;
 
 use crate::encoder::{AbortHandle, Encoder, EncoderFactory};
 use crate::sink::{FlvSink, SharedSinks, SinkSet};
@@ -27,10 +30,6 @@ use crate::stats::Counters;
 /// File descriptors the child reads raw media from.
 const VIDEO_FD: i32 = 3;
 const AUDIO_FD: i32 = 4;
-
-/// Audio chunks (one per frame) that may wait for FFmpeg before the encoder is
-/// declared stuck. Two seconds at 30 fps.
-const AUDIO_BACKLOG_CHUNKS: usize = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VideoEncoder {
@@ -65,6 +64,8 @@ pub struct FfmpegConfig {
     /// `None` leaves x264's frame-threaded lookahead and B-frames on.
     pub x264_tune: Option<String>,
     pub vaapi_device: PathBuf,
+    /// A `--fast` run: sound waits for FFmpeg without bound (`audio`).
+    pub offline: bool,
 }
 
 impl FfmpegConfig {
@@ -117,6 +118,7 @@ impl FfmpegConfig {
             x264_preset: "veryfast".into(),
             x264_tune: Some("zerolatency".into()),
             vaapi_device: PathBuf::from("/dev/dri/renderD128"),
+            offline: false,
         })
     }
 
@@ -307,7 +309,7 @@ pub struct FfmpegEncoder {
     frame_bytes: usize,
     child: Arc<Mutex<Child>>,
     video: Option<PipeWriter>,
-    audio: Option<SyncSender<Vec<u8>>>,
+    audio: Option<AudioQueue>,
     audio_thread: Option<JoinHandle<()>>,
     output_thread: Option<JoinHandle<()>>,
     stderr_thread: Option<JoinHandle<()>>,
@@ -362,17 +364,7 @@ impl FfmpegEncoder {
         let stderr = child.stderr.take().expect("piped stderr");
         let log_tail = Arc::new(Mutex::new(Vec::new()));
 
-        let (audio_tx, audio_rx) = mpsc::sync_channel::<Vec<u8>>(AUDIO_BACKLOG_CHUNKS);
-        let audio_thread = thread::Builder::new()
-            .name("ffmpeg-audio-in".into())
-            .spawn(move || {
-                let mut pipe = audio_write;
-                for chunk in audio_rx {
-                    if pipe.write_all(&chunk).is_err() {
-                        break;
-                    }
-                }
-            })?;
+        let (audio_tx, audio_thread) = AudioQueue::spawn(audio_write, config.offline)?;
         let output_thread = thread::Builder::new()
             .name("ffmpeg-flv-out".into())
             .spawn(move || read_output(stdout, epoch, &sinks))?;
@@ -476,21 +468,11 @@ impl Encoder for FfmpegEncoder {
         for sample in audio {
             pcm.extend_from_slice(&sample.to_le_bytes());
         }
-        let audio_tx = self
-            .audio
+        self.audio
             .as_ref()
-            .ok_or_else(|| io::Error::other("encoder already finished"))?;
-        match audio_tx.try_send(pcm) {
-            Ok(()) => {}
-            Err(TrySendError::Full(_)) => {
-                let err = io::Error::new(io::ErrorKind::TimedOut, "ffmpeg stopped reading audio");
-                return Err(self.describe_failure(&err));
-            }
-            Err(TrySendError::Disconnected(_)) => {
-                let err = io::Error::new(io::ErrorKind::BrokenPipe, "ffmpeg audio pipe closed");
-                return Err(self.describe_failure(&err));
-            }
-        }
+            .ok_or_else(|| io::Error::other("encoder already finished"))?
+            .push(pcm)
+            .map_err(|err| self.describe_failure(&err))?;
         let pipe = self
             .video
             .as_mut()
