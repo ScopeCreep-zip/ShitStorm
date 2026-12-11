@@ -54,7 +54,7 @@ impl BedConfig {
                 artist_repeat_window_tracks: policy.artist_repeat_window_tracks,
             },
             block_samples: BLOCK_SAMPLES,
-            target_lufs: policy.stream_lufs,
+            target_lufs: policy.bed_lufs,
             lookahead: 30 * u64::from(SAMPLE_RATE),
             max_decoded_bytes: 512 * 1024 * 1024,
             history_path: None,

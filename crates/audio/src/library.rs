@@ -18,11 +18,18 @@ pub struct MusicPolicy {
     pub sample_rate: u32,
     pub channels: u32,
     pub stream_lufs: f64,
+    /// Level of the music bed where nothing is said: under the speech
+    /// target, as EBU Tech 3343 allows a weather music bed (docs/08
+    /// "Music level").
+    pub bed_lufs: f64,
     pub true_peak_dbtp: f64,
     pub crossfade_samples: u64,
     pub duck_db: f64,
     pub duck_attack_samples: u64,
     pub duck_release_samples: u64,
+    /// A gap between two sentences shorter than this keeps the bed ducked,
+    /// so music does not swell between sentences (docs/08 "Music level").
+    pub duck_hold_samples: u64,
     pub repeat_window_tracks: usize,
     pub artist_repeat_window_tracks: usize,
     /// Rotation role preferred from each hour of the day (UTC), ascending.
@@ -45,8 +52,12 @@ impl MusicPolicy {
         if p.sample_rate != SAMPLE_RATE || p.channels != 2 {
             return Err(LibraryError::Parse("policy must be 48 kHz stereo".into()));
         }
-        if !(p.duck_db.is_finite() && p.stream_lufs.is_finite() && p.true_peak_dbtp.is_finite())
+        if !(p.duck_db.is_finite()
+            && p.stream_lufs.is_finite()
+            && p.bed_lufs.is_finite()
+            && p.true_peak_dbtp.is_finite())
             || p.duck_db > 0.0
+            || p.bed_lufs > p.stream_lufs
             || p.true_peak_dbtp > 0.0
         {
             return Err(LibraryError::Parse("policy levels out of range".into()));

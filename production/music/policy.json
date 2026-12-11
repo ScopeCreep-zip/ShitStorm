@@ -10,11 +10,13 @@
   "sample_rate": 48000,
   "channels": 2,
   "stream_lufs": -18,
+  "bed_lufs": -21,
   "true_peak_dbtp": -2,
   "crossfade_samples": 96000,
   "duck_db": -10,
   "duck_attack_samples": 4800,
   "duck_release_samples": 24000,
+  "duck_hold_samples": 96000,
   "repeat_window_tracks": 24,
   "artist_repeat_window_tracks": 2,
   "library_target": [

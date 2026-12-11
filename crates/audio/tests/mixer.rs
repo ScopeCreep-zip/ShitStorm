@@ -664,10 +664,10 @@ fn crossfade_is_equal_power_and_click_free_at_policy_length() {
 }
 
 #[test]
-fn tracks_are_aligned_to_the_programme_loudness_target() {
+fn tracks_are_aligned_to_the_bed_level() {
     let dir = TempDir::new("lufs");
     let p = short_policy(2_400);
-    // One loud and one quiet file; both must land near -18 LUFS.
+    // One loud and one quiet file; both land near the bed level, -21 LUFS.
     let loud = pcm::wav16_bytes(48_000, 2, &sine_stereo(997.0, 0.9, 240_000));
     let quiet = pcm::wav16_bytes(48_000, 2, &sine_stereo(997.0, 0.05, 240_000));
     let silent = pcm::wav16_bytes(48_000, 2, &vec![0.0; 96_000]);
@@ -706,7 +706,7 @@ fn tracks_are_aligned_to_the_programme_loudness_target() {
             );
         } else {
             let l = loudness::integrated_lufs(&out[9_600..]);
-            assert!((l - -18.0).abs() < 0.3, "{name}: {l} LUFS");
+            assert!((l - p.bed_lufs).abs() < 0.3, "{name}: {l} LUFS");
         }
     }
     let _ = dir;

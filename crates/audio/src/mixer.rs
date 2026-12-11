@@ -24,6 +24,8 @@ use crate::pcm::SAMPLE_RATE;
 /// "Runtime integration", step 7): 50 ms, short enough to be prompt, long
 /// enough not to click.
 pub const SPEECH_WITHDRAW_FADE: u64 = 2_400;
+/// The short-term loudness window (3 s).
+const SHORT_TERM_SAMPLES: u64 = 3 * SAMPLE_RATE as u64;
 /// Time constant of the programme trim's gain smoothing (500 ms).
 const TRIM_SMOOTHING: f32 = 24_000.0;
 
@@ -67,6 +69,9 @@ pub struct MixConfig {
     pub duck_db: f32,
     pub duck_attack: u64,
     pub duck_release: u64,
+    /// A gap between sentences shorter than this stays ducked (policy:
+    /// 96,000, 2 s).
+    pub duck_hold: u64,
     /// Limiter ceiling as a linear amplitude: the policy's true-peak
     /// ceiling (-2 dBTP) less `DECODED_HEADROOM_DB`.
     pub ceiling: f32,
@@ -87,6 +92,7 @@ impl MixConfig {
             duck_db: policy.duck_db as f32,
             duck_attack: policy.duck_attack_samples,
             duck_release: policy.duck_release_samples,
+            duck_hold: policy.duck_hold_samples,
             ceiling: 10f64.powf((policy.true_peak_dbtp - DECODED_HEADROOM_DB) / 20.0) as f32,
             speech_gain: 1.0,
             limiter_release: LIMITER_RELEASE,
@@ -105,6 +111,7 @@ impl Default for MixConfig {
             duck_db: -10.0,
             duck_attack: 4_800,
             duck_release: 24_000,
+            duck_hold: 96_000,
             ceiling,
             speech_gain: 1.0,
             limiter_release: LIMITER_RELEASE,
@@ -250,7 +257,8 @@ impl Mixer {
     #[must_use]
     pub fn duck_depth_at(&self, sample: u64) -> f32 {
         let cut = self.speech_fade_end.unwrap_or(u64::MAX);
-        duck_depth(&self.clips, &self.cfg, cut, sample)
+        let clips: Vec<&SpeechClip> = self.clips.iter().collect();
+        duck_depth(&clips, &self.cfg, cut, sample)
     }
 
     /// Linear gain applied to the bed at `sample`.
@@ -271,8 +279,10 @@ impl Mixer {
             .iter()
             .filter(|c| c.start < cut.saturating_sub(SPEECH_WITHDRAW_FADE))
             .filter(|c| {
-                c.start.saturating_sub(self.cfg.duck_attack) < end
-                    && c.end() + self.cfg.duck_release > first
+                c.start
+                    .saturating_sub(self.cfg.duck_attack.max(self.cfg.duck_hold))
+                    < end
+                    && c.end() + self.cfg.duck_release.max(self.cfg.duck_hold) > first
             })
             .collect();
         if near.is_empty() {
@@ -280,10 +290,7 @@ impl Mixer {
         }
         if !self.bed.library().tracks.is_empty() {
             for (i, stereo) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
-                let depth = near
-                    .iter()
-                    .map(|c| clip_depth(c, &self.cfg, cut, first + i as u64))
-                    .fold(0.0f32, f32::max);
+                let depth = duck_depth(&near, &self.cfg, cut, first + i as u64);
                 if depth > 0.0 {
                     let g = depth_to_gain(self.cfg.duck_db, depth);
                     stereo[0] *= g;
@@ -356,10 +363,24 @@ fn clip_depth(c: &SpeechClip, cfg: &MixConfig, cut: u64, s: u64) -> f32 {
     }
 }
 
-fn duck_depth(clips: &[SpeechClip], cfg: &MixConfig, cut: u64, s: u64) -> f32 {
-    clips
+/// How far the bed is ducked at `s` under `clips` (in start order): the
+/// deepest clip envelope, and fully across a gap between two sentences
+/// shorter than the hold, so the bed does not swell and fall between them;
+/// after the last sentence it releases as usual.
+fn duck_depth(clips: &[&SpeechClip], cfg: &MixConfig, cut: u64, s: u64) -> f32 {
+    let live: Vec<&SpeechClip> = clips
         .iter()
+        .copied()
         .filter(|c| c.start < cut.saturating_sub(SPEECH_WITHDRAW_FADE))
+        .collect();
+    let bridged = live.windows(2).any(|pair| {
+        let (gap_start, gap_end) = (pair[0].end().min(cut), pair[1].start);
+        gap_start <= s && s < gap_end && gap_end - gap_start < cfg.duck_hold
+    });
+    if bridged {
+        return 1.0;
+    }
+    live.iter()
         .map(|c| clip_depth(c, cfg, cut, s))
         .fold(0.0, f32::max)
 }
@@ -396,11 +417,23 @@ impl AudioSource for Mixer {
         self.limiter.process(out, &ahead, true);
         self.lim_next = Some(first_sample + (out.len() / 2) as u64);
         self.meter.push(out);
+        let now = first_sample + (out.len() / 2) as u64;
+        let cut = self.speech_fade_end.unwrap_or(u64::MAX);
+        // Speech is the anchor of the programme's loudness (ATSC A/85): the
+        // trim follows the short-term reading only while a sentence sounded
+        // in its 3 s window, so the bed, deliberately under the target
+        // (`MusicPolicy::bed_lufs`), is not raised to it.
+        let spoken = self
+            .clips
+            .iter()
+            .any(|c| c.start < now.min(cut) && c.end() + SHORT_TERM_SAMPLES > now);
         if let Some(level) = &mut self.level
             && self.meter.hops() >= self.next_level_hop
         {
             self.next_level_hop = self.meter.hops() + LEVEL_UPDATE_HOPS;
-            level.update(self.meter.reading().short_term_lufs);
+            if spoken {
+                level.update(self.meter.reading().short_term_lufs);
+            }
         }
     }
 }
