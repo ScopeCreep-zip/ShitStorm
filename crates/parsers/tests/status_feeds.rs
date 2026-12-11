@@ -99,6 +99,23 @@ fn fastly_updates_are_grouped_per_incident_and_left_unknown() {
 }
 
 #[test]
+fn a_fastly_retrospective_is_not_read_as_a_state() {
+    // Fastly titles nine of its 11 December incidents "Retrospective: ...";
+    // it documents no such label, so the word states no phase.
+    let text = fixture_text("status_feed_fastly.rss.xml").replace(
+        "Elevated Errors &amp; Latency for Bogota (BOG)",
+        "Retrospective: Impacted Performance in Bogota (BOG)",
+    );
+    let out = run("status_feed", "service impact", text.as_bytes()).unwrap();
+    let bogota = outage(&out[2]);
+    assert_eq!(
+        bogota.title,
+        "Retrospective: Impacted Performance in Bogota (BOG)"
+    );
+    assert_eq!(bogota.state, State::Unknown);
+}
+
+#[test]
 fn an_empty_azure_feed_is_an_accepted_document_with_no_incidents() {
     let out = run(
         "status_feed",
