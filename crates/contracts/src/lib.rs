@@ -89,7 +89,11 @@ pub struct ProductCatalog {
 #[serde(deny_unknown_fields)]
 pub struct Slot {
     pub product_id: String,
-    pub start_second: u32,
+    /// The design's place on a 600 s clock; the station airs the slots in
+    /// order, each for what its content needs (docs/08 "Content sets the
+    /// pace"), so this is read and not used.
+    #[serde(rename = "start_second")]
+    _start_second: serde::de::IgnoredAny,
     pub duration_seconds: u32,
     pub fallback: Fallback,
 }
@@ -99,8 +103,13 @@ pub struct Slot {
 pub struct Flavor {
     pub schema_version: u32,
     pub fps: u32,
-    pub block_seconds: u32,
-    pub block_start_minutes: Vec<u32>,
+    /// The design's fixed block and its start minutes; the station's
+    /// passes last what their content needs (docs/08 "Content sets the
+    /// pace"), so these are read and not used.
+    #[serde(rename = "block_seconds")]
+    _block_seconds: serde::de::IgnoredAny,
+    #[serde(rename = "block_start_minutes")]
+    _block_start_minutes: serde::de::IgnoredAny,
     pub slots: Vec<Slot>,
     /// The rotation's mode names in clock order. A station addition is an
     /// object naming its docs/08 decision (`{"mode": "history",
@@ -270,20 +279,18 @@ impl Design {
             }
         }
 
-        // The clock: contiguous slots that fill the block exactly.
-        let mut cursor = 0u32;
+        // The running order. The design's clock also tiles a 600 s block
+        // that starts on the hour's tenths and puts the briefing on an :x8
+        // minute; the station paces each pass of the order by its content
+        // instead (docs/08 "Content sets the pace"), so `start_second`,
+        // `block_seconds` and `block_start_minutes` are read but not held
+        // to. A slot's `duration_seconds` stays the catalog's: it sets how
+        // much local guidance a slot without data carries.
         let mut slotted: BTreeSet<&str> = BTreeSet::new();
         for (index, slot) in flavor.slots.iter().enumerate() {
-            if slot.start_second != cursor {
-                problems.push(format!(
-                    "slot {index} (`{}`) starts at {}s, expected {cursor}s",
-                    slot.product_id, slot.start_second
-                ));
-            }
-            cursor = slot.start_second.saturating_add(slot.duration_seconds);
             if !slotted.insert(&slot.product_id) {
                 problems.push(format!(
-                    "product `{}` is scheduled twice in a block",
+                    "product `{}` is scheduled twice in a pass",
                     slot.product_id
                 ));
             }
@@ -308,41 +315,11 @@ impl Design {
                 }
             }
         }
-        if cursor != flavor.block_seconds {
-            problems.push(format!(
-                "slots cover {cursor}s of a {}s block",
-                flavor.block_seconds
-            ));
-        }
 
-        // Blocks must tile the hour so wall-clock anchors repeat every hour.
-        if flavor.block_seconds == 0 || 3600 % flavor.block_seconds != 0 {
-            problems.push(format!(
-                "block length {}s does not divide an hour",
-                flavor.block_seconds
-            ));
-        } else {
-            let expected: Vec<u32> = (0..3600 / flavor.block_seconds)
-                .map(|n| n * flavor.block_seconds / 60)
-                .collect();
-            if !flavor.block_seconds.is_multiple_of(60) || flavor.block_start_minutes != expected {
-                problems.push(format!(
-                    "block_start_minutes {:?} do not match a {}s block (expected {expected:?})",
-                    flavor.block_start_minutes, flavor.block_seconds
-                ));
-            }
-        }
-
-        // Security on the 8s: the briefing begins at minute :x8 of every block.
+        // Security on the 8s keeps its name and its place in the order.
         match flavor.slots.iter().find(|s| s.product_id == "briefing") {
-            None => problems.push("no `briefing` slot in the clock".to_string()),
+            None => problems.push("no `briefing` slot in the order".to_string()),
             Some(slot) => {
-                if slot.start_second % 60 != 0 || (slot.start_second / 60) % 10 != 8 {
-                    problems.push(format!(
-                        "briefing starts {}s into the block, not on an :x8 minute",
-                        slot.start_second
-                    ));
-                }
                 let parts: u32 = flavor.briefing_parts_seconds.iter().sum();
                 if parts != slot.duration_seconds {
                     problems.push(format!(
@@ -359,7 +336,7 @@ impl Design {
             problems.push("feature_rotation is empty".to_string());
         }
         if !slotted.contains("feature") {
-            problems.push("no `feature` slot in the clock".to_string());
+            problems.push("no `feature` slot in the order".to_string());
         }
         let mut seen_modes = BTreeSet::new();
         for mode in &flavor.feature_rotation {

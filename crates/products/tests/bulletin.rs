@@ -1,5 +1,6 @@
 //! Urgent bulletins: the alert strip at once, the full screen at the next
-//! flexible page boundary, never moving a fixed anchor, with a cooldown.
+//! flexible page boundary, never inside the station ID or the briefing,
+//! with a cooldown.
 
 pub mod common;
 
@@ -16,7 +17,7 @@ fn bulletin_page(plan: &BlockPlan) -> Option<(&Scene, &Page)> {
 }
 
 #[test]
-fn bulletin_takes_the_next_flexible_page_boundary_and_moves_no_anchor() {
+fn bulletin_takes_the_next_flexible_page_boundary_and_cuts_nothing_after_it() {
     let mut publication = publication(9);
     let without = plan(BLOCK, Some(&publication), NOW);
     publication.views.bulletins.push(bulletin());
@@ -34,13 +35,25 @@ fn bulletin_takes_the_next_flexible_page_boundary_and_moves_no_anchor() {
     assert_eq!(page.start_frame, host.start_frame);
     assert_eq!(page.end_frame - page.start_frame, BULLETIN_MAX_SECONDS * 30);
     assert_eq!(page.credits, ["Example KEV"]);
+    // Nothing is cut for it: every scene after it airs whole, its length
+    // later (docs/08 "Content sets the pace").
+    let length = BULLETIN_MAX_SECONDS * 30;
     for (a, b) in without.scenes.iter().zip(&with.scenes) {
-        assert_eq!((a.start_frame, a.end_frame), (b.start_frame, b.end_frame));
-        if a.product_id != host.product_id {
-            assert_eq!(a, b, "{} changed", a.product_id);
+        let shift = if a.slot_index > host.slot_index {
+            length
+        } else {
+            0
+        };
+        assert_eq!(b.start_frame, a.start_frame + shift, "{}", a.product_id);
+        if a.product_id == host.product_id {
+            assert_eq!(b.end_frame, a.end_frame + length);
+            assert_eq!(b.pages.len(), a.pages.len() + 1);
+        } else {
+            assert_eq!(b.end_frame, a.end_frame + shift, "{}", a.product_id);
+            assert_eq!(b.pages.len(), a.pages.len(), "{}", a.product_id);
         }
     }
-    assert_eq!(scene(&with, "briefing").start_frame, 14_400);
+    assert_eq!(with.frames(), without.frames() + length);
     assert_eq!(scene(&with, "station-id"), scene(&without, "station-id"));
 
     // Approved mid-block, it waits for the first boundary after that.
@@ -70,7 +83,7 @@ fn bulletin_full_screen_waits_out_its_cooldown_while_the_strip_stays() {
     let next = compile_with_history(
         &design,
         &station(),
-        &compile_block(&design, BLOCK + 1),
+        &compile_block(&design, BLOCK + 1, (BLOCK + 1) * 600),
         Some(&publication),
         NOW + 600,
         &history,

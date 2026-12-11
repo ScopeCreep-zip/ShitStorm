@@ -42,4 +42,10 @@ pub trait Presenter {
     /// Frames the page's narration needs at its natural pace, guards
     /// included; zero when nothing on the page is spoken.
     fn narration_frames(&mut self, page: &PageCheck<'_>) -> u64;
+
+    /// Whether the radar's map can mark the country `alpha2`: the 1:110m
+    /// map leaves out small countries (Singapore), so a network IODA
+    /// relates to one of them is listed rather than placed (docs/08
+    /// "Network outages placed by country").
+    fn on_map(&self, alpha2: &str) -> bool;
 }

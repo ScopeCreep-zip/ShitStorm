@@ -39,7 +39,7 @@ pub(super) fn fixture_plan(block_offset: u64, live: bool) -> BlockPlan {
     let station = Station::load(&root()).unwrap();
     let publication = fixture();
     let block = u64::try_from(publication.created_unix).unwrap() / 600 + 1 + block_offset;
-    let rundown = compile_block(&design, block);
+    let rundown = compile_block(&design, block, block * 600);
     let mut layout = Layout::new(root()).expect("layout loads");
     let plan = compile(
         &design,
@@ -49,21 +49,18 @@ pub(super) fn fixture_plan(block_offset: u64, live: bool) -> BlockPlan {
         rundown.block_start_unix.cast_signed(),
         &mut layout,
     );
-    assert_only_shortfalls(&plan);
+    assert_only_rotations(&plan);
     plan
 }
 
-/// Nothing is refused but a product's shortfall, logged once a block when
-/// its items outnumber what six blocks of its slot air, and forecast lines
-/// that gave way to the conditions board where a bulletin shortened the
-/// slot (docs/08 "Pages per slot").
-pub(super) fn assert_only_shortfalls(plan: &BlockPlan) {
+/// Nothing is refused: pages past a product's pass cap rotate into the
+/// next pass (docs/08 "Content sets the pace").
+pub(super) fn assert_only_rotations(plan: &BlockPlan) {
     let allowed = |r: &RejectedPage| {
-        let line = r.title.starts_with("Local Forecast: ")
-            && r.reasons == ["the slot ends before this page"];
-        let shortfall =
-            !r.reasons.is_empty() && r.reasons.iter().all(|x| x.starts_with("shortfall:"));
-        line || shortfall
+        !r.reasons.is_empty()
+            && r.reasons
+                .iter()
+                .all(|x| x.starts_with("rotated to the next pass"))
     };
     assert!(plan.rejected.iter().all(allowed), "{:?}", plan.rejected);
 }

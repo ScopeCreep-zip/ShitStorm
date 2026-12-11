@@ -1,8 +1,8 @@
 //! Local Forecast pages packed to the renderer's budget, and forecast
 //! lines that cannot air refused by name (docs/08 "Local Forecast by
 //! axis"): a forecast line is never dropped without a `RejectedPage`.
-//! The pages take turns as any other page of the slot (`budget`, docs/08
-//! "Pages per slot"). A patch board is packed the same way, onto
+//! The pages air as any other page of the scene (`tile`, docs/08
+//! "Content sets the pace"). A patch board is packed the same way, onto
 //! continuation pages each as full as the table holds (docs/08 "Names,
 //! not counts").
 
@@ -42,10 +42,9 @@ pub(crate) fn without_banner(forecast: &LocalForecast) -> LocalForecast {
 }
 
 /// The longest a page of forecast lines dwells: 12 s, or the product's
-/// minimum page time if longer. A denser page would hold the reserved
-/// forecast page past what the slot leaves beside its board; the lines
-/// take turns on pages of this size instead (docs/08 "Pages per slot";
-/// research: cap dense pages at 12 s).
+/// minimum page time if longer. A denser page reads as a wall of lines;
+/// the lines go onto pages of this size instead (docs/08 "Pages per
+/// slot"; research: cap dense pages at 12 s).
 const DENSE_PAGE_SECONDS: u64 = 12;
 
 impl Compiler<'_> {

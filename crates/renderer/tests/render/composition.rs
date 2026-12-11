@@ -188,11 +188,12 @@ fn ticker_crawls_continuously_across_scene_and_block_changes() {
             previous = next;
         }
     }
-    // Same ticker in the next block: the crawl runs straight on.
+    // Same ticker in the next block, which starts as this one ends: the
+    // crawl runs straight on.
+    let block_frames = plan.frames();
     let mut next = plan.clone();
     next.block_index += 1;
-    next.block_start_unix += 600;
-    let block_frames = plan.scenes.last().unwrap().end_frame;
+    next.block_start_unix += block_frames / 30;
     let before = line(&plan, block_frames - 1);
     let after = line(&next, 0);
     assert!(before.1 == after.2);

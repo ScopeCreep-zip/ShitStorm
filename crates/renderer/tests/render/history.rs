@@ -47,7 +47,7 @@ fn history_plan(p: &Publication) -> BlockPlan {
     let block = (first..first + 12)
         .find(|b| station_playout::feature_mode(&design, *b) == FeatureMode::History)
         .expect("the clock reaches the history mode");
-    let rundown = compile_block(&design, block);
+    let rundown = compile_block(&design, block, block * 600);
     let mut layout = Layout::new(root()).unwrap();
     let plan = compile(
         &design,

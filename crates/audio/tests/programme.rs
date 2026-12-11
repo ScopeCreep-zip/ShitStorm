@@ -169,17 +169,19 @@ fn signature_tracks_start_exactly_at_the_forecast_cues() {
         ],
     );
     let mut cfg = BedConfig::from_policy(&policy());
-    cfg.block_samples = 300_000;
     cfg.lookahead = 48_000;
     cfg.profile = MusicProfile {
-        signature_cues: vec![50_000],
         periods: Vec::new(),
     };
     let mut bed = MusicBed::new(lib, cfg, PlayHistory::default(), 0, false);
+    // Blocks of different lengths, each marking its station identification.
+    let cues = [50_000u64, 350_000, 590_000];
+    for (index, cue) in (7u64..).zip(cues) {
+        bed.mark_block(index, cue - 50_000, Some(cue));
+    }
     bed.prepare_blocking(0, 900_000);
     let timeline = bed.timeline();
-    for block in 0..3u64 {
-        let cue = block * 300_000 + 50_000;
+    for cue in cues {
         let at = timeline
             .iter()
             .position(|(_, start, _)| *start == cue)
@@ -208,7 +210,6 @@ fn outside_the_cues_the_time_of_day_role_chooses_the_tracks() {
     );
     let mut cfg = BedConfig::from_policy(&policy());
     cfg.profile = MusicProfile {
-        signature_cues: Vec::new(),
         periods: vec![(6, "daytime".into()), (20, "overnight".into())],
     };
     let mut bed = MusicBed::new(lib, cfg, PlayHistory::default(), 0, false);

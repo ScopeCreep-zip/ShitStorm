@@ -11,24 +11,26 @@ mod audio_lead;
 const FRAME_BYTES: usize = 8;
 const SLATE: u8 = 0xEE;
 
-/// Marks every frame with `frame_in_block + 1` (never the slate value) and
-/// sleeps for as long as the shared script says.
+/// Programme blocks of the scripted source, in frames.
+const BLOCK_FRAMES: u64 = 50;
+
+/// Marks every frame with `frame % 200 + 1` (never the slate value), opens
+/// a block every `BLOCK_FRAMES`, and sleeps for as long as the shared
+/// script says.
 struct ScriptedSource {
     delay_ms: Arc<AtomicU64>,
-    rendered: Arc<Mutex<Vec<(u64, u64)>>>,
+    rendered: Arc<Mutex<Vec<u64>>>,
 }
 
 impl FrameSource for ScriptedSource {
-    fn render(&mut self, block_index: u64, frame_in_block: u64, out: &mut [u8]) {
+    fn render(&mut self, frame: u64, out: &mut [u8]) -> bool {
         let delay = self.delay_ms.load(Ordering::Relaxed);
         if delay > 0 {
             thread::sleep(Duration::from_millis(delay));
         }
-        self.rendered
-            .lock()
-            .unwrap()
-            .push((block_index, frame_in_block));
-        out.fill((frame_in_block % 200) as u8 + 1);
+        self.rendered.lock().unwrap().push(frame);
+        out.fill((frame % 200) as u8 + 1);
+        frame.is_multiple_of(BLOCK_FRAMES)
     }
 }
 
@@ -73,7 +75,7 @@ struct Rig {
     video_delay: Arc<AtomicU64>,
     audio_delay: Arc<AtomicU64>,
     audio_stalls: Arc<AtomicU64>,
-    rendered: Arc<Mutex<Vec<(u64, u64)>>>,
+    rendered: Arc<Mutex<Vec<u64>>>,
     supervisor: Option<Supervisor>,
     engine: Option<Engine>,
 }
@@ -86,7 +88,7 @@ const TB: Timebase = Timebase {
     sample_rate: 48_000,
 };
 
-fn rig(pacing: Pacing, start: Position, frames_per_block: u64, duration: Option<u64>) -> Rig {
+fn rig(pacing: Pacing, start_frame: u64, duration: Option<u64>) -> Rig {
     let recorder = Arc::new(Recorder::default());
     let counters = Arc::new(Counters::default());
     let controls = Arc::new(Controls::new());
@@ -105,8 +107,7 @@ fn rig(pacing: Pacing, start: Position, frames_per_block: u64, duration: Option<
     );
     let config = EngineConfig {
         timebase: TB,
-        frames_per_block,
-        start,
+        start_frame,
         pacing,
         duration_frames: duration,
         slate_after_misses: 6,
@@ -198,11 +199,7 @@ impl Rig {
 #[test]
 fn fast_mode_is_lossless_and_rolls_over_the_block() {
     // Start three frames before the end of block 7; blocks are 50 frames.
-    let start = Position {
-        block_index: 7,
-        frame_in_block: 47,
-    };
-    let mut rig = rig(Pacing::Fast, start, 50, Some(120));
+    let mut rig = rig(Pacing::Fast, 7 * BLOCK_FRAMES + 47, Some(120));
     assert_eq!(rig.run().unwrap(), StopReason::DurationReached);
 
     let stats = rig.counters.snapshot();
@@ -219,19 +216,18 @@ fn fast_mode_is_lossless_and_rolls_over_the_block() {
         ),
         (0, 0, 0, 0, 0)
     );
-    // Last tick is 119: absolute frame 7*50+47+119 = 516 -> block 10 frame 16.
-    assert_eq!((stats.block_index, stats.frame_in_block), (10, 16));
 
-    // The source was asked for exactly the expected positions, in order.
+    // The source was asked for exactly the expected frames, in order; the
+    // last tick, 119, is frame 7*50+47+119 = 516.
     let rendered = rig.rendered.lock().unwrap().clone();
-    assert_eq!(&rendered[..5], &[(7, 47), (7, 48), (7, 49), (8, 0), (8, 1)]);
+    assert_eq!(&rendered[..5], &[397, 398, 399, 400, 401]);
     assert_eq!(rendered.len(), 120);
-    assert_eq!(*rendered.last().unwrap(), (10, 16));
+    assert_eq!(*rendered.last().unwrap(), 516);
 
     // Every picture reached the encoder once, in order, with its own audio:
     // 1600 * 30 / 20 = 2400 samples per frame at the test rate.
     let pictures = rig.pictures();
-    let expected: Vec<u8> = rendered.iter().map(|(_, f)| (*f % 200) as u8 + 1).collect();
+    let expected: Vec<u8> = rendered.iter().map(|f| (*f % 200) as u8 + 1).collect();
     assert_eq!(pictures, expected);
     let sounds = rig.sounds();
     for (i, value) in sounds.iter().enumerate() {
@@ -242,11 +238,7 @@ fn fast_mode_is_lossless_and_rolls_over_the_block() {
 
 #[test]
 fn late_frames_are_repeated_then_the_slate_takes_over_and_recovery_is_clean() {
-    let start = Position {
-        block_index: 0,
-        frame_in_block: 0,
-    };
-    let mut rig = rig(Pacing::RealTime, start, 100_000, None);
+    let mut rig = rig(Pacing::RealTime, 0, None);
     let handle = rig.start();
 
     // Healthy for a while.
@@ -334,11 +326,7 @@ fn late_frames_are_repeated_then_the_slate_takes_over_and_recovery_is_clean() {
 
 #[test]
 fn late_audio_becomes_silence_without_shifting_the_timeline() {
-    let start = Position {
-        block_index: 3,
-        frame_in_block: 0,
-    };
-    let mut rig = rig(Pacing::RealTime, start, 100_000, None);
+    let mut rig = rig(Pacing::RealTime, 300_000, None);
     let handle = rig.start();
     wait_for("healthy start", || {
         stats::get(&rig.counters.frames_sent) >= 6
@@ -379,11 +367,7 @@ fn late_audio_becomes_silence_without_shifting_the_timeline() {
 
 #[test]
 fn stalled_encoder_never_blocks_the_clock() {
-    let start = Position {
-        block_index: 0,
-        frame_in_block: 0,
-    };
-    let mut rig = rig(Pacing::RealTime, start, 100_000, Some(40));
+    let mut rig = rig(Pacing::RealTime, 0, Some(40));
     rig.recorder.stall(true);
     let began = Instant::now();
     let handle = rig.start();
@@ -415,11 +399,7 @@ fn stalled_encoder_never_blocks_the_clock() {
 
 #[test]
 fn mute_and_stop_controls() {
-    let start = Position {
-        block_index: 0,
-        frame_in_block: 0,
-    };
-    let mut rig = rig(Pacing::RealTime, start, 100_000, None);
+    let mut rig = rig(Pacing::RealTime, 0, None);
     let handle = rig.start();
     wait_for("running", || stats::get(&rig.counters.frames_sent) >= 5);
     rig.controls.set_mute(true);
@@ -454,11 +434,7 @@ fn mute_and_stop_controls() {
 
 #[test]
 fn encoder_fatal_stops_the_engine_with_an_error() {
-    let start = Position {
-        block_index: 0,
-        frame_in_block: 0,
-    };
-    let rig = rig(Pacing::RealTime, start, 100_000, None);
+    let rig = rig(Pacing::RealTime, 0, None);
     let flag = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&flag);
     let engine = rig.engine.unwrap().with_fatal_check(move || {
@@ -477,52 +453,8 @@ fn encoder_fatal_stops_the_engine_with_an_error() {
 }
 
 #[test]
-fn utc_step_is_absorbed_at_a_block_boundary() {
-    // Ten-frame blocks; the locator claims UTC is 40 frames ahead.
-    let start = Position {
-        block_index: 100,
-        frame_in_block: 5,
-    };
-    let rig = rig(Pacing::RealTime, start, 10, Some(12));
-    let engine = rig.engine.unwrap().with_locator(Box::new(|| Position {
-        block_index: 105,
-        frame_in_block: 3,
-    }));
-    let (queue, result) = engine.run();
-    assert_eq!(result.unwrap(), StopReason::DurationReached);
-    rig.supervisor
-        .unwrap()
-        .finish(queue, Duration::from_secs(5))
-        .unwrap();
-
-    let stats = rig.counters.snapshot();
-    assert_eq!(stats.clock_resyncs, 1);
-    assert_eq!(stats.ticks, 12, "media time is unaffected by the re-anchor");
-    // Ticks 0..=4 are frames 5..=9 of block 100. Tick 5 would have been
-    // block 101 frame 0; it becomes block 105 frame 4 (locator + 1).
-    let pictures: Vec<u8> = rig
-        .recorder
-        .frames
-        .lock()
-        .unwrap()
-        .iter()
-        .map(|f| f.1)
-        .collect();
-    assert_eq!(&pictures[..5], &[6, 7, 8, 9, 10]);
-    assert_eq!(pictures[5], 5, "frame_in_block 4 is marked 5");
-    assert_eq!(&pictures[6..], &[6, 7, 8, 9, 10, 1]);
-    assert_eq!((stats.block_index, stats.frame_in_block), (106, 0));
-    // The second boundary found the clock six frames (300 ms) ahead: within tolerance.
-    assert_eq!(stats.clock_offset_ms, -300);
-}
-
-#[test]
 fn a_frame_source_silent_past_the_deadline_ends_the_run() {
-    let start = Position {
-        block_index: 0,
-        frame_in_block: 0,
-    };
-    let mut rig = rig(Pacing::RealTime, start, 100_000, Some(400));
+    let mut rig = rig(Pacing::RealTime, 0, Some(400));
     rig.engine = rig.engine.take().map(|e| e.with_source_deadline(12));
     // Every frame takes 2 s: nothing fresh ever arrives on time.
     rig.video_delay.store(2_000, Ordering::Relaxed);

@@ -7,11 +7,12 @@
 //! Two layers carry one approved bulletin:
 //! - the alert strip (z80), on the plan as `BlockPlan::alert` from the
 //!   first frame at or after the compile time, with the scope always shown;
-//! - the full-screen bulletin (z90), a page placed at the first page
-//!   boundary at or after that frame inside a flexible slot, never in the
-//!   station ID or Security on the 8s, and never running past the slot's
-//!   end, so no fixed anchor moves. It re-airs only after
-//!   `BULLETIN_COOLDOWN_SECONDS`; the strip carries it in between.
+//! - the full-screen bulletin (z90), pages inserted at the first page
+//!   boundary at or after that frame inside a paced scene, never in the
+//!   station ID or Security on the 8s; the pages after it air later by its
+//!   length, so nothing is cut for it (docs/08 "Content sets the pace").
+//!   It re-airs only after `BULLETIN_COOLDOWN_SECONDS`; the strip carries
+//!   it in between.
 
 use station_contracts::publication::BulletinItem;
 use station_contracts::scene::{AlertNotice, Page, PageBody, Scene};
@@ -25,8 +26,7 @@ use crate::{BULLETIN_MAX_SECONDS, Compiler, Draft};
 /// products keep their air while the alert strip shows the notice throughout.
 pub const BULLETIN_COOLDOWN_SECONDS: i64 = 15 * 60;
 
-/// Slots whose start is a fixed anchor of the clock; a bulletin never
-/// replaces any part of them.
+/// Scenes a bulletin never interrupts.
 const ANCHORS: [&str; 2] = ["station-id", "briefing"];
 
 impl Compiler<'_> {
@@ -67,7 +67,8 @@ impl Compiler<'_> {
         })
     }
 
-    /// Put the full-screen bulletin at the first eligible page boundary.
+    /// Insert the full-screen bulletin at the first eligible page boundary
+    /// of a paced scene, and air everything after it later by its length.
     pub(crate) fn place_bulletin(&mut self, scenes: &mut [Scene]) {
         let (Some(publication), Some(item)) = (self.live, self.current_bulletin().cloned()) else {
             return;
@@ -75,27 +76,22 @@ impl Compiler<'_> {
         let length = BULLETIN_MAX_SECONDS * self.fps;
         let credits = Credits::of(publication, std::slice::from_ref(&item));
         let key = item.evidence_id();
-        for scene in scenes.iter_mut() {
-            if ANCHORS.contains(&scene.product_id.as_str()) {
+        for index in 0..scenes.len() {
+            let paced = self
+                .rundown
+                .cues
+                .get(index)
+                .is_some_and(|c| c.held.is_none());
+            if !paced || ANCHORS.contains(&scenes[index].product_id.as_str()) {
                 continue;
             }
-            let boundaries: Vec<u64> = scene
+            let boundaries: Vec<u64> = scenes[index]
                 .pages
                 .iter()
                 .map(|p| p.start_frame)
                 .filter(|f| *f >= self.air_from_frame)
                 .collect();
             for start in boundaries {
-                let room = scene.end_frame - start;
-                // The whole budget with a readable remainder, or the rest of
-                // the slot when that is within the budget and readable.
-                let end = if room == length || room >= length + self.min_frames(&scene.product_id) {
-                    start + length
-                } else if room < length && room >= self.min_frames("bulletin") {
-                    scene.end_frame
-                } else {
-                    continue;
-                };
                 let at = self.unix_at(start);
                 if item.expires_unix <= at
                     || self
@@ -105,55 +101,31 @@ impl Compiler<'_> {
                 {
                     continue;
                 }
-                if self.insert_bulletin(scene, start, end, &item, &credits) {
+                let Some(pages) = self.bulletin_pages(start, start + length, &item, &credits)
+                else {
                     return;
+                };
+                let scene = &mut scenes[index];
+                let at = scene
+                    .pages
+                    .iter()
+                    .position(|p| p.start_frame >= start)
+                    .unwrap_or(scene.pages.len());
+                for page in &mut scene.pages[at..] {
+                    shift_page(page, length);
                 }
+                scene.end_frame += length;
+                scene.pages.splice(at..at, pages);
+                for later in &mut scenes[index + 1..] {
+                    later.start_frame += length;
+                    later.end_frame += length;
+                    for page in &mut later.pages {
+                        shift_page(page, length);
+                    }
+                }
+                return;
             }
         }
-    }
-
-    /// Replace `start..end` of `scene` with the bulletin and re-tile the
-    /// pages it displaced into the rest of the slot. False, leaving the
-    /// scene as it was, if either cannot be presented.
-    fn insert_bulletin(
-        &mut self,
-        scene: &mut Scene,
-        start: u64,
-        end: u64,
-        item: &BulletinItem,
-        credits: &Credits,
-    ) -> bool {
-        let Some(bulletin_pages) = self.bulletin_pages(start, end, item, credits) else {
-            return false;
-        };
-        let (before, after): (Vec<_>, Vec<_>) = scene
-            .pages
-            .iter()
-            .cloned()
-            .partition(|p| p.start_frame < start);
-        let mut rest = Vec::new();
-        if end < scene.end_frame {
-            let product_id = scene.product_id.clone();
-            let template = scene.template.clone();
-            let info = SceneInfo {
-                product_id: &product_id,
-                template: &template,
-                fallback: scene.fallback,
-            };
-            let drafts = after.into_iter().map(Draft::from_page).collect();
-            rest = self.tile(info, end, scene.end_frame, drafts);
-            if rest.is_empty() {
-                return false;
-            }
-        }
-        let mut pages = before;
-        if let Some(last) = pages.last_mut() {
-            last.end_frame = start;
-        }
-        pages.extend(bulletin_pages);
-        pages.extend(rest);
-        scene.pages = pages;
-        true
     }
 
     /// The bulletin in frames `start..end` as one page, or, when its
@@ -221,6 +193,11 @@ impl Compiler<'_> {
         self.admits(info, std::slice::from_ref(&whole), 0);
         None
     }
+}
+
+fn shift_page(page: &mut Page, by: u64) {
+    page.start_frame += by;
+    page.end_frame += by;
 }
 
 /// The bulletin's headline words, then its action's, each marked with

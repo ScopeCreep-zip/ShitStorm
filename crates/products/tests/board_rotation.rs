@@ -44,7 +44,7 @@ fn the_board_leads_with_new_listings_and_airs_every_card_in_turn() {
         compile_with_history(
             &design,
             &station(),
-            &compile_block(&design, block + n),
+            &compile_block(&design, block + n, (block + n) * 600),
             Some(p),
             start + 600 * n.cast_signed(),
             history,

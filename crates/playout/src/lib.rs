@@ -1,10 +1,12 @@
-//! The programming clock: turns the flavor contract into a frame- and
-//! sample-indexed rundown for one ten-minute block.
+//! The running order: turns the flavor contract into the cues of one
+//! block, a pass of the rundown in the design's order.
 //!
-//! Everything here is a pure function of the design and a block index, so a
-//! restarted station recomputes exactly where it should be without replaying
-//! earlier scenes. Blocks are counted from the Unix epoch, which is aligned to
-//! the hour, so block boundaries fall on :00, :10, :20 and so on in UTC.
+//! A block lasts what its content needs (docs/08 "Content sets the
+//! pace"): the product compiler gives each scene its frames, and the next
+//! block starts when one ends. The station numbers blocks consecutively
+//! and keeps its place in a programme ledger, not by wall-clock
+//! arithmetic. Everything here is a pure function of the design, the block
+//! index and its start.
 
 use serde::Serialize;
 use station_contracts::{Design, Fallback, HISTORY_MODE, STRATEGIC_MODE};
@@ -72,8 +74,9 @@ impl FeatureMode {
     }
 }
 
-/// One scheduled slot. Frame and sample ranges are half-open and relative to
-/// the start of the block.
+/// One slot of the order. A cue is paced (its scene lasts what its pages
+/// need) unless `held` fixes its frames: the pages of a scene already on
+/// air, or the fallback variant that must air on the live variant's frames.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Cue {
     pub slot_index: usize,
@@ -81,10 +84,12 @@ pub struct Cue {
     pub template: String,
     pub feature_mode: Option<FeatureMode>,
     pub fallback: Fallback,
-    pub start_frame: u64,
-    pub end_frame: u64,
-    pub start_sample: u64,
-    pub end_sample: u64,
+    /// The design's length of the slot (`duration_seconds`) in frames: how
+    /// much local guidance the slot carries when it has no data.
+    pub nominal_frames: u64,
+    /// Half-open frame range, relative to the block start, the scene must
+    /// fill exactly; `None` for a paced scene.
+    pub held: Option<(u64, u64)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -93,27 +98,24 @@ pub struct Rundown {
     /// UTC start of the block, seconds since the Unix epoch.
     pub block_start_unix: u64,
     pub timebase: Timebase,
-    pub frames: u64,
-    pub samples: u64,
     pub cues: Vec<Cue>,
 }
 
-/// Where the station should be at a given wall-clock instant.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct Position {
-    pub block_index: u64,
-    pub slot_index: usize,
-    pub frame_in_block: u64,
-}
-
-#[must_use]
-pub fn block_index_at(design: &Design, unix_seconds: u64) -> u64 {
-    unix_seconds / u64::from(design.flavor.block_seconds)
+impl Rundown {
+    /// Hold the first `spans.len()` cues to the given frame ranges (each
+    /// starting where the one before ends); the rest stay paced.
+    #[must_use]
+    pub fn hold(mut self, spans: &[(u64, u64)]) -> Self {
+        for (cue, span) in self.cues.iter_mut().zip(spans) {
+            cue.held = Some(*span);
+        }
+        self
+    }
 }
 
 /// The feature shown in a block. Rotation depends only on the block index, so
 /// it survives restarts without stored history. Skipping modes that have no
-/// eligible data is the product compiler's job, not the clock's.
+/// eligible data is the product compiler's job, not the order's.
 #[must_use]
 pub fn feature_mode(design: &Design, block_index: u64) -> FeatureMode {
     let rotation = &design.flavor.feature_rotation;
@@ -124,21 +126,18 @@ pub fn feature_mode(design: &Design, block_index: u64) -> FeatureMode {
     FeatureMode::named(&rotation[(block_index % rotation.len() as u64) as usize])
 }
 
-/// Compile the rundown for one block. The design must already be validated.
+/// The cues of block `block_index`, starting at `block_start_unix`, every
+/// one paced. The design must already be validated.
 #[must_use]
-pub fn compile_block(design: &Design, block_index: u64) -> Rundown {
+pub fn compile_block(design: &Design, block_index: u64, block_start_unix: u64) -> Rundown {
     let timebase = Timebase::of(design);
     let fps = u64::from(timebase.fps);
-    let samples_per_frame = timebase.samples_per_frame();
-
     let cues = design
         .flavor
         .slots
         .iter()
         .enumerate()
         .map(|(slot_index, slot)| {
-            let start_frame = u64::from(slot.start_second) * fps;
-            let end_frame = start_frame + u64::from(slot.duration_seconds) * fps;
             let product = design
                 .product(&slot.product_id)
                 .expect("validated design: every slot names a catalog product");
@@ -149,43 +148,16 @@ pub fn compile_block(design: &Design, block_index: u64) -> Rundown {
                 feature_mode: (slot.product_id == "feature")
                     .then(|| feature_mode(design, block_index)),
                 fallback: slot.fallback,
-                start_frame,
-                end_frame,
-                start_sample: start_frame * samples_per_frame,
-                end_sample: end_frame * samples_per_frame,
+                nominal_frames: u64::from(slot.duration_seconds) * fps,
+                held: None,
             }
         })
         .collect();
-
-    let frames = u64::from(design.flavor.block_seconds) * fps;
     Rundown {
         block_index,
-        block_start_unix: block_index * u64::from(design.flavor.block_seconds),
+        block_start_unix,
         timebase,
-        frames,
-        samples: frames * samples_per_frame,
         cues,
-    }
-}
-
-/// Locate the block, slot and frame for a wall-clock instant. Used at start-up
-/// and after a crash to resume at the current phase of the clock.
-#[must_use]
-pub fn locate(design: &Design, unix_seconds: u64, subsec_nanos: u32) -> Position {
-    let block_seconds = u64::from(design.flavor.block_seconds);
-    let fps = u64::from(design.flavor.fps);
-    let second_in_block = unix_seconds % block_seconds;
-    let frame_in_block = second_in_block * fps + u64::from(subsec_nanos) * fps / NANOS_PER_SECOND;
-    let slot_index = design
-        .flavor
-        .slots
-        .iter()
-        .rposition(|slot| u64::from(slot.start_second) <= second_in_block)
-        .expect("validated design: the first slot starts at zero");
-    Position {
-        block_index: unix_seconds / block_seconds,
-        slot_index,
-        frame_in_block,
     }
 }
 
@@ -202,58 +174,59 @@ mod tests {
     }
 
     #[test]
-    fn block_fills_exactly_with_no_gap_or_overlap() {
+    fn a_block_is_the_design_order_every_cue_paced() {
         let design = design();
-        let rundown = compile_block(&design, 0);
-        assert_eq!(rundown.frames, 18_000);
-        assert_eq!(rundown.samples, 28_800_000);
-        assert_eq!(rundown.cues.len(), 11);
-        let mut cursor = 0;
-        for cue in &rundown.cues {
-            assert_eq!(cue.start_frame, cursor, "{}", cue.product_id);
-            assert_eq!(
-                cue.end_sample - cue.start_sample,
-                (cue.end_frame - cue.start_frame) * 1600
-            );
-            cursor = cue.end_frame;
-        }
-        assert_eq!(cursor, rundown.frames);
+        let rundown = compile_block(&design, 7, 4_200);
+        let order: Vec<&str> = rundown.cues.iter().map(|c| c.product_id.as_str()).collect();
+        assert_eq!(
+            order,
+            [
+                "station-id",
+                "conditions",
+                "radar",
+                "vulnerabilities",
+                "patch",
+                "consumer",
+                "news",
+                "feature",
+                "up-next",
+                "briefing",
+                "continuity"
+            ]
+        );
+        assert!(rundown.cues.iter().all(|c| c.held.is_none()));
+        // Security on the 8s keeps its place and its design length as the
+        // floor of its parts.
+        let briefing = &rundown.cues[9];
+        assert_eq!(briefing.nominal_frames, 90 * 30);
+        assert_eq!(rundown.block_start_unix, 4_200);
     }
 
     #[test]
-    fn briefing_starts_on_the_eights() {
+    fn holding_fixes_the_first_cues_and_leaves_the_rest_paced() {
         let design = design();
-        let rundown = compile_block(&design, 7);
-        let briefing = rundown
-            .cues
-            .iter()
-            .find(|c| c.product_id == "briefing")
-            .unwrap();
-        assert_eq!(briefing.start_frame, 14_400);
-        // Block 7 starts at 01:10:00 UTC; the briefing is at 01:18:00.
-        assert_eq!(rundown.block_start_unix, 4_200);
-        let at_briefing = locate(&design, 4_200 + 480, 0);
-        assert_eq!(rundown.cues[at_briefing.slot_index].product_id, "briefing");
-        assert_eq!(at_briefing.frame_in_block, 14_400);
+        let rundown = compile_block(&design, 3, 0).hold(&[(0, 240), (240, 1_800)]);
+        assert_eq!(rundown.cues[0].held, Some((0, 240)));
+        assert_eq!(rundown.cues[1].held, Some((240, 1_800)));
+        assert!(rundown.cues[2..].iter().all(|c| c.held.is_none()));
     }
 
     #[test]
     fn compilation_is_deterministic() {
         let design = design();
         assert_eq!(
-            compile_block(&design, 123_456),
-            compile_block(&design, 123_456)
+            compile_block(&design, 123_456, 9),
+            compile_block(&design, 123_456, 9)
         );
     }
 
     #[test]
-    fn every_feature_mode_airs_once_an_hour_at_the_same_minute() {
-        // Six modes for the six blocks of an hour (docs/08 "History
-        // feature"); block 0 starts on the hour.
+    fn every_feature_mode_airs_once_in_six_blocks() {
+        // Six modes for six consecutive blocks (docs/08 "History feature").
         let design = design();
-        let hour: Vec<_> = (0..6).map(|b| feature_mode(&design, b)).collect();
+        let six: Vec<_> = (0..6).map(|b| feature_mode(&design, b)).collect();
         assert_eq!(
-            hour,
+            six,
             [
                 FeatureMode::Product("media".into()),
                 FeatureMode::Product("trends".into()),
@@ -263,29 +236,7 @@ mod tests {
                 FeatureMode::Strategic,
             ]
         );
-        // An hour later, at :20, the history turn again.
-        let block = block_index_at(&design, 3600 * 1000 + 20 * 60);
-        assert_eq!(feature_mode(&design, block), FeatureMode::History);
-    }
-
-    #[test]
-    fn locate_resumes_mid_slot_and_at_boundaries() {
-        let design = design();
-        // 59.5 s into a block is still current conditions, frame 1785.
-        let position = locate(&design, 600 * 10 + 59, 500_000_000);
-        assert_eq!(position.block_index, 10);
-        assert_eq!(position.slot_index, 1);
-        assert_eq!(position.frame_in_block, 1785);
-        // The last frame of a block belongs to the final slot.
-        let last = locate(&design, 600 * 11 - 1, 999_999_999);
-        assert_eq!(last.slot_index, 10);
-        assert_eq!(last.frame_in_block, 17_999);
-        // The next instant is frame zero of the next block.
-        let next = locate(&design, 600 * 11, 0);
-        assert_eq!(
-            (next.block_index, next.slot_index, next.frame_in_block),
-            (11, 0, 0)
-        );
+        assert_eq!(feature_mode(&design, 6 * 1000 + 2), FeatureMode::History);
     }
 
     #[test]
@@ -306,14 +257,10 @@ mod tests {
     }
 
     #[test]
-    fn validation_reports_a_broken_clock() {
+    fn validation_reports_a_slot_the_catalog_disagrees_with() {
         let mut design = design();
         design.flavor.slots[3].duration_seconds += 1;
         let problems = design.validate().unwrap_err();
-        assert!(
-            problems.iter().any(|p| p.contains("starts at")),
-            "{problems:?}"
-        );
         assert!(
             problems.iter().any(|p| p.contains("catalog says")),
             "{problems:?}"

@@ -53,6 +53,7 @@
   },
   "catalog": {
     "radar.outage": "showers",
+    "radar.network_outage": "showers",
     "radar.recovery": "clearing",
     "radar.unknown": "unknown",
     "radar.none": "calm",

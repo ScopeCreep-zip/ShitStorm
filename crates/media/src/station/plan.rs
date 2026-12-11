@@ -130,8 +130,13 @@ pub(super) struct Prepared {
     /// `Publication::content_digest` of the publication compiled in, to
     /// tell a revision that airs nothing new from one that does.
     pub content: Option<String>,
+    /// Programme frame of the block's first frame.
+    pub start_frame: u64,
     /// Absolute sample of the block's first frame.
     pub block_start_sample: u64,
+    /// The block's start was moved to follow a wall-clock step (docs/08
+    /// "Content sets the pace").
+    pub resynced: bool,
     pub samples_per_frame: u64,
     /// Speech for `live.cues`, by cue, loaded as the worker delivers it.
     pub(super) loaded: Mutex<Vec<Option<SpeechClip>>>,
@@ -194,8 +199,9 @@ pub(super) fn next_page_start(plan: &BlockPlan, after: u64) -> Option<u64> {
 }
 
 /// Where a routine revision takes over the block on air after frame
-/// `after`: the next segment (scene) start, which the rundown puts at the
-/// same frame in both plans. A segment's pages are planned together (which
+/// `after`: the next segment (scene) start both plans share; the new plan
+/// is compiled with the old plan's scenes up to it held, so its later
+/// scenes start where the old ones do. A segment's pages are planned together (which
 /// items, in what order, "page 2 of 4"), so a takeover inside one aired an
 /// advisory a second time under a new page count (docs/08 "Takeover at a
 /// segment"). `None` with no segment left in the block: the revision airs
@@ -270,6 +276,8 @@ fn withdrawn(clip: &SpeechClip, until: u64) -> Option<SpeechClip> {
 }
 
 impl Prepared {
+    /// `start` is the block's first programme frame and the samples per
+    /// frame.
     pub fn new(live: Variant, fallback: Variant, live_until: u64, start: (u64, u64)) -> Self {
         let mut order: Vec<usize> = (0..live.cues.len()).collect();
         order.sort_by_key(|i| (priority(&live.cues[*i]), live.cues[*i].start_sample));
@@ -286,13 +294,38 @@ impl Prepared {
             takeover: None,
             urgent: Vec::new(),
             content: None,
-            block_start_sample: start.0,
+            start_frame: start.0,
+            block_start_sample: start.0 * start.1,
+            resynced: false,
             samples_per_frame: start.1,
             clips: Mutex::new(Arc::new(Vec::new())),
             clips_version: AtomicU64::new(0),
             order,
             keys: Vec::new(),
         }
+    }
+
+    /// Frames in the block, as its newest revision has them.
+    pub fn frames(&self) -> u64 {
+        self.live.plan.frames()
+    }
+
+    /// Programme frame just after the block.
+    pub fn end_frame(&self) -> u64 {
+        self.start_frame + self.frames()
+    }
+
+    pub fn start_unix(&self) -> u64 {
+        self.live.plan.block_start_unix
+    }
+
+    /// The scenes' frame ranges, in air order.
+    pub fn scene_spans(&self) -> Vec<(u64, u64)> {
+        let scenes = &self.live.plan.scenes;
+        scenes
+            .iter()
+            .map(|s| (s.start_frame, s.end_frame))
+            .collect()
     }
 
     /// The prepared revision on air at `frame`.

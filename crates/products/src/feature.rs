@@ -1,9 +1,9 @@
 //! The rotating feature (04 §5: "Feature rotation deterministic by eligible
-//! product and history"). The slot airs the clock's mode for the block
-//! (`station_playout::feature_mode`), so every mode keeps its minute of
-//! the hour; a mode with nothing of its own to show airs its catalog
-//! fallback in its turn rather than giving the turn to another mode
-//! (docs/08 "Fixed feature minutes").
+//! product and history"). The slot airs the rotation's mode for the block
+//! (`station_playout::feature_mode`, by block index), so every mode keeps
+//! its turn in six blocks; a mode with nothing of its own to show airs its
+//! catalog fallback in its turn rather than giving the turn to another
+//! mode (docs/08 "Fixed feature minutes").
 
 use station_contracts::publication::Period;
 use station_playout::FeatureMode;

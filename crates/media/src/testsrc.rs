@@ -186,6 +186,10 @@ fn draw_number(
     cursor
 }
 
+/// The test pattern numbers its frames in blocks of this many seconds; it
+/// has no programme of its own to pace.
+const TEST_BLOCK_SECONDS: u64 = 600;
+
 /// Colour bars, grey ramp, moving block, block and frame numbers, sync flash.
 pub struct TestPattern {
     layout: PatternLayout,
@@ -262,10 +266,12 @@ impl TestPattern {
 }
 
 impl FrameSource for TestPattern {
-    fn render(&mut self, block_index: u64, frame_in_block: u64, out: &mut [u8]) {
+    fn render(&mut self, frame: u64, out: &mut [u8]) -> bool {
+        let block_frames = TEST_BLOCK_SECONDS * self.fps;
+        let (block_index, frame_in_block) = (frame / block_frames, frame % block_frames);
         if self.controls.as_ref().is_some_and(|c| c.force_fallback()) {
             out.copy_from_slice(&self.fallback);
-            return;
+            return frame_in_block == 0;
         }
         out.copy_from_slice(&self.background);
         let layout = &self.layout;
@@ -289,6 +295,7 @@ impl FrameSource for TestPattern {
             5,
             white,
         );
+        frame_in_block == 0
     }
 }
 
@@ -353,7 +360,7 @@ mod tests {
 
     fn render(source: &mut TestPattern, block: u64, frame: u64) -> Vec<u8> {
         let mut out = vec![0x55; W * H * 4];
-        source.render(block, frame, &mut out);
+        source.render(block * TEST_BLOCK_SECONDS * source.fps + frame, &mut out);
         out
     }
 

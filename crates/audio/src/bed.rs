@@ -6,7 +6,7 @@
 //! bed contributes silence and counts the underrun. For a given timeline
 //! every output sample is a function of its absolute index only.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
@@ -23,15 +23,18 @@ use crate::library::{Library, MusicPolicy, Track};
 use crate::limiter::PREROLL as LIMITER_PREROLL;
 use crate::pcm::SAMPLE_RATE;
 
-/// Samples in one ten-minute programme block.
-pub const BLOCK_SAMPLES: u64 = 600 * SAMPLE_RATE as u64;
+/// A jump of the play position this far past the plan (a restart, a long
+/// gap in the programme timeline) starts a new timeline instead of
+/// planning through the gap.
+const RESTART_GAP: u64 = 600 * SAMPLE_RATE as u64;
+/// Programme blocks remembered for signature cues and selection seeds.
+const KEPT_BLOCKS: usize = 8;
 
 #[derive(Debug, Clone)]
 pub struct BedConfig {
     /// Crossfade length in samples (policy: 96,000).
     pub crossfade: u64,
     pub rotation: RotationPolicy,
-    pub block_samples: u64,
     /// Level each track is aligned to, from its measured integrated loudness.
     pub target_lufs: f64,
     /// How far ahead of the play position tracks are requested for decoding.
@@ -53,13 +56,11 @@ impl BedConfig {
                 repeat_window_tracks: policy.repeat_window_tracks,
                 artist_repeat_window_tracks: policy.artist_repeat_window_tracks,
             },
-            block_samples: BLOCK_SAMPLES,
             target_lufs: policy.bed_lufs,
             lookahead: 30 * u64::from(SAMPLE_RATE),
             max_decoded_bytes: 512 * 1024 * 1024,
             history_path: None,
             profile: MusicProfile {
-                signature_cues: Vec::new(),
                 periods: policy
                     .time_of_day
                     .iter()
@@ -106,6 +107,9 @@ pub struct MusicBed {
     played_credits: Vec<String>,
     underrun_frames: u64,
     anchor: u64,
+    /// Programme blocks by index: first sample and where a signature
+    /// track starts (the station identification), as the owner marks them.
+    blocks: BTreeMap<u64, (u64, Option<u64>)>,
     seed_block: u64,
     seed_ordinal: u64,
     wanted: Vec<usize>,
@@ -124,7 +128,6 @@ impl MusicBed {
         let cfg = BedConfig {
             crossfade: 96_000,
             rotation: policy,
-            block_samples: BLOCK_SAMPLES,
             target_lufs: -18.0,
             lookahead: 0,
             max_decoded_bytes: 0,
@@ -196,6 +199,7 @@ impl MusicBed {
             played_credits: Vec::new(),
             underrun_frames: 0,
             anchor,
+            blocks: BTreeMap::new(),
             seed_block: u64::MAX,
             seed_ordinal: 0,
             wanted: Vec::new(),
@@ -287,7 +291,7 @@ impl MusicBed {
             .iter()
             .map(|(id, artist)| TrackKey { id, artist })
             .collect();
-        let block_index = start / self.cfg.block_samples.max(1);
+        let block_index = self.block_at(start);
         if block_index != self.seed_block {
             self.seed_block = block_index;
             self.seed_ordinal = 0;
@@ -320,21 +324,42 @@ impl MusicBed {
         true
     }
 
+    /// Mark programme block `index`: its first absolute sample, and the
+    /// sample where a signature track starts in it. Blocks last what their
+    /// content needs, so the owner marks each as it is prepared; marking
+    /// an index again moves it.
+    pub fn mark_block(&mut self, index: u64, start: u64, signature: Option<u64>) {
+        self.blocks.insert(index, (start, signature));
+        while self.blocks.len() > KEPT_BLOCKS {
+            self.blocks.pop_first();
+        }
+    }
+
+    /// The index of the marked block holding `sample`, for selection
+    /// seeds; 0 before any block is marked.
+    fn block_at(&self, sample: u64) -> u64 {
+        self.blocks
+            .iter()
+            .filter(|(_, (start, _))| *start <= sample)
+            .max_by_key(|(_, (start, _))| *start)
+            .map_or(0, |(index, _)| *index)
+    }
+
     /// The first signature cue at which `last` should give way: not yet
     /// rendered (at or after `first`), inside the planning horizon, and late
     /// enough in `last` that its fade-in and the new fade-out do not meet.
     fn cue_inside(&self, last: &Segment, first: u64, horizon: u64) -> Option<u64> {
-        let cues = &self.cfg.profile.signature_cues;
-        if cues.is_empty() || !self.has_signature {
+        if !self.has_signature {
             return None;
         }
         let xf = self.cfg.crossfade;
-        let block = self.cfg.block_samples.max(1);
         let earliest = first.max(last.start + xf + 1);
         let latest = horizon.min(last.end().saturating_sub(xf));
-        (earliest / block..=latest / block)
-            .flat_map(|b| cues.iter().map(move |c| b * block + c))
-            .find(|c| (earliest..latest).contains(c))
+        self.blocks
+            .values()
+            .filter_map(|(_, cue)| *cue)
+            .filter(|c| (earliest..latest).contains(c))
+            .min()
     }
 
     fn plan(&mut self, first: u64, end: u64) {
@@ -345,11 +370,11 @@ impl MusicBed {
         // A jump far past the plan starts a new timeline instead of planning
         // through the gap.
         if let Some(last) = self.segments.back()
-            && first > last.end() + self.cfg.block_samples
+            && first > last.end() + RESTART_GAP
         {
             self.segments.clear();
             self.anchor = first;
-        } else if self.segments.is_empty() && first > self.anchor + self.cfg.block_samples {
+        } else if self.segments.is_empty() && first > self.anchor + RESTART_GAP {
             self.anchor = first;
         }
         let horizon = end + self.cfg.lookahead;

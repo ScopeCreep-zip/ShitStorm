@@ -24,9 +24,10 @@ fn period_key(period: Period) -> String {
 }
 
 /// The period a history airing in `block` shows: the published periods in
-/// turn, one a pass of the feature rotation (an hour), so each of four
-/// airs every four hours and Up next knows which comes, whatever aired
-/// before.
+/// turn, one a pass of the feature rotation (six blocks), so each of four
+/// airs once in 24 blocks and Up next knows which comes, whatever aired
+/// before. Keyed on the block index, a pass of the running order, not on
+/// the hour.
 pub(crate) fn period_at<'v>(
     view: &'v HistoryView,
     block: u64,
@@ -238,14 +239,14 @@ mod tests {
     }
 
     #[test]
-    fn the_period_turns_once_an_hour_by_the_clock_in_week_month_quarter_year_order() {
+    fn the_period_turns_once_a_rotation_in_week_month_quarter_year_order() {
         let view = view();
         let design =
             Design::load(&std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
                 .unwrap();
-        // The history turns of five hours (block 2 of each, at :20).
+        // The history turns of five rotations (block 2 of each six).
         let aired: Vec<Period> = (0..5)
-            .map(|hour| period_at(&view, hour * 6 + 2, &design).unwrap().period)
+            .map(|turn| period_at(&view, turn * 6 + 2, &design).unwrap().period)
             .collect();
         assert_eq!(
             aired,
@@ -257,7 +258,7 @@ mod tests {
                 Period::Week
             ]
         );
-        // Any block of an hour names that hour's period, for Up next.
+        // Any block of a rotation names that rotation's period, for Up next.
         assert_eq!(
             period_at(&view, 6 + 5, &design).unwrap().period,
             Period::Month

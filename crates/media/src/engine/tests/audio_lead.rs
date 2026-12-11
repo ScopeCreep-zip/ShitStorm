@@ -15,11 +15,7 @@ fn assert_continuous_sound(rig: &Rig, first_frame: f32) {
 
 #[test]
 fn a_mixer_held_off_for_several_periods_leaves_no_tick_silent() {
-    let start = Position {
-        block_index: 0,
-        frame_in_block: 0,
-    };
-    let mut rig = rig(Pacing::RealTime, start, 100_000, None);
+    let mut rig = rig(Pacing::RealTime, 0, None);
     let handle = rig.start();
     // Three stalls of five periods each, a second apart, as a CPU taken
     // by synthesis or decoding does to the audio thread.
@@ -44,11 +40,7 @@ fn a_mixer_held_off_for_several_periods_leaves_no_tick_silent() {
 
 #[test]
 fn every_core_busy_leaves_no_tick_silent() {
-    let start = Position {
-        block_index: 0,
-        frame_in_block: 0,
-    };
-    let mut rig = rig(Pacing::RealTime, start, 100_000, None);
+    let mut rig = rig(Pacing::RealTime, 0, None);
     let handle = rig.start();
     let busy = Arc::new(AtomicBool::new(true));
     let cores = thread::available_parallelism().map_or(4, std::num::NonZero::get);

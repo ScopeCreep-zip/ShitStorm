@@ -59,22 +59,32 @@ fn briefing_parts_match_the_flavor_contract() {
     ] {
         let plan = plan(BLOCK, publication.as_ref(), NOW);
         let briefing = scene(&plan, "briefing");
-        assert_eq!(briefing.start_frame, 14_400);
-        // Each part keeps its fixed span; a source-status part may hold
-        // several pages of sources inside it.
-        let mut start = briefing.start_frame;
+        // The parts air in order, each lasting at least its design
+        // seconds, longer when its pages need more (docs/08 "Content sets
+        // the pace"); a source-status part may hold several pages of
+        // sources, so two such parts in a row read as one run of pages.
+        let mut runs: Vec<(&str, u64, u64)> = Vec::new();
+        for page in &briefing.pages {
+            let k = kind(&page.body);
+            match runs.last_mut() {
+                Some((last, _, end)) if *last == k => *end = page.end_frame,
+                _ => runs.push((k, page.start_frame, page.end_frame)),
+            }
+        }
+        let mut wanted: Vec<(&str, u64)> = Vec::new();
         for (seconds, body) in parts.iter().zip(expect) {
-            let end = start + u64::from(*seconds) * 30;
-            let inside: Vec<_> = briefing
-                .pages
-                .iter()
-                .filter(|p| p.start_frame >= start && p.end_frame <= end)
-                .collect();
-            assert!(!inside.is_empty(), "part at {start} has no pages");
-            assert_eq!(inside[0].start_frame, start);
-            assert_eq!(inside.last().unwrap().end_frame, end);
-            assert!(inside.iter().all(|p| kind(&p.body) == body), "{body}");
-            start = end;
+            let frames = u64::from(*seconds) * 30;
+            match wanted.last_mut() {
+                Some((last, sum)) if *last == body => *sum += frames,
+                _ => wanted.push((body, frames)),
+            }
+        }
+        assert_eq!(
+            runs.iter().map(|r| r.0).collect::<Vec<_>>(),
+            wanted.iter().map(|w| w.0).collect::<Vec<_>>()
+        );
+        for ((body, start, end), (_, frames)) in runs.iter().zip(&wanted) {
+            assert!(end - start >= *frames, "{body}: {} < {frames}", end - start);
         }
         assert_eq!(briefing.fallback.is_some(), publication.is_none());
     }

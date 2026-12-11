@@ -1,12 +1,14 @@
-//! The product compiler: turns one block's rundown and the current
-//! publication into a `BlockPlan` of typed pages.
+//! The product compiler: turns one block's rundown (a pass of the running
+//! order) and the current publication into a `BlockPlan` of typed pages.
 //!
 //! `compile` is a pure function of its arguments. It never reads a clock, a
 //! file or the network, so the same inputs always give the same plan and a
 //! restarted station recompiles exactly what it would have aired.
 //!
 //! Rules that hold for every plan:
-//! - one scene per rundown cue, pages tiling the cue's frame range exactly;
+//! - one scene per rundown cue, in order, each starting where the one
+//!   before ends: a paced scene lasts what its pages need, a held one fills
+//!   its frames exactly, and pages tile each scene;
 //! - a product without current, credited data shows its catalog fallback,
 //!   and says so in `Scene::fallback`; missing data is never shown as "safe";
 //! - an item whose credits do not resolve does not air;
@@ -14,12 +16,13 @@
 //!   colliding text, a missing glyph) is split into smaller pages, and a
 //!   single item that still cannot be shown does not air (04 "Scene
 //!   grammar": reject a page that cannot be presented accurately);
-//! - items that do not fit the slot at a readable and speakable pace do not
-//!   air this block.
+//! - every page airs for its narration and reading time; only a product
+//!   whose pages pass the pass cap leaves some for the next pass.
 
-mod budget;
 mod bulletin;
 mod calm;
+mod cap;
+mod check;
 mod consumer;
 mod display;
 mod draft;
@@ -40,24 +43,28 @@ mod station;
 mod ticker;
 mod tile;
 pub mod time;
+mod up_next;
 mod views;
+mod zoom;
 pub use draft::needs_credit;
 pub(crate) use draft::{Draft, body_words};
 use views::{Horizon, lead};
 
 use station_contracts::publication::{PUBLICATION_SCHEMA_VERSION, Publication};
-use station_contracts::scene::{BlockPlan, Page, PageBody, RejectedPage, Scene, UpNextEntry};
+use station_contracts::scene::{BlockPlan, Page, PageBody, RejectedPage, Scene};
 use station_contracts::{Design, Fallback};
 use station_playout::{Cue, FeatureMode, Rundown};
 
 pub use bulletin::BULLETIN_COOLDOWN_SECONDS;
+pub use cap::PASS_CAP_SECONDS;
+pub use check::check_plan;
 pub use forecast::{extended_forecast, local_forecast};
 pub use limits::{LIMITS, PageLimits};
 pub use present::{PageCheck, Presenter};
 pub use rotation::{AiredHistory, COOLDOWN_SECONDS};
 pub use sources::{RegisteredSource, SOURCE_PRODUCTS_PATH, SOURCE_REGISTRY_PATH, SourceDirectory};
 pub use station::{Audience, LoadError, Station, Tip};
-use tile::SceneInfo;
+use tile::{SceneInfo, Span};
 
 pub const STATION_PATH: &str = "config/station.json";
 pub const EVERGREEN_PATH: &str = "production/evergreen.json";
@@ -136,14 +143,19 @@ pub fn compile_with_history(
         strip: false,
         feature: None,
         next_listing: None,
-        air_from_frame: elapsed.saturating_mul(fps).min(rundown.frames),
+        air_from_frame: elapsed.saturating_mul(fps),
         rejected: Vec::new(),
     };
     compiler.choose_features();
     let alert = compiler.alert_notice();
     compiler.strip = alert.is_some() || !compiler.corrections().is_empty();
-    let mut scenes: Vec<Scene> = rundown.cues.iter().map(|cue| compiler.scene(cue)).collect();
+    let mut scenes: Vec<Scene> = Vec::with_capacity(rundown.cues.len());
+    for cue in &rundown.cues {
+        let start = scenes.last().map_or(0, |s: &Scene| s.end_frame);
+        scenes.push(compiler.scene(cue, start));
+    }
     compiler.place_bulletin(&mut scenes);
+    compiler.whole_seconds(&mut scenes);
     BlockPlan {
         block_index: rundown.block_index,
         block_start_unix: rundown.block_start_unix,
@@ -154,68 +166,6 @@ pub fn compile_with_history(
         ticker: compiler.ticker(),
         alert,
         rejected: compiler.rejected,
-    }
-}
-
-/// Check the structural promises of a plan against its rundown: one scene per
-/// cue on the cue's frames, pages tiling each scene. Returns every violation.
-pub fn check_plan(plan: &BlockPlan, rundown: &Rundown) -> Result<(), Vec<String>> {
-    let mut problems = Vec::new();
-    if plan.scenes.len() != rundown.cues.len() {
-        problems.push(format!(
-            "{} scenes for {} cues",
-            plan.scenes.len(),
-            rundown.cues.len()
-        ));
-    }
-    let mut cursor = 0;
-    for (scene, cue) in plan.scenes.iter().zip(&rundown.cues) {
-        let name = &scene.product_id;
-        if scene.start_frame != cue.start_frame || scene.end_frame != cue.end_frame {
-            problems.push(format!("scene `{name}` is not on its cue's frames"));
-        }
-        if scene.start_frame != cursor {
-            problems.push(format!(
-                "scene `{name}` starts at {} not {cursor}",
-                scene.start_frame
-            ));
-        }
-        cursor = scene.end_frame;
-        if scene.pages.is_empty() {
-            problems.push(format!("scene `{name}` has no pages"));
-        }
-        let mut page_cursor = scene.start_frame;
-        for page in &scene.pages {
-            if page.start_frame != page_cursor || page.end_frame <= page.start_frame {
-                problems.push(format!("scene `{name}` has a gap, overlap or empty page"));
-            }
-            page_cursor = page.end_frame;
-            if needs_credit(&page.body) && page.credits.is_empty() {
-                problems.push(format!(
-                    "scene `{name}` has a sourced page without a credit"
-                ));
-            }
-            if page.credits.len() != page.spoken_credits.len() {
-                problems.push(format!("scene `{name}` has mismatched spoken credits"));
-            }
-        }
-        if page_cursor != scene.end_frame {
-            problems.push(format!(
-                "pages of `{name}` end at {page_cursor} not {}",
-                scene.end_frame
-            ));
-        }
-    }
-    if cursor != rundown.frames {
-        problems.push(format!(
-            "scenes end at {cursor} of {} frames",
-            rundown.frames
-        ));
-    }
-    if problems.is_empty() {
-        Ok(())
-    } else {
-        Err(problems)
     }
 }
 
@@ -283,7 +233,8 @@ impl Compiler<'_> {
         )
     }
 
-    /// The next `count` tips for an audience, rotating with the block index.
+    /// Tips for an audience to fill about `frames`, one per
+    /// `TIP_PAGE_SECONDS`, rotating with the block index.
     fn tips(&mut self, title: &str, audience: Audience, frames: u64) -> Vec<Draft> {
         let station = self.station;
         let mut pool: Vec<&Tip> = station
@@ -334,24 +285,6 @@ impl Compiler<'_> {
         drafts
     }
 
-    /// What Up next calls a cue: the feature slot by the mode it airs, for
-    /// this block or the next; the station ID by the station's name, as
-    /// its page is titled.
-    fn cue_title(&self, cue: &Cue, next_block: bool) -> String {
-        match (cue.product_id.as_str(), next_block) {
-            ("feature", true) => self
-                .next_listing
-                .clone()
-                .unwrap_or_else(|| self.title(&cue.product_id)),
-            ("feature", false) => self.feature.as_ref().map_or_else(
-                || self.title(&cue.product_id),
-                |mode| self.feature_title(mode),
-            ),
-            ("station-id", _) => self.station.name.clone(),
-            _ => self.title(&cue.product_id),
-        }
-    }
-
     /// The title of `product_id`'s catalog fallback as it airs: in the
     /// feature slot (the strategic outlook's turn) the slot's evergreen
     /// guidance airs under a title of its own, so it never reads as the
@@ -362,42 +295,6 @@ impl Compiler<'_> {
         } else {
             self.title(product_id)
         }
-    }
-
-    /// Every slot after `cue` to the end of the block, then every slot of
-    /// the next block but its own Up next, read from the rundown the
-    /// station airs; tiling continues the rows onto a second page when
-    /// one does not hold them (docs/08 "Up next lists everything").
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "Up-next offsets cover at most two validated 600-second broadcast blocks"
-    )]
-    fn up_next(&self, cue: &Cue) -> Draft {
-        let later = self
-            .rundown
-            .cues
-            .iter()
-            .filter(|c| c.start_frame > cue.start_frame)
-            .map(|c| (self.cue_title(c, false), c.start_frame - cue.start_frame));
-        let next_block = self
-            .rundown
-            .cues
-            .iter()
-            .filter(|c| c.product_id != cue.product_id)
-            .map(|c| {
-                (
-                    self.cue_title(c, true),
-                    self.rundown.frames - cue.start_frame + c.start_frame,
-                )
-            });
-        let entries = later
-            .chain(next_block)
-            .map(|(title, frames)| UpNextEntry {
-                title,
-                starts_in_seconds: (frames / self.fps) as u32,
-            })
-            .collect();
-        Draft::local(self.title(&cue.product_id), PageBody::UpNext { entries })
     }
 
     // -- scenes -------------------------------------------------------------
@@ -416,7 +313,7 @@ impl Compiler<'_> {
 
     fn fallback_drafts(&mut self, cue: &Cue, product_id: &str) -> Vec<Draft> {
         let title = self.fallback_title(product_id);
-        let frames = cue.end_frame - cue.start_frame;
+        let frames = cue.nominal_frames;
         match self.fallback_of(cue, product_id) {
             Fallback::Continuity if cue.product_id == "station-id" => vec![self.ident()],
             Fallback::Continuity => self.tips(&title, Audience::Continuity, frames),
@@ -437,13 +334,13 @@ impl Compiler<'_> {
     fn content(
         &mut self,
         cue: &Cue,
+        span: Span,
         info: SceneInfo<'_>,
         built: Built,
     ) -> (Vec<Page>, Option<Fallback>) {
-        let (start, end) = (cue.start_frame, cue.end_frame);
         let drafts = match built {
             Built::Local(drafts) => {
-                let pages = self.tile(info, start, end, drafts);
+                let pages = self.tile(info, span, drafts);
                 if !pages.is_empty() {
                     return (pages, None);
                 }
@@ -462,7 +359,7 @@ impl Compiler<'_> {
         };
         let observed = drafts.is_some();
         if let Some(drafts) = drafts {
-            let pages = self.tile(info, start, end, drafts);
+            let pages = self.tile(info, span, drafts);
             if !pages.is_empty() {
                 return (pages, None);
             }
@@ -473,8 +370,7 @@ impl Compiler<'_> {
             // continuity takes the slot instead.
             Fallback::SourceStatus if observed => {
                 let title = self.title(info.product_id);
-                let frames = end - start;
-                let tips = self.tips(&title, Audience::Continuity, frames);
+                let tips = self.tips(&title, Audience::Continuity, cue.nominal_frames);
                 (Fallback::Continuity, tips)
             }
             fallback => (fallback, self.fallback_drafts(cue, info.product_id)),
@@ -483,16 +379,31 @@ impl Compiler<'_> {
             fallback: Some(fallback),
             ..info
         };
-        let mut pages = self.tile(info, start, end, drafts);
+        let mut pages = self.tile(info, span, drafts);
         if pages.is_empty() {
             // Even the fallback cannot be shown: the station ident always can.
-            pages = vec![self.ident().into_page(start, end)];
+            pages = vec![self.ident_page(span)];
         }
         (pages, Some(fallback))
     }
 
-    fn scene(&mut self, cue: &Cue) -> Scene {
-        self.air_unix = (self.rundown.block_start_unix + cue.start_frame / self.fps).cast_signed();
+    /// The station ident over `span`: a held span whole, a paced one for
+    /// the ident's minimum page time.
+    fn ident_page(&self, span: Span) -> Page {
+        let (start, end) = match span {
+            Span::Held(start, end) => (start, end),
+            Span::Paced(start) => (start, start + self.min_frames("station-id")),
+        };
+        self.ident().into_page(start, end)
+    }
+
+    /// The scene of `cue`, paced from `start` unless the cue is held.
+    fn scene(&mut self, cue: &Cue, start: u64) -> Scene {
+        let span = match cue.held {
+            Some((from, to)) => Span::Held(from, to),
+            None => Span::Paced(start),
+        };
+        self.air_unix = (self.rundown.block_start_unix + span.start() / self.fps).cast_signed();
         let mut product_id = cue.product_id.clone();
         let mut template = cue.template.clone();
         let title = self.title(&cue.product_id);
@@ -513,8 +424,8 @@ impl Compiler<'_> {
             "consumer" => Built::Data(self.consumer_advisories(&title)),
             "news" => Built::Data(self.headlines(&title)),
             "up-next" => Built::Local(vec![self.up_next(cue)]),
-            "briefing" => return self.briefing(cue),
-            "continuity" => return self.continuity(cue),
+            "briefing" => return self.briefing(cue, span),
+            "continuity" => return self.continuity(cue, span),
             "feature" => {
                 let mode = self.feature.clone();
                 // The feature slot airs a concrete catalog product; the
@@ -529,7 +440,7 @@ impl Compiler<'_> {
                         template.clone_from(&product.template);
                     }
                 }
-                let frames = cue.end_frame - cue.start_frame;
+                let frames = cue.nominal_frames;
                 mode.map_or(Built::Data(None), |m| self.feature_built(&m, frames))
             }
             // A product this build does not know cannot be presented.
@@ -541,23 +452,30 @@ impl Compiler<'_> {
             template: &template,
             fallback: None,
         };
-        let (pages, fallback) = self.content(cue, info, built);
-        Self::finish(cue, product_id, template, fallback, pages)
+        let (pages, fallback) = self.content(cue, span, info, built);
+        Self::finish(cue, span, product_id, template, fallback, pages)
     }
 
+    /// The scene of `pages` over `span`: a paced scene ends with its
+    /// last page, a held one where it is held to.
     fn finish(
         cue: &Cue,
+        span: Span,
         product_id: String,
         template: String,
         fallback: Option<Fallback>,
         pages: Vec<Page>,
     ) -> Scene {
+        let end_frame = match span {
+            Span::Held(_, end) => end,
+            Span::Paced(start) => pages.last().map_or(start, |p| p.end_frame),
+        };
         Scene {
             slot_index: cue.slot_index,
             product_id,
             template,
-            start_frame: cue.start_frame,
-            end_frame: cue.end_frame,
+            start_frame: span.start(),
+            end_frame,
             fallback,
             pages,
         }

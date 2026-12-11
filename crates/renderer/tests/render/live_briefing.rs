@@ -5,7 +5,7 @@
 //! patch page draws the fix and its deadline and leaves the action to the
 //! narration (docs/08 C12 "Page budgets").
 
-use super::common::{assert_only_shortfalls, root};
+use super::common::{assert_only_rotations, root};
 use station_contracts::Design;
 use station_contracts::publication::{Publication, Scope, ScopeAssessment};
 use station_contracts::scene::{BlockPlan, PageBody};
@@ -23,7 +23,7 @@ fn live_plan() -> BlockPlan {
     let text = fs::read_to_string(root().join("crates/renderer/tests/fixtures/live-briefing.json"))
         .unwrap();
     let publication: Publication = serde_json::from_str(&text).unwrap();
-    let rundown = compile_block(&design, BLOCK);
+    let rundown = compile_block(&design, BLOCK, BLOCK * 600);
     let mut layout = Layout::new(root()).unwrap();
     compile(
         &design,
@@ -143,7 +143,7 @@ fn the_conditions_slot_airs_the_whole_board_and_forecast_lines_in_the_time_left(
             .iter()
             .all(|p| matches!(p.body, PageBody::LocalForecast { .. }))
     );
-    assert_only_shortfalls(&plan);
+    assert_only_rotations(&plan);
 }
 
 #[test]
@@ -170,15 +170,14 @@ fn every_live_forecast_line_airs_or_is_refused_by_name() {
         .iter()
         .filter_map(|r| r.title.strip_prefix("Local Forecast: "))
         .collect();
-    let rundown = compile_block(&design, BLOCK);
     let mut lines = 0;
-    // The forecast is built when each slot that carries it airs.
-    let carriers = rundown
-        .cues
+    // The forecast is built when each scene that carries it airs.
+    let carriers = plan
+        .scenes
         .iter()
-        .filter(|c| c.product_id == "conditions" || c.product_id == "patch");
-    for cue in carriers {
-        let air = (rundown.block_start_unix + cue.start_frame / u64::from(design.flavor.fps))
+        .filter(|s| s.product_id == "conditions" || s.product_id == "patch");
+    for scene in carriers {
+        let air = (plan.block_start_unix + scene.start_frame / u64::from(design.flavor.fps))
             .cast_signed();
         let forecast = local_forecast(&publication, air, &station.zone);
         for line in forecast.periods.iter().flat_map(|p| &p.lines) {

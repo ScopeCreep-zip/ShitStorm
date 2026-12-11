@@ -31,7 +31,7 @@ fn live() -> Publication {
 fn plan(publication: &Publication, block: u64) -> BlockPlan {
     let design = Design::load(&root()).unwrap();
     let station = Station::load(&root()).unwrap();
-    let rundown = compile_block(&design, block);
+    let rundown = compile_block(&design, block, block * 600);
     let mut layout = Layout::new(root()).unwrap();
     compile(
         &design,

@@ -11,7 +11,7 @@ fn pages_tile_scenes_and_scenes_tile_the_block() {
     for size in [0usize, 1, 2, 5, 9, 60] {
         let publication = publication(size);
         for block in (BLOCK..BLOCK + 12).chain([0, 1, 123_456]) {
-            let rundown = compile_block(&design, block);
+            let rundown = compile_block(&design, block, block * 600);
             let now = i64::try_from(block * 600).unwrap();
             for source in [None, Some(&publication)] {
                 let plan = compile(
@@ -25,7 +25,6 @@ fn pages_tile_scenes_and_scenes_tile_the_block() {
                 check_plan(&plan, &rundown)
                     .unwrap_or_else(|p| panic!("block {block} size {size}: {p:?}"));
                 assert_eq!(plan.scenes.len(), 11);
-                assert_eq!(plan.scenes.last().unwrap().end_frame, 18_000);
                 for scene in &plan.scenes {
                     for page in &scene.pages {
                         let (count, limit) = item_count(&page.body);
@@ -377,9 +376,18 @@ fn feature_rotation_produces_each_mode() {
     assert_eq!(seen, ["conditions", "media", "outages", "tip", "trend"]);
 }
 
+/// Every page lasts at least its product's minimum; Security on the 8s
+/// lasts at least its parts' design seconds, longer when a part's page
+/// needs more (docs/08 "Content sets the pace").
 #[test]
-fn no_page_is_shorter_than_the_minimum_except_fixed_briefing_parts() {
+fn no_page_is_shorter_than_the_minimum() {
     let design = design();
+    let parts: u64 = design
+        .flavor
+        .briefing_parts_seconds
+        .iter()
+        .map(|s| u64::from(*s) * 30)
+        .sum();
     for size in [0usize, 1, 9, 60] {
         let mut publication = publication(size);
         publication.views.corrections.push(correction());
@@ -387,59 +395,44 @@ fn no_page_is_shorter_than_the_minimum_except_fixed_briefing_parts() {
         for block in BLOCK..BLOCK + 5 {
             let plan = plan(block, Some(&publication), NOW);
             for scene in &plan.scenes {
-                // Briefing parts keep their fixed boundaries; a part may
-                // hold several pages, none crossing a boundary.
-                let mut bounds = vec![scene.start_frame];
-                for seconds in &design.flavor.briefing_parts_seconds {
-                    bounds.push(bounds.last().unwrap() + u64::from(*seconds) * 30);
+                if scene.product_id == "briefing" {
+                    assert!(scene.end_frame - scene.start_frame >= parts);
                 }
+                let min = u64::from(design.layouts.minimum_page_seconds(&scene.product_id)) * 30;
                 for (index, page) in scene.pages.iter().enumerate() {
                     let length = page.end_frame - page.start_frame;
-                    if scene.product_id == "briefing" {
-                        let part = bounds.iter().rposition(|b| *b <= page.start_frame).unwrap();
-                        assert!(
-                            page.end_frame <= bounds[part + 1],
-                            "page {index} crosses a part"
-                        );
-                        assert!(
-                            bounds.contains(&page.start_frame)
-                                || length
-                                    >= u64::from(design.layouts.minimum_page_seconds("briefing"))
-                                        * 30
-                        );
-                    } else {
-                        let min =
-                            u64::from(design.layouts.minimum_page_seconds(&scene.product_id)) * 30;
-                        assert!(
-                            length >= min,
-                            "{} page {index} lasts {length} frames",
-                            scene.product_id
-                        );
-                    }
+                    assert!(
+                        length >= min,
+                        "{} page {index} lasts {length} frames",
+                        scene.product_id
+                    );
                 }
             }
         }
     }
 }
 
+/// Sixty cards: none squeezed onto a page, and every one airs on the
+/// board in the pass (docs/08 "Content sets the pace").
 #[test]
-fn overflow_does_not_air_and_is_not_squeezed() {
+fn overflow_is_paginated_not_squeezed_and_every_card_airs() {
     let publication = publication(60);
     let plan = plan(BLOCK, Some(&publication), NOW);
     let vulns = scene(&plan, "vulnerabilities");
-    let aired: usize = vulns
-        .pages
-        .iter()
-        .map(|p| match &p.body {
+    let mut aired = std::collections::BTreeSet::new();
+    for page in &vulns.pages {
+        match &page.body {
+            // A board page holds at most its limit; a one-card page is a
+            // card's detail.
             PageBody::Vulnerabilities { cards } => {
-                assert_eq!(cards.len(), LIMITS.vulnerability_cards);
-                cards.len()
+                assert!(cards.len() <= LIMITS.vulnerability_cards);
+                aired.extend(cards.iter().map(|c| c.cve_id.clone()));
             }
             other => panic!("{other:?}"),
-        })
-        .sum();
-    assert!(aired < 60);
-    assert!(vulns.pages.len() >= 2);
+        }
+    }
+    assert_eq!(aired.len(), 60);
+    assert!(vulns.pages.len() >= 10);
     // Freshest catalog additions lead.
     match &vulns.pages[0].body {
         PageBody::Vulnerabilities { cards } => {
@@ -479,7 +472,7 @@ fn correction_leads_continuity_and_the_ticker() {
 }
 
 #[test]
-fn up_next_lists_the_rest_of_the_block_then_the_next_block() {
+fn up_next_lists_the_rest_of_the_block_then_the_next_block_in_air_order() {
     let plan = plan(BLOCK, None, NOW);
     let up_next = scene(&plan, "up-next");
     let entries: Vec<_> = up_next
@@ -504,12 +497,20 @@ fn up_next_lists_the_rest_of_the_block_then_the_next_block() {
     );
     assert_eq!(titles.len(), 12);
     assert_eq!(titles[11], "Hints and tips");
-    let starts: Vec<u32> = entries.iter().map(|e| e.starts_in_seconds).collect();
-    // From 450 s into the block: 480, 570, then 600 + each slot's start.
+    // The next block in the clock's order, the feature row (index 9)
+    // naming its mode; no row carries a time.
     assert_eq!(
-        starts,
-        [30, 120, 150, 158, 210, 270, 330, 390, 450, 540, 630, 720]
+        titles[3..9],
+        [
+            "Current conditions",
+            "Internet radar",
+            "Vulnerability board",
+            "Patch outlook",
+            "Consumer advisory",
+            "News desk",
+        ]
     );
+    assert_eq!(titles[10], "Security on the 8s");
 }
 
 #[test]
@@ -545,7 +546,7 @@ fn station_name_comes_from_configuration() {
     let plan = compile(
         &design,
         &station,
-        &compile_block(&design, BLOCK),
+        &compile_block(&design, BLOCK, BLOCK * 600),
         None,
         NOW,
         &mut Checks::default(),

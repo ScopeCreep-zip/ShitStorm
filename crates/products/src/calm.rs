@@ -6,7 +6,7 @@
 use station_contracts::publication::{CurrentCondition, OutageItem, Scope, ScopeAssessment};
 use station_contracts::scene::PageBody;
 
-use crate::limits::{LIMITS, geographic};
+use crate::limits::LIMITS;
 use crate::sourced::{Credits, Sourced};
 use crate::{Compiler, Draft};
 
@@ -18,7 +18,8 @@ impl Compiler<'_> {
     /// reports" rows credit; without one it is not built and the scene
     /// falls back to source status. `measured` holds the measured signals
     /// (no reported outage reaches here); those on the map are marked and
-    /// credited, so an empty list draws the map with no marks.
+    /// credited, so an empty list draws the map with no marks. Each country
+    /// they mark is then zoomed to on a page of its own.
     pub(crate) fn calm_radar(&self, title: &str, measured: Vec<OutageItem>) -> Option<Vec<Draft>> {
         let publication = self.live?;
         let calm = |r: &&ScopeAssessment| r.current == CurrentCondition::NoNewReports;
@@ -61,16 +62,15 @@ impl Compiler<'_> {
         let items: Vec<OutageItem> = self
             .rotated(measured)
             .into_iter()
-            .filter(|o| geographic(&o.entity_type))
+            .filter(|o| self.placed(o).is_some())
             .take(LIMITS.outages)
             .collect();
         for item in &items {
             credits.add(publication, item);
         }
-        Some(vec![Draft::sourced(
-            title,
-            PageBody::Outages { items },
-            credits,
-        )])
+        let zooms = self.zooms(title, &items);
+        let mut drafts = vec![Draft::sourced(title, PageBody::Outages { items }, credits)];
+        drafts.extend(zooms);
+        Some(drafts)
     }
 }

@@ -7,7 +7,6 @@ use crate::canvas::{
 };
 use crate::{PageContext, SAFE_LEFT, SAFE_RIGHT, WIDTH};
 use station_contracts::scene::{Scene, UpNextEntry};
-use station_products::time;
 
 /// Station ident (R10 short branded introduction, R02 title field): the
 /// original wordmark on a heading-field band.
@@ -105,20 +104,23 @@ pub(super) fn ident(
 }
 
 /// Programme schedule (R11 up-next line, R10 station slate): short
-/// programme titles with their scheduled start times, in upper-case
-/// lettering (05: "short programme title and scheduled time"). No
-/// countdown: the page is drawn once for its whole span, so a "starts in"
-/// figure is true for its first frame only. `scene_start_unix` is when the
-/// up-next scene starts, the instant the entries' offsets count from.
-pub(super) fn up_next(p: &mut Painter, entries: &[UpNextEntry], scene_start_unix: i64) {
-    // R04 at R08's size: an eight-character time column, then the title.
+/// programme titles in upper-case lettering, in the order they air. Each
+/// programme lasts what its content needs, so there is no clock time to
+/// show (docs/08 "Content sets the pace"); the first row of the first page
+/// reads NEXT and every later row THEN, as the narration says them.
+pub(super) fn up_next(p: &mut Painter, entries: &[UpNextEntry], first_page: bool) {
+    // R04 at R08's size: a five-character order column, then the title.
     let px = super::cg::PERIOD.px;
-    let title_x = LEFT + 8.0 * super::item::PITCH + 48.0;
-    column_header(p, &[("STARTS (UTC)", LEFT), ("PROGRAMME", title_x)]);
+    let title_x = LEFT + 5.0 * super::item::PITCH + 48.0;
+    column_header(p, &[("ORDER", LEFT), ("PROGRAMME", title_x)]);
     for (index, entry) in entries.iter().enumerate() {
         let base = super::cg::big_row(index);
-        let starts = scene_start_unix.saturating_add(i64::from(entry.starts_in_seconds));
-        p.text(&time::clock_hms(starts), LEFT, base, px, TITLE_YELLOW);
+        let order = if first_page && index == 0 {
+            "NEXT"
+        } else {
+            "THEN"
+        };
+        p.text(order, LEFT, base, px, TITLE_YELLOW);
         p.text_whole(
             &upper(&entry.title),
             title_x,

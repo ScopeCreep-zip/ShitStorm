@@ -1,12 +1,13 @@
-//! Placing the radar's marks: the regional zoom onto the marked countries
-//! and the names set on the geography (R07).
+//! Placing the radar's marks: the regional zoom onto the marked countries,
+//! the names set on the geography (R07) and the keys to the marks (R05).
 
 use super::cg::upper;
 use super::chrome::META_PX;
 use super::radar::outage_interval;
-use super::radar_map::mark_shape;
+use super::radar_map::{LEGEND_LEFT, mark_shape};
 use crate::canvas::{CREAM, Painter, WHITE};
-use crate::map::{Mark, View, WorldMap};
+use crate::map::{self, Mark, View, WorldMap};
+use crate::{TITLE_BOTTOM, TITLE_TOP};
 use station_contracts::publication::OutageItem;
 
 /// The regional feature zooms to the marked countries (R07).
@@ -64,14 +65,21 @@ pub(super) fn labels(
     );
     let mut taken: Vec<[f32; 4]> = Vec::new();
     for (item, index, mark) in placed {
-        let name = upper(&item.entity_name);
+        // A network placed in its country is named by its short network
+        // name (docs/08 "Network outages placed by country").
+        let network = item.network_country().is_some();
+        let name = if network {
+            super::radar::short_name(p, &item.entity_name.to_uppercase(), NAME_PX, 480.0)
+        } else {
+            upper(&item.entity_name)
+        };
         if !p.fits_whole(&name, NAME_PX, 480.0) {
             continue;
         }
-        let interval = if item.measured_by.is_some() {
-            "CONNECTIVITY DROP".to_string()
-        } else {
-            format!("{} UTC", outage_interval(item))
+        let interval = match (item.measured_by.is_some(), network) {
+            (true, true) => "NETWORK DROP".to_string(),
+            (true, false) => "CONNECTIVITY DROP".to_string(),
+            (false, _) => format!("{} UTC", outage_interval(item)),
         };
         let width = p.measure(&name, NAME_PX).max(p.measure(&interval, META_PX)) + 40.0;
         let (lx, ly) = view.frame(world.countries[*index].label);
@@ -207,3 +215,52 @@ fn encloses(view: &View, ring: &[(f32, f32)], (px, py): (f32, f32)) -> bool {
 
 /// Neighbouring names: readable on land and water, quieter than a place.
 const NEIGHBOUR_INK: crate::canvas::Rgb = crate::canvas::PALE_BLUE;
+
+/// Compact legend in the heading field (R05): each fill pattern with its
+/// words, and an explicit key for land with no measurement.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "legend swatches are placed at whole pixels inside the heading field"
+)]
+pub(super) fn legend(p: &mut Painter) {
+    let lines: [&[(Option<Mark>, &str)]; 2] = [
+        &[
+            (Some(Mark::Ongoing), "OUTAGE"),
+            (Some(Mark::Regional), "PART"),
+            (Some(Mark::Ended), "ENDED"),
+        ],
+        &[(None, "= INCOMPLETE / NO DATA")],
+    ];
+    let baselines = [TITLE_TOP as f32 + 38.0, TITLE_BOTTOM as f32 - 12.0];
+    for (keys, baseline) in lines.iter().zip(baselines) {
+        let mut x = LEGEND_LEFT;
+        for (mark, label) in *keys {
+            map::swatch(p, *mark, x as i32, (baseline - 24.0) as i32, 26);
+            x = p.text(label, x + 36.0, baseline, META_PX, WHITE) + 22.0;
+        }
+    }
+}
+
+/// The measured mark's key, in the map's lower right corner: the heading
+/// field's legend has no room for a fourth pattern.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "the key is placed at whole pixels inside the map rectangle"
+)]
+pub(super) fn measured_key(p: &mut Painter, area: [i32; 4]) {
+    const LABEL: &str = "MEASURED DROP";
+    let [mx, my, mw, mh] = area;
+    let baseline = (my + mh - 16) as f32;
+    let right = (mx + mw - 16) as f32;
+    let x = right - p.measure(LABEL, META_PX) - 36.0;
+    map::swatch(
+        p,
+        Some(Mark::Measured),
+        x as i32,
+        (baseline - 24.0) as i32,
+        26,
+    );
+    p.text_right(LABEL, right, baseline, META_PX, WHITE);
+}

@@ -34,7 +34,7 @@ fn the_exchange_deadline_airs_with_the_short_action_sentence() {
             r.summary = Some("Apply the vendor fix or mitigations by Dec 10, per CISA.".into());
         }
     }
-    let rundown = compile_block(&design, BLOCK);
+    let rundown = compile_block(&design, BLOCK, BLOCK * 600);
     let plan = compile(
         &design,
         &station,

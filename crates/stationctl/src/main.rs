@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use station_contracts::Design;
-use station_playout::{block_index_at, compile_block, locate};
+use station_playout::compile_block;
 
 mod bench;
 mod sources;
@@ -18,8 +18,10 @@ usage: stationctl <command> [--root <dir>] [--state <dir>] [--at <unix-seconds>]
 
 commands:
   check     validate the design contracts against each other
-  rundown   print the compiled rundown for the block containing --at (default: now)
-  now       print the block, slot and frame the station should be on at --at (default: now)
+  rundown   print the running order of the block on air (from playout's programme
+            ledger in --state), starting at --at (default: now)
+  now       print the block, scene and frame the programme ledger puts on air at --at
+            (default: now)
   status    summarise publication, sources, queues, playout, disk, transmitter and
             control flags from --state (render budget from --root)
   bench     run `station-render bench` (--render, default next to stationctl) on
@@ -114,10 +116,7 @@ fn run() -> Result<(), String> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|e| e.to_string())?;
-    let (seconds, nanos) = match args.at {
-        Some(at) => (at, 0),
-        None => (now.as_secs(), now.subsec_nanos()),
-    };
+    let seconds = args.at.unwrap_or(now.as_secs());
     match args.command.as_str() {
         "status" => status::print(&args.state, &args.root, now.as_secs()),
         "bench" => bench::run(&args.root, args.render.as_deref(), args.frames)?,
@@ -131,18 +130,17 @@ fn run() -> Result<(), String> {
         "publish" => set_flag(&args.state, "pause-publication", false)?,
         "check" => {
             let design = load(&args.root)?;
-            let rundown = compile_block(&design, 0);
+            let rundown = compile_block(&design, 0, 0);
             println!(
-                "ok: {} products, {} slots, {} frames and {} samples per block",
+                "ok: {} products, {} slots in the running order",
                 design.catalog.products.len(),
                 rundown.cues.len(),
-                rundown.frames,
-                rundown.samples
             );
         }
         "rundown" => {
             let design = load(&args.root)?;
-            let rundown = compile_block(&design, block_index_at(&design, seconds));
+            let block = ledger(&args.state)?.map_or(0, |l| l.block_index);
+            let rundown = compile_block(&design, block, seconds);
             println!(
                 "{}",
                 serde_json::to_string_pretty(&rundown).map_err(|e| e.to_string())?
@@ -150,16 +148,75 @@ fn run() -> Result<(), String> {
         }
         "now" => {
             let design = load(&args.root)?;
-            let position = locate(&design, seconds, nanos);
-            let slot = &design.flavor.slots[position.slot_index];
-            println!(
-                "block {} slot {} ({}) frame {}",
-                position.block_index, position.slot_index, slot.product_id, position.frame_in_block
-            );
+            let ledger = ledger(&args.state)?.ok_or("no programme ledger: playout has not run")?;
+            println!("{}", ledger.position(&design, seconds));
         }
         other => return Err(format!("unknown command `{other}`\n\n{USAGE}")),
     }
     Ok(())
+}
+
+/// Playout's programme ledger (`playout/programme.json`, docs/08 "Content
+/// sets the pace"): the block on air, where it started and its scenes.
+struct Ledger {
+    block_index: u64,
+    start_unix: u64,
+    scenes: Vec<(u64, u64)>,
+}
+
+impl Ledger {
+    /// Where the ledger's block is at `seconds`.
+    fn position(&self, design: &Design, seconds: u64) -> String {
+        let fps = u64::from(design.flavor.fps);
+        let Some(frame) = seconds.checked_sub(self.start_unix).map(|s| s * fps) else {
+            return format!("block {} starts at {}", self.block_index, self.start_unix);
+        };
+        match self
+            .scenes
+            .iter()
+            .position(|(s, e)| *s <= frame && frame < *e)
+        {
+            Some(scene) => format!(
+                "block {} scene {scene} ({}) frame {frame}",
+                self.block_index,
+                design
+                    .flavor
+                    .slots
+                    .get(scene)
+                    .map_or("?", |s| s.product_id.as_str())
+            ),
+            None => format!(
+                "block {} ended at {}; the next block starts as it ends",
+                self.block_index,
+                self.start_unix + self.scenes.last().map_or(0, |s| s.1) / fps.max(1)
+            ),
+        }
+    }
+}
+
+fn ledger(state: &std::path::Path) -> Result<Option<Ledger>, String> {
+    let path = state.join("playout/programme.json");
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    let not_a_ledger = || format!("{}: not a programme ledger", path.display());
+    let value: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    let number = |key: &str| value[key].as_u64().ok_or_else(not_a_ledger);
+    let scenes = value["scenes"]
+        .as_array()
+        .ok_or_else(not_a_ledger)?
+        .iter()
+        .map(|span| Some((span[0].as_u64()?, span[1].as_u64()?)))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(not_a_ledger)?;
+    Ok(Some(Ledger {
+        block_index: number("block_index")?,
+        start_unix: number("start_unix")?,
+        scenes,
+    }))
 }
 
 fn main() -> ExitCode {

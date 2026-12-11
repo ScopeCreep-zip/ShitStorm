@@ -17,7 +17,7 @@ fn vocabulary() -> Vec<u8> {
 fn catalog_declarations_are_exact() {
     let bytes = std::fs::read(root().join(station_narration::CATALOG_PATH)).unwrap();
     let catalog = Catalog::from_bytes(&bytes, &vocabulary()).expect("catalog validates");
-    assert_eq!(catalog.len(), 161);
+    assert_eq!(catalog.len(), 162);
     // Independent check of the declarations against the raw JSON.
     let raw: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let families: Vec<&str> = raw
@@ -131,6 +131,7 @@ fn assert_catalog_ids(catalog: &Catalog) {
         "conditions.strategic",
         "radar.intro",
         "radar.outage",
+        "radar.network_outage",
         "radar.recovery",
         "radar.unknown",
         "vulnerabilities.intro",

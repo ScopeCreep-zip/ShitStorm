@@ -15,7 +15,7 @@ use super::aired::{FrameNotes, PageTracker, record};
 use super::credit::TickerCredit;
 use super::plan::{Prepared, Variant, expired_pages};
 use super::schedule::{Inputs, PUBLICATION_PATH, Schedule};
-use super::tests::{BLOCK, BLOCK_SAMPLES, SPF, cue, plan, prepared, variant};
+use super::tests::{BLOCK, BLOCK_SAMPLES, SPF, START_FRAME, cue, plan, prepared, variant};
 
 fn records(
     p: &Arc<Prepared>,
@@ -71,7 +71,7 @@ fn an_expired_page_airs_its_fallback_from_its_own_boundary() {
         variant(live, vec![]),
         variant(plan(None, &[&[0, 900]]), vec![]),
         u64::MAX,
-        (BLOCK * BLOCK_SAMPLES, SPF),
+        (START_FRAME, SPF),
     );
     p.expired_pages = ranges;
     assert_eq!(p.variant(299, false).1, AiredVariant::Live);
@@ -109,7 +109,7 @@ fn only_the_items_a_page_actually_drew_are_logged_as_aired() {
         Variant::new(live, vec![], |_, _| 6),
         variant(plan(None, &[&[0, 600]]), vec![]),
         u64::MAX,
-        (BLOCK * BLOCK_SAMPLES, SPF),
+        (START_FRAME, SPF),
     ));
     let page = &records(&p, 0..600)[0];
     assert_eq!((page.items, page.items_drawn), (8, 6));
@@ -219,12 +219,12 @@ fn the_ticker_carries_the_music_credit_and_is_rebuilt_only_on_change() {
     assert!(fallback.publication_id.is_none());
 }
 
-fn repo() -> PathBuf {
+pub(super) fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// Planner inputs on the repository's configuration with a scratch state.
-fn inputs(state: &Path) -> Inputs {
+pub(super) fn inputs(state: &Path) -> Inputs {
     let config = repo();
     let design = station_contracts::Design::load(&config).unwrap();
     let fps = u64::from(design.flavor.fps);
@@ -243,7 +243,6 @@ fn inputs(state: &Path) -> Inputs {
         },
         speech: Some(SpeechCache::new(state, KeyParams::load(&config).unwrap())),
         state: state.to_path_buf(),
-        block_samples: BLOCK_SAMPLES,
         fps,
         layout: Mutex::new(station_renderer::Layout::new(&config).unwrap()),
         manifests: BTreeMap::new(),
@@ -333,29 +332,29 @@ fn caption_parts_follow_the_measured_clip_once_it_loads() {
 }
 
 /// A schedule over the pod's revision 2678 (`live-rev2678.json`), with
-/// `valid_for` seconds of validity from the start of the block on air and
-/// that block and the next prepared. Returns the block on air.
-fn on_air_schedule(state: &Path, valid_for: i64) -> (Schedule, Publication, u64) {
+/// `valid_for` seconds of validity from the start of the block on air (the
+/// first block, a minute after the revision) and that block and the next
+/// prepared. Returns the block on air.
+pub(super) fn on_air_schedule(state: &Path, valid_for: i64) -> (Schedule, Publication, u64) {
     let _ = std::fs::remove_dir_all(state);
     let text =
         std::fs::read_to_string(repo().join("crates/products/tests/fixtures/live-rev2678.json"))
             .unwrap();
     let mut publication: Publication = serde_json::from_str(&text).unwrap();
     let inputs = inputs(state);
-    let block_seconds = u64::from(inputs.design.flavor.block_seconds);
-    let block = publication.created_unix.cast_unsigned() / block_seconds + 1;
-    publication.valid_until_unix = (block * block_seconds).cast_signed() + valid_for;
+    let start_unix = publication.created_unix.cast_unsigned() + 60;
+    publication.valid_until_unix = start_unix.cast_signed() + valid_for;
     let path = state.join(PUBLICATION_PATH);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, serde_json::to_vec(&publication).unwrap()).unwrap();
-    let frames = inputs.frames_per_block();
-    let schedule = Schedule::new(inputs, frames);
+    let start = super::ledger::start(None, start_unix * inputs.fps, inputs.fps);
+    let schedule = Schedule::new(inputs, None, Arc::new(crate::stats::Counters::default()));
     schedule
         .on_air
-        .store(block * frames + 30, std::sync::atomic::Ordering::Relaxed);
-    schedule.ensure(block);
-    schedule.ensure(block + 1);
-    (schedule, publication, block)
+        .store(start.first_frame + 30, std::sync::atomic::Ordering::Relaxed);
+    schedule.boot(&start);
+    schedule.ensure_next(start.block_index);
+    (schedule, publication, start.block_index)
 }
 
 /// The next revision of `p`, twenty seconds later: new stamps, a later
@@ -374,7 +373,8 @@ fn refreshed(p: &Publication) -> Publication {
 #[test]
 fn a_revision_that_airs_nothing_new_keeps_the_plan_and_a_changed_one_takes_over() {
     let state = std::env::temp_dir().join(format!("station-kept-{}", std::process::id()));
-    let (schedule, on_air, block) = on_air_schedule(&state, 1800);
+    // Valid through both blocks, about 17 minutes each.
+    let (schedule, on_air, block) = on_air_schedule(&state, 3600);
     let (current, next) = (
         schedule.get(block).unwrap(),
         schedule.get(block + 1).unwrap(),

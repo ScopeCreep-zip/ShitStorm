@@ -8,11 +8,14 @@
 
 mod aired;
 mod credit;
+mod ledger;
 mod plan;
 mod schedule;
 mod speech;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_programme;
 #[cfg(test)]
 mod tests_takeover;
 
@@ -22,7 +25,7 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use station_audio::{
     BedConfig, Library, MixConfig, Mixer, MusicBed, MusicPolicy, PlayHistory, SpeechBus,
@@ -34,11 +37,12 @@ use station_narration::{Catalog, Lexicon, SpeechCache};
 use station_renderer::Renderer;
 
 use crate::controls::Controls;
-use crate::stats::Counters;
+use crate::stats::{self, Counters};
 use aired::{FrameNotes, PageEnded, PageTracker};
 use credit::{CreditView, MusicCredit, TickerCredit};
+use ledger::Ledger;
 use plan::Prepared;
-use schedule::{Inputs, Schedule};
+use schedule::{Inputs, Schedule, WallClock};
 
 enum PlannerEvent {
     Started(u64),
@@ -84,8 +88,8 @@ fn planner(schedule: &Schedule, events: &mpsc::Receiver<PlannerEvent>) {
     loop {
         match events.recv_timeout(Duration::from_secs(1)) {
             Ok(PlannerEvent::Started(block_index)) => {
-                schedule.ensure(block_index);
-                schedule.ensure(block_index + 1);
+                schedule.record(block_index);
+                schedule.ensure_next(block_index);
                 // Synthesis starts as soon as a block is prepared, not at
                 // the next poll.
                 schedule.top_up_speech();
@@ -108,6 +112,7 @@ fn planner(schedule: &Schedule, events: &mpsc::Receiver<PlannerEvent>) {
                 schedule.revise(&publication);
             }
         }
+        schedule.follow_wall_clock();
         schedule.top_up_speech();
     }
 }
@@ -137,32 +142,47 @@ impl StationFrames {
 }
 
 impl FrameSource for StationFrames {
-    fn render(&mut self, block_index: u64, frame_in_block: u64, out: &mut [u8]) {
+    fn render(&mut self, frame: u64, out: &mut [u8]) -> bool {
         let version = self.schedule.version.load(Ordering::Relaxed);
-        let block_changed = self.current.as_ref().map(|(index, _)| *index) != Some(block_index);
-        if block_changed || version != self.seen_version {
+        let cached = self.current.as_ref().filter(|(_, p)| {
+            version == self.seen_version && p.start_frame <= frame && frame < p.end_frame()
+        });
+        let (block_index, top) = if let Some((index, p)) = cached {
+            (*index, Arc::clone(p))
+        } else {
             self.seen_version = version;
-            // Normally prepared a block ahead by the planner; compiled here
-            // only at start-up or after a jump.
-            let prepared = self.schedule.ensure(block_index);
-            if block_changed {
-                let _ = self.events.send(PlannerEvent::Started(block_index));
+            // Normally prepared a block ahead by the planner; compiled
+            // here only at start-up or after a long stall.
+            let Some((index, _, p)) = self.schedule.ensure_at(frame) else {
+                eprintln!("station: no block holds programme frame {frame}");
+                return false;
+            };
+            if self.current.as_ref().map(|(i, _)| *i) != Some(index) {
+                let _ = self.events.send(PlannerEvent::Started(index));
+                if p.resynced {
+                    stats::inc(&self.counters.clock_resyncs);
+                    let epoch = self
+                        .counters
+                        .programme_epoch
+                        .fetch_add(1, Ordering::Relaxed)
+                        + 1;
+                    eprintln!(
+                        "station: block {index} starts at the wall clock's second; programme epoch {epoch}"
+                    );
+                }
             }
-            self.current = Some((block_index, prepared));
-        }
-        let frames_per_block = self.schedule.frames_per_block;
-        self.schedule.on_air.store(
-            block_index * frames_per_block + frame_in_block,
-            Ordering::Relaxed,
-        );
-        let Some((_, top)) = &self.current else {
-            return;
+            self.current = Some((index, Arc::clone(&p)));
+            (index, p)
         };
+        let frame_in_block = frame - top.start_frame;
+        self.schedule.on_air.store(frame, Ordering::Relaxed);
+        stats::set(&self.counters.block_index, block_index);
+        stats::set(&self.counters.frame_in_block, frame_in_block);
         // The revision on air at this frame (a reference count, no copy).
         let prepared = Arc::clone(top.layer(frame_in_block));
         let revision = |p: &Prepared| p.live.plan.publication_revision.unwrap_or(0);
-        crate::stats::set(&self.counters.revision_compiled, revision(top));
-        crate::stats::set(&self.counters.revision_on_air, revision(&prepared));
+        stats::set(&self.counters.revision_compiled, revision(&top));
+        stats::set(&self.counters.revision_on_air, revision(&prepared));
         let (variant, kind) = prepared.variant(frame_in_block, self.controls.force_fallback());
         let sample = frame_in_block * self.samples_per_frame;
         let speech = prepared.caption_at(variant, sample);
@@ -182,6 +202,7 @@ impl FrameSource for StationFrames {
         }
         let now = (plan.block_start_unix + frame_in_block / self.fps).cast_signed();
         self.renderer.draw(plan, frame_in_block, speech, now, out);
+        frame_in_block == 0
     }
 }
 
@@ -200,7 +221,6 @@ pub struct StationAudio {
     controls: Arc<Controls>,
     counters: Arc<Counters>,
     credit: Arc<MusicCredit>,
-    block_samples: u64,
     /// The block, its prepared revision, clip version and whether speech
     /// is on: what the mixer currently holds.
     loaded: Option<(u64, u64, u64, bool)>,
@@ -209,25 +229,47 @@ pub struct StationAudio {
     credit_start: Option<u64>,
 }
 
+impl StationAudio {
+    /// Tell the music bed where block `index` starts and where its station
+    /// identification, the signature cue, starts.
+    fn mark(&mut self, index: u64, prepared: &Prepared) {
+        let spf = prepared.samples_per_frame;
+        let ident = prepared
+            .live
+            .plan
+            .scenes
+            .iter()
+            .find(|s| s.product_id == "station-id")
+            .map(|s| prepared.block_start_sample + s.start_frame * spf);
+        self.mixer
+            .bed_mut()
+            .mark_block(index, prepared.block_start_sample, ident);
+    }
+}
+
 impl AudioSource for StationAudio {
     fn fill(&mut self, first_sample: u64, out: &mut [f32]) {
-        let block_index = first_sample / self.block_samples;
+        let frame = first_sample / self.schedule.samples_per_frame();
         let version = self.schedule.version.load(Ordering::Relaxed);
-        if self.current.as_ref().map(|(b, _)| *b) != Some(block_index)
-            || version != self.seen_version
-        {
+        let covers = |p: &Arc<Prepared>| p.start_frame <= frame && frame < p.end_frame();
+        if version != self.seen_version || !self.current.as_ref().is_some_and(|(_, p)| covers(p)) {
             self.seen_version = version;
-            self.current = self.schedule.get(block_index).map(|p| (block_index, p));
+            self.current = self.schedule.locate(frame).map(|(index, _, p)| (index, p));
+            if let Some((index, p)) = self.current.clone() {
+                self.mark(index, &p);
+                if let Some(next) = self.schedule.get(index + 1) {
+                    self.mark(index + 1, &next);
+                }
+            }
         }
-        let wanted = self.current.as_ref().map(|(_, top)| {
-            let spf = top.samples_per_frame.max(1);
-            let frame = (first_sample - block_index * self.block_samples) / spf;
+        let wanted = self.current.as_ref().map(|(index, top)| {
+            let frame = frame - top.start_frame;
             let (_, kind) = top
                 .layer(frame)
                 .variant(frame, self.controls.force_fallback());
             let clips = top.clips_version.load(Ordering::Relaxed);
             (
-                block_index,
+                *index,
                 Arc::as_ptr(top) as u64,
                 clips,
                 kind == AiredVariant::Live,
@@ -274,32 +316,24 @@ fn manifest_hashes(config: &Path) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Block-relative samples of the forecast cues where a signature track
-/// starts: the start of the station identification slot.
-fn signature_cues(design: &Design, sample_rate: u32) -> Vec<u64> {
-    design
-        .flavor
-        .slots
-        .iter()
-        .filter(|slot| slot.product_id == "station-id")
-        .map(|slot| u64::from(slot.start_second) * u64::from(sample_rate))
-        .collect()
-}
-
-/// Build the programme sources. `first_block` is prepared before returning so
-/// the first frame never waits on a file.
+/// Build the programme sources for a run that starts at programme frame
+/// `now_frame` (Unix time times the frame rate). The
+/// first block is prepared before returning so the first frame never waits
+/// on a file: the block the programme ledger has on air when the run
+/// resumes inside it, otherwise the next one (docs/08 "Content sets the
+/// pace"). With `wall_clock` a step in the wall clock moves the start of
+/// the next block. Returns the sources and the run's first programme frame.
 pub fn build(
     config: &Path,
     state: &Path,
     design: &Design,
-    controls: &Arc<Controls>,
-    counters: &Arc<Counters>,
-    first_block: u64,
-) -> Result<(StationFrames, StationAudio), String> {
+    (controls, counters): (&Arc<Controls>, &Arc<Counters>),
+    now_frame: u64,
+    wall_clock: bool,
+) -> Result<(StationFrames, StationAudio, u64), String> {
     let timebase = station_playout::Timebase::of(design);
     let fps = u64::from(timebase.fps);
     let samples_per_frame = timebase.samples_per_frame();
-    let block_samples = u64::from(design.flavor.block_seconds) * u64::from(timebase.sample_rate);
 
     let renderer = Renderer::new(config).map_err(|err| format!("renderer: {err}"))?;
     for warning in renderer.warnings() {
@@ -335,12 +369,23 @@ pub fn build(
         },
         speech,
         state: state.to_path_buf(),
-        block_samples,
         fps,
         layout: Mutex::new(layout),
         manifests: manifest_hashes(config),
         bus: Mutex::new(SpeechBus::new(policy.stream_lufs)),
     };
+
+    let start = ledger::start(Ledger::read(state).as_ref(), now_frame, fps);
+    let wall: Option<WallClock> = wall_clock.then(|| {
+        Box::new(|| {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+        }) as WallClock
+    });
+    let schedule = Arc::new(Schedule::new(inputs, wall, Arc::clone(counters)));
+    schedule.on_air.store(start.first_frame, Ordering::Relaxed);
+    schedule.boot(&start);
 
     let library = Library::load(&config.join("production/music/catalog.json"), &policy)
         .map_err(|err| format!("music catalog: {err}"))?;
@@ -355,25 +400,16 @@ pub fn build(
         PlayHistory::default()
     });
     let mut bed_config = BedConfig::from_policy(&policy);
-    bed_config.block_samples = block_samples;
     bed_config.history_path = Some(history_path);
-    bed_config.profile.signature_cues = signature_cues(design, timebase.sample_rate);
     let bed = MusicBed::new(
         library,
         bed_config,
         history,
-        first_block * block_samples,
+        start.first_frame * samples_per_frame,
         true,
     );
     let mixer =
         Mixer::new(bed, MixConfig::from_policy(&policy)).with_programme_level(policy.stream_lufs);
-
-    let frames_per_block = inputs.frames_per_block();
-    let schedule = Arc::new(Schedule::new(inputs, frames_per_block));
-    schedule
-        .on_air
-        .store(first_block * frames_per_block, Ordering::Relaxed);
-    schedule.ensure(first_block);
 
     let (events, receiver) = mpsc::channel();
     {
@@ -407,11 +443,11 @@ pub fn build(
             controls: Arc::clone(controls),
             counters: Arc::clone(counters),
             credit,
-            block_samples,
             loaded: None,
             current: None,
             seen_version: 0,
             credit_start: None,
         },
+        start.first_frame,
     ))
 }

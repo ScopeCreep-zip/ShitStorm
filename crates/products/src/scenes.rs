@@ -1,5 +1,5 @@
-//! Scenes with a structure of their own: Security on the 8s (fixed parts
-//! from the flavor contract) and station continuity (corrections first).
+//! Scenes with a structure of their own: Security on the 8s (parts from
+//! the flavor contract) and station continuity (corrections first).
 
 use station_contracts::Fallback;
 use station_contracts::publication::{CurrentCondition, ScopeAssessment, ThreatOutlook};
@@ -7,7 +7,7 @@ use station_contracts::scene::{Page, PageBody, Scene};
 use station_playout::Cue;
 
 use crate::sourced::Credits;
-use crate::tile::SceneInfo;
+use crate::tile::{SceneInfo, Span};
 use crate::{Audience, Compiler, Draft};
 
 /// The most candidates a briefing part has: its record, then a stand-in.
@@ -213,18 +213,20 @@ impl Compiler<'_> {
         ))
     }
 
-    /// Security on the 8s: fixed parts from the flavor contract, in order
+    /// Security on the 8s: the parts of the flavor contract, in order
     /// intro, conditions, vulnerabilities or advisories, defensive action,
-    /// recap. A part without eligible, presentable data shows the cue's
-    /// fallback for exactly its own duration; a source-status fallback
-    /// paginates inside the part (its pages rotate with the block, so every
-    /// page airs over successive blocks).
-    pub(crate) fn briefing(&mut self, cue: &Cue) -> Scene {
+    /// recap. Paced, a part lasts its contract seconds or what its page
+    /// needs, whichever is longer; held, the parts keep their contract
+    /// seconds inside the held frames. A part without eligible,
+    /// presentable data shows the cue's fallback; a source-status fallback
+    /// paginates inside the part (its pages rotate with the block, so
+    /// every page airs over successive blocks).
+    pub(crate) fn briefing(&mut self, cue: &Cue, span: Span) -> Scene {
         let title = self.title(&cue.product_id);
         let parts = self.design.flavor.briefing_parts_seconds.clone();
         let mut pages: Vec<Page> = Vec::new();
         let mut fell_back = false;
-        let mut cursor = cue.start_frame;
+        let mut cursor = span.start();
         let info = SceneInfo {
             product_id: &cue.product_id,
             template: &cue.template,
@@ -233,10 +235,11 @@ impl Compiler<'_> {
 
         for (index, seconds) in parts.iter().enumerate() {
             let last = index + 1 == parts.len();
-            let end = if last {
-                cue.end_frame
-            } else {
-                (cursor + u64::from(*seconds) * self.fps).min(cue.end_frame)
+            let part = u64::from(*seconds) * self.fps;
+            let end = match span {
+                Span::Held(_, held_end) if last => held_end,
+                Span::Held(_, held_end) => (cursor + part).min(held_end),
+                Span::Paced(_) => cursor + part,
             };
             if end <= cursor {
                 continue;
@@ -245,7 +248,7 @@ impl Compiler<'_> {
             // first the presenter admits airs, so a record that cannot be
             // shown gives way to the next candidate, not to the fallback.
             let mut observed = false;
-            let mut aired = false;
+            let mut aired = None;
             for choice in 0..PART_CHOICES {
                 let candidate =
                     self.briefing_choice(index, choice, last, info, &pages, cursor, end);
@@ -257,13 +260,17 @@ impl Compiler<'_> {
                     observed = true;
                 }
                 if let Some(page) = self.briefing_page(info, &pages, draft, (cursor, end)) {
-                    pages.push(page);
-                    aired = true;
+                    aired = Some(page);
                     break;
                 }
             }
-            if aired {
-                cursor = end;
+            if let Some(mut page) = aired {
+                if let Span::Paced(_) = span {
+                    let need = self.needs(info, &[Draft::from_page(page.clone())])[0];
+                    page.end_frame = cursor + part.max(need);
+                }
+                cursor = page.end_frame;
+                pages.push(page);
                 continue;
             }
             fell_back = true;
@@ -285,8 +292,7 @@ impl Compiler<'_> {
                 (cue.fallback, self.source_status(part_product, &part_title))
             } else {
                 let part_cue = Cue {
-                    start_frame: cursor,
-                    end_frame: end,
+                    nominal_frames: part,
                     ..cue.clone()
                 };
                 (
@@ -298,27 +304,38 @@ impl Compiler<'_> {
                 fallback: Some(fallback),
                 ..info
             };
-            let mut part = self.tile(fallback_info, cursor, end, drafts);
-            if part.is_empty() {
-                part.push(self.ident().into_page(cursor, end));
+            let part_span = match span {
+                Span::Held(..) => Span::Held(cursor, end),
+                Span::Paced(_) => Span::Paced(cursor),
+            };
+            let mut part_pages = self.tile(fallback_info, part_span, drafts);
+            if part_pages.is_empty() {
+                part_pages.push(self.ident().into_page(cursor, end));
             }
-            pages.extend(part);
-            cursor = end;
+            cursor = part_pages.last().map_or(end, |p| p.end_frame).max(end);
+            if let Some(page) = part_pages.last_mut() {
+                page.end_frame = cursor;
+            }
+            pages.extend(part_pages);
         }
         if pages.is_empty() {
-            // A flavor with no briefing parts: fill the slot with the fallback.
+            // A flavor with no briefing parts: the slot's fallback.
             fell_back = true;
             let drafts = self.fallback_drafts(cue, &cue.product_id);
             let fallback_info = SceneInfo {
                 fallback: Some(cue.fallback),
                 ..info
             };
-            pages = self.tile(fallback_info, cue.start_frame, cue.end_frame, drafts);
-        } else if let Some(page) = pages.last_mut() {
-            page.end_frame = cue.end_frame;
+            pages = self.tile(fallback_info, span, drafts);
+            if pages.is_empty() {
+                pages.push(self.ident_page(span));
+            }
+        } else if let (Span::Held(_, held_end), Some(page)) = (span, pages.last_mut()) {
+            page.end_frame = held_end;
         }
         Self::finish(
             cue,
+            span,
             cue.product_id.clone(),
             cue.template.clone(),
             fell_back.then_some(cue.fallback),
@@ -327,9 +344,8 @@ impl Compiler<'_> {
     }
 
     /// Station continuity: any corrections first, then a reviewed tip.
-    pub(crate) fn continuity(&mut self, cue: &Cue) -> Scene {
+    pub(crate) fn continuity(&mut self, cue: &Cue, span: Span) -> Scene {
         let title = self.title(&cue.product_id);
-        let frames = cue.end_frame - cue.start_frame;
         let mut drafts = Vec::new();
         if let Some(publication) = self.live {
             for item in self.corrections() {
@@ -341,19 +357,24 @@ impl Compiler<'_> {
                 ));
             }
         }
-        let tip_frames = if drafts.is_empty() { frames } else { 1 };
+        let tip_frames = if drafts.is_empty() {
+            cue.nominal_frames
+        } else {
+            1
+        };
         drafts.extend(self.tips(&title, Audience::Continuity, tip_frames));
         let info = SceneInfo {
             product_id: &cue.product_id,
             template: &cue.template,
             fallback: None,
         };
-        let mut pages = self.tile(info, cue.start_frame, cue.end_frame, drafts);
+        let mut pages = self.tile(info, span, drafts);
         if pages.is_empty() {
-            pages.push(self.ident().into_page(cue.start_frame, cue.end_frame));
+            pages.push(self.ident_page(span));
         }
         Self::finish(
             cue,
+            span,
             cue.product_id.clone(),
             cue.template.clone(),
             None,

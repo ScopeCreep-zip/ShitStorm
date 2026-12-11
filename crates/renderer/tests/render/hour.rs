@@ -1,10 +1,12 @@
 //! Hours of air from a publication captured on the pod (revision 3065 of
 //! 10 December 2026, `crates/products/tests/fixtures/live-rev3065.json`),
-//! compiled block after block with each plan fed back as aired, as the
-//! station does: every record and every Local Forecast line airs within
-//! the hour, every history period within four, and Up next lists the
-//! slots the station then airs (docs/08 "Every forecast line airs",
-//! "History feature", "Up next lists everything").
+//! compiled pass after pass, each starting as the one before ends, with
+//! each plan fed back as aired, as the station does: every record and
+//! every Local Forecast line airs within a pass, every history period
+//! within four rotations of the feature, and Up next lists the slots the
+//! station then airs, in order (docs/08 "Every forecast line airs",
+//! "History feature", "Up next lists everything", "Content sets the
+//! pace").
 
 use super::common::{dump, frame, renderer, root};
 use station_contracts::Design;
@@ -16,30 +18,33 @@ use station_renderer::Layout;
 use std::collections::BTreeSet;
 use std::fs;
 
-const BLOCKS_PER_HOUR: u64 = 6;
+/// Blocks in a rotation of the feature's six modes.
+const ROTATION: u64 = 6;
 const FPS: u64 = 30;
 
 /// The captured publication, its validity stretched over the simulated
-/// hours (it was valid for 30 minutes from its creation).
+/// blocks, 24 of which last about seven hours (it was valid for 30
+/// minutes from its creation).
 fn live() -> Publication {
     let text = fs::read_to_string(root().join("crates/products/tests/fixtures/live-rev3065.json"))
         .expect("live fixture");
     let mut p: Publication = serde_json::from_str(&text).expect("the publication contract");
-    p.valid_until_unix = p.created_unix + 5 * 3600;
+    p.valid_until_unix = p.created_unix + 10 * 3600;
     p
 }
 
-/// `blocks` plans from the first block after the publication, each
-/// compiled with the plans before it as the aired history.
+/// `blocks` plans from a minute after the publication, each starting as
+/// the one before ends and compiled with the plans before it as the aired
+/// history.
 fn simulate(p: &Publication, blocks: u64) -> Vec<BlockPlan> {
     let design = Design::load(&root()).unwrap();
     let station = Station::load(&root()).unwrap();
     let mut layout = Layout::new(root()).unwrap();
-    let first = u64::try_from(p.created_unix).unwrap() / 600 + 1;
+    let mut start = u64::try_from(p.created_unix).unwrap() + 60;
     let mut history = AiredHistory::default();
-    (first..first + blocks)
+    (0..blocks)
         .map(|block| {
-            let rundown = compile_block(&design, block);
+            let rundown = compile_block(&design, block, start);
             let plan = compile_with_history(
                 &design,
                 &station,
@@ -50,6 +55,7 @@ fn simulate(p: &Publication, blocks: u64) -> Vec<BlockPlan> {
                 &mut layout,
             );
             history.add_plan(&plan, FPS);
+            start += plan.frames() / FPS;
             plan
         })
         .collect()
@@ -97,9 +103,9 @@ fn history_period(plan: &BlockPlan) -> Option<Period> {
 }
 
 #[test]
-fn every_record_and_forecast_line_airs_within_the_hour() {
+fn every_record_and_forecast_line_airs_in_a_single_pass() {
     let p = live();
-    let plans = simulate(&p, BLOCKS_PER_HOUR);
+    let plans = simulate(&p, 1);
     let aired: BTreeSet<&str> = pages(&plans)
         .flat_map(|page| page.evidence_ids.iter().map(String::as_str))
         .collect();
@@ -122,9 +128,9 @@ fn every_record_and_forecast_line_airs_within_the_hour() {
                 .map(|c| format!("advisory:{}", c.advisory_id)),
         );
     let missing: Vec<String> = records.filter(|id| !aired.contains(id.as_str())).collect();
-    assert!(missing.is_empty(), "not aired in an hour: {missing:?}");
+    assert!(missing.is_empty(), "not aired in a pass: {missing:?}");
 
-    // Every line the Local Forecast says at the top of the hour is shown.
+    // Every line the Local Forecast says at the start of the pass is shown.
     let station = Station::load(&root()).unwrap();
     let shown: BTreeSet<&str> = pages(&plans)
         .filter_map(|page| match &page.body {
@@ -145,24 +151,21 @@ fn every_record_and_forecast_line_airs_within_the_hour() {
     // Two lines of what holds now, five of what lies ahead.
     assert_eq!(lines.len(), 7, "{lines:?}");
     let unshown: Vec<&&str> = lines.iter().filter(|l| !shown.contains(**l)).collect();
-    assert!(
-        unshown.is_empty(),
-        "never on screen in an hour: {unshown:?}"
-    );
+    assert!(unshown.is_empty(), "never on screen in a pass: {unshown:?}");
     // The Extended Forecast takes turns with those lines, not their place.
     assert!(
         pages(&plans).any(|page| matches!(page.body, PageBody::ExtendedForecast { .. })),
-        "no Extended Forecast in an hour"
+        "no Extended Forecast in a pass"
     );
 }
 
-/// Every mode keeps its minute of the hour (docs/08 "Fixed feature
-/// minutes"): the six blocks of an hour air the six modes in clock order,
-/// a mode with nothing to show under its own fallback.
+/// Every mode keeps its turn (docs/08 "Fixed feature minutes"): six
+/// blocks in a row air the six modes in the clock's order, a mode with
+/// nothing to show under its own fallback.
 #[test]
-fn every_feature_mode_airs_at_its_minute_within_the_hour() {
+fn every_feature_mode_airs_on_its_turn_in_six_blocks() {
     let design = Design::load(&root()).unwrap();
-    let plans = simulate(&live(), BLOCKS_PER_HOUR);
+    let plans = simulate(&live(), ROTATION);
     for plan in &plans {
         let mode = station_playout::feature_mode(&design, plan.block_index);
         let feature = slot(plan, "feature");
@@ -179,8 +182,8 @@ fn every_feature_mode_airs_at_its_minute_within_the_hour() {
 }
 
 #[test]
-fn every_history_period_airs_within_four_hours_on_its_own_turn() {
-    let plans = simulate(&live(), 4 * BLOCKS_PER_HOUR);
+fn every_history_period_airs_within_four_rotations_on_its_own_turn() {
+    let plans = simulate(&live(), 4 * ROTATION);
     let mut periods = BTreeSet::new();
     for plan in &plans {
         let feature = slot(plan, "feature");
@@ -207,7 +210,7 @@ fn every_history_period_airs_within_four_hours_on_its_own_turn() {
 #[test]
 fn up_next_lists_every_slot_to_the_end_of_the_next_block_as_it_airs() {
     let station = Station::load(&root()).unwrap();
-    let plans = simulate(&live(), BLOCKS_PER_HOUR + 1);
+    let plans = simulate(&live(), ROTATION + 1);
     for pair in plans.windows(2) {
         let (this, next) = (&pair[0], &pair[1]);
         // The feature row names what the next block's compiled plan airs:
@@ -236,29 +239,8 @@ fn up_next_lists_every_slot_to_the_end_of_the_next_block_as_it_airs() {
         let titles: Vec<&str> = entries.iter().map(|e| e.title.as_str()).collect();
         assert_eq!(titles, expected, "block {}", this.block_index);
 
-        // The start times are those of the slots the plans air.
+        // Two pages of at most eight rows.
         let up = slot(this, "up-next");
-        let from = this.block_start_unix + up.start_frame / FPS;
-        let starts: Vec<u64> = entries
-            .iter()
-            .map(|e| from + u64::from(e.starts_in_seconds))
-            .collect();
-        let at = |plan: &BlockPlan, s: &Scene| plan.block_start_unix + s.start_frame / FPS;
-        let clock: Vec<u64> = this
-            .scenes
-            .iter()
-            .filter(|s| s.start_frame > up.start_frame)
-            .map(|s| at(this, s))
-            .chain(
-                next.scenes
-                    .iter()
-                    .filter(|s| s.product_id != "up-next")
-                    .map(|s| at(next, s)),
-            )
-            .collect();
-        assert_eq!(starts, clock);
-
-        // Two pages of at most eight rows in the 30 s slot.
         assert_eq!(up.pages.len(), 2);
         for page in &up.pages {
             assert!(matches!(&page.body, PageBody::UpNext { entries } if entries.len() <= 8));
@@ -267,11 +249,11 @@ fn up_next_lists_every_slot_to_the_end_of_the_next_block_as_it_airs() {
 }
 
 /// Frames of the up-next pages, the history feature and the Local
-/// Forecast pages of a simulated hour, drawn a second into each page, for
+/// Forecast pages of a rotation of simulated blocks, drawn a second into each page, for
 /// a contact sheet (`STATION_RENDER_DUMP`).
 #[test]
 fn the_hour_draws_its_schedule_history_and_forecast_pages() {
-    let plans = simulate(&live(), BLOCKS_PER_HOUR);
+    let plans = simulate(&live(), ROTATION);
     let mut renderer = renderer();
     let mut drawn: u64 = 0;
     for plan in &plans {
@@ -298,5 +280,5 @@ fn the_hour_draws_its_schedule_history_and_forecast_pages() {
         }
     }
     // Two up-next pages a block, history pages and forecast pages.
-    assert!(drawn > 2 * BLOCKS_PER_HOUR + 4, "{drawn} pages");
+    assert!(drawn > 2 * ROTATION + 4, "{drawn} pages");
 }

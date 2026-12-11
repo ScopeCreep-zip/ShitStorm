@@ -25,10 +25,14 @@ const MARK: (i32, i32, i32) = (22, 9, 22);
 /// Under reduced motion each still line is held 6 s (the 04 minimum
 /// still-ticker page; the 4000's readout held each line about 4-6 s).
 pub const STILL_SECONDS: u64 = 6;
-/// A crawl of at most one block's travel (600 s at 150 px/s is 90,000 px;
-/// half of it), so every entry of a block's ticker is on screen within
-/// that block.
-const TICKER_MAX_WIDTH: usize = 45_000;
+/// The widest crawl a block carries: half of the block's travel (a
+/// 600 s block at 150 px/s travels 90,000 px), so every entry of a block's
+/// ticker is on screen within that block, however long its content makes
+/// it (docs/08 "Content sets the pace").
+fn crawl_bound(plan: &BlockPlan, fps: u64) -> usize {
+    let travel = plan.frames() / fps.max(1) * TICKER_PIXELS_PER_SECOND;
+    usize::try_from(travel / 2).unwrap_or(usize::MAX)
+}
 const TICKER_GAP: usize = geometry::TICKER_GAP_PX;
 const WINDOW: usize = (SAFE_RIGHT - SAFE_LEFT) as usize;
 /// Where an entry's text starts after its separator mark.
@@ -68,7 +72,7 @@ impl Renderer {
     /// Blit the line for `absolute_frame`.
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "the modulo offset is smaller than the allocated ticker strip, at most 45,000 pixels, and the line index is below the line count"
+        reason = "the modulo offset is smaller than the allocated ticker strip, at most half a block's travel, and the line index is below the line count"
     )]
     pub(super) fn draw_ticker(&mut self, plan: &BlockPlan, absolute_frame: u64, out: &mut [u8]) {
         let mut hasher = DefaultHasher::new();
@@ -76,6 +80,7 @@ impl Renderer {
             hasher.write(entry.as_bytes());
             hasher.write_u8(0);
         }
+        hasher.write_u64(plan.frames());
         let key = hasher.finish();
         if self.ticker.as_ref().is_none_or(|t| t.key != key) {
             self.ticker = Some(self.build_ticker(plan, key));
@@ -119,19 +124,20 @@ impl Renderer {
         clippy::cast_possible_wrap,
         clippy::cast_precision_loss,
         clippy::cast_sign_loss,
-        reason = "the measured width rounds up to whole pixels and strips are capped at 45,000x51 before drawing"
+        reason = "the measured width rounds up to whole pixels and strips are capped at half a block's travel by 51 rows before drawing"
     )]
     fn build_ticker(&mut self, plan: &BlockPlan, key: u64) -> TickerStrip {
         // Measure first so the strip is exactly as wide as its entries.
         let mut entries: Vec<(String, usize)> = Vec::new();
         let mut total = 0usize;
+        let bound = crawl_bound(plan, self.fps);
         for entry in plan.ticker.iter().take(32) {
             let entry = text::clean(entry);
             if entry.is_empty() {
                 continue;
             }
             let width = self.fonts.width(&entry, LINE_PX).ceil() as usize + TICKER_GAP;
-            if total + width > TICKER_MAX_WIDTH {
+            if total + width > bound {
                 break;
             }
             total += width;

@@ -10,9 +10,11 @@ pub const AUDIO_CHANNELS: usize = 2;
 /// Produces video frames on demand from the master clock's frame index.
 /// Implementations must never block on the network or a database.
 pub trait FrameSource {
-    /// Render the frame at `frame_in_block` of block `block_index` into `out`
-    /// (`FRAME_BYTES` long). Must always fill the whole buffer.
-    fn render(&mut self, block_index: u64, frame_in_block: u64, out: &mut [u8]);
+    /// Render programme frame `frame` (the master clock's frame index) into
+    /// `out` (`FRAME_BYTES` long). Must always fill the whole buffer.
+    /// Returns whether the frame opens a programme block, a safe place to
+    /// rotate the encoder session.
+    fn render(&mut self, frame: u64, out: &mut [u8]) -> bool;
 }
 
 /// Produces programme audio on demand from the master clock's sample index.

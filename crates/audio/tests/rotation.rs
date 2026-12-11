@@ -136,7 +136,8 @@ fn a_simulated_week_never_repeats_a_track_or_artist_inside_its_window() {
                 artist: &e.track.artist,
             })
             .collect();
-        let block = at / cfg.block_samples;
+        // Seeds as a station of ten-minute blocks marks them.
+        let block = at / (600 * rate);
         if block != seed_block {
             (seed_block, ordinal) = (block, 0);
         }

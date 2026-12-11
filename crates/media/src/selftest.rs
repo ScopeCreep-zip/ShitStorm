@@ -114,12 +114,11 @@ pub fn verify_assets(root: &Path) -> Result<usize, String> {
 /// single flat colour.
 pub fn test_render(
     source: &mut dyn FrameSource,
-    block_index: u64,
-    frame_in_block: u64,
+    at: u64,
     frame_bytes: usize,
 ) -> Result<(), String> {
     let mut frame = vec![0u8; frame_bytes];
-    source.render(block_index, frame_in_block, &mut frame);
+    source.render(at, &mut frame);
     let mut pixels = frame.as_chunks::<4>().0.iter();
     let first = pixels.next().ok_or("the test frame is empty")?;
     if frame.as_chunks::<4>().0.iter().any(|p| p[3] != 255) {
@@ -135,13 +134,12 @@ pub fn test_render(
 pub fn run(
     root: &Path,
     source: &mut dyn FrameSource,
-    position: (u64, u64),
+    at: u64,
     frame_bytes: usize,
     probe: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), String> {
     let assets = verify_assets(root).map_err(|err| format!("asset check failed: {err}"))?;
-    test_render(source, position.0, position.1, frame_bytes)
-        .map_err(|err| format!("test render failed: {err}"))?;
+    test_render(source, at, frame_bytes).map_err(|err| format!("test render failed: {err}"))?;
     probe().map_err(|err| format!("ffmpeg probe encode failed: {err}"))?;
     eprintln!(
         "station-playout: self-test passed: {assets} assets verified, test render and probe encode good"
@@ -156,11 +154,12 @@ mod tests {
     struct Flat(u8);
 
     impl FrameSource for Flat {
-        fn render(&mut self, _: u64, frame: u64, out: &mut [u8]) {
+        fn render(&mut self, frame: u64, out: &mut [u8]) -> bool {
             out.fill(self.0);
             if frame > 0 {
                 out[0] = 0;
             }
+            frame == 0
         }
     }
 
@@ -191,14 +190,14 @@ mod tests {
 
     #[test]
     fn the_test_render_must_be_an_opaque_picture() {
-        assert!(test_render(&mut Flat(255), 0, 1, 64).is_ok());
+        assert!(test_render(&mut Flat(255), 1, 64).is_ok());
         assert!(
-            test_render(&mut Flat(255), 0, 0, 64)
+            test_render(&mut Flat(255), 0, 64)
                 .unwrap_err()
                 .contains("flat")
         );
         assert!(
-            test_render(&mut Flat(7), 0, 1, 64)
+            test_render(&mut Flat(7), 1, 64)
                 .unwrap_err()
                 .contains("opaque")
         );
@@ -207,23 +206,15 @@ mod tests {
     #[test]
     fn each_stage_must_pass_before_the_next_runs() {
         let mut probed = false;
-        let failed = run(
-            Path::new("/nonexistent"),
-            &mut Flat(255),
-            (0, 1),
-            64,
-            || {
-                probed = true;
-                Ok(())
-            },
-        );
+        let failed = run(Path::new("/nonexistent"), &mut Flat(255), 1, 64, || {
+            probed = true;
+            Ok(())
+        });
         assert!(failed.unwrap_err().starts_with("asset check failed"));
         assert!(!probed, "no probe after a failed asset check");
-        let failed = run(&root(), &mut Flat(255), (0, 1), 64, || {
-            Err("no encoder".into())
-        });
+        let failed = run(&root(), &mut Flat(255), 1, 64, || Err("no encoder".into()));
         assert!(failed.unwrap_err().contains("no encoder"));
-        assert!(run(&root(), &mut Flat(255), (0, 1), 64, || Ok(())).is_ok());
+        assert!(run(&root(), &mut Flat(255), 1, 64, || Ok(())).is_ok());
         assert_eq!(
             Phase::from_counter(Phase::OfflineReady as u64),
             Phase::OfflineReady

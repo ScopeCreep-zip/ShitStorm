@@ -75,11 +75,12 @@ fn a_refused_page_is_split_and_a_refused_single_item_does_not_air() {
     );
 }
 
-/// The page count comes from the slot's seconds and the dwell, not from
-/// how long narration would like each page (docs/08 "Pages per slot"):
-/// narration that wants 20 s a page leaves the slot's pages as they are.
+/// Each page lasts what its narration needs (docs/08 "Content sets the
+/// pace"): narration that wants 20 s a page lengthens every page, and the
+/// pages past the product's 180 s pass cap rotate into the next pass,
+/// logged, instead of being cut short.
 #[test]
-fn the_dwell_not_the_narration_sets_the_pages_a_slot_airs() {
+fn narration_sets_each_pages_length_and_the_pass_cap_rotates_the_rest() {
     let publication = publication(30);
     let quick = plan(BLOCK, Some(&publication), NOW);
     let mut checks = Checks {
@@ -87,11 +88,21 @@ fn the_dwell_not_the_narration_sets_the_pages_a_slot_airs() {
         ..Checks::default()
     };
     let spoken = plan_checked(BLOCK, Some(&publication), NOW, &mut checks);
-    let count = |plan: &BlockPlan| scene(plan, "vulnerabilities").pages.len();
-    assert_eq!(count(&spoken), count(&quick));
-    for page in &scene(&spoken, "vulnerabilities").pages {
-        assert!(page.end_frame - page.start_frame >= 10 * 30);
+    let vulns = |plan: &BlockPlan| scene(plan, "vulnerabilities").clone();
+    for page in &vulns(&spoken).pages {
+        assert!(page.end_frame - page.start_frame >= 20 * 30, "{page:?}");
     }
+    assert!(vulns(&spoken).pages.len() < vulns(&quick).pages.len());
+    let rotated = spoken
+        .rejected
+        .iter()
+        .filter(|r| r.product_id == "vulnerabilities")
+        .all(|r| r.reasons[0].starts_with("rotated to the next pass"));
+    assert!(
+        rotated && !spoken.rejected.is_empty(),
+        "{:?}",
+        spoken.rejected
+    );
 }
 
 #[test]
@@ -178,7 +189,7 @@ fn every_feature_mode_keeps_its_minute_and_airs_its_fallback_when_empty() {
         compile_with_history(
             &design,
             &station,
-            &compile_block(&design, block),
+            &compile_block(&design, block, block * 600),
             publication,
             (block * 600).cast_signed(),
             &AiredHistory::default(),
@@ -243,7 +254,7 @@ fn the_board_rotates_an_urgent_card_that_just_aired_behind_the_rest() {
     let plan = compile_with_history(
         &design,
         &station(),
-        &compile_block(&design, BLOCK),
+        &compile_block(&design, BLOCK, BLOCK * 600),
         Some(&publication),
         NOW,
         &history,

@@ -29,10 +29,10 @@ mod layout_plan;
 mod live_briefing;
 #[path = "render/live_information.rs"]
 mod live_information;
+#[path = "render/network_zoom.rs"]
+mod network_zoom;
 #[path = "render/overlays.rs"]
 mod overlays;
-#[path = "render/pacing.rs"]
-mod pacing;
 #[path = "render/up_next.rs"]
 mod up_next;
 #[path = "render/world_map.rs"]

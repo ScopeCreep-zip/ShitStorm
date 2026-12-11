@@ -431,6 +431,18 @@
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
+      "id": "radar.network_outage",
+      "text": "Scattered trouble on the radar: {source} measures reduced connectivity on the {network} network in {region}.",
+      "fields": [
+        "source",
+        "network",
+        "region"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
       "id": "radar.recovery",
       "text": "Clearing in {region}: {source} measures connectivity coming back.",
       "fields": [

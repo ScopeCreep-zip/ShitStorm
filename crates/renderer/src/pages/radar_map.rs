@@ -16,18 +16,18 @@ use super::radar::{
     outage_interval, outage_status, severity_word, short_time,
 };
 use super::radar_headline::{headline, headline_height, headline_rows};
-use super::radar_labels::{labels, neighbours, zoomed};
+use super::radar_labels::{labels, legend, measured_key, neighbours, zoomed};
+use crate::PageContext;
 use crate::canvas::{CREAM, PALE_BLUE, PANEL_LO, Painter, Rgb, Shape, TITLE_YELLOW, WHITE};
 use crate::map;
 use crate::map::{Mark, View, WorldMap};
-use crate::{PageContext, TITLE_BOTTOM, TITLE_TOP};
 use station_contracts::publication::OutageItem;
 use station_contracts::scene::{Page, PageBody, Scene, SourceRow, SourceState};
 
 /// The map fills the body region inside its bevel; credits are below it
 /// in their own region.
 pub(crate) const MAP_RECT: [i32; 4] = crate::geometry::CONTENT_CLIP;
-const LEGEND_LEFT: f32 = 860.0;
+pub(super) const LEGEND_LEFT: f32 = 860.0;
 /// The world view drops the high Arctic so land fills more of the frame.
 const WORLD_NORTH: f32 = 75.0;
 const WORLD_SOUTH: f32 = -57.0;
@@ -43,12 +43,15 @@ pub(super) fn mark_shape(mark: Mark) -> (Shape, Rgb) {
 
 /// Which country an outage marks, if any. Countries are matched by ISO
 /// 3166-1 alpha-2 code; an ISO 3166-2 region code ("DE-BY") marks part of
-/// its country. Networks and unknown codes are not placed on the map.
+/// its country; a network marks the one country IODA relates it to
+/// (docs/08 "Network outages placed by country"). A network related to
+/// several countries or to none, and unknown codes, are not placed.
 fn outage_mark(world: &WorldMap, item: &OutageItem) -> Option<(usize, Mark)> {
     let kind = item.entity_type.trim().to_ascii_lowercase();
     let code = item.entity_code.trim();
     let (index, part) = match kind.as_str() {
         "country" => (world.find(code)?, false),
+        "network" => (world.find(&item.network_country()?.code)?, false),
         "region" | "subdivision" | "state" | "province" => {
             let (country, rest) = code.split_once('-')?;
             if rest.is_empty() {
@@ -87,19 +90,50 @@ pub(super) fn draws(world: &WorldMap, template: &str, body: &PageBody) -> bool {
     }
 }
 
-/// The frame from which a radar outage page shows its local view: the
-/// page opens on the wide view and zooms in on its places halfway through,
-/// as The Weather Channel went from the national radar to the local one,
-/// so its statement and band air once (docs/08 "Radar zoom"). `None` for
-/// any other page; every regional page is framed on its places throughout.
+/// The frame from which a radar outage page shows its local view, `None`
+/// for any other page; every regional page is framed on its places
+/// throughout. With places in two or more countries the radar airs its
+/// wide view, then one page per country (products `zooms`, docs/08
+/// "Network outages placed by country"): a zoom is an outage page whose
+/// items all mark one country and all aired on an earlier page of the
+/// scene, framed from its first frame. A page whose places are all in one
+/// country and are new to the scene opens wide and zooms in halfway
+/// through, so the one place's statement airs once (docs/08 "Radar
+/// zoom"), unless a zoom to that country follows it. As The Weather
+/// Channel went from the national radar to the local one.
 pub(crate) fn zoom_frame(world: &WorldMap, scene: &Scene, page_index: usize) -> Option<u64> {
-    let page = &scene.pages[page_index];
-    match &page.body {
-        PageBody::Outages { items } if scene.template == "map.timeline" => (on_map(world, items)
-            > 0)
-        .then(|| page.start_frame + (page.end_frame - page.start_frame) / 2),
-        _ => None,
+    if scene.template != "map.timeline" {
+        return None;
     }
+    let page = &scene.pages[page_index];
+    let (country, aired) = one_country(world, scene, page_index)?;
+    if aired {
+        return Some(page.start_frame);
+    }
+    let zoom_follows = (page_index + 1..scene.pages.len())
+        .any(|later| one_country(world, scene, later) == Some((country, true)));
+    (!zoom_follows).then(|| page.start_frame + (page.end_frame - page.start_frame) / 2)
+}
+
+/// The one country an outage page marks, and whether every item on it
+/// aired on an earlier page of the scene.
+fn one_country(world: &WorldMap, scene: &Scene, page_index: usize) -> Option<(usize, bool)> {
+    let PageBody::Outages { items } = &scene.pages[page_index].body else {
+        return None;
+    };
+    let mut marked = items
+        .iter()
+        .filter_map(|i| outage_mark(world, i).map(|m| m.0));
+    let first = marked.next()?;
+    if !marked.all(|m| m == first) {
+        return None;
+    }
+    let aired = items.iter().all(|item| {
+        scene.pages[..page_index].iter().any(
+            |earlier| matches!(&earlier.body, PageBody::Outages { items } if items.contains(item)),
+        )
+    });
+    Some((first, aired))
 }
 
 /// Rows of the band of reports without a location.
@@ -153,7 +187,7 @@ pub(super) fn map_page(
             let measured: Vec<BandRow> = items
                 .iter()
                 .filter(|i| i.measured_by.is_some())
-                .map(outage_row)
+                .map(|i| outage_row(p, i))
                 .collect();
             let statement = calm_page(items).then(|| calm_line(&page.credits, items));
             let rows = statement.as_ref().map_or(0, |t| headline_rows(p, t));
@@ -170,13 +204,13 @@ pub(super) fn map_page(
         // Networks have no place on the map: they are listed in the band,
         // measured drops under the measured rows' own headings.
         PageBody::Outages { items } => {
-            let rows: Vec<BandRow> = items.iter().map(outage_row).collect();
+            let rows: Vec<BandRow> = items.iter().map(|i| outage_row(p, i)).collect();
             let area = map_area(p.raise, rows.len(), 0);
             map::draw(p, world, &world_view_in(world, area), &[]);
             let headings = if calm_page(items) {
-                ["MEASURED NETWORKS (NO LOCATION)", "", "WINDOW UTC"]
+                ["MEASURED NETWORKS (NOT ON MAP)", "", "WINDOW UTC"]
             } else {
-                ["NETWORK OUTAGES (NO LOCATION)", "CODE", "UTC"]
+                ["NETWORK OUTAGES (NOT ON MAP)", "CODE", "UTC"]
             };
             band(p, headings, &rows);
             ("Network outages: no place to mark on the map.", None, area)
@@ -303,11 +337,12 @@ struct BandRow {
 
 /// A measured drop names its country, "DROP", whether it continues and
 /// the window the measurement covers; never the measurer's figures.
-fn outage_row(item: &OutageItem) -> BandRow {
+fn outage_row(p: &mut Painter, item: &OutageItem) -> BandRow {
     let (label, shape, color) = outage_status(item);
+    let name = super::radar::band_name(p, item, INCIDENT_STATUS_X - LEFT - 24.0);
     if item.measured_by.is_some() {
         return BandRow {
-            name: upper(&item.entity_name),
+            name,
             middle: "DROP",
             shape,
             color,
@@ -321,7 +356,7 @@ fn outage_row(item: &OutageItem) -> BandRow {
         };
     }
     BandRow {
-        name: upper(&item.entity_name),
+        name,
         middle: label,
         shape,
         color,
@@ -427,7 +462,7 @@ fn band(p: &mut Painter, [heading, third, right]: [&str; 3], rows: &[BandRow]) {
     for (index, row) in rows.iter().take(shown).enumerate() {
         let y = header + BAND_PITCH * (index + 1) as f32;
         let room = INCIDENT_STATUS_X - LEFT - 24.0;
-        let name = super::radar::short_name(p, &row.name, room);
+        let name = super::radar::short_name(p, &row.name, BODY_PX, room);
         p.text_whole(&name, LEFT, y, BODY_PX, room, TITLE_YELLOW);
         p.shape(
             row.shape,
@@ -505,55 +540,6 @@ fn unknown(p: &mut Painter, sources: &[SourceRow]) {
     } else {
         band(p, ["SOURCE", "", "LAST SUCCESS UTC"], &rows);
     }
-}
-
-/// Compact legend in the heading field (R05): each fill pattern with its
-/// words, and an explicit key for land with no measurement.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    reason = "legend swatches are placed at whole pixels inside the heading field"
-)]
-fn legend(p: &mut Painter) {
-    let lines: [&[(Option<Mark>, &str)]; 2] = [
-        &[
-            (Some(Mark::Ongoing), "OUTAGE"),
-            (Some(Mark::Regional), "PART"),
-            (Some(Mark::Ended), "ENDED"),
-        ],
-        &[(None, "= INCOMPLETE / NO DATA")],
-    ];
-    let baselines = [TITLE_TOP as f32 + 38.0, TITLE_BOTTOM as f32 - 12.0];
-    for (keys, baseline) in lines.iter().zip(baselines) {
-        let mut x = LEGEND_LEFT;
-        for (mark, label) in *keys {
-            map::swatch(p, *mark, x as i32, (baseline - 24.0) as i32, 26);
-            x = p.text(label, x + 36.0, baseline, META_PX, WHITE) + 22.0;
-        }
-    }
-}
-
-/// The measured mark's key, in the map's lower right corner: the heading
-/// field's legend has no room for a fourth pattern.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    reason = "the key is placed at whole pixels inside the map rectangle"
-)]
-fn measured_key(p: &mut Painter, area: [i32; 4]) {
-    const LABEL: &str = "MEASURED DROP";
-    let [mx, my, mw, mh] = area;
-    let baseline = (my + mh - 16) as f32;
-    let right = (mx + mw - 16) as f32;
-    let x = right - p.measure(LABEL, META_PX) - 36.0;
-    map::swatch(
-        p,
-        Some(Mark::Measured),
-        x as i32,
-        (baseline - 24.0) as i32,
-        26,
-    );
-    p.text_right(LABEL, right, baseline, META_PX, WHITE);
 }
 
 /// The radar's whole-world view (R05) across the whole content clip.

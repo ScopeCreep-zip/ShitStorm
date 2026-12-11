@@ -245,12 +245,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
             text: s(),
         },
         PageBody::UpNext {
-            entries: (0..count)
-                .map(|_| UpNextEntry {
-                    title: s(),
-                    starts_in_seconds: u32::MAX,
-                })
-                .collect(),
+            entries: (0..count).map(|_| UpNextEntry { title: s() }).collect(),
         },
         PageBody::SourceStatus {
             product_title: s(),

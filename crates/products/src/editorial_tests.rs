@@ -24,6 +24,10 @@ impl Presenter for AcceptAll {
     fn narration_frames(&mut self, _page: &PageCheck<'_>) -> u64 {
         0
     }
+
+    fn on_map(&self, _alpha2: &str) -> bool {
+        true
+    }
 }
 
 /// 2099-01-02 12:00:00 UTC, a block boundary.
@@ -92,7 +96,7 @@ fn plan_with(block: u64, publication: &Publication, history: &AiredHistory) -> B
     compile_with_history(
         &design,
         &station,
-        &compile_block(&design, block),
+        &compile_block(&design, block, block * 600),
         Some(publication),
         (block * 600).cast_signed(),
         history,
@@ -103,7 +107,7 @@ fn plan_with(block: u64, publication: &Publication, history: &AiredHistory) -> B
 fn plan(block: u64, publication: &Publication) -> BlockPlan {
     let design = design();
     let station = Station::load(&root()).expect("station loads");
-    let rundown = compile_block(&design, block);
+    let rundown = compile_block(&design, block, block * 600);
     compile(
         &design,
         &station,
@@ -257,9 +261,9 @@ fn news_ids(plan: &BlockPlan) -> Vec<String> {
 
 #[test]
 fn recently_aired_records_rotate_behind_fresh_ones() {
-    // More than twice the headlines one slot airs, so a second slot can
-    // be filled from those the first left out.
-    const N: usize = 20;
+    // More than twice the headlines the pass cap lets one pass air, so a
+    // second pass can be filled from those the first left out.
+    const N: usize = 40;
     let publication = publication(N);
     let first = news_ids(&plan_with(BLOCK, &publication, &AiredHistory::default()));
     assert!(!first.is_empty() && 2 * first.len() <= N, "{first:?}");

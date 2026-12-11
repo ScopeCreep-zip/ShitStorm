@@ -5,7 +5,7 @@
 //! still a map, under the visibility-poor statement.
 
 use super::common::{
-    assert_only_shortfalls, count_color, fixture, frame, ink, pixel, renderer, root,
+    assert_only_rotations, count_color, fixture, frame, ink, pixel, renderer, root,
 };
 use station_contracts::publication::{Credit, CurrentCondition, OutageItem, Publication, Scope};
 use station_contracts::scene::{BlockPlan, PageBody, Scene};
@@ -92,7 +92,7 @@ fn radar_plan(publication: &Publication) -> (BlockPlan, Scene) {
     let mut layout = Layout::new(root()).unwrap();
     let first = u64::try_from(publication.created_unix).unwrap() / 600 + 1;
     for block in first..first + 24 {
-        let rundown = compile_block(&design, block);
+        let rundown = compile_block(&design, block, block * 600);
         let plan = compile(
             &design,
             &station,
@@ -102,7 +102,7 @@ fn radar_plan(publication: &Publication) -> (BlockPlan, Scene) {
             &mut layout,
         );
         if let Some(scene) = plan.scenes.iter().find(|s| s.product_id == "radar") {
-            assert_only_shortfalls(&plan);
+            assert_only_rotations(&plan);
             let scene = scene.clone();
             return (plan, scene);
         }

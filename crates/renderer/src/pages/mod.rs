@@ -268,11 +268,8 @@ pub(crate) fn render(
             })
         }
         PageBody::UpNext { entries } => {
-            // Entries count from the scene's start, which is the cue's.
-            let start = plan.block_start_unix.cast_signed()
-                + (scene.start_frame / context.fps.max(1)).cast_signed();
-            up_next(p, &entries[..shown], start);
-            Some("Scheduled start times.".into())
+            up_next(p, &entries[..shown], page_index == 0);
+            Some("In the order they air.".into())
         }
         PageBody::SourceStatus {
             product_title,

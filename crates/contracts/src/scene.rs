@@ -14,7 +14,9 @@ use crate::publication::{
 };
 pub use history::{HistoryPage, HistorySubject};
 
-/// Everything needed to render and narrate one ten-minute block.
+/// Everything needed to render and narrate one block: one pass of the
+/// running order, as long as its scenes need (docs/08 "Content sets the
+/// pace").
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BlockPlan {
     pub block_index: u64,
@@ -24,7 +26,7 @@ pub struct BlockPlan {
     /// is running on local fallbacks only.
     pub publication_id: Option<String>,
     pub publication_revision: Option<u64>,
-    /// Scenes in air order; their frame ranges tile the block exactly.
+    /// Scenes in air order; their frame ranges tile the block from frame 0.
     pub scenes: Vec<Scene>,
     /// Lower-display-line entries, already attributed and bounded.
     pub ticker: Vec<String>,
@@ -37,6 +39,14 @@ pub struct BlockPlan {
     /// accurately (04 "Scene grammar"), so playout can log why.
     #[serde(default)]
     pub rejected: Vec<RejectedPage>,
+}
+
+impl BlockPlan {
+    /// Frames in the block: where its last scene ends.
+    #[must_use]
+    pub fn frames(&self) -> u64 {
+        self.scenes.last().map_or(0, |s| s.end_frame)
+    }
 }
 
 /// A page that did not air because it could not be shown whole.
@@ -167,8 +177,7 @@ pub enum PageBody {
         #[serde(default)]
         display: Option<String>,
     },
-    /// What is coming up, with each start in seconds after the up-next
-    /// scene's own start.
+    /// What is coming up, in air order.
     UpNext {
         entries: Vec<UpNextEntry>,
     },
@@ -364,8 +373,10 @@ pub struct ConsumerDisplay {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UpNextEntry {
+    /// The programme's short title. Entries are in air order and carry no
+    /// clock time: each scene lasts what its content needs (docs/08
+    /// "Content sets the pace").
     pub title: String,
-    pub starts_in_seconds: u32,
 }
 
 /// One spoken sentence with its caption, scheduled on the block's sample

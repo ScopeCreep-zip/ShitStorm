@@ -12,7 +12,6 @@ use station_contracts::Design;
 use station_contracts::media::{
     AudioSource, FRAME_BYTES, FRAME_HEIGHT, FRAME_WIDTH, FrameSource, Silence,
 };
-use station_media::clock::Position;
 use station_media::controls::{Controls, STOP_FLAG};
 use station_media::encoder::{self, SupervisorConfig};
 use station_media::engine::{Engine, EngineConfig, EngineError, Pacing, StopReason};
@@ -29,35 +28,40 @@ use station_playout::Timebase;
 mod args;
 use args::{Args, AudioChoice, EncoderChoice, USAGE, parse_args};
 
-/// The frame and audio sources the engine drives.
-type Sources = (Box<dyn FrameSource + Send>, Box<dyn AudioSource + Send>);
+/// The frame and audio sources the engine drives, and the programme frame
+/// the run starts at.
+type Sources = (
+    Box<dyn FrameSource + Send>,
+    Box<dyn AudioSource + Send>,
+    u64,
+);
 
 /// The one place that decides what goes on air: the station (published
 /// programme) or the test pattern. `controls` carries the operator flags a
-/// source may consult (`force_fallback`).
+/// source may consult (`force_fallback`). The run starts at programme
+/// frame `first_frame` (Unix time times the frame rate): the station
+/// resumes its programme ledger there, the test pattern counts frames from
+/// it.
 fn build_sources(
     args: &Args,
     design: &Design,
     controls: &Arc<Controls>,
     counters: &Arc<Counters>,
+    first_frame: u64,
 ) -> Result<Sources, String> {
     if args.source == "station" {
-        let start = match args.start_unix {
-            Some(t) => t,
-            None => SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs()),
-        };
-        let first_block = station_playout::block_index_at(design, start);
-        let (frames, audio) = station::build(
+        // Real time without a requested start: the wall clock may step, and
+        // the station absorbs a step at the next block boundary.
+        let wall_clock = !args.fast && args.start_unix.is_none();
+        let (frames, audio, start_frame) = station::build(
             &args.config,
             &args.state,
             design,
-            controls,
-            counters,
-            first_block,
+            (controls, counters),
+            first_frame,
+            wall_clock,
         )?;
-        return Ok((Box::new(frames), Box::new(audio)));
+        return Ok((Box::new(frames), Box::new(audio), start_frame));
     }
     let tx = &design.transmission;
     let frames = TestPattern::new(
@@ -71,7 +75,7 @@ fn build_sources(
         AudioChoice::Tone => Box::new(TestTone::new(tx.sample_rate, false)),
         AudioChoice::Click => Box::new(TestTone::new(tx.sample_rate, true)),
     };
-    Ok((Box::new(frames), audio))
+    Ok((Box::new(frames), audio, first_frame))
 }
 
 /// The picture shown when the frame source cannot deliver.
@@ -160,41 +164,28 @@ fn choose_encoder(args: &Args, base: &FfmpegConfig) -> Result<FfmpegConfig, Stri
     }
 }
 
-fn start_position(args: &Args, design: &Design, fps: u64) -> Result<(Position, Duration), String> {
-    // Real time: start on a frame edge of UTC a little in the future, so the
-    // first frame has time to render and frame n of a block is on air at its
-    // nominal time. With --start-unix the programme position is exactly the
-    // one asked for, and the lead only delays the first deadline.
+/// The programme frame the run starts at (Unix time times the frame rate),
+/// and how long until it. Real time: the next frame edge at least a lead
+/// ahead, so the first frame has time to render. With --start-unix the
+/// programme starts exactly there, and the lead only delays the first
+/// deadline.
+fn start_time(args: &Args, fps: u64) -> Result<(u64, Duration), String> {
     let lead = if args.fast {
         Duration::ZERO
     } else {
         Duration::from_millis(300)
     };
-    let (programme_time, start_delay) = if let Some(t) = args.start_unix {
-        (Duration::from_secs(t), lead)
-    } else {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|_| "system clock is before 1970".to_string())?;
-        let frames = ((now + lead).as_nanos() * u128::from(fps)).div_ceil(1_000_000_000);
-        let nanos = (frames * 1_000_000_000).div_ceil(u128::from(fps));
-        let edge = Duration::new(
-            u64::try_from(nanos / 1_000_000_000)
-                .map_err(|_| "programme start time is out of range")?,
-            (nanos % 1_000_000_000) as u32,
-        );
-        (edge, edge.saturating_sub(now))
-    };
-    let located = station_playout::locate(
-        design,
-        programme_time.as_secs(),
-        programme_time.subsec_nanos(),
-    );
-    let start = Position {
-        block_index: located.block_index,
-        frame_in_block: located.frame_in_block,
-    };
-    Ok((start, start_delay))
+    if let Some(t) = args.start_unix {
+        return Ok((t * fps, lead));
+    }
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| "system clock is before 1970".to_string())?;
+    let frame = ((now + lead).as_nanos() * u128::from(fps)).div_ceil(1_000_000_000);
+    let frame = u64::try_from(frame).map_err(|_| "programme start time is out of range")?;
+    let at = Duration::from_secs(frame / fps.max(1))
+        + Duration::from_nanos((frame % fps.max(1)) * 1_000_000_000 / fps.max(1));
+    Ok((frame, at.saturating_sub(now)))
 }
 
 /// How the encoder supervisor treats this run.
@@ -255,7 +246,6 @@ fn run(args: &Args) -> Result<ExitCode, String> {
     }
     let timebase = Timebase::of(&design);
     let fps = u64::from(timebase.fps);
-    let frames_per_block = u64::from(design.flavor.block_seconds) * fps;
 
     let control_dir = args.state.join("control");
     let controls = Arc::new(Controls::new());
@@ -290,16 +280,17 @@ fn run(args: &Args) -> Result<ExitCode, String> {
     };
 
     install_signal_handlers();
-    let (mut frame_source, audio_source) = build_sources(args, &design, &controls, &counters)?;
+    let (first_frame, start_delay) = start_time(args, fps)?;
+    let (mut frame_source, audio_source, start_frame) =
+        build_sources(args, &design, &controls, &counters, first_frame)?;
     let slate = build_slate(args)?;
-    let (start, start_delay) = start_position(args, &design, fps)?;
 
     // Nothing is connected to the transmitter until this passes.
     phase(Phase::SelfTest);
     selftest::run(
         &args.config,
         &mut *frame_source,
-        (start.block_index, start.frame_in_block),
+        start_frame,
         FRAME_BYTES,
         || ffmpeg::probe(&encoder_config),
     )?;
@@ -326,8 +317,7 @@ fn run(args: &Args) -> Result<ExitCode, String> {
 
     let engine_config = EngineConfig {
         timebase,
-        frames_per_block,
-        start,
+        start_frame,
         pacing: if args.fast {
             Pacing::Fast
         } else {
@@ -350,9 +340,7 @@ fn run(args: &Args) -> Result<ExitCode, String> {
     );
 
     eprintln!(
-        "station-playout: starting at block {} frame {} ({}, {} encoder, {})",
-        start.block_index,
-        start.frame_in_block,
+        "station-playout: starting at programme frame {start_frame} ({}, {} encoder, {})",
         if args.fast { "fast" } else { "real time" },
         encoder_name,
         if to_transmitter {
@@ -385,9 +373,6 @@ fn run(args: &Args) -> Result<ExitCode, String> {
     if !args.fast {
         engine = engine.with_source_deadline(args.renderer_timeout_seconds * fps);
     }
-    if !args.fast && args.start_unix.is_none() {
-        engine = engine.with_locator(utc_locator(design.clone()));
-    }
 
     let (queue, outcome) = engine.run();
 
@@ -402,20 +387,6 @@ fn run(args: &Args) -> Result<ExitCode, String> {
     }
 
     exit_status(outcome, finish)
-}
-
-/// Where the programme is according to UTC, for re-anchoring.
-fn utc_locator(design: Design) -> station_media::engine::Locator {
-    Box::new(move || {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default();
-        let p = station_playout::locate(&design, now.as_secs(), now.subsec_nanos());
-        Position {
-            block_index: p.block_index,
-            frame_in_block: p.frame_in_block,
-        }
-    })
 }
 
 fn exit_status(

@@ -123,12 +123,12 @@ pub(super) fn outage_interval(item: &OutageItem) -> String {
     }
 }
 
-/// `name` as it fits the band's name column (docs/08 "Text that does not
-/// fit"): whole, else a network's code and registry name without the
+/// `name` as it fits `room` at `px` (docs/08 "Text that does not fit"):
+/// whole, else a network's code and registry name without the
 /// parentheses ("AS38019 CMNET-V4TIANJIN-AS-AP"), else the registry name
 /// alone, the source's own short form. A name that still does not fit is
 /// drawn whole and fails validation.
-pub(super) fn short_name(p: &mut Painter, name: &str, room: f32) -> String {
+pub(super) fn short_name(p: &mut Painter, name: &str, px: f32, room: f32) -> String {
     let mut forms = vec![name.to_string()];
     if let Some((code, rest)) = name.split_once(" (")
         && let Some(handle) = rest.strip_suffix(')')
@@ -138,9 +138,42 @@ pub(super) fn short_name(p: &mut Painter, name: &str, room: f32) -> String {
     }
     forms
         .iter()
-        .find(|f| p.measure(f, BODY_PX) <= room)
+        .find(|f| p.measure(f, px) <= room)
         .unwrap_or(&forms[0])
         .clone()
+}
+
+/// A band row's name as it fits `room`. A network IODA
+/// relates to several countries says so after its short name ("AS61317
+/// ASDETUK · SEVERAL COUNTRIES"), since it has no one place to mark; one
+/// related to a single country names it ("· SINGAPORE": a country too
+/// small for the 1:110m map), by its code when the name leaves no room
+/// ("MOBILEONELTD-AS-AP · SG"); one related to none is listed by name
+/// alone, unknown.
+pub(super) fn band_name(p: &mut Painter, item: &OutageItem, room: f32) -> String {
+    // A network's registry name is set in capitals whole, as on the map.
+    let name = if item.entity_type == "network" {
+        item.entity_name.to_uppercase()
+    } else {
+        upper(&item.entity_name)
+    };
+    let places = match item.countries.as_slice() {
+        _ if item.entity_type != "network" => return name,
+        [] => return name,
+        [one] => [upper(&one.name), one.code.clone()],
+        _ => ["SEVERAL COUNTRIES".to_string(), "SEVERAL".to_string()],
+    };
+    let [long, short] = places.map(|place| {
+        let place = format!(" · {place}");
+        let width = p.measure(&place, BODY_PX);
+        let short = short_name(p, &name, BODY_PX, room - width);
+        format!("{short}{place}")
+    });
+    if p.measure(&long, BODY_PX) <= room {
+        long
+    } else {
+        short
+    }
 }
 
 // Outage table columns.
@@ -187,14 +220,31 @@ pub(super) fn calm_line(credits: &[String], measured: &[OutageItem]) -> String {
         "measure"
     };
     let n = measured.len();
-    let countries = measured.iter().all(|i| i.entity_type == "country");
-    // Places by name, up to two (docs/08 "Names, not counts"); more are
-    // counted here and named in the rows below the map.
-    let places: Vec<String> = measured.iter().map(|i| i.entity_name.clone()).collect();
+    // How many countries the drops are in, when each is a country or a
+    // network placed in one (docs/08 "Network outages placed by country").
+    let codes: Option<Vec<&str>> = measured
+        .iter()
+        .map(|i| match i.network_country() {
+            Some(country) => Some(country.code.as_str()),
+            None => (i.entity_type == "country").then_some(i.entity_code.as_str()),
+        })
+        .collect();
+    let countries = codes.map(|mut codes| {
+        codes.sort_unstable();
+        codes.dedup();
+        codes.len()
+    });
+    // Places by name, up to two or all in one country (docs/08 "Names,
+    // not counts"); more are counted here and named in the rows below the
+    // map and on the zooms that follow.
+    // Countries first, so a network in one of them is said to be there.
+    let mut ordered: Vec<&OutageItem> = measured.iter().collect();
+    ordered.sort_by_key(|i| i.network_country().is_some());
+    let places: Vec<String> = ordered.iter().map(|i| place_phrase(i, &ordered)).collect();
     let where_ = match (countries, n) {
-        (_, 1 | 2) => joined(&places),
-        (true, _) => format!("{n} countries"),
-        (false, _) => format!("{n} areas"),
+        (_, 1 | 2) | (Some(1), _) => joined(&places),
+        (Some(c), _) => format!("{c} countries"),
+        (None, _) => format!("{n} areas"),
     };
     let drops = if n == 1 {
         "a connectivity drop"
@@ -208,6 +258,26 @@ pub(super) fn calm_line(credits: &[String], measured: &[OutageItem]) -> String {
         return upper(&measurement);
     }
     upper(&format!("Calm: no provider outages. {measurement}"))
+}
+
+/// How a measured drop's place is said: a country by name, a network
+/// placed in one by its handle and that country ("the TUNISIE-TELECOM
+/// network in Tunisia", or "there" when the country is named too),
+/// anything else by its name. A network's handle is a registry name, set
+/// in capitals whole (`upper` keeps mixed-case hyphenated words).
+fn place_phrase(item: &OutageItem, all: &[&OutageItem]) -> String {
+    let Some(country) = item.network_country() else {
+        return item.entity_name.clone();
+    };
+    let handle = item.network_handle().to_uppercase();
+    if all
+        .iter()
+        .any(|o| o.entity_type == "country" && o.entity_code == country.code)
+    {
+        format!("the {handle} network there")
+    } else {
+        format!("the {handle} network in {}", country.name)
+    }
 }
 
 /// Footer note of a calm radar page.
@@ -295,7 +365,7 @@ mod tests {
         OutageItem {
             event_id: format!("country:{name}"),
             entity_type: "country".into(),
-            entity_code: "TN".into(),
+            entity_code: name[..2].to_ascii_uppercase(),
             entity_name: name.into(),
             scope: None,
             cause: None,
@@ -329,6 +399,48 @@ mod tests {
                 &ioda,
                 &[measured("Tunisia"), measured("Libya"), measured("Chad")]
             ),
+            "IODA MEASURES CONNECTIVITY DROPS IN 3 COUNTRIES."
+        );
+    }
+
+    fn network(code: &str, handle: &str, country: (&str, &str)) -> OutageItem {
+        OutageItem {
+            event_id: format!("asn:{code}"),
+            entity_type: "network".into(),
+            entity_code: format!("AS{code}"),
+            entity_name: format!("AS{code} ({handle})"),
+            countries: vec![station_contracts::publication::NetworkCountry {
+                code: country.0.into(),
+                name: country.1.into(),
+            }],
+            ..measured("Tunisia")
+        }
+    }
+
+    #[test]
+    fn a_network_placed_in_a_country_is_named_with_it_and_counted_by_country() {
+        let ioda = ["IODA".to_string()];
+        let tunisie = network("327934", "Tunisie-Telecom", ("TN", "Tunisia"));
+        let tunisia = OutageItem {
+            entity_code: "TN".into(),
+            ..measured("Tunisia")
+        };
+        assert_eq!(
+            calm_line(&ioda, &[tunisie.clone(), tunisia.clone()]),
+            "IODA MEASURES CONNECTIVITY DROPS IN TUNISIA AND THE TUNISIE-TELECOM NETWORK THERE."
+        );
+        assert_eq!(
+            calm_line(&ioda, std::slice::from_ref(&tunisie)),
+            "IODA MEASURES A CONNECTIVITY DROP IN THE TUNISIE-TELECOM NETWORK IN TUNISIA."
+        );
+        let wide = [
+            tunisia,
+            tunisie,
+            network("26548", "PUREVOLTAGE-INC", ("US", "United States")),
+            network("4773", "MOBILEONELTD-AS-AP", ("SG", "Singapore")),
+        ];
+        assert_eq!(
+            calm_line(&ioda, &wide),
             "IODA MEASURES CONNECTIVITY DROPS IN 3 COUNTRIES."
         );
     }

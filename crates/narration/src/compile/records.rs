@@ -89,6 +89,26 @@ pub(super) fn outage_units(ctx: &mut Ctx<'_>, page: &Page, product_id: &str, ite
         ) else {
             continue;
         };
+        // A network placed in its one country is said with both
+        // (docs/08 "Network outages placed by country").
+        if let Some(country) = item.network_country().filter(|_| item.ongoing) {
+            let (Some(network), Some(region)) = (
+                ctx.text(item.network_handle(), NAME_CHARS),
+                ctx.text(&country.name, NAME_CHARS),
+            ) else {
+                continue;
+            };
+            ctx.say_one(
+                Class::Lead,
+                "radar.network_outage",
+                vec![
+                    ("source", src.slot()),
+                    ("network", network),
+                    ("region", region),
+                ],
+            );
+            continue;
+        }
         let id = match (item.ongoing, product_id) {
             (true, "regional") => "regional.observed",
             (true, _) => "radar.outage",

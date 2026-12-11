@@ -1,28 +1,46 @@
 //! Giving drafts frame ranges, and refusing what cannot be presented.
 //!
-//! A slot airs the whole pages its seconds hold at their dwell: reading
-//! time at the reference speed, never under the minimum page time (docs/08
-//! "Pages per slot"); `budget` chooses them, anchors first. The time left
-//! over goes to the pages whose narration wants more than their dwell, in
-//! proportion, so narration at the voice's natural pace keeps what time
-//! there is (04 "Scene grammar"). Pages not chosen rotate to later blocks.
+//! A paced scene (docs/08 "Content sets the pace") gives every page what it
+//! needs: its narration at the voice's natural pace and its reading time at
+//! the reference speed, never under the minimum page time, so nothing is
+//! dropped or silenced for time. Only a product whose pages pass the pass
+//! cap (`cap`) airs part of them, the rest rotating into the next pass. A
+//! held scene (frames fixed: the fallback variant, or a scene already on
+//! air) keeps its pages in order while their dwell fits and shares the time
+//! left in proportion to what their narration wants (04 "Scene grammar").
 //!
 //! Every tiled page is then shown to the presenter. A page it refuses is
 //! split into two smaller pages when it holds more than one item, and is
-//! dropped when it holds one; the slot is chosen again until every page
+//! dropped when it holds one; the scene is tiled again until every page
 //! passes. Local Forecast pages are packed first (`pack`).
 
 use station_contracts::Fallback;
-use station_contracts::publication::{Credit, Scope, ScopeAssessment};
-use station_contracts::scene::{Page, PageBody, RejectedPage};
+use station_contracts::publication::Credit;
+use station_contracts::scene::{Page, PageBody, RejectedPage, Scene};
 
 use crate::present::PageCheck;
 use crate::sourced::Credits;
 use crate::{Compiler, Draft, READING_WORDS_PER_MINUTE, body_words};
 
 /// Splitting halves a page each round, so this bounds the work for any
-/// page count a ten-minute slot can hold.
+/// page count a scene can hold.
 const MAX_ROUNDS: usize = 64;
+
+/// The frames a scene fills: from a start for as long as its pages need,
+/// or a held half-open range.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Span {
+    Paced(u64),
+    Held(u64, u64),
+}
+
+impl Span {
+    pub fn start(self) -> u64 {
+        match self {
+            Span::Paced(start) | Span::Held(start, _) => start,
+        }
+    }
+}
 
 /// The scene a page is checked in.
 #[derive(Debug, Clone, Copy)]
@@ -74,8 +92,8 @@ impl Compiler<'_> {
     }
 
     /// Frames each draft dwells on screen at least: its reading time at the
-    /// reference speed, never under the minimum page time (docs/08 "Pages
-    /// per slot"). Pages are chosen by it, so the slot holds whole pages.
+    /// reference speed, never under the minimum page time. A held scene
+    /// keeps the pages whose dwell fits.
     pub(crate) fn dwell(&self, info: SceneInfo<'_>, drafts: &[Draft]) -> Vec<u64> {
         drafts
             .iter()
@@ -100,97 +118,12 @@ impl Compiler<'_> {
             .collect()
     }
 
-    /// Fit the whole conditions board into what the slot leaves after the
-    /// pages before it, each board page's need cut in proportion, never
-    /// below the product's minimum page time, when the chosen pages are
-    /// longer than the slot (a bulletin took part of it). The board's
-    /// narration drops its supporting sentences and its opener for time
-    /// before any lead (narration `Class`), so a shorter page still airs
-    /// every audience, where a page pushed off the slot would take
-    /// audiences off the air.
-    fn share_board(&self, info: SceneInfo<'_>, drafts: &[Draft], needs: &mut [u64], slot: u64) {
-        let is_board = |d: &Draft| matches!(d.body, PageBody::Conditions { .. });
-        let Some(first) = drafts.iter().position(is_board) else {
-            return;
-        };
-        let last = first + drafts[first..].iter().take_while(|d| is_board(d)).count();
-        let after: u64 = needs[last..].iter().sum();
-        let room = slot.saturating_sub(needs[..first].iter().sum::<u64>() + after);
-        let total: u64 = needs[first..last].iter().sum();
-        if total <= room {
-            return;
-        }
-        let floor = self.min_frames(info.product_id);
-        let wanted = needs[first..last].to_vec();
-        // Pages whose share falls below the minimum keep the minimum; the
-        // rest share what is left in proportion, until no share falls short.
-        let mut floored = vec![false; wanted.len()];
-        loop {
-            let at_floor = floored.iter().filter(|f| **f).count() as u64;
-            let left = room.saturating_sub(at_floor * floor);
-            let free: u64 = wanted
-                .iter()
-                .zip(&floored)
-                .filter(|(_, f)| !**f)
-                .map(|(w, _)| *w)
-                .sum();
-            let share = |w: u64| {
-                u64::try_from(u128::from(w) * u128::from(left) / u128::from(free.max(1)))
-                    .unwrap_or(w)
-            };
-            let mut changed = false;
-            for (w, f) in wanted.iter().zip(&mut floored) {
-                if !*f && share(*w) < floor {
-                    *f = true;
-                    changed = true;
-                }
-            }
-            if !changed {
-                for ((need, w), f) in needs[first..last].iter_mut().zip(&wanted).zip(&floored) {
-                    *need = if *f { floor } else { share(*w) };
-                }
-                return;
-            }
-        }
-    }
-
-    /// Lay the conditions board among `drafts` out again with its lone
-    /// lead audience first on a shared page; `false` when there is no
-    /// board, the lead shares a page already, or doing so would not save a
-    /// page.
-    fn merge_board(&self, drafts: &mut Vec<Draft>) -> bool {
-        let is_board = |d: &Draft| matches!(d.body, PageBody::Conditions { .. });
-        let Some(first) = drafts.iter().position(is_board) else {
-            return false;
-        };
-        let last = first + drafts[first..].iter().take_while(|d| is_board(d)).count();
-        let mut rows: Vec<ScopeAssessment> = drafts[first..last]
-            .iter()
-            .flat_map(|d| match &d.body {
-                PageBody::Conditions { rows } => rows.clone(),
-                _ => Vec::new(),
-            })
-            .collect();
-        let lone = matches!(&drafts[first].body, PageBody::Conditions { rows } if rows.len() == 1);
-        if !lone || rows.is_empty() {
-            return false;
-        }
-        let lead = rows.remove(0);
-        rows.sort_by_key(|r| Scope::ALL.iter().position(|s| *s == r.scope));
-        let board = self.board(&drafts[first].title, lead, rows, false);
-        if board.len() >= last - first {
-            return false;
-        }
-        drafts.splice(first..last, board);
-        true
-    }
-
-    /// Frames of the pages `place` keeps from `needs` in a slot of `slot`
+    /// Frames of the pages `place` keeps from `needs` in a span of `span`
     /// frames: those that fit in order, and always the first.
-    fn kept_need(slot: u64, needs: &[u64]) -> u64 {
+    fn kept_need(span: u64, needs: &[u64]) -> u64 {
         let mut sum = 0;
         for (index, need) in needs.iter().enumerate() {
-            if index > 0 && sum + need > slot {
+            if index > 0 && sum + need > span {
                 break;
             }
             sum += need;
@@ -198,10 +131,10 @@ impl Compiler<'_> {
         sum
     }
 
-    /// Give drafts frame ranges that tile `start..end`. Pages are kept in
-    /// order while their dwell (`floors`) fits; each kept page gets its
-    /// dwell, and the time left over is shared in proportion to what its
-    /// narration and reading want beyond it (`wants`), or to the dwell
+    /// Give drafts frame ranges that tile a held `start..end`. Pages are
+    /// kept in order while their dwell (`floors`) fits; each kept page gets
+    /// its dwell, and the time left over is shared in proportion to what
+    /// its narration and reading want beyond it (`wants`), or to the dwell
     /// when no page wants more.
     fn place(start: u64, end: u64, drafts: &[Draft], floors: &[u64], wants: &[u64]) -> Vec<Page> {
         let total = end.saturating_sub(start);
@@ -249,6 +182,36 @@ impl Compiler<'_> {
         pages
     }
 
+    /// Each draft from `start` for exactly what it needs.
+    fn pace(start: u64, drafts: &[Draft], needs: &[u64]) -> Vec<Page> {
+        let mut cursor = start;
+        drafts
+            .iter()
+            .zip(needs)
+            .map(|(draft, need)| {
+                let page = draft.clone().into_page(cursor, cursor + need);
+                cursor += need;
+                page
+            })
+            .collect()
+    }
+
+    /// Pad the last page of a paced block to a whole second, so the next
+    /// block starts on one: block starts are kept in whole Unix seconds.
+    pub(crate) fn whole_seconds(&self, scenes: &mut [Scene]) {
+        if self.rundown.cues.last().is_none_or(|c| c.held.is_some()) {
+            return;
+        }
+        let Some(last) = scenes.last_mut() else {
+            return;
+        };
+        let end = last.end_frame.next_multiple_of(self.fps);
+        if let Some(page) = last.pages.last_mut() {
+            page.end_frame = end;
+        }
+        last.end_frame = end;
+    }
+
     /// The first page the presenter refuses, with its reasons.
     fn refused(&mut self, info: SceneInfo<'_>, pages: &[Page]) -> Option<(usize, Vec<String>)> {
         (0..pages.len()).find_map(|index| {
@@ -257,65 +220,41 @@ impl Compiler<'_> {
         })
     }
 
-    /// Tile `drafts` over `start..end` with every page checked. Empty when
-    /// nothing can be presented. The slot airs the whole pages `choose`
-    /// picks; a page the presenter refuses is split and the slot chosen
-    /// again.
+    /// Tile `drafts` over `span` with every page checked. Empty when
+    /// nothing can be presented. A paced span airs every page for what it
+    /// needs, up to the pass cap; a held span the pages whose dwell fits
+    /// (those left out are logged). A page the presenter refuses is split
+    /// and the scene tiled again.
     pub(crate) fn tile(
         &mut self,
         info: SceneInfo<'_>,
-        start: u64,
-        end: u64,
+        span: Span,
         drafts: Vec<Draft>,
     ) -> Vec<Page> {
         let mut drafts = self.pack(info, drafts);
-        let slot = end.saturating_sub(start);
-        let mut merged = false;
         for _ in 0..MAX_ROUNDS {
             if drafts.is_empty() {
                 return Vec::new();
             }
-            let dwell = self.dwell(info, &drafts);
-            let mut order = self.choose(&drafts, &dwell, slot);
-            order.sort_unstable();
-            let mut chosen: Vec<Draft> = order.iter().map(|&i| drafts[i].clone()).collect();
-            let mut floors: Vec<u64> = order.iter().map(|&i| dwell[i]).collect();
-            let shortest: u64 = chosen
-                .iter()
-                .zip(&floors)
-                .map(|(d, f)| match d.body {
-                    PageBody::Conditions { .. } => self.min_frames(info.product_id),
-                    _ => *f,
-                })
-                .sum();
-            if shortest > slot && !merged && self.merge_board(&mut drafts) {
-                // Even the board at its minimum page times does not fit (a
-                // bulletin took part of the slot): the board's lead shares
-                // a page, once.
-                merged = true;
-                continue;
-            }
-            self.share_board(info, &chosen, &mut floors, slot);
-            // Still too long (a bulletin took most of the slot): the
-            // forecast page gives way to the board, whose audiences do not
-            // rotate, and its lines are logged by name.
-            while floors.iter().sum::<u64>() > slot
-                && let Some(at) = chosen.iter().rposition(crate::pack::is_forecast)
-            {
-                let draft = chosen.remove(at);
-                floors.remove(at);
-                order.remove(at);
-                self.log_unplaced(info, &draft);
-            }
-            let wants = self.needs(info, &chosen);
-            let pages = Self::place(start, end, &chosen, &floors, &wants);
-            let Some((index, reasons)) = self.refused(info, &pages) else {
-                // Chosen pages past the slot are anchors (`choose` adds
-                // queue pages only while they fit).
-                for draft in chosen.drain(pages.len()..) {
-                    self.log_unplaced(info, &draft);
+            let needs = self.needs(info, &drafts);
+            let (order, pages) = match span {
+                Span::Paced(start) => {
+                    let order = self.within_cap(&drafts, &needs);
+                    let chosen: Vec<Draft> = order.iter().map(|&i| drafts[i].clone()).collect();
+                    // What a page says depends on the pages beside it (a
+                    // board names the cards whose detail pages are not in
+                    // the scene), so the chosen pages are sized again.
+                    let wants = self.needs(info, &chosen);
+                    (order, Self::pace(start, &chosen, &wants))
                 }
-                self.log_shortfall(info, &drafts, &order[..pages.len()]);
+                Span::Held(start, end) => {
+                    let floors = self.dwell(info, &drafts);
+                    let pages = Self::place(start, end, &drafts, &floors, &needs);
+                    ((0..pages.len()).collect(), pages)
+                }
+            };
+            let Some((index, reasons)) = self.refused(info, &pages) else {
+                self.log_left_out(info, span, &drafts, &order);
                 return pages;
             };
             let draft = drafts.remove(order[index]);
@@ -333,6 +272,34 @@ impl Compiler<'_> {
             }
         }
         Vec::new()
+    }
+
+    /// Log the drafts `order` leaves out of `span`: past the pass cap they
+    /// rotate into the next pass; past a held scene's frames they wait for
+    /// the scene's next airing.
+    fn log_left_out(&mut self, info: SceneInfo<'_>, span: Span, drafts: &[Draft], order: &[usize]) {
+        let waiting: Vec<&Draft> = (0..drafts.len())
+            .filter(|i| !order.contains(i))
+            .map(|i| &drafts[i])
+            .collect();
+        if waiting.is_empty() {
+            return;
+        }
+        let reason = match span {
+            Span::Paced(_) => format!(
+                "rotated to the next pass: the product's pages pass the {}-second cap",
+                crate::cap::PASS_CAP_SECONDS
+            ),
+            Span::Held(..) => "the scene's frames are held and end before this page".to_string(),
+        };
+        for draft in waiting {
+            self.rejected.push(RejectedPage {
+                product_id: info.product_id.to_string(),
+                title: draft.title.clone(),
+                evidence_ids: draft.credits.evidence.clone(),
+                reasons: vec![reason.clone()],
+            });
+        }
     }
 
     /// Whether one page with a fixed frame range can be presented, as part

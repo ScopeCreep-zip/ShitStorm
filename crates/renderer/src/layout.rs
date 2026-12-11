@@ -86,7 +86,6 @@ impl Renderer {
             icons: &self.icons,
             product_icons: &self.product_icons,
             map: self.world_map.as_ref(),
-            fps: self.fps,
             correction_strip: page.correction_strip,
             today_unix: page.block_start_unix.cast_signed(),
             zoomed: false,
@@ -154,8 +153,8 @@ impl Presenter for Layout {
         let n = &self.narration;
         let credits = (!page.credits.is_empty()).then_some(page.credits);
         let samples = station_narration::page_speech_samples(
-            &plan.scenes[0],
-            page.page_index,
+            &plan,
+            (0, page.page_index),
             credits,
             &n.station,
             &n.catalog,
@@ -165,5 +164,12 @@ impl Presenter for Layout {
         );
         let per_second = u64::from(n.timebase.sample_rate) * u64::from(n.timebase.fps_den);
         (samples * u64::from(n.timebase.fps_num)).div_ceil(per_second.max(1))
+    }
+
+    fn on_map(&self, alpha2: &str) -> bool {
+        self.renderer
+            .world_map
+            .as_ref()
+            .is_some_and(|world| world.find(alpha2).is_some())
     }
 }

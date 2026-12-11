@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use station_contracts::media::{AUDIO_CHANNELS, AudioSource, FrameSource};
 use station_playout::Timebase;
 
-use crate::clock::{MasterClock, Position};
+use crate::clock::MasterClock;
 use crate::controls::Controls;
 use crate::encoder::{FrameQueue, MediaFrame};
 use crate::slate::Slate;
@@ -46,8 +46,8 @@ pub enum Pacing {
 
 pub struct EngineConfig {
     pub timebase: Timebase,
-    pub frames_per_block: u64,
-    pub start: Position,
+    /// Programme frame of the first tick.
+    pub start_frame: u64,
     pub pacing: Pacing,
     /// Stop after this many ticks.
     pub duration_frames: Option<u64>,
@@ -62,10 +62,6 @@ pub struct EngineConfig {
     /// Bytes per picture (`FRAME_BYTES` in production; tests use small ones).
     pub frame_bytes: usize,
 }
-
-/// Programme position for "now" according to UTC; used to re-anchor the
-/// schedule at block boundaries after a wall-clock step.
-pub type Locator = Box<dyn FnMut() -> Position + Send>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StopReason {
@@ -108,34 +104,31 @@ pub struct Engine {
     controls: Arc<Controls>,
     shutdown: Arc<AtomicBool>,
     fatal: Box<dyn Fn() -> Option<String> + Send>,
-    locator: Option<Locator>,
     source_deadline: Option<u64>,
 }
 
 enum Event {
     Frame {
         tick: u64,
-        generation: u32,
         buf: Vec<u8>,
         micros: u64,
+        /// The frame opens a programme block.
+        opens_block: bool,
     },
     Audio {
         tick: u64,
-        generation: u32,
         buf: Vec<f32>,
     },
 }
 
 struct RenderRequest {
     tick: u64,
-    generation: u32,
-    position: Position,
+    frame: u64,
     buf: Vec<u8>,
 }
 
 struct AudioRequest {
     tick: u64,
-    generation: u32,
     first_sample: u64,
     buf: Vec<f32>,
 }
@@ -200,7 +193,6 @@ impl Engine {
             controls,
             shutdown,
             fatal: Box::new(|| None),
-            locator: None,
             source_deadline: None,
         }
     }
@@ -218,12 +210,6 @@ impl Engine {
         self
     }
 
-    /// Enable re-anchoring to UTC at block boundaries (real-time runs only).
-    pub fn with_locator(mut self, locator: Locator) -> Self {
-        self.locator = Some(locator);
-        self
-    }
-
     /// Run until told to stop. Returns the queue so the caller can close it
     /// and let the encoder flush.
     pub fn run(self) -> (FrameQueue, Result<StopReason, EngineError>) {
@@ -237,7 +223,6 @@ impl Engine {
             controls,
             shutdown,
             fatal,
-            mut locator,
             source_deadline,
         } = self;
         let fast = config.pacing == Pacing::Fast;
@@ -245,7 +230,7 @@ impl Engine {
         let samples_per_tick = usize::try_from(config.timebase.samples_per_frame())
             .expect("samples per video frame must fit in memory")
             * AUDIO_CHANNELS;
-        let mut clock = MasterClock::new(config.timebase, config.frames_per_block, config.start);
+        let clock = MasterClock::new(config.timebase, config.start_frame);
 
         let (event_tx, event_rx) = mpsc::channel::<Event>();
         let (render_tx, render_rx) = mpsc::channel::<RenderRequest>();
@@ -299,44 +284,7 @@ impl Engine {
                 }
             }
 
-            let mut position = clock.position(tick);
-
-            // Wall-clock steps are absorbed only here, at a block boundary.
-            if !fast
-                && position.frame_in_block == 0
-                && tick > 0
-                && let Some(locate) = locator.as_mut()
-            {
-                // This runs about one frame period before the tick's deadline.
-                let utc = locate();
-                let expected = utc.block_index * config.frames_per_block + utc.frame_in_block + 1;
-                let offset_frames =
-                    expected.cast_signed() - clock.absolute_frame(tick).cast_signed();
-                counters.clock_offset_ms.store(
-                    offset_frames * 1000 / i64::from(config.timebase.fps),
-                    Ordering::Relaxed,
-                );
-                if offset_frames.unsigned_abs() > fps {
-                    position = Position {
-                        block_index: expected / config.frames_per_block,
-                        frame_in_block: expected % config.frames_per_block,
-                    };
-                    clock.reanchor(tick, position);
-                    stats::inc(&counters.clock_resyncs);
-                    let epoch = counters.programme_epoch.fetch_add(1, Ordering::Relaxed) + 1;
-                    eprintln!(
-                        "station-playout: programme clock was {offset_frames} frames from UTC at a block boundary; \
-                         re-anchored to block {} frame {}; programme epoch {epoch} begins at tick {tick}",
-                        position.block_index, position.frame_in_block
-                    );
-                    // Anything rendered or requested for the old mapping is void.
-                    state.generation += 1;
-                    state.ready.clear();
-                    state.audio_ready.clear();
-                    state.next_render_tick = tick;
-                    state.next_audio_tick = tick;
-                }
-            }
+            let frame = clock.absolute_frame(tick);
 
             let due = (!fast).then(|| start + clock.deadline(tick));
             state.wait_for_sources(tick, due, &clock, &mut pool, &sources, &counters);
@@ -348,11 +296,10 @@ impl Engine {
                 );
             }
 
-            let unix =
-                (position.block_index * config.frames_per_block + position.frame_in_block) / fps;
-            let video = state.picture(
+            let unix = frame / fps;
+            let (video, opens_block) = state.picture(
                 tick,
-                position,
+                frame,
                 &counters,
                 || slate.frame(unix.cast_signed()),
                 &mut misses,
@@ -363,11 +310,11 @@ impl Engine {
                 samples.fill(0.0);
             }
 
-            let frame = MediaFrame::new(tick, video, samples, position.frame_in_block == 0);
+            let media = MediaFrame::new(tick, video, samples, opens_block);
             let sent = if fast {
-                queue.send_blocking(frame)
+                queue.send_blocking(media)
             } else {
-                queue.offer(frame)
+                queue.offer(media)
             };
             if sent {
                 stats::inc(&counters.frames_sent);
@@ -375,8 +322,6 @@ impl Engine {
                 stats::inc(&counters.frames_dropped);
             }
 
-            stats::set(&counters.block_index, position.block_index);
-            stats::set(&counters.frame_in_block, position.frame_in_block);
             stats::inc(&counters.ticks);
             tick += 1;
         };
@@ -429,7 +374,8 @@ struct SourceChannels {
 
 struct State {
     /// Finished frames for the current tick or the next one.
-    ready: VecDeque<(u64, Arc<Vec<u8>>)>,
+    /// Finished frames by tick, with whether each opens a programme block.
+    ready: VecDeque<(u64, Arc<Vec<u8>>, bool)>,
     render_pending: bool,
     next_render_tick: u64,
     render_failed: bool,
@@ -438,8 +384,6 @@ struct State {
     audio_pending: bool,
     next_audio_tick: u64,
     audio_failed: bool,
-    /// Bumped when the programme position is re-anchored; older work is void.
-    generation: u32,
     last_good: Option<Arc<Vec<u8>>>,
     /// No work is started for ticks at or beyond the end of the run.
     stop_at: Option<u64>,
@@ -456,7 +400,6 @@ impl State {
             audio_pending: false,
             next_audio_tick: 0,
             audio_failed: false,
-            generation: 0,
             last_good: None,
             stop_at,
         }
@@ -515,38 +458,39 @@ impl State {
         }
     }
 
+    /// The picture for `tick`, and whether it is a fresh frame that opens
+    /// a programme block.
     fn picture(
         &mut self,
         tick: u64,
-        position: Position,
+        frame: u64,
         counters: &Counters,
         slate: impl FnOnce() -> Arc<Vec<u8>>,
         misses: &mut u64,
         slate_after_misses: u64,
-    ) -> Arc<Vec<u8>> {
-        if let Some(fresh) = self.take_frame(tick, counters) {
+    ) -> (Arc<Vec<u8>>, bool) {
+        if let Some((fresh, opens_block)) = self.take_frame(tick, counters) {
             *misses = 0;
             stats::set(&counters.on_slate, 0);
             self.last_good = Some(Arc::clone(&fresh));
-            return fresh;
+            return (fresh, opens_block);
         }
         *misses += 1;
         if let Some(last) = &self.last_good
             && *misses <= slate_after_misses
         {
             stats::inc(&counters.frames_repeated);
-            return Arc::clone(last);
+            return (Arc::clone(last), false);
         }
         if stats::get(&counters.on_slate) == 0 {
             stats::set(&counters.on_slate, 1);
             eprintln!(
-                "station-playout: no frame for {misses} consecutive ticks at block {} frame {}; \
-                 continuity slate on air",
-                position.block_index, position.frame_in_block
+                "station-playout: no frame for {misses} consecutive ticks at programme frame {frame}; \
+                 continuity slate on air"
             );
         }
         stats::inc(&counters.slate_frames);
-        slate()
+        (slate(), false)
     }
 
     fn audio_or_silence(
@@ -562,7 +506,7 @@ impl State {
     }
 
     fn has_frame(&self, tick: u64) -> bool {
-        self.ready.iter().any(|(t, _)| *t == tick)
+        self.ready.iter().any(|(t, ..)| *t == tick)
     }
 
     fn has_audio(&self, tick: u64) -> bool {
@@ -586,8 +530,7 @@ impl State {
             if target <= tick + 1 && self.stop_at.is_none_or(|end| target < end) {
                 let request = RenderRequest {
                     tick: target,
-                    generation: self.generation,
-                    position: clock.position(target),
+                    frame: clock.absolute_frame(target),
                     buf: pool.take(),
                 };
                 if sources.render.send(request).is_ok() {
@@ -607,7 +550,6 @@ impl State {
             {
                 let request = AudioRequest {
                     tick: target,
-                    generation: self.generation,
                     first_sample: clock.first_sample(target),
                     buf: vec![0.0; sources.samples_per_tick],
                 };
@@ -625,20 +567,17 @@ impl State {
         match event {
             Event::Frame {
                 tick: frame_tick,
-                generation,
                 buf,
                 micros,
+                opens_block,
             } => {
                 self.render_pending = false;
                 stats::inc(&counters.frames_rendered);
                 stats::set(&counters.render_us_last, micros);
                 counters.render_us_max.fetch_max(micros, Ordering::Relaxed);
                 let shared = pool.share(buf);
-                if generation != self.generation {
-                    return;
-                }
                 if frame_tick >= tick {
-                    self.ready.push_back((frame_tick, shared));
+                    self.ready.push_back((frame_tick, shared, opens_block));
                 } else {
                     // Too late for its own tick, but newer than whatever is
                     // being repeated.
@@ -648,11 +587,10 @@ impl State {
             }
             Event::Audio {
                 tick: audio_tick,
-                generation,
                 buf,
             } => {
                 self.audio_pending = false;
-                if generation == self.generation && audio_tick >= tick {
+                if audio_tick >= tick {
                     self.audio_ready.push_back((audio_tick, buf));
                 }
             }
@@ -660,20 +598,21 @@ impl State {
     }
 
     /// The fresh frame for `tick`, if it made it.
-    fn take_frame(&mut self, tick: u64, counters: &Counters) -> Option<Arc<Vec<u8>>> {
-        while let Some((frame_tick, _)) = self.ready.front() {
+    fn take_frame(&mut self, tick: u64, counters: &Counters) -> Option<(Arc<Vec<u8>>, bool)> {
+        while let Some((frame_tick, ..)) = self.ready.front() {
             if *frame_tick >= tick {
                 break;
             }
             // Only reachable after skipped ticks.
-            let (_, stale) = self.ready.pop_front().expect("front exists");
+            let (_, stale, _) = self.ready.pop_front().expect("front exists");
             stats::inc(&counters.frames_late);
             self.last_good = Some(stale);
         }
         match self.ready.front() {
-            Some((frame_tick, _)) if *frame_tick == tick => {
-                self.ready.pop_front().map(|(_, frame)| frame)
-            }
+            Some((frame_tick, ..)) if *frame_tick == tick => self
+                .ready
+                .pop_front()
+                .map(|(_, frame, opens_block)| (frame, opens_block)),
             _ => None,
         }
     }
@@ -695,17 +634,13 @@ fn render_worker(
 ) {
     for mut request in requests {
         let began = Instant::now();
-        source.render(
-            request.position.block_index,
-            request.position.frame_in_block,
-            &mut request.buf,
-        );
+        let opens_block = source.render(request.frame, &mut request.buf);
         let micros = u64::try_from(began.elapsed().as_micros()).unwrap_or(u64::MAX);
         let event = Event::Frame {
             tick: request.tick,
-            generation: request.generation,
             buf: request.buf,
             micros,
+            opens_block,
         };
         if events.send(event).is_err() {
             break;
@@ -722,7 +657,6 @@ fn audio_worker(
         source.fill(request.first_sample, &mut request.buf);
         let event = Event::Audio {
             tick: request.tick,
-            generation: request.generation,
             buf: request.buf,
         };
         if events.send(event).is_err() {

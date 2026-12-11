@@ -14,7 +14,7 @@
 //! The legibility test reduces the same frames to 720, 480 and 360 lines
 //! and checks text height and contrast survive (04 "Graphics composition").
 
-use super::common::{NOW, assert_only_shortfalls, fixture, frame, renderer, root};
+use super::common::{NOW, assert_only_rotations, fixture, frame, renderer, root};
 use station_contracts::Design;
 use station_contracts::publication::{Freshness, Publication, Scope, StrategicSignificance};
 use station_contracts::scene::{AlertNotice, BlockPlan, PageBody, SourceState};
@@ -36,7 +36,7 @@ fn compile_fixture(publication: Option<&Publication>, block_offset: u64) -> Bloc
     let design = Design::load(&root()).unwrap();
     let station = Station::load(&root()).unwrap();
     let block = u64::try_from(fixture().created_unix).unwrap() / 600 + 1 + block_offset;
-    let rundown = compile_block(&design, block);
+    let rundown = compile_block(&design, block, block * 600);
     let mut layout = Layout::new(root()).unwrap();
     let plan = compile(
         &design,
@@ -46,7 +46,7 @@ fn compile_fixture(publication: Option<&Publication>, block_offset: u64) -> Bloc
         rundown.block_start_unix.cast_signed(),
         &mut layout,
     );
-    assert_only_shortfalls(&plan);
+    assert_only_rotations(&plan);
     plan
 }
 

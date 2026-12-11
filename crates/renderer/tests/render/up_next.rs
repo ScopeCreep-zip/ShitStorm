@@ -1,7 +1,6 @@
-//! Up next shows scheduled start times only. A "starts in" countdown drawn
-//! once for the whole page was true for its first frame alone (it read
-//! 0:30 five seconds before the start); the times count from the scene's
-//! start, so a page that does not open its scene shows the same times.
+//! Up next lists what airs next in the order it airs, with no clock
+//! times: blocks last what their content needs (docs/08 "Content sets the
+//! pace"), so a time printed ahead would be a guess.
 
 use super::common::{frame, region, renderer, single_page_plan};
 use station_contracts::scene::{BlockPlan, PageBody, UpNextEntry};
@@ -12,11 +11,9 @@ fn entries() -> PageBody {
         entries: vec![
             UpNextEntry {
                 title: "Security on the 8s".into(),
-                starts_in_seconds: 30,
             },
             UpNextEntry {
                 title: "Current conditions".into(),
-                starts_in_seconds: 158,
             },
         ],
     }
@@ -52,21 +49,27 @@ fn up_next_plan(second: bool) -> BlockPlan {
 const ROWS: (i32, i32) = (300, 700);
 
 #[test]
-fn up_next_draws_no_countdown_column() {
-    // The same start times, one minute further off: a countdown column
-    // would differ, the times and titles do not.
+fn up_next_draws_no_clock_times() {
+    // The same entries, a minute later on the clock: nothing on the rows
+    // changes.
     let mut renderer = renderer();
     let soon = up_next_plan(false);
     let mut later = up_next_plan(false);
-    later.block_start_unix -= 60;
-    if let PageBody::UpNext { entries } = &mut later.scenes[0].pages[0].body {
-        for e in entries {
-            e.starts_in_seconds += 60;
-        }
-    }
-    let now = soon.block_start_unix.cast_signed();
-    let a = frame(&mut renderer, &soon, 330, None, now);
-    let b = frame(&mut renderer, &later, 330, None, now);
+    later.block_start_unix += 60;
+    let a = frame(
+        &mut renderer,
+        &soon,
+        330,
+        None,
+        soon.block_start_unix.cast_signed(),
+    );
+    let b = frame(
+        &mut renderer,
+        &later,
+        330,
+        None,
+        later.block_start_unix.cast_signed(),
+    );
     assert_eq!(
         region(&a, 128, SAFE_RIGHT - 8, ROWS.0, ROWS.1),
         region(&b, 128, SAFE_RIGHT - 8, ROWS.0, ROWS.1)
@@ -74,16 +77,22 @@ fn up_next_draws_no_countdown_column() {
 }
 
 #[test]
-fn start_times_count_from_the_scene_not_the_page() {
+fn only_the_first_page_marks_its_first_row_next() {
     let mut renderer = renderer();
-    let alone = up_next_plan(false);
-    let after_tip = up_next_plan(true);
-    let now = alone.block_start_unix.cast_signed();
-    let a = frame(&mut renderer, &alone, 330, None, now);
-    let b = frame(&mut renderer, &after_tip, 330, None, now);
-    // The start-time column, left of the titles.
+    let first = up_next_plan(false);
+    let second = up_next_plan(true);
+    let now = first.block_start_unix.cast_signed();
+    let a = frame(&mut renderer, &first, 330, None, now);
+    let b = frame(&mut renderer, &second, 330, None, now);
+    // The order column of the first row reads NEXT on the first page and
+    // THEN on a later one; the titles are the same.
+    let first_row = (ROWS.0, ROWS.0 + 60);
+    assert_ne!(
+        region(&a, 128, 390, first_row.0, first_row.1),
+        region(&b, 128, 390, first_row.0, first_row.1)
+    );
     assert_eq!(
-        region(&a, 128, 390, ROWS.0, ROWS.1),
-        region(&b, 128, 390, ROWS.0, ROWS.1)
+        region(&a, 400, SAFE_RIGHT - 8, ROWS.0, ROWS.1),
+        region(&b, 400, SAFE_RIGHT - 8, ROWS.0, ROWS.1)
     );
 }

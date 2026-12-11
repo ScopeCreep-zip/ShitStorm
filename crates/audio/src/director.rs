@@ -13,20 +13,18 @@ use serde::{Deserialize, Serialize};
 pub const SIGNATURE_ROLE: &str = "signature";
 
 /// The programming profile the bed follows (05 "Scheduling and
-/// integration"): signature tracks at scheduled forecast cues, otherwise a
-/// time-of-day role.
+/// integration"): signature tracks at the cues the programme marks
+/// (`MusicBed::mark_block`), otherwise a time-of-day role.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MusicProfile {
-    /// Block-relative samples at which a signature track starts.
-    pub signature_cues: Vec<u64>,
     /// `(hour of day, role)`, hours ascending (UTC, the station clock).
     pub periods: Vec<(u8, String)>,
 }
 
 impl MusicProfile {
     /// The role preferred at absolute sample `sample`. Sample 0 is the Unix
-    /// epoch (block `n` starts at sample `n * block_samples`); before the
-    /// first period of the day the last one still applies.
+    /// epoch; before the first period of the day the last one still
+    /// applies.
     #[must_use]
     pub fn role_at(&self, sample: u64) -> Option<&str> {
         let hour = sample / u64::from(crate::pcm::SAMPLE_RATE) / 3600 % 24;
@@ -316,7 +314,6 @@ mod tests {
     #[test]
     fn the_time_of_day_role_follows_the_hour_and_wraps_past_midnight() {
         let profile = MusicProfile {
-            signature_cues: Vec::new(),
             periods: vec![
                 (5, "morning".into()),
                 (10, "daytime".into()),

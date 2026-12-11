@@ -27,7 +27,7 @@ fn programme(publication: &Publication, block: u64) -> (BlockPlan, Vec<SpeechCue
     let config = root();
     let design = Design::load(&config).unwrap();
     let station = station_products::Station::load(&config).unwrap();
-    let rundown = station_playout::compile_block(&design, block);
+    let rundown = station_playout::compile_block(&design, block, block * 600);
     let mut layout = station_renderer::Layout::new(&config).unwrap();
     let plan = station_products::compile(
         &design,

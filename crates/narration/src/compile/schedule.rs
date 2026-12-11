@@ -116,16 +116,16 @@ pub fn compile_speech_with_credits(
     )
 }
 
-/// Samples the narration of `scene.pages[page_index]` wants when time is
-/// not limited: every sentence the compiler would say there (still within
-/// the sentence cap), the gaps between them, the guard on both sides and
-/// the quiet transition at the page's start. Zero when nothing would be
-/// said. The product compiler sizes pages with
+/// Samples the narration of page `page` (scene index, page index) of
+/// `plan` wants when time is not limited: every sentence the compiler
+/// would say there (still within the sentence cap), the gaps between them,
+/// the guard on both sides and the quiet transition at the page's start.
+/// Zero when nothing would be said. The product compiler sizes pages with
 /// it so narration is not dropped for lack of time.
 #[must_use]
 pub fn page_speech_samples(
-    scene: &Scene,
-    page_index: usize,
+    plan: &BlockPlan,
+    (scene_index, page_index): (usize, usize),
     credits: Option<&[Credit]>,
     station: &Station,
     catalog: &Catalog,
@@ -133,18 +133,22 @@ pub fn page_speech_samples(
     timebase: &Timebase,
     fit: &mut dyn CaptionFit,
 ) -> u64 {
-    if page_index >= scene.pages.len() {
+    let Some(scene) = plan
+        .scenes
+        .get(scene_index)
+        .filter(|s| page_index < s.pages.len())
+    else {
         return 0;
-    }
-    // The year only formats dates; the page's own start gives it.
-    let start_unix = scene.pages[page_index].as_of_unix.unwrap_or(0).max(0);
+    };
+    // Dates are worded from the block's start, as `compile` words them:
+    // the page's own as-of time could put a deadline on another day.
     let shared = Shared::new(
         credits,
         station,
         catalog,
         lexicon,
         timebase,
-        start_unix.unsigned_abs(),
+        plan.block_start_unix,
     );
     let units = shared.units(scene, page_index, u64::MAX, fit);
     if units.is_empty() {

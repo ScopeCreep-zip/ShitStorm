@@ -32,10 +32,47 @@ fn install_publication(state: &Path) -> i64 {
     value["created_unix"].as_i64().unwrap()
 }
 
-fn frame(source: &mut dyn FrameSource, block: u64, f: u64) -> Vec<u8> {
+/// The sources of a run starting at the second `start_unix`, without a
+/// wall clock, and the programme frame of the run's first tick.
+fn sources(
+    state: &Path,
+    design: &Design,
+    controls: &Arc<Controls>,
+    counters: &Arc<Counters>,
+    start_unix: u64,
+) -> (station::StationFrames, station::StationAudio, u64) {
+    station::build(
+        &root(),
+        state,
+        design,
+        (controls, counters),
+        start_unix * 30,
+        false,
+    )
+    .unwrap()
+}
+
+/// Frame `f` of the block that starts at programme frame `start`.
+fn frame(source: &mut dyn FrameSource, start: u64, f: u64) -> Vec<u8> {
     let mut out = vec![0u8; FRAME_BYTES];
-    source.render(block, f, &mut out);
+    source.render(start + f, &mut out);
     out
+}
+
+/// The programme ledger's scenes of the block on air, once the planner has
+/// written it for `block`.
+fn scenes(state: &Path, block: u64) -> Vec<(u64, u64)> {
+    let path = state.join("playout/programme.json");
+    for _ in 0..600 {
+        if let Ok(bytes) = std::fs::read(&path) {
+            let ledger: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            if ledger["block_index"] == block {
+                return serde_json::from_value(ledger["scenes"].clone()).unwrap();
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    panic!("no programme ledger for block {block}");
 }
 
 #[test]
@@ -43,29 +80,29 @@ fn renders_published_and_fallback_programme_and_logs_as_aired() {
     let design = Design::load(&root()).unwrap();
     let state = temp_state("programme");
     let created = install_publication(&state);
-    let block = station_playout::block_index_at(&design, u64::try_from(created).unwrap() + 60);
+    let start_unix = u64::try_from(created).unwrap() + 60;
     let controls = Arc::new(Controls::new());
     let counters = Arc::new(Counters::default());
-    let (mut frames, mut audio) =
-        station::build(&root(), &state, &design, &controls, &counters, block).unwrap();
+    let (mut frames, mut audio, start) = sources(&state, &design, &controls, &counters, start_unix);
+    frame(&mut frames, start, 0);
+    // The first run starts block 0 at its first second.
+    let spans = scenes(&state, 0);
 
-    // One frame inside every slot renders opaque and differs from fallback.
-    let rundown = station_playout::compile_block(&design, block);
+    // One frame inside every scene renders opaque and differs from fallback.
     let mut live = Vec::new();
-    for cue in &rundown.cues {
-        let f = u64::midpoint(cue.start_frame, cue.end_frame);
-        let image = frame(&mut frames, block, f);
+    for (i, (from, to)) in spans.iter().enumerate() {
+        let f = u64::midpoint(*from, *to);
+        let image = frame(&mut frames, start, f);
         assert!(
             image.as_chunks::<4>().0.iter().all(|px| px[3] == 255),
-            "slot {} not opaque",
-            cue.product_id
+            "scene {i} not opaque",
         );
         live.push((f, image));
     }
     controls.set_force_fallback(true);
     let differing = live
         .iter()
-        .filter(|(f, image)| frame(&mut frames, block, *f) != *image)
+        .filter(|(f, image)| frame(&mut frames, start, *f) != *image)
         .count();
     assert!(
         differing >= 3,
@@ -85,8 +122,8 @@ fn renders_published_and_fallback_programme_and_logs_as_aired() {
             .tracks
             .is_empty();
     let mut buf = vec![1.0f32; 48_000 * 2];
-    let start = block * 600 * 48_000 + 48_000 * 10;
-    audio.fill(start, &mut buf);
+    let first = start * 1_600 + 48_000 * 10;
+    audio.fill(first, &mut buf);
     if fetched {
         // The bed's helper thread decodes ahead and the bed is silent until
         // it catches up (an underrun), so play on second by second, as the
@@ -95,7 +132,7 @@ fn renders_published_and_fallback_programme_and_logs_as_aired() {
         let mut second = 1;
         while buf.iter().all(|s| *s == 0.0) && std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(250));
-            audio.fill(start + 48_000 * second, &mut buf);
+            audio.fill(first + 48_000 * second, &mut buf);
             second += 1;
         }
         assert!(buf.iter().any(|s| *s != 0.0), "fetched music is silent");
@@ -106,8 +143,8 @@ fn renders_published_and_fallback_programme_and_logs_as_aired() {
 
     // Every page that left the air has one record, written by the planner.
     drop(frames);
-    let records = as_aired(&state, rundown.cues.len());
-    assert!(records.iter().all(|r| r["block_index"] == block));
+    let records = as_aired(&state, spans.len());
+    assert!(records.iter().all(|r| r["block_index"] == 0));
     assert!(
         records
             .iter()
@@ -169,12 +206,16 @@ fn a_new_revision_takes_over_the_block_on_air_at_a_segment_boundary() {
     let design = Design::load(&root()).unwrap();
     let state = temp_state("revision");
     let created = install_publication(&state);
-    let block = station_playout::block_index_at(&design, u64::try_from(created).unwrap() + 60);
     let controls = Arc::new(Controls::new());
     let counters = Arc::new(Counters::default());
-    let (mut frames, _audio) =
-        station::build(&root(), &state, &design, &controls, &counters, block).unwrap();
-    frame(&mut frames, block, 0);
+    let (mut frames, _audio, start) = sources(
+        &state,
+        &design,
+        &controls,
+        &counters,
+        u64::try_from(created).unwrap() + 60,
+    );
+    frame(&mut frames, start, 0);
     let path = state.join("publication/current.json");
     let mut publication: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
@@ -189,7 +230,7 @@ fn a_new_revision_takes_over_the_block_on_air_at_a_segment_boundary() {
     // The planner polls once a second; wait (holding the first frame on
     // air) until it has compiled the new revision into the block.
     for _ in 0..600 {
-        frame(&mut frames, block, 0);
+        frame(&mut frames, start, 0);
         if counters.revision_compiled.load(Ordering::Relaxed) == revision + 1 {
             break;
         }
@@ -200,16 +241,13 @@ fn a_new_revision_takes_over_the_block_on_air_at_a_segment_boundary() {
         revision,
         "the old revision is on air until the takeover frame"
     );
-    let rundown = station_playout::compile_block(&design, block);
-    for cue in &rundown.cues {
-        frame(
-            &mut frames,
-            block,
-            u64::midpoint(cue.start_frame, cue.end_frame),
-        );
+    // The ledger is rewritten for the takeover: the new plan's scenes.
+    let spans = scenes(&state, 0);
+    for (from, to) in &spans {
+        frame(&mut frames, start, u64::midpoint(*from, *to));
     }
     drop(frames);
-    let records = as_aired(&state, rundown.cues.len());
+    let records = as_aired(&state, spans.len());
     let revisions: Vec<u64> = records
         .iter()
         .filter_map(|r| r["publication_revision"].as_u64())
@@ -226,20 +264,24 @@ fn without_a_publication_every_data_slot_uses_its_fallback() {
     let state = temp_state("nopub");
     let controls = Arc::new(Controls::new());
     let counters = Arc::new(Counters::default());
-    let block = 3_000_000;
-    let (mut frames, _audio) =
-        station::build(&root(), &state, &design, &controls, &counters, block).unwrap();
-    let rundown = station_playout::compile_block(&design, block);
-    for cue in &rundown.cues {
-        let image = frame(
-            &mut frames,
-            block,
-            u64::midpoint(cue.start_frame, cue.end_frame),
-        );
+    let (mut frames, _audio, start) = sources(&state, &design, &controls, &counters, 1_800_000_000);
+    let mut out = vec![0u8; FRAME_BYTES];
+    assert!(
+        frames.render(start, &mut out),
+        "the first frame opens the block"
+    );
+    assert!(!frames.render(start + 1, &mut out));
+    let spans = scenes(&state, 0);
+    for (from, to) in &spans {
+        let image = frame(&mut frames, start, u64::midpoint(*from, *to));
         assert!(image.as_chunks::<4>().0.iter().all(|px| px[3] == 255));
     }
+    // The next block opens on the frame after this one's last.
+    let end = spans.last().unwrap().1;
+    assert!(!frames.render(start + end - 1, &mut out));
+    assert!(frames.render(start + end, &mut out));
     drop(frames);
-    let records = as_aired(&state, rundown.cues.len());
+    let records = as_aired(&state, spans.len());
     assert!(records.iter().all(|r| r["publication_id"].is_null()));
     assert!(
         !state
@@ -255,12 +297,14 @@ fn without_a_publication_every_data_slot_uses_its_fallback() {
 }
 
 /// Air the first frames of a block on a publication without urgent items,
-/// then publish `urgent` as the next revision. Returns the frame from
-/// which the new revision is on air, and the as-aired records.
+/// then publish `urgent` as the next revision. Returns the frame (from the
+/// block's start) mid-way through the conditions scene where it was
+/// published, the conditions scene's frames, the frame from which the new
+/// revision is on air, and the as-aired records.
 fn urgent_takeover(
     name: &str,
     urgent: impl FnOnce(&mut serde_json::Value),
-) -> (u64, Vec<serde_json::Value>) {
+) -> (u64, (u64, u64), u64, Vec<serde_json::Value>) {
     let design = Design::load(&root()).unwrap();
     let state = temp_state(name);
     let created = install_publication(&state);
@@ -270,47 +314,51 @@ fn urgent_takeover(
     publication["views"]["bulletins"] = serde_json::json!([]);
     publication["views"]["corrections"] = serde_json::json!([]);
     std::fs::write(&path, serde_json::to_vec(&publication).unwrap()).unwrap();
-    let block = station_playout::block_index_at(&design, u64::try_from(created).unwrap() + 60);
     let controls = Arc::new(Controls::new());
     let counters = Arc::new(Counters::default());
-    let (mut frames, _audio) =
-        station::build(&root(), &state, &design, &controls, &counters, block).unwrap();
-    // Mid-way through a conditions slot page (the slot is frames 240-1800).
-    let at = 900;
-    frame(&mut frames, block, at);
+    let (mut frames, _audio, start) = sources(
+        &state,
+        &design,
+        &controls,
+        &counters,
+        u64::try_from(created).unwrap() + 60,
+    );
+    frame(&mut frames, start, 0);
+    // Mid-way through the conditions scene, the second in the order.
+    let conditions = scenes(&state, 0)[1];
+    let at = u64::midpoint(conditions.0, conditions.1);
+    frame(&mut frames, start, at);
     let revision = publication["revision"].as_u64().unwrap();
     publication["revision"] = (revision + 1).into();
     urgent(&mut publication);
     std::thread::sleep(std::time::Duration::from_millis(1_100));
     std::fs::write(&path, serde_json::to_vec(&publication).unwrap()).unwrap();
     for _ in 0..600 {
-        frame(&mut frames, block, at);
+        frame(&mut frames, start, at);
         if counters.revision_compiled.load(Ordering::Relaxed) == revision + 1 {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(200));
     }
     let mut first_new = None;
-    for f in at + 1..3600 {
-        frame(&mut frames, block, f);
+    for f in at + 1..conditions.1 + 3600 {
+        frame(&mut frames, start, f);
         if counters.revision_on_air.load(Ordering::Relaxed) == revision + 1 {
             first_new = Some(f);
             break;
         }
     }
-    frame(&mut frames, block, 3700);
+    let first_new = first_new.expect("the new revision never aired");
+    frame(&mut frames, start, first_new + 3600);
     drop(frames);
     let records = as_aired(&state, 3);
     let _ = std::fs::remove_dir_all(&state);
-    (
-        first_new.expect("the new revision never aired in the page"),
-        records,
-    )
+    (at, conditions, first_new, records)
 }
 
 #[test]
 fn a_new_urgent_bulletin_takes_over_within_a_second_not_at_the_next_page() {
-    let (first_new, records) = urgent_takeover("bulletin", |p| {
+    let (at, _, first_new, records) = urgent_takeover("bulletin", |p| {
         p["views"]["bulletins"] = serde_json::json!([{
             "bulletin_id": "new-bulletin", "headline": "Synthetic urgent bulletin",
             "action": null, "expires_unix": 4_071_060_000_i64, "credit_ids": ["cert"],
@@ -318,7 +366,7 @@ fn a_new_urgent_bulletin_takes_over_within_a_second_not_at_the_next_page() {
         }]);
     });
     // The planner compiles from two seconds ahead, in whole seconds.
-    assert!(first_new < 900 + 4 * 30, "took over at {first_new}");
+    assert!(first_new < at + 4 * 30, "took over at {first_new}");
     let takeover = records
         .iter()
         .find(|r| r["start_frame"] == first_new)
@@ -328,19 +376,19 @@ fn a_new_urgent_bulletin_takes_over_within_a_second_not_at_the_next_page() {
 
 #[test]
 fn a_new_correction_takes_over_at_the_next_page_boundary() {
-    let (first_new, records) = urgent_takeover("correction", |p| {
+    let (at, conditions, first_new, records) = urgent_takeover("correction", |p| {
         p["views"]["corrections"] = serde_json::json!([{
             "correction_id": "new-correction", "withdrawn": "An earlier report was wrong.",
             "replacement": "The corrected report.", "issued_unix": 4_071_037_200_i64,
             "credit_ids": ["wire"],
         }]);
     });
-    // Not mid-page: at the next page boundary inside the conditions slot
-    // (frames 240-1800; the Local Forecast page leads it), which the
-    // record below confirms is a page start.
+    // Not mid-page: at the next page boundary inside the conditions
+    // scene (the Local Forecast page leads it), which the record below
+    // confirms is a page start.
     assert!(
-        first_new > 900 && first_new <= 1800,
-        "took over at {first_new}"
+        first_new > at && first_new <= conditions.1,
+        "took over at {first_new} ({conditions:?})"
     );
     let boundary = records
         .iter()

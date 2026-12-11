@@ -119,33 +119,30 @@ impl Schedule {
     pub fn top_up_speech(&self) {
         let inputs = &self.inputs;
         let Some(cache) = &inputs.speech else { return };
-        let on_air = self.on_air.load(Ordering::Relaxed);
-        let block = on_air / self.frames_per_block;
         let mut keys = BTreeSet::new();
         let lookahead = cache.lookahead_seconds * u64::from(inputs.timebase.sample_rate);
-        for (index, prepared) in [block, block + 1]
+        if let Some((block, frame, current)) = self.locate(self.on_air.load(Ordering::Relaxed)) {
+            let spf = current.samples_per_frame;
+            let now = frame * spf;
+            // How far past this block the lookahead reaches.
+            let beyond = (now + lookahead).saturating_sub(current.frames() * spf);
+            let next = self
+                .get(block + 1)
+                .filter(|n| n.start_frame == current.end_frame());
+            for (prepared, from, until) in [
+                Some((current, now, now + lookahead)),
+                next.map(|n| (n, 0, beyond)),
+            ]
             .into_iter()
-            .filter_map(|i| self.get(i).map(|p| (i, p)))
-        {
-            if let Some(gain) = inputs.load_clips(&prepared) {
-                self.speech_gain.store(gain.to_bits(), Ordering::Relaxed);
-            }
-            rundown_keys(&prepared, &mut keys);
-            let spf = prepared.samples_per_frame;
-            let now = if index == block {
-                (on_air % self.frames_per_block) * spf
-            } else {
-                0
-            };
-            // How far into this block the lookahead reaches.
-            let reach = if index == block {
-                now + lookahead
-            } else {
-                ((on_air % self.frames_per_block) * spf + lookahead)
-                    .saturating_sub(inputs.block_samples)
-            };
-            if reach > now {
-                inputs.enqueue_speech(&prepared, now, reach);
+            .flatten()
+            {
+                if let Some(gain) = inputs.load_clips(&prepared) {
+                    self.speech_gain.store(gain.to_bits(), Ordering::Relaxed);
+                }
+                rundown_keys(&prepared, &mut keys);
+                if until > from {
+                    inputs.enqueue_speech(&prepared, from, until);
+                }
             }
         }
         let mut pinned = self.pinned.lock().unwrap();

@@ -171,8 +171,8 @@ fn page_speech_samples_is_the_span_the_page_speaks() {
     let span = cues.last().unwrap().end_sample - cues.first().unwrap().start_sample;
     let guard = e.tb.ms_to_samples(GUARD_MS);
     let wanted = page_speech_samples(
-        &page,
-        0,
+        &plan(vec![page.clone()]),
+        (0, 0),
         Some(&credits()),
         &e.station,
         &e.catalog,
@@ -196,8 +196,8 @@ fn page_speech_samples_is_the_span_the_page_speaks() {
         &[],
     );
     let none = page_speech_samples(
-        &silent,
-        0,
+        &plan(vec![silent.clone()]),
+        (0, 0),
         None,
         &e.station,
         &e.catalog,

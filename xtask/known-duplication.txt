@@ -4,7 +4,6 @@ type:Attribution station-narration station-newsroom
 type:EngineConfig station-media station-narration
 type:LoadError station-contracts station-products
 type:Outcome station-acquisition station-narration
-type:Position station-media station-playout
 type:Receipt station-acquisition station-parsers
 type:Rejection station-audio station-newsroom
 type:Slot station-contracts station-narration

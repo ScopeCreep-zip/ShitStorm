@@ -162,8 +162,6 @@ pub(crate) struct PageContext<'a> {
     pub product_icons: &'a HashMap<String, String>,
     /// Country outlines for map pages; `None` means text tables.
     pub map: Option<&'a WorldMap>,
-    /// Frames per second, for turning page frames into clock times.
-    pub fps: u64,
     /// The z80 strip is on screen during this page; body content ends
     /// above it.
     pub correction_strip: bool,
@@ -365,10 +363,11 @@ impl Renderer {
                 .map(|p| (scene_index, p))
         });
 
-        let block_frames = plan.scenes.last().map_or(0, |s| s.end_frame);
+        // Blocks start on whole seconds where the one before ends, so this
+        // runs on across block boundaries.
         let absolute = plan
-            .block_index
-            .wrapping_mul(block_frames)
+            .block_start_unix
+            .wrapping_mul(self.fps)
             .wrapping_add(frame_in_block);
         let routine = located
             .is_some_and(|(scene, page)| strip_allowed(&plan.scenes[scene].pages[page].body));
@@ -463,7 +462,6 @@ impl Renderer {
                 icons: &self.icons,
                 product_icons: &self.product_icons,
                 map: self.world_map.as_ref(),
-                fps: self.fps,
                 correction_strip,
                 today_unix: plan.block_start_unix.cast_signed(),
                 zoomed,
@@ -485,7 +483,6 @@ impl Renderer {
             icons: &self.icons,
             product_icons: &self.product_icons,
             map: self.world_map.as_ref(),
-            fps: self.fps,
             correction_strip: false,
             today_unix: now_unix,
             zoomed: false,

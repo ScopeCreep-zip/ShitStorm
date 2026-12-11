@@ -1,6 +1,8 @@
 //! Page capacities, and how items are chosen for the first page.
 
-use station_contracts::publication::{CurrentCondition, ScopeAssessment, ThreatOutlook};
+use station_contracts::publication::{
+    CurrentCondition, OutageItem, ScopeAssessment, ThreatOutlook,
+};
 
 /// How much each template holds. These mirror the renderer's page layouts
 /// (`station_renderer::Renderer::page_capacity`, `crates/renderer/src/pages/`),
@@ -17,7 +19,8 @@ pub struct PageLimits {
     pub condition_rows: usize,
     pub strategic_rows: usize,
     pub incidents: usize,
-    /// Outages placed on the map (a country or a region of one).
+    /// Outages placed on the map (a country, a region of one, or a network
+    /// in one country).
     pub outages: usize,
     /// Outages of networks with no geography, listed on their own pages.
     pub network_outages: usize,
@@ -95,4 +98,19 @@ pub(crate) fn geographic(entity_type: &str) -> bool {
         entity_type.trim().to_ascii_lowercase().as_str(),
         "country" | "region" | "subdivision" | "state" | "province"
     )
+}
+
+/// The country the map marks for an outage: a country's own code, a
+/// region's country, or the one country IODA relates a network to
+/// (docs/08 "Network outages placed by country"). `None` for an outage
+/// with no one place, which is listed instead.
+pub(crate) fn place(item: &OutageItem) -> Option<&str> {
+    if let Some(country) = item.network_country() {
+        return Some(&country.code);
+    }
+    if !geographic(&item.entity_type) {
+        return None;
+    }
+    let code = item.entity_code.trim();
+    Some(code.split_once('-').map_or(code, |(country, _)| country))
 }

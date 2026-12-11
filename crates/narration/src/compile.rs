@@ -395,8 +395,9 @@ fn scope_list(scopes: &[Scope], conjunction: &str) -> Slot {
 }
 
 /// The station introduction on a page, if it gets one: the product's own on
-/// its first page when showing live content (a leading forecast page has
-/// its own); inside Security on the 8s, one per part.
+/// its first page when showing live content (a leading Local Forecast page
+/// and every Extended Forecast page have their own); inside Security on
+/// the 8s, one per part.
 fn intro_id(scene: &Scene, index: usize) -> Option<String> {
     let page = &scene.pages[index];
     match &page.body {
@@ -423,14 +424,14 @@ fn intro_id(scene: &Scene, index: usize) -> Option<String> {
         }
         .map(str::to_string);
     }
-    // A forecast page leading its scene has its own introduction in place
-    // of the product's.
+    // Forecast pages have their own introduction (docs/08 "Extended
+    // Forecast narration").
     match &page.body {
         // The history feature's pages introduce their period instead
         // (`history::history_units`).
         PageBody::Ident { .. } | PageBody::History { .. } => None,
         PageBody::LocalForecast { .. } if index == 0 => Some("conditions.local_forecast".into()),
-        PageBody::ExtendedForecast { .. } if index == 0 => Some("patch.extended_forecast".into()),
+        PageBody::ExtendedForecast { .. } => Some("patch.extended_forecast".into()),
         _ if index == 0 => Some(format!("{}.intro", scene.product_id)),
         _ => None,
     }

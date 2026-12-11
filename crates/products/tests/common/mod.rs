@@ -57,6 +57,10 @@ impl Presenter for Checks {
     fn narration_frames(&mut self, _page: &PageCheck<'_>) -> u64 {
         self.narration_frames
     }
+
+    fn on_map(&self, _alpha2: &str) -> bool {
+        true
+    }
 }
 
 /// 2099-01-02 12:00:00 UTC, a block boundary.
@@ -316,7 +320,7 @@ pub fn plan_checked(
     compile(
         &design,
         &station(),
-        &compile_block(&design, block),
+        &compile_block(&design, block, block * 600),
         publication,
         now,
         checks,

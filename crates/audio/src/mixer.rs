@@ -12,7 +12,7 @@ use std::sync::Arc;
 use station_contracts::media::AudioSource;
 use station_contracts::scene::SpeechCue;
 
-pub use crate::bed::{BLOCK_SAMPLES, BedConfig, MusicBed};
+pub use crate::bed::{BedConfig, MusicBed};
 use crate::library::{MusicPolicy, Track};
 use crate::limiter::{
     LOOKAHEAD, PREROLL as LIMITER_PREROLL, RELEASE as LIMITER_RELEASE, TruePeakLimiter,

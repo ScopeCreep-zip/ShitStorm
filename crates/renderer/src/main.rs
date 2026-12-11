@@ -96,8 +96,14 @@ impl Studio {
         })
     }
 
-    fn plan(&mut self, block: u64, publication: Option<&Publication>) -> BlockPlan {
-        let rundown = compile_block(&self.design, block);
+    /// Block `block` (a pass of the running order) starting at `start_unix`.
+    fn plan(
+        &mut self,
+        block: u64,
+        start_unix: u64,
+        publication: Option<&Publication>,
+    ) -> BlockPlan {
+        let rundown = compile_block(&self.design, block, start_unix);
         let plan = compile(
             &self.design,
             &self.station,
@@ -138,9 +144,10 @@ impl Studio {
     }
 }
 
-/// The first whole block after the publication was created.
-fn block_after(publication: &Publication, design: &Design) -> u64 {
-    publication.created_unix.max(0).cast_unsigned() / u64::from(design.flavor.block_seconds) + 1
+/// A block start the publication is current at: the second after it was
+/// created.
+fn start_after(publication: &Publication) -> u64 {
+    publication.created_unix.max(0).cast_unsigned() + 1
 }
 
 fn frame(args: &Args) -> Result<(), String> {
@@ -152,7 +159,8 @@ fn frame(args: &Args) -> Result<(), String> {
         .as_deref()
         .map(load_publication)
         .transpose()?;
-    let plan = studio.plan(block, publication.as_ref());
+    let start = publication.as_ref().map_or(0, start_after);
+    let plan = studio.plan(block, start, publication.as_ref());
     studio.save(&plan, args.frame, args.caption.as_deref(), out)?;
     println!("{}", out.display());
     Ok(())
@@ -167,9 +175,8 @@ fn sheet(args: &Args) -> Result<(), String> {
         .clone()
         .unwrap_or_else(|| args.config.join(FIXTURE));
     let publication = load_publication(&path)?;
-    let base = args
-        .block
-        .unwrap_or_else(|| block_after(&publication, &studio.design));
+    let base = args.block.unwrap_or(0);
+    let start = start_after(&publication);
     let modes = studio.design.flavor.feature_rotation.len() as u64;
     let mut written = 0;
 
@@ -186,7 +193,7 @@ fn sheet(args: &Args) -> Result<(), String> {
             )))
             .collect();
     for (set, block, live, feature_only) in sets {
-        let plan = studio.plan(block, live.then_some(&publication));
+        let plan = studio.plan(block, start, live.then_some(&publication));
         for scene in &plan.scenes {
             let slot = studio.design.flavor.slots.get(scene.slot_index);
             if feature_only && slot.is_none_or(|slot| slot.product_id != "feature") {
@@ -237,10 +244,8 @@ fn bench(args: &Args) -> Result<(), String> {
         .clone()
         .unwrap_or_else(|| args.config.join(FIXTURE));
     let publication = load_publication(&path)?;
-    let block = args
-        .block
-        .unwrap_or_else(|| block_after(&publication, &studio.design));
-    let plan = studio.plan(block, Some(&publication));
+    let block = args.block.unwrap_or(0);
+    let plan = studio.plan(block, start_after(&publication), Some(&publication));
     let total = plan.scenes.last().map_or(0, |s| s.end_frame);
     let frames = usize::try_from(args.frames.unwrap_or(total).min(total).max(1))
         .map_err(|_| "benchmark frame count exceeds this platform's index range")?;

@@ -8,7 +8,7 @@ use station_contracts::publication::{
 };
 use station_contracts::scene::{ForecastLine, LocalForecast, PageBody};
 
-use crate::limits::{LIMITS, geographic, significance, stands_out};
+use crate::limits::{LIMITS, significance, stands_out};
 use crate::rotation::rotate;
 use crate::sourced::{Credits, Sourced, eligible, has_credit};
 use crate::{Compiler, Draft, time};
@@ -401,11 +401,14 @@ impl Compiler<'_> {
             let (mapped, networks): (Vec<OutageItem>, Vec<OutageItem>) = self
                 .rotated(outages)
                 .into_iter()
-                .partition(|o| geographic(&o.entity_type));
+                .partition(|o| self.placed(o).is_some());
             let body = |items| PageBody::Outages { items };
             let mut drafts = self
                 .list(title, &mapped, LIMITS.outages, body)
                 .unwrap_or_default();
+            if !by_region {
+                drafts.extend(self.zooms(title, &mapped));
+            }
             drafts.extend(
                 self.list(title, &networks, LIMITS.network_outages, body)
                     .unwrap_or_default(),
@@ -435,7 +438,7 @@ impl Compiler<'_> {
         let measured: Vec<OutageItem> = self
             .rotated(outages)
             .into_iter()
-            .filter(|o| geographic(&o.entity_type))
+            .filter(|o| self.placed(o).is_some())
             .collect();
         drafts.extend(
             self.list(title, &measured, LIMITS.outages, |items| {
@@ -443,6 +446,7 @@ impl Compiler<'_> {
             })
             .unwrap_or_default(),
         );
+        drafts.extend(self.zooms(title, &measured));
         Some(drafts)
     }
 

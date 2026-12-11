@@ -13,6 +13,8 @@ use super::plan::{Prepared, Variant, listed, live_until, priority, takeover_fram
 pub(super) const SPF: u64 = 1_600;
 pub(super) const BLOCK: u64 = 7;
 pub(super) const BLOCK_SAMPLES: u64 = 600 * 48_000;
+/// Programme frame of block `BLOCK`'s first frame.
+pub(super) const START_FRAME: u64 = BLOCK * BLOCK_SAMPLES / SPF;
 
 pub(super) fn page(start: u64, end: u64, title: &str) -> Page {
     Page {
@@ -90,7 +92,7 @@ pub(super) fn prepared(
         variant(plan(revision, scenes), cues),
         variant(plan(None, scenes), vec![]),
         until,
-        (BLOCK * BLOCK_SAMPLES, SPF),
+        (START_FRAME, SPF),
     )
 }
 
