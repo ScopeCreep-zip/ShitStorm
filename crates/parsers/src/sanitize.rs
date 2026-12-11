@@ -160,11 +160,49 @@ fn decode_entities(input: &str) -> String {
 
 pub use station_contracts::lookups::is_cve_id;
 
+/// Widest range an issuer writes out as its two ends that is expanded:
+/// CERT Polska's widest on 11 December 2026 spanned 14 ids.
+const CVE_RANGE_SPAN_MAX: u64 = 64;
+
+/// The ids strictly between the ends of each range the text writes as
+/// "from CVE-Y-A to CVE-Y-B" (CERT Polska: "from CVE-2026-141248 to
+/// CVE-2026-141251"), keyed by the first id. Only a range within one year,
+/// ascending and at most [`CVE_RANGE_SPAN_MAX`] wide is expanded.
+fn written_ranges(text: &str) -> Vec<(String, Vec<String>)> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words
+        .windows(4)
+        .filter_map(|w| {
+            let [from, first, to, last] = w else {
+                return None;
+            };
+            let last = last.trim_end_matches(|c: char| !c.is_ascii_digit());
+            if !from.eq_ignore_ascii_case("from")
+                || !to.eq_ignore_ascii_case("to")
+                || !is_cve_id(first)
+                || !is_cve_id(last)
+            {
+                return None;
+            }
+            let (year, a) = first.strip_prefix("CVE-")?.split_once('-')?;
+            let (last_year, b) = last.strip_prefix("CVE-")?.split_once('-')?;
+            let (a, b): (u64, u64) = (a.parse().ok()?, b.parse().ok()?);
+            (year == last_year && a < b && b - a <= CVE_RANGE_SPAN_MAX).then(|| {
+                let middle = (a + 1..b).map(|n| format!("CVE-{year}-{n:04}")).collect();
+                ((*first).to_string(), middle)
+            })
+        })
+        .collect()
+}
+
 /// Strict `CVE-\d{4}-\d{4,}` matches in free text, in order, de-duplicated,
 /// at most `max`. A match must not be glued to a preceding letter or digit,
-/// and a run of more than 19 sequence digits is not an identifier.
+/// and a run of more than 19 sequence digits is not an identifier. A range
+/// the text writes out by its ends contributes the ids between them,
+/// after its first.
 pub fn extract_cve_ids(text: &str, max: usize) -> Vec<String> {
     let b = text.as_bytes();
+    let ranges = written_ranges(text);
     let mut out: Vec<String> = Vec::new();
     let mut i = 0;
     while i + 13 <= b.len() && out.len() < max {
@@ -188,6 +226,13 @@ pub fn extract_cve_ids(text: &str, max: usize) -> Vec<String> {
             let id = &text[i..end];
             if !out.iter().any(|x| x == id) {
                 out.push(id.to_string());
+            }
+            for (_, middle) in ranges.iter().filter(|(first, _)| first == id) {
+                for m in middle {
+                    if out.len() < max && !out.contains(m) {
+                        out.push(m.clone());
+                    }
+                }
             }
         }
         i = end.max(i + 4);
@@ -269,6 +314,48 @@ mod tests {
         assert!(is_cve_id("CVE-2026-142748"));
         assert!(!is_cve_id("CVE-2026-123"));
         assert!(!is_cve_id("CVE-2026-1234 "));
+    }
+
+    #[test]
+    fn an_issuer_written_range_contributes_the_ids_between_its_ends() {
+        // CERT Polska, 11 December 2026.
+        let t = "Vulnerabilities from CVE-2026-141248 to CVE-2026-141251 in SDMC routers.";
+        assert_eq!(
+            extract_cve_ids(t, 10),
+            [
+                "CVE-2026-141248",
+                "CVE-2026-141249",
+                "CVE-2026-141250",
+                "CVE-2026-141251"
+            ]
+        );
+        // Padded to four digits, as CVE ids are.
+        assert_eq!(
+            extract_cve_ids("from CVE-2026-0998 to CVE-2026-1001.", 10),
+            [
+                "CVE-2026-0998",
+                "CVE-2026-0999",
+                "CVE-2026-1000",
+                "CVE-2026-1001"
+            ]
+        );
+        // The bound on ids holds inside a range.
+        assert_eq!(extract_cve_ids(t, 2).len(), 2);
+        // Not a range: across years, descending, too wide, or not "from … to".
+        for t in [
+            "from CVE-2025-9998 to CVE-2026-0002",
+            "from CVE-2026-1005 to CVE-2026-1001",
+            "from CVE-2026-1000 to CVE-2026-1065",
+            "CVE-2026-1000 and CVE-2026-1003",
+            "from CVE-2026-1000 until CVE-2026-1003",
+        ] {
+            assert_eq!(extract_cve_ids(t, 100).len(), 2, "{t}");
+        }
+        // Exactly the widest span expanded.
+        assert_eq!(
+            extract_cve_ids("from CVE-2026-1000 to CVE-2026-1064", 100).len(),
+            65
+        );
     }
 
     #[test]

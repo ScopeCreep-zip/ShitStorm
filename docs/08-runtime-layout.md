@@ -406,7 +406,7 @@ The current parser (`syndication` adapter, observation schema 2) was run over th
 | siemens | advisory | 1,187 | 1,187 | 0 | 89 | 1,174 | 1,187 |
 | ubuntu | advisory | 10 | 10 | 10 | 9 | 10 | 10 |
 
-"Dated" means a publication time or an update time. Siemens' feed states only update times, so its advisories are dated by `observed_at`. JPCERT's feed has no summaries. CVE ids come only from the title and the summary; CERT/CC, CERT-EU and NCSC often name CVEs only on the advisory page, which the station does not fetch. The version 1 rows still stored in the live database (same feeds, older parser) carry no excerpts at all; `legacy.rs` maps them as stored.
+"Dated" means a publication time or an update time. Siemens' feed states only update times, so its advisories are dated by `observed_at`. JPCERT's feed has no summaries. CVE ids come only from the title and the summary; CERT/CC, CERT-EU and NCSC often name CVEs only on the advisory page, which the station does not fetch. A range the issuer writes by its ends, "from CVE-2026-141248 to CVE-2026-141251" (CERT Polska, 30 of 100 items on 11 December 2026), contributes the ids between them (2026-12-11; before, only the two ends joined KEV and the cards): only within one year, ascending, and at most 64 wide (`sanitize::extract_cve_ids`; the widest seen spanned 14). The version 1 rows still stored in the live database (same feeds, older parser) carry no excerpts at all; `legacy.rs` maps them as stored.
 
 ### Measured outage sources
 
