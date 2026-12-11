@@ -386,9 +386,6 @@ impl Compiler<'_> {
             let mut drafts = self
                 .list(title, &mapped, LIMITS.outages, body)
                 .unwrap_or_default();
-            if !by_region {
-                drafts = with_zooms(drafts);
-            }
             drafts.extend(
                 self.list(title, &networks, LIMITS.network_outages, body)
                     .unwrap_or_default(),
@@ -407,7 +404,7 @@ impl Compiler<'_> {
         // Regional conditions air the calm map as the radar does; only
         // with nothing known do they fall back (docs/08 "Radar").
         if incidents.is_empty() {
-            return self.calm_radar(title, outages).map(with_zooms);
+            return self.calm_radar(title, outages);
         }
         let mut drafts = self.list(title, &incidents, LIMITS.incidents, |items| {
             PageBody::Incidents { items }
@@ -420,12 +417,12 @@ impl Compiler<'_> {
             .into_iter()
             .filter(|o| geographic(&o.entity_type))
             .collect();
-        drafts.extend(with_zooms(
+        drafts.extend(
             self.list(title, &measured, LIMITS.outages, |items| {
                 PageBody::Outages { items }
             })
             .unwrap_or_default(),
-        ));
+        );
         Some(drafts)
     }
 
@@ -553,21 +550,4 @@ impl Compiler<'_> {
         items.truncate(LIMITS.corrections_per_block);
         items
     }
-}
-
-/// The radar's wide view, then its local one (the WeatherSTAR's national
-/// radar before the local radar): each outage page with a place on the map
-/// is followed by the same page, which the renderer frames on its places
-/// (docs/08 "Radar"). A page of networks alone has nothing to zoom to.
-fn with_zooms(drafts: Vec<Draft>) -> Vec<Draft> {
-    let mut out = Vec::with_capacity(drafts.len() * 2);
-    for draft in drafts {
-        let placed = matches!(&draft.body, PageBody::Outages { items }
-            if items.iter().any(|o| geographic(&o.entity_type)));
-        if placed {
-            out.push(draft.clone());
-        }
-        out.push(draft);
-    }
-    out
 }

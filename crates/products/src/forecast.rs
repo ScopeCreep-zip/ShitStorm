@@ -30,10 +30,12 @@ mod display;
 mod extended;
 mod ticker;
 
+pub(crate) use extended::DEADLINES_FIGURE;
 pub use extended::extended_forecast;
 pub(crate) use ticker::{incident_ticker_text, kev_ticker, ticker_statements};
 
-/// Names read in one list before the rest are counted.
+/// Products one deadline sentence names; more go to the next sentence,
+/// each whole (docs/08 "Names, not counts").
 const MAX_NAMED: usize = 3;
 /// Registry ids of the sources that alone back a probability and a
 /// catalog listing.
@@ -112,17 +114,12 @@ fn capitalized(text: &str) -> String {
     })
 }
 
-/// "a", "a and b", "a, b and c"; past `cap` names, "a, b, c and 2 other
-/// <kind>s".
-fn list(names: &[String], cap: usize, kind: (&str, &str)) -> String {
+/// "a", "a and b", "a, b and c": every name, never a count of the rest
+/// (docs/08 "Names, not counts").
+fn list(names: &[String]) -> String {
     match names {
         [] => String::new(),
         [one] => one.clone(),
-        _ if names.len() > cap => {
-            let rest = names.len() - cap;
-            let kind = if rest == 1 { kind.0 } else { kind.1 };
-            format!("{} and {rest} other {kind}", names[..cap].join(", "))
-        }
         [init @ .., last] => format!("{} and {last}", init.join(", ")),
     }
 }
@@ -174,7 +171,7 @@ fn group_statement(
     (axis, attributed): (Axis, bool),
 ) -> Option<Statement> {
     let names: Vec<String> = group.iter().map(|r| audience(r.scope).into()).collect();
-    let scope = list(&names, Scope::ALL.len(), ("audience", "audiences"));
+    let scope = list(&names);
     let owned: Vec<ScopeAssessment> = group
         .iter()
         .map(|r| ScopeAssessment {
@@ -423,33 +420,41 @@ pub(super) fn deadlines_on(publication: &Publication, date: &str) -> Vec<PatchIt
     items
 }
 
-fn deadline_statement(
+/// The deadlines falling on `date`, every product named: up to
+/// `MAX_NAMED` a sentence, each sentence whole and credited to its own
+/// items.
+fn deadline_statements(
     publication: &Publication,
     lexicon: &ForecastLexicon,
     date: &str,
-) -> Option<Statement> {
-    let items = deadlines_on(publication, date);
-    if items.is_empty() {
-        return None;
-    }
-    let mut names: Vec<String> = Vec::new();
-    for item in &items {
-        if let Some(name) = product_name(Some(&item.vendor), Some(&item.product))
-            && !names.contains(&name)
-        {
-            names.push(name);
+) -> Vec<Statement> {
+    let mut named: Vec<(String, Vec<PatchItem>)> = Vec::new();
+    for item in deadlines_on(publication, date) {
+        let Some(name) = product_name(Some(&item.vendor), Some(&item.product)) else {
+            continue;
+        };
+        match named.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, items)) => items.push(item),
+            None => named.push((name, vec![item])),
         }
     }
-    let subject = list(&names, MAX_NAMED, ("product", "products"));
-    let text = lexicon
-        .evidence(Evidence::DeadlineDue)
-        .fill(&[("subject", &subject)]);
-    Some(Statement {
-        text: capitalized(&text),
-        credits: Credits::of(publication, &items),
-        attributed: true,
-        display: display::fragment(FEDERAL_DEADLINE.0, &subject),
-    })
+    named
+        .chunks(MAX_NAMED)
+        .map(|chunk| {
+            let names: Vec<String> = chunk.iter().map(|(n, _)| n.clone()).collect();
+            let items: Vec<PatchItem> = chunk.iter().flat_map(|(_, i)| i.clone()).collect();
+            let subject = list(&names);
+            let text = lexicon
+                .evidence(Evidence::DeadlineDue)
+                .fill(&[("subject", &subject)]);
+            Statement {
+                text: capitalized(&text),
+                credits: Credits::of(publication, &items),
+                attributed: true,
+                display: display::fragment(FEDERAL_DEADLINE.0, &subject),
+            }
+        })
+        .collect()
 }
 
 /// Days since the epoch of local midnight on the day of `local_unix`.
@@ -528,7 +533,7 @@ pub(crate) fn local_forecast_split(
     now.extend(trend_statement(publication, lexicon));
     let mut periods = vec![(first.to_string(), now)];
     let tomorrow = |day: i64| -> Vec<Statement> {
-        deadline_statement(publication, lexicon, &date(day))
+        deadline_statements(publication, lexicon, &date(day))
             .into_iter()
             .chain(calendar_statement(day))
             .collect()
@@ -536,13 +541,11 @@ pub(crate) fn local_forecast_split(
     if first == "Tonight" {
         periods[0]
             .1
-            .extend(deadline_statement(publication, lexicon, &date(today)));
+            .extend(deadline_statements(publication, lexicon, &date(today)));
         periods.push(("Tomorrow".into(), tomorrow(today + 1)));
         periods.push((WEEKDAYS[weekday(today + 2)].into(), tomorrow(today + 2)));
     } else {
-        let tonight = deadline_statement(publication, lexicon, &date(today))
-            .into_iter()
-            .collect();
+        let tonight = deadline_statements(publication, lexicon, &date(today));
         periods.push(("Tonight".into(), tonight));
         periods.push(("Tomorrow".into(), tomorrow(today + 1)));
     }

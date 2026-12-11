@@ -49,8 +49,16 @@ pub(crate) fn kev_ticker(publication: &Publication, card: &VulnerabilityCard) ->
             .evidence(Evidence::KevAdded)
             .fill(&[("subject", &subject)]),
     );
-    let text = match card.kev_date_added.as_deref() {
-        Some(date) => format!("{watch}: {} listed as known exploited {date}.", card.cve_id),
+    // The one date form of the pages ("10 Dec", docs/08 "One date form").
+    let text = match card
+        .kev_date_added
+        .as_deref()
+        .and_then(crate::time::day_month)
+    {
+        Some(date) => format!(
+            "{watch}: {} listed as known exploited on {date}.",
+            card.cve_id
+        ),
         None => format!("{watch}: {} listed as known exploited.", card.cve_id),
     };
     let catalog_only = card_from(publication, card, KEV_SOURCE);

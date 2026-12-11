@@ -189,10 +189,11 @@ fn unknown_conditions_say_why() {
         why(&fresh, Scope::Developer),
         (CurrentCondition::LocalizedIncident, None)
     );
-    // github_status monitors developers, not consumers.
+    // github_status monitors developers, not consumers, and no source in
+    // this registry serves consumers.
     assert_eq!(
         why(&fresh, Scope::Consumer),
-        unknown(UnknownReason::NoCoverage)
+        unknown(UnknownReason::NotMonitored)
     );
     let never = derive_from(&cfg, &[], t);
     assert_eq!(

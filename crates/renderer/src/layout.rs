@@ -89,6 +89,7 @@ impl Renderer {
             fps: self.fps,
             correction_strip: page.correction_strip,
             today_unix: page.block_start_unix.cast_signed(),
+            zoomed: false,
         };
         self.fonts.record.start();
         {

@@ -50,9 +50,10 @@ fn scene<'a>(plan: &'a BlockPlan, product: &str) -> &'a Scene {
 }
 
 #[test]
-fn the_radar_shows_the_measured_drop_wide_then_framed_on_tunisia() {
+fn the_radar_shows_the_measured_drop_wide_then_zooms_in_on_tunisia() {
     let plan = plan(&live(), BLOCK);
     let radar = scene(&plan, "radar");
+    // One page carries the drop: its statement and band air once.
     let outages: Vec<usize> = radar
         .pages
         .iter()
@@ -60,25 +61,25 @@ fn the_radar_shows_the_measured_drop_wide_then_framed_on_tunisia() {
         .filter(|(_, p)| matches!(&p.body, PageBody::Outages { items } if items.iter().any(|i| i.entity_code == "TN")))
         .map(|(i, _)| i)
         .collect();
-    let [wide, zoom] = outages.as_slice() else {
+    let [index] = outages.as_slice() else {
         panic!(
             "{:?}",
             radar.pages.iter().map(|p| &p.body).collect::<Vec<_>>()
         )
     };
-    assert_eq!(*zoom, wide + 1, "the local view follows the wide one");
+    let page = &radar.pages[*index];
     // Tunisia's measured pattern on the map, below the statement, left of
-    // the measured-drop key.
+    // the measured-drop key: wide as the page opens, framed on Tunisia by
+    // its end.
     let mut renderer = renderer();
-    let mut marked = |index: usize, name: &str| {
-        let page = &radar.pages[index];
-        let at = page.start_frame + 30;
+    let mut marked = |at: u64, name: &str| {
         let now = plan.block_start_unix.cast_signed() + (at / 30).cast_signed();
         let f = frame(&mut renderer, &plan, at, None, now);
         dump(name, &f);
         count_color(&f, 100, 1500, 320, 630, ONGOING_FILL)
     };
-    let (wide_px, zoom_px) = (marked(*wide, "radar-wide"), marked(*zoom, "radar-zoom"));
+    let wide_px = marked(page.start_frame + 30, "radar-wide");
+    let zoom_px = marked(page.end_frame - 30, "radar-zoom");
     assert!(
         zoom_px >= 10 * wide_px.max(1),
         "zoomed {zoom_px} px against {wide_px} px wide"
@@ -88,6 +89,23 @@ fn the_radar_shows_the_measured_drop_wide_then_framed_on_tunisia() {
     // 2.5% of it; the first zoom (12 by 22 degrees around it, 1,825 px)
     // left it a speck.
     assert!(zoom_px * 200 >= 1720 * 310, "{zoom_px} px");
+}
+
+#[test]
+fn the_radar_never_airs_the_same_page_twice_in_a_row() {
+    for block in [BLOCK, BLOCK + 1, BLOCK + 2] {
+        let plan = plan(&live(), block);
+        let Some(radar) = plan.scenes.iter().find(|s| s.product_id == "radar") else {
+            continue;
+        };
+        for pair in radar.pages.windows(2) {
+            assert!(
+                (&pair[0].title, &pair[0].body) != (&pair[1].title, &pair[1].body),
+                "block {block}: {:?} airs twice in a row",
+                pair[1].body
+            );
+        }
+    }
 }
 
 #[test]

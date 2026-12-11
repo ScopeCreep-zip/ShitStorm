@@ -68,7 +68,7 @@ use station_contracts::scene::{BlockPlan, Page, PageBody};
 pub(crate) use self::chrome::{BUG_RIGHT, background, chrome};
 pub use self::conditions::{current_status, outlook_status};
 pub use self::patches::source_state;
-pub(crate) use self::radar_map::{world_view, world_view_above_band};
+pub(crate) use self::radar_map::{world_view, world_view_above_band, zoom_frame};
 
 /// The template that routes the conditions view to the strategic outlook.
 const FEATURE_TEMPLATE: &str = "feature.router";
@@ -181,7 +181,7 @@ pub(crate) fn render(
     if let Some(world) = context.map
         && radar_map::draws(world, &scene.template, &page.body)
     {
-        let regional = radar_map::zooms(scene, page_index);
+        let regional = scene.template == "map.regional" || context.zoomed;
         // Before the page, whose footer leaves the clip on the credits band.
         blend::heading_icon(p, context, scene, page);
         radar_map::map_page(p, context, world, page, numbering, regional);

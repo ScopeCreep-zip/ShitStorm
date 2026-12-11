@@ -1,10 +1,13 @@
 //! Local Forecast pages packed to the renderer's budget, and forecast
 //! lines that cannot air refused by name (docs/08 "Local Forecast by
 //! axis"): a forecast line is never dropped without a `RejectedPage`.
+//! A patch board is packed the same way, onto continuation pages each as
+//! full as the table holds (docs/08 "Names, not counts").
 
+use station_contracts::publication::PatchItem;
 use station_contracts::scene::{ForecastLine, LocalForecast, Page, PageBody, RejectedPage};
 
-use crate::sourced::Sourced;
+use crate::sourced::{Credits, Sourced};
 use crate::tile::SceneInfo;
 use crate::views::{forecast_credits, forecast_part, lines_of};
 use crate::{Compiler, Draft};
@@ -30,6 +33,24 @@ impl Compiler<'_> {
         Draft::sourced(
             &draft.title,
             PageBody::LocalForecast { forecast: part },
+            credits,
+        )
+    }
+
+    /// `items` of a patch board as a page of `draft`'s title, credited to
+    /// their own sources.
+    fn patch_draft(&self, draft: &Draft, items: &[PatchItem]) -> Draft {
+        let credits = match self.live {
+            Some(publication) if !draft.credits.display.is_empty() => {
+                Credits::of(publication, items)
+            }
+            _ => draft.credits.clone(),
+        };
+        Draft::sourced(
+            &draft.title,
+            PageBody::Patches {
+                items: items.to_vec(),
+            },
             credits,
         )
     }
@@ -60,6 +81,22 @@ impl Compiler<'_> {
     pub(crate) fn pack(&mut self, info: SceneInfo<'_>, drafts: Vec<Draft>) -> Vec<Draft> {
         let mut out = Vec::with_capacity(drafts.len());
         for draft in drafts {
+            if let PageBody::Patches { items } = &draft.body
+                && items.len() > 1
+            {
+                let mut rest = items.as_slice();
+                while !rest.is_empty() {
+                    let taken = self
+                        .longest_fit(rest.len(), |c, k| {
+                            let page = c.patch_draft(&draft, &rest[..k]);
+                            c.check_alone(info, &page).is_ok()
+                        })
+                        .max(1);
+                    out.push(self.patch_draft(&draft, &rest[..taken]));
+                    rest = &rest[taken..];
+                }
+                continue;
+            }
             let PageBody::LocalForecast { forecast } = &draft.body else {
                 out.push(draft);
                 continue;

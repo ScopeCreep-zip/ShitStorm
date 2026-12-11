@@ -39,17 +39,22 @@ pub fn gate_current(cfg: &Config, c: CurrentCondition) -> CurrentCondition {
 fn unknown_reason(
     held: bool,
     conflict: bool,
+    monitorable: bool,
     feeding: &[(String, SourceState)],
 ) -> Option<UnknownReason> {
     if held {
         Some(UnknownReason::IncidentUnconfirmed)
     } else if conflict {
         Some(UnknownReason::Conflict)
+    } else if !monitorable {
+        // No registry source can state the scope's current conditions,
+        // enabled or not (docs/08 "Unmonitored audiences").
+        Some(UnknownReason::NotMonitored)
     } else if feeding
         .iter()
         .all(|(_, s)| matches!(s.freshness, Freshness::Disabled | Freshness::Unavailable))
     {
-        // No monitor, or none has ever delivered.
+        // No enabled monitor, or none has ever delivered.
         Some(UnknownReason::NoCoverage)
     } else if feeding
         .iter()
@@ -183,7 +188,7 @@ impl<'a> Deriver<'a> {
                         continue;
                     }
                     inputs.research.push((
-                        rules::advisory_source_scopes(&o.obs.source_id).to_vec(),
+                        rules::advisory_scopes(&o.obs.source_id, a.url.as_deref()).to_vec(),
                         format!("{}\u{1f}{}", o.obs.source_id, a.advisory_id),
                         o,
                     ));
@@ -212,6 +217,17 @@ impl<'a> Deriver<'a> {
             })
             .map(|(id, state)| (id.clone(), *state))
             .collect()
+    }
+
+    /// Whether any registry source, enabled or not, could join the scope's
+    /// required-source set: without one the scope is not monitored, which
+    /// enabling a source cannot change.
+    fn monitorable(&self, scope: Scope) -> bool {
+        self.cfg.sources.iter().any(|(id, source)| {
+            rules::class_for_role(&source.role) == SourceClass::ServiceStatus
+                && rules::status_provider_scopes(id).contains(&scope)
+                && rules::reports_component_status(&source.adapter)
+        })
     }
 
     /// One assessment per scope; the outputs are computed independently.
@@ -263,7 +279,10 @@ impl<'a> Deriver<'a> {
             } = self.labels(inputs, scope, disruptions, recovering, quiet, held);
             let current = gate_current(self.cfg, current);
             let unknown_reason = (current == CurrentCondition::Unknown)
-                .then(|| unknown_reason(held, current_conflict, &feeding))
+                .then(|| {
+                    let monitorable = self.monitorable(scope);
+                    unknown_reason(held, current_conflict, monitorable, &feeding)
+                })
                 .flatten();
             let current_evidence = if current == CurrentCondition::NoWidespreadHarmEstablished {
                 reported

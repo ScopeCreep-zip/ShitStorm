@@ -45,6 +45,7 @@
     "trend_steady": { "class": "calm", "phrase": "steady, with {count} new exploited-catalog listings this week, the same as last week" }
   },
   "unknown_reasons": {
+    "not_monitored": { "class": "unknown", "phrase": "visibility poor for {scope}: it is not monitored, as no public source reports its current conditions", "figure": "No public status feed" },
     "no_coverage": { "class": "unknown", "phrase": "visibility poor for {scope}: not covered by monitored sources", "figure": "No coverage" },
     "stale": { "class": "unknown", "phrase": "visibility poor for {scope}: the latest readings are out of date", "figure": "Readings out of date" },
     "conflict": { "class": "unknown", "phrase": "visibility poor for {scope}: sources disagree", "figure": "Sources disagree" },

@@ -13,7 +13,7 @@ use station_narration::tts::KeyParams;
 
 use super::aired::{FrameNotes, PageTracker, record};
 use super::credit::TickerCredit;
-use super::plan::{Prepared, Variant, expired_pages, takeover_frame};
+use super::plan::{Prepared, Variant, expired_pages};
 use super::schedule::Inputs;
 use super::tests::{BLOCK, BLOCK_SAMPLES, SPF, cue, plan, prepared, variant};
 
@@ -33,21 +33,6 @@ fn records(
         .iter()
         .map(|e| record(e, 30, &BTreeMap::new()).unwrap())
         .collect()
-}
-
-#[test]
-fn with_no_shared_boundary_the_new_plan_takes_over_at_its_next_page() {
-    let old = plan(Some(1), &[&[0, 900, 1800]]);
-    let new = plan(Some(2), &[&[0, 600, 1200, 1800]]);
-    assert_eq!(takeover_frame(&old, &new, 700), Some(1200));
-    assert_eq!(takeover_frame(&old, &new, 100), Some(600));
-    let shared = plan(Some(2), &[&[0, 450, 900, 1800]]);
-    assert_eq!(
-        takeover_frame(&old, &shared, 100),
-        Some(900),
-        "shared first"
-    );
-    assert_eq!(takeover_frame(&old, &new, 1300), None, "nothing left");
 }
 
 #[test]

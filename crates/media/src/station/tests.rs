@@ -8,7 +8,7 @@ use station_audio::SpeechClip;
 use station_contracts::scene::{AiredVariant, BlockPlan, Page, PageBody, Scene, SpeechCue};
 
 use super::aired::{FrameNotes, PageTracker, record};
-use super::plan::{Prepared, Variant, listed, live_until, priority, swap_frame};
+use super::plan::{Prepared, Variant, listed, live_until, priority, takeover_frame};
 
 pub(super) const SPF: u64 = 1_600;
 pub(super) const BLOCK: u64 = 7;
@@ -95,16 +95,17 @@ pub(super) fn prepared(
 }
 
 #[test]
-fn a_revision_takes_over_at_the_first_shared_page_boundary_after_the_lead() {
+fn a_revision_takes_over_at_the_next_segment_never_inside_one() {
     let old = plan(Some(1), &[&[0, 300, 600], &[600, 900, 1200]]);
     let new = plan(Some(2), &[&[0, 200, 400, 600], &[600, 1000, 1200]]);
-    assert_eq!(swap_frame(&old, &new, 100), Some(600));
+    assert_eq!(takeover_frame(&old, &new, 100), Some(600));
+    // A page boundary both plans share inside a segment is not used.
+    assert_eq!(takeover_frame(&old, &old, 299), Some(600));
     assert_eq!(
-        swap_frame(&old, &new, 600),
+        takeover_frame(&old, &new, 600),
         None,
-        "no boundary left: no swap"
+        "no segment left: no swap"
     );
-    assert_eq!(swap_frame(&old, &old, 299), Some(300));
 }
 
 #[test]

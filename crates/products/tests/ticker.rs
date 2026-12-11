@@ -36,7 +36,7 @@ fn ticker_is_bounded_and_every_entry_ends_with_its_source() {
     assert_eq!(kev.len(), LIMITS.ticker_kev);
     // A CVE identifier is never shortened.
     assert!(kev.iter().all(|t| t.contains("CVE-2099-1")));
-    assert!(kev[0].contains("2099-01-02"), "freshest first: {}", kev[0]);
+    assert!(kev[0].contains("on 2 Jan."), "freshest first: {}", kev[0]);
     // The long headline is split into whole sentences, never shortened.
     assert!(plan.ticker.iter().all(|t| !t.contains('\u{2026}')));
     let parts: Vec<&String> = plan

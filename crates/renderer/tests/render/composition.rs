@@ -6,7 +6,6 @@ use station_contracts::media::FRAME_WIDTH;
 use station_contracts::publication::{CurrentCondition, ThreatOutlook};
 use station_contracts::scene::PageBody;
 use station_renderer::canvas::LOOP_TICKS;
-use station_renderer::ticker::{self, Mode};
 use station_renderer::{
     CAPTION_BOTTOM, CAPTION_TOP, CLOCK_LEFT, CREDITS_BOTTOM, CREDITS_TOP, PANEL_BOTTOM, PANEL_TOP,
     SAFE_LEFT, SAFE_RIGHT, STRIP_BOTTOM, STRIP_TOP, TICKER_BOTTOM, TICKER_PIXELS_PER_SECOND,
@@ -164,68 +163,39 @@ fn ticker_crawls_continuously_across_scene_and_block_changes() {
     let (y0, y1) = (TICKER_TOP + 12, TICKER_BOTTOM - 8);
     // 150 px/s at 30 fps is 5 px a frame.
     let shift = i32::try_from(TICKER_PIXELS_PER_SECOND / 30).unwrap();
-    let crawling = |at: u64| matches!(ticker::mode(at, 30, false), Mode::Crawl(_));
-    // Frame pairs inside the crawl: across the first page change that
-    // falls in a crawl (the line is timed by the block alone, so any page
-    // change will do), and two more later in the block.
-    let boundary = plan
-        .scenes
-        .iter()
-        .flat_map(|s| s.pages.iter().map(|p| p.start_frame))
-        .find(|&f| f > 0 && crawling(f - 1) && crawling(f))
-        .expect("a page change while the line crawls");
-    let later = (boundary + 400..boundary + 20_000)
-        .find(|&f| crawling(f) && crawling(f + 1))
-        .unwrap();
-    let late = (5_000..30_000)
-        .find(|&f| crawling(f) && crawling(f + 1))
-        .unwrap();
-    for (a, b) in [
-        (boundary - 1, boundary),
-        (later, later + 1),
-        (late, late + 1),
-    ] {
-        let first = frame(&mut renderer, &plan, a, None, NOW);
-        let second = frame(&mut renderer, &plan, b, None, NOW);
-        assert!(
-            region(&first, SAFE_LEFT + shift, SAFE_RIGHT, y0, y1)
-                == region(&second, SAFE_LEFT, SAFE_RIGHT - shift, y0, y1),
-            "crawl jumped between frames {a} and {b}"
-        );
-        assert!(
-            region(&first, SAFE_LEFT, SAFE_RIGHT, y0, y1)
-                != region(&second, SAFE_LEFT, SAFE_RIGHT, y0, y1)
-        );
-    }
-    // Still lines hold for their whole time and then change.
-    let still = (0..18_000)
-        .find(|&f| ticker::mode(f, 30, false) == Mode::Still(1))
-        .unwrap();
-    let mut held = |f| {
-        region(
-            &frame(&mut renderer, &plan, f, None, NOW),
-            SAFE_LEFT,
-            SAFE_RIGHT,
-            y0,
-            y1,
+    let mut line = |plan: &_, at: u64| {
+        let out = frame(&mut renderer, plan, at, None, NOW);
+        (
+            region(&out, SAFE_LEFT, SAFE_RIGHT, y0, y1),
+            region(&out, SAFE_LEFT + shift, SAFE_RIGHT, y0, y1),
+            region(&out, SAFE_LEFT, SAFE_RIGHT - shift, y0, y1),
         )
     };
-    let line = held(still);
-    assert!(line == held(still + 30 * ticker::STILL_SECONDS - 1));
-    assert!(line != held(still + 30 * ticker::STILL_SECONDS));
-    // Same ticker in the next block: the crawl resumes where the last
-    // crawl of the previous block stopped.
+    // Every frame moves the line one step on: across each slot (scene)
+    // boundary, and well inside the block, so it never holds or pages.
+    let mut starts: Vec<u64> = plan.scenes.iter().skip(1).map(|s| s.start_frame).collect();
+    starts.extend([1_000, 9_000, 17_000]);
+    for start in starts {
+        let mut previous = line(&plan, start - 4);
+        for at in start - 3..start + 4 {
+            let next = line(&plan, at);
+            assert!(
+                previous.1 == next.2,
+                "crawl jumped between frames {} and {at}",
+                at - 1
+            );
+            assert!(previous.0 != next.0, "crawl held at frame {at}");
+            previous = next;
+        }
+    }
+    // Same ticker in the next block: the crawl runs straight on.
     let mut next = plan.clone();
     next.block_index += 1;
     next.block_start_unix += 600;
-    let last = (0..18_000u64).rev().find(|&f| crawling(f)).unwrap();
-    let resume = (0..18_000u64).find(|&f| crawling(18_000 + f)).unwrap();
-    let before = frame(&mut renderer, &plan, last, None, NOW);
-    let after = frame(&mut renderer, &next, resume, None, NOW);
-    assert!(
-        region(&before, SAFE_LEFT + shift, SAFE_RIGHT, y0, y1)
-            == region(&after, SAFE_LEFT, SAFE_RIGHT - shift, y0, y1)
-    );
+    let block_frames = plan.scenes.last().unwrap().end_frame;
+    let before = line(&plan, block_frames - 1);
+    let after = line(&next, 0);
+    assert!(before.1 == after.2);
 }
 
 #[test]
@@ -515,4 +485,43 @@ fn reviewed_tips_are_captioned_at_sentence_ends() {
             assert!(part.ends_with(['.', '?', '!']), "{text}: part `{part}`");
         }
     }
+}
+
+#[test]
+fn a_title_card_centres_its_title_in_the_band() {
+    // The band's interior rows (chrome TOP 194 + 160, 200 high), inside
+    // its yellow top rule and dark foot rule.
+    let (band_top, band_bottom) = (354 + 8, 354 + 200 - 8);
+    let (left, right) = (SAFE_LEFT as usize, SAFE_RIGHT as usize);
+    let yellow = station_renderer::canvas::TITLE_YELLOW;
+    let mut renderer = renderer();
+    let mut cards = 0;
+    for offset in 0..3 {
+        let plan = fixture_plan(offset, true);
+        for scene in &plan.scenes {
+            for page in &scene.pages {
+                if !matches!(page.body, PageBody::Ident { .. }) {
+                    continue;
+                }
+                cards += 1;
+                let out = frame(&mut renderer, &plan, page.start_frame, None, NOW);
+                let columns: Vec<usize> = (left..right)
+                    .filter(|&x| {
+                        (band_top..band_bottom).any(|y| {
+                            let px = pixel(&out, x, y);
+                            (0..3).all(|c| px[c].abs_diff(yellow[c]) < 24)
+                        })
+                    })
+                    .collect();
+                let (first, last) = (columns[0], columns[columns.len() - 1]);
+                let centre = usize::midpoint(first, last);
+                assert!(
+                    centre.abs_diff(960) <= 4,
+                    "{}: title ink {first}..{last} centred at {centre}",
+                    page.title
+                );
+            }
+        }
+    }
+    assert!(cards > 0, "the fixture blocks air a title card");
 }

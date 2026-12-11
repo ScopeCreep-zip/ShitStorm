@@ -153,9 +153,10 @@ const CURRENT: [(&str, SkyClass); 7] = [
 /// Every reason a scope can be unknown, the most specific first: the order
 /// reasons are said in. Each is said in the unknown class only, with its
 /// scope.
-pub const UNKNOWN_ORDER: [UnknownReason; 4] = [
+pub const UNKNOWN_ORDER: [UnknownReason; 5] = [
     UnknownReason::IncidentUnconfirmed,
     UnknownReason::Conflict,
+    UnknownReason::NotMonitored,
     UnknownReason::Stale,
     UnknownReason::NoCoverage,
 ];

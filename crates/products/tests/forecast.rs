@@ -165,9 +165,9 @@ fn the_extended_forecast_shows_scheduled_days_and_unknown_skies_otherwise() {
             ("SUN", "VISIBILITY POOR")
         ]
     );
-    // Deadlines by product, never a bare count (user review, docs/08
-    // "Names, not counts").
-    assert_eq!(forecast.panels[1].figures, ["US due: Router 1, Router 2"]);
+    // A deadline day is marked without names or a count: the patch
+    // outlook names every product (docs/08 "Names, not counts").
+    assert_eq!(forecast.panels[1].figures, ["US deadlines"]);
     assert_eq!(forecast.panels[1].credit_ids, ids("kev"));
     assert_eq!(forecast.panels[1].sky_icon, "sky.watch");
     assert_eq!(forecast.panels[2].figures, ["No deadlines set"]);
@@ -176,8 +176,7 @@ fn the_extended_forecast_shows_scheduled_days_and_unknown_skies_otherwise() {
         forecast.panels[2].credit_ids,
         [] as [std::string::String; 0]
     );
-    assert_eq!(forecast.panels[0].figures.len(), 1);
-    assert!(forecast.panels[0].figures[0].starts_with("US due: "));
+    assert_eq!(forecast.panels[0].figures, ["US deadlines"]);
     for panel in &forecast.panels {
         for line in panel.figures.iter().chain(&panel.audience) {
             assert_eq!(station_contracts::on_air::refusal(line), None, "{line}");
@@ -226,7 +225,7 @@ fn the_ticker_speaks_in_the_forecast_voice_with_its_sources() {
         plan.ticker
     );
     assert!(plan.ticker.iter().any(|e| e
-        == "An exploitation watch for Example Corp Gateway 0: CVE-2099-1000 listed as known exploited 2099-01-01. - Example KEV"));
+        == "An exploitation watch for Example Corp Gateway 0: CVE-2099-1000 listed as known exploited on 1 Jan. - Example KEV"));
     assert!(plan.ticker.iter().any(|e| e
         == "An isolated disruption at Example Cloud 0: Synthetic elevated error rates - Example Cloud Status"));
 }

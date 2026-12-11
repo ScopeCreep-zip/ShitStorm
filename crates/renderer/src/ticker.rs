@@ -1,10 +1,9 @@
-//! The lower display line (R02, R03, R08). Like the WeatherSTAR 4000's, it
-//! alternates two modes: a still line held for a few seconds, then the next
-//! (the 4000's cycling current-observation readout; R03 "CLEAR", R08 "LIGHT
-//! RAIN AND FOG"), and a left crawl (R02). Both carry the block's ticker
-//! entries, which are already attributed statements from the publication:
-//! the still mode shows each entry a whole line at a time, the crawl the
-//! entries end to end. With reduced motion the line is always still.
+//! The lower display line (R02, R03, R08): a left crawl of the block's
+//! ticker entries end to end, each already an attributed statement from
+//! the publication. The owner chose the continuous crawl over the period
+//! alternation of still lines and crawl (docs/08 "Ticker kept as a
+//! crawl"). With reduced motion the line pages through still lines, each a
+//! whole line of an entry, instead.
 
 use crate::canvas::{GOLD, Painter, WHITE};
 use crate::{
@@ -23,15 +22,12 @@ const STRIP_HEIGHT: usize = TICKER_BOTTOM as usize - STRIP_TOP;
 const BASELINE: f32 = 39.0;
 /// Separator mark: a square on the capital height.
 const MARK: (i32, i32, i32) = (22, 9, 22);
-/// Each still line is held 6 s (the 04 minimum still-ticker page; the
-/// 4000's readout held each line about 4-6 s, ws4kp 4 s).
+/// Under reduced motion each still line is held 6 s (the 04 minimum
+/// still-ticker page; the 4000's readout held each line about 4-6 s).
 pub const STILL_SECONDS: u64 = 6;
-/// One minute of the line: five still lines, then 30 s of crawl.
-pub const STILL_LINES: u64 = 5;
-pub const CRAWL_SECONDS: u64 = 30;
-const CYCLE_SECONDS: u64 = STILL_LINES * STILL_SECONDS + CRAWL_SECONDS;
-/// A crawl of at most one block's crawl travel (half of 600 s at 150 px/s),
-/// so every entry of a block's ticker is on screen within that block.
+/// A crawl of at most one block's travel (600 s at 150 px/s is 90,000 px;
+/// half of it), so every entry of a block's ticker is on screen within
+/// that block.
 const TICKER_MAX_WIDTH: usize = 45_000;
 const TICKER_GAP: usize = geometry::TICKER_GAP_PX;
 const WINDOW: usize = (SAFE_RIGHT - SAFE_LEFT) as usize;
@@ -50,29 +46,22 @@ pub(super) struct TickerStrip {
 /// What the line shows at an absolute frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
-    /// The still line with this index, counted from the first frame.
+    /// Reduced motion: the still line with this index.
     Still(u64),
-    /// The crawl, this many frames of crawl time from the first frame.
+    /// The crawl, this many pixels travelled since the first frame.
     Crawl(u64),
 }
 
-/// The line's mode at `absolute_frame`. Both counters run on across pages,
-/// scenes and blocks, so the line never restarts at a boundary.
+/// The line's mode at `absolute_frame`. The absolute frame runs on across
+/// pages, scenes and blocks, so the crawl advances the same step on every
+/// frame and never holds, jumps or restarts at a boundary.
 #[must_use]
 pub fn mode(absolute_frame: u64, fps: u64, reduced_motion: bool) -> Mode {
     let fps = fps.max(1);
-    let still = STILL_SECONDS * fps;
     if reduced_motion {
-        return Mode::Still(absolute_frame / still);
+        return Mode::Still(absolute_frame / (STILL_SECONDS * fps));
     }
-    let cycle = CYCLE_SECONDS * fps;
-    let (cycles, into) = (absolute_frame / cycle, absolute_frame % cycle);
-    let still_part = STILL_LINES * still;
-    if into < still_part {
-        Mode::Still(cycles * STILL_LINES + into / still)
-    } else {
-        Mode::Crawl(cycles * CRAWL_SECONDS * fps + into - still_part)
-    }
+    Mode::Crawl(absolute_frame.wrapping_mul(TICKER_PIXELS_PER_SECOND) / fps)
 }
 
 impl Renderer {
@@ -105,8 +94,7 @@ impl Renderer {
                         .copy_from_slice(&line[row * WINDOW * 4..][..WINDOW * 4]);
                 }
             }
-            Mode::Crawl(frames) => {
-                let travelled = frames.wrapping_mul(TICKER_PIXELS_PER_SECOND) / self.fps.max(1);
+            Mode::Crawl(travelled) => {
                 let offset = (travelled % strip.width as u64) as usize;
                 for row in 0..STRIP_HEIGHT {
                     let src_row = &strip.data[row * strip.width * 4..][..strip.width * 4];
@@ -210,29 +198,23 @@ impl Renderer {
 
 #[cfg(test)]
 mod tests {
-    use super::{CRAWL_SECONDS, Mode, STILL_LINES, STILL_SECONDS, mode};
+    use super::{Mode, STILL_SECONDS, mode};
 
     #[test]
-    fn the_line_alternates_still_lines_and_the_crawl_and_both_carry_on() {
+    fn the_line_always_crawls_one_constant_step_a_frame() {
         let fps = 30;
-        let still = STILL_SECONDS * fps;
-        assert_eq!(mode(0, fps, false), Mode::Still(0));
-        assert_eq!(mode(still - 1, fps, false), Mode::Still(0));
-        assert_eq!(mode(still, fps, false), Mode::Still(1));
-        let crawl_start = STILL_LINES * still;
-        assert_eq!(mode(crawl_start, fps, false), Mode::Crawl(0));
-        let cycle = crawl_start + CRAWL_SECONDS * fps;
-        assert_eq!(
-            mode(cycle - 1, fps, false),
-            Mode::Crawl(CRAWL_SECONDS * fps - 1)
-        );
-        // The next minute resumes both where they stopped.
-        assert_eq!(mode(cycle, fps, false), Mode::Still(STILL_LINES));
-        assert_eq!(
-            mode(cycle + crawl_start, fps, false),
-            Mode::Crawl(CRAWL_SECONDS * fps)
-        );
-        // Reduced motion never crawls.
-        assert_eq!(mode(crawl_start, fps, true), Mode::Still(STILL_LINES));
+        let mut last = None;
+        // Two blocks of frames: no still line and no hold anywhere.
+        for frame in 0..36_000 {
+            let Mode::Crawl(travelled) = mode(frame, fps, false) else {
+                panic!("the line stood still at frame {frame}");
+            };
+            if let Some(previous) = last {
+                assert_eq!(travelled - previous, 5, "frame {frame}");
+            }
+            last = Some(travelled);
+        }
+        // Reduced motion pages whole lines instead.
+        assert_eq!(mode(STILL_SECONDS * fps, fps, true), Mode::Still(1));
     }
 }

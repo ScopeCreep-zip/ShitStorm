@@ -185,24 +185,28 @@ fn page_starts(plan: &BlockPlan, after: u64) -> impl Iterator<Item = u64> + '_ {
         .filter(move |f| *f > after)
 }
 
-/// The first frame after `after` that starts a page in both plans: the
-/// earliest point a new revision can take over without cutting a page.
-pub(super) fn swap_frame(old: &BlockPlan, new: &BlockPlan, after: u64) -> Option<u64> {
-    let theirs: Vec<u64> = page_starts(new, after).collect();
-    page_starts(old, after).filter(|f| theirs.contains(f)).min()
-}
-
 /// The new plan's first page start after `after`.
 pub(super) fn next_page_start(plan: &BlockPlan, after: u64) -> Option<u64> {
     page_starts(plan, after).min()
 }
 
-/// Where a new revision takes over the block on air after frame `after`:
-/// the first page boundary both plans share, else the new plan's next page
-/// boundary (the old page is cut; the rest of the block is the new plan's
-/// same-duration content). `None` with no boundary left in the new plan.
+/// Where a routine revision takes over the block on air after frame
+/// `after`: the next segment (scene) start, which the rundown puts at the
+/// same frame in both plans. A segment's pages are planned together (which
+/// items, in what order, "page 2 of 4"), so a takeover inside one aired an
+/// advisory a second time under a new page count (docs/08 "Takeover at a
+/// segment"). `None` with no segment left in the block: the revision airs
+/// from the next block.
 pub(super) fn takeover_frame(old: &BlockPlan, new: &BlockPlan, after: u64) -> Option<u64> {
-    swap_frame(old, new, after).or_else(|| next_page_start(new, after))
+    let starts = |plan: &BlockPlan| -> Vec<u64> {
+        plan.scenes
+            .iter()
+            .map(|s| s.start_frame)
+            .filter(|f| *f > after)
+            .collect()
+    };
+    let theirs = starts(new);
+    starts(old).into_iter().filter(|f| theirs.contains(f)).min()
 }
 
 /// First block frame at or after `valid_until_unix` (`u64::MAX` when the

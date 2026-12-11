@@ -177,6 +177,9 @@ pub enum CurrentCondition {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum UnknownReason {
+    /// No source in the registry can state the scope's current conditions,
+    /// enabled or not: the station does not monitor it.
+    NotMonitored,
     /// No enabled source monitors the scope (or the publication omits it).
     NoCoverage,
     /// Monitoring exists but at least one monitor is not current.

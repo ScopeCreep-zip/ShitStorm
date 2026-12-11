@@ -7,7 +7,7 @@
 
 use super::cg::{BIG_FIRST, CELL, PERIOD, TABLE_ROWS, body_bottom, cell, date};
 use super::chrome::{LEFT, RIGHT, column_header};
-use super::conditions::{current_status, outlook_status};
+use super::conditions::{outlook_status, row_status};
 use crate::canvas::{GOLD, PANEL_FRAME, Painter, Rgb, Shape, WHITE};
 use station_contracts::publication::{
     AdvisoryItem, CurrentCondition, PatchItem, ScopeAssessment, ThreatOutlook, VulnerabilityCard,
@@ -53,7 +53,7 @@ fn rows(recap: &Recap<'_>, today_unix: i64) -> Vec<Row> {
             let (outlook, shape, color) = outlook_status(condition.outlook);
             (format!("Outlook {outlook}"), shape, color)
         } else {
-            let (now, shape, color) = current_status(condition.current);
+            let (now, shape, color) = row_status(condition);
             (now.to_string(), shape, color)
         };
         out.push(Row {

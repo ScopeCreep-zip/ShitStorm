@@ -45,6 +45,16 @@
       "dynamic_binding": "opens the page: the union of the credits behind its lines or rows, as its credits band shows them (docs/08 'Credits per output')"
     },
     {
+      "id": "conditions.forecast_sources_also",
+      "text": "This forecast also draws on {sources}.",
+      "fields": [
+        "sources"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "follows conditions.forecast_sources when the page has more sources than one sentence names: the rest, by name (docs/08 'Names, not counts')"
+    },
+    {
       "id": "conditions.intro",
       "text": "Now, your current cyber conditions.",
       "fields": [],

@@ -143,9 +143,10 @@ def cloud(c, ramp, dx=0, dy=0, band=None):
             c.put(x, y, tone(use, shade))
 
 
-def sun(c, cx, cy, r, frame, rays=12):
-    """Disc lit from the upper left inside a ring of triangular rays; the
-    rays alternate two tones and swap them each frame."""
+def sun(c, cx, cy, r, frame, rays=12, reach=6.5):
+    """Disc lit from the upper left inside a ring of triangular rays that
+    end `reach` cells past the disc; the rays alternate two tones and swap
+    them each frame."""
     for i in range(rays):
         angle = 2 * math.pi * i / rays
         color = RAYS[(i + frame) % 2]
@@ -153,11 +154,11 @@ def sun(c, cx, cy, r, frame, rays=12):
             for x in range(GRID):
                 px, py = x + 0.5 - cx, y + 0.5 - cy
                 dist = math.hypot(px, py)
-                if not (r + 1.0 <= dist <= r + 6.5):
+                if not (r + 1.0 <= dist <= r + reach):
                     continue
                 off = math.atan2(py, px) - angle
                 off = (off + math.pi) % (2 * math.pi) - math.pi
-                half = 0.20 * (1.0 - (dist - r - 1.0) / 5.5)
+                half = 0.20 * (1.0 - (dist - r - 1.0) / (reach - 1.0))
                 if abs(off) <= half:
                     c.put(x, y, color)
     for y in range(GRID):
@@ -410,26 +411,30 @@ def blend(name, sky):
                 frame,
             )
         else:
+            # The weather sits whole inside the cell with a clear top row:
+            # the sun's rays and the clouds' top lobes reach no higher than
+            # row 1 (a sun at row 9 with 6.5-cell rays ran 3.5 cells past
+            # the top and aired cut off).
             subject(c, name, 10, 19, 28)
             if sky == "calm":
-                sun(c, 24, 9, 6, frame, rays=10)
+                sun(c, 24, 11, 5, frame, rays=10, reach=4.5)
             elif sky == "clearing":
-                sun(c, 31, 8, 5, frame, rays=10)
-                cloud_at(c, WHITE_CLOUD, 20, 11, 0.62)
+                sun(c, 31, 10, 4, frame, rays=10, reach=4.5)
+                cloud_at(c, WHITE_CLOUD, 20, 12, 0.62)
             elif sky == "disturbance":
-                cloud_at(c, GREY_CLOUD, 24, 9, 0.62)
+                cloud_at(c, GREY_CLOUD, 24, 11, 0.62)
                 bars(c, ((19, 2, 16, 2), (24, 34, 47, 2)), WIND, frame)
             elif sky == "showers":
-                cloud_at(c, WHITE_CLOUD, 24, 9, 0.66)
+                cloud_at(c, WHITE_CLOUD, 24, 11, 0.66)
                 rain(c, (17, 26, 35), 17, 47, frame)
             elif sky == "watch":
-                cloud_at(c, WHITE_CLOUD, 24, 9, 0.66, band=(-1, 2, AMBER))
+                cloud_at(c, WHITE_CLOUD, 24, 11, 0.66, band=(-1, 2, AMBER))
                 rain(c, (20, 32), 17, 47, frame)
             elif sky == "warning":
-                cloud_at(c, GREY_CLOUD, 24, 9, 0.66, band=(-2, 2, RED))
+                cloud_at(c, GREY_CLOUD, 24, 11, 0.66, band=(-2, 2, RED))
                 rain(c, (16, 25, 34), 17, 47, frame)
             elif sky == "storm":
-                cloud_at(c, DARK_CLOUD, 24, 9, 0.7)
+                cloud_at(c, DARK_CLOUD, 24, 12, 0.7)
                 rain(c, (14, 37), 17, 47, frame)
                 bolt_at(c, 15, 31, 25)
         return c

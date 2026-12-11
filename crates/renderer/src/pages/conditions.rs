@@ -10,7 +10,8 @@ use crate::canvas::{
     Shape, TITLE_YELLOW, WARNING_ORANGE, WHITE,
 };
 use station_contracts::publication::{
-    ActionUrgency, CurrentCondition, ScopeAssessment, StrategicSignificance, ThreatOutlook, Urgency,
+    ActionUrgency, CurrentCondition, ScopeAssessment, StrategicSignificance, ThreatOutlook,
+    UnknownReason, Urgency,
 };
 use station_narration::forecast::ForecastLexicon;
 use station_products::time;
@@ -31,6 +32,20 @@ pub fn current_status(condition: CurrentCondition) -> (&'static str, Shape, Rgb)
         // 04 "Semantic presentation": recovering is labelled as verified
         // recovery, never as a bare trend word.
         CurrentCondition::Recovering => ("Verified recovery", Shape::ArrowUp, CREAM),
+    }
+}
+
+/// Label, mark and colour of an audience's observed condition: an
+/// audience no registry source can monitor reads "Not monitored", which
+/// enabling a source cannot change, rather than a bare "Unknown"
+/// (docs/08 "Unmonitored audiences").
+pub fn row_status(row: &ScopeAssessment) -> (&'static str, Shape, Rgb) {
+    if row.current == CurrentCondition::Unknown
+        && row.unknown_reason == Some(UnknownReason::NotMonitored)
+    {
+        ("Not monitored", Shape::Question, GRAY)
+    } else {
+        current_status(row.current)
     }
 }
 
@@ -93,11 +108,14 @@ pub(super) fn unknown_figure(row: &ScopeAssessment) -> Option<String> {
     })
 }
 
-fn strategic_label(significance: StrategicSignificance) -> &'static str {
+/// The strategic row's value; none while no attributed strategic evidence
+/// exists, which is every audience today (docs/08 "Feature router"), so
+/// the row never airs a bare "UNKNOWN".
+fn strategic_label(significance: StrategicSignificance) -> Option<&'static str> {
     match significance {
-        StrategicSignificance::Unknown => "Unknown",
-        StrategicSignificance::Potential => "Potential",
-        StrategicSignificance::Realized => "Realized",
+        StrategicSignificance::Unknown => None,
+        StrategicSignificance::Potential => Some("Potential"),
+        StrategicSignificance::Realized => Some("Realized"),
     }
 }
 
@@ -227,7 +245,7 @@ const OUTLOOK_ART: f32 = 56.0;
 )]
 fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
     let px = PERIOD.px;
-    let (label, shape, color) = current_status(row.current);
+    let (label, shape, color) = row_status(row);
     let (lines, _) = p.fonts.wrap(&upper(label), px, &[ILLUSTRATION_ROOM], 3);
     for (n, line) in lines.iter().enumerate() {
         p.text_center(line, ILLUSTRATION_CENTER, big_row(n) - 34.0, px, WHITE);
@@ -297,11 +315,10 @@ fn dominant(p: &mut Painter, context: &PageContext, row: &ScopeAssessment) {
         rows.len() - 1
     };
     rows.push(("Action", action_value(p, row)));
-    if reports.is_none() {
-        rows.push((
-            "Strategic",
-            upper(strategic_label(row.strategic_significance)),
-        ));
+    if reports.is_none()
+        && let Some(strategic) = strategic_label(row.strategic_significance)
+    {
+        rows.push(("Strategic", upper(strategic)));
     }
     rows.push(("As of", evidence_value(row)));
     for (index, (label, value)) in rows.iter().enumerate() {
@@ -398,7 +415,7 @@ fn panel(p: &mut Painter, context: &PageContext, row: &ScopeAssessment, index: u
     if p.fits_whole(&scope, px, room) {
         p.text_center(&scope, center, PANEL_TOP + 64.0, px, TITLE_YELLOW);
     }
-    let (label, shape, color) = current_status(row.current);
+    let (label, shape, color) = row_status(row);
     // The 96 px sky icon at its own size fills the room between the
     // audience and "NOW"; the Mosaic stand-in at three times (60x66 px).
     match condition_art(context, row) {
@@ -455,7 +472,6 @@ fn panel(p: &mut Painter, context: &PageContext, row: &ScopeAssessment, index: u
 #[cfg(test)]
 mod tests {
     use super::*;
-    use station_contracts::publication::UnknownReason;
 
     #[test]
     fn an_unknown_audience_gives_its_reason_and_a_known_one_none() {
@@ -466,5 +482,26 @@ mod tests {
         assert_eq!(unknown_figure(&row).as_deref(), Some("NO REASON STATED"));
         row.current = CurrentCondition::NoNewReports;
         assert_eq!(unknown_figure(&row), None);
+    }
+
+    #[test]
+    fn an_unmonitored_audience_reads_not_monitored_with_its_reason() {
+        let mut row = ScopeAssessment::unknown(station_contracts::publication::Scope::Enterprise);
+        assert_eq!(row_status(&row).0, "Unknown");
+        row.unknown_reason = Some(UnknownReason::NotMonitored);
+        assert_eq!(row_status(&row).0, "Not monitored");
+        assert_eq!(
+            unknown_figure(&row).as_deref(),
+            Some("NO PUBLIC STATUS FEED")
+        );
+    }
+
+    #[test]
+    fn the_strategic_row_has_a_value_only_when_evidence_states_one() {
+        assert_eq!(strategic_label(StrategicSignificance::Unknown), None);
+        assert_eq!(
+            strategic_label(StrategicSignificance::Potential),
+            Some("Potential")
+        );
     }
 }

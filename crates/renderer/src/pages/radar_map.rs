@@ -87,17 +87,19 @@ pub(super) fn draws(world: &WorldMap, template: &str, body: &PageBody) -> bool {
     }
 }
 
-/// Whether a map page is framed on its places: every regional page, and
-/// a radar outage page that repeats the page before it, the local view
-/// after the wide one (products `with_zooms`, docs/08 "Radar").
-pub(super) fn zooms(scene: &Scene, page_index: usize) -> bool {
-    if scene.template == "map.regional" {
-        return true;
-    }
+/// The frame from which a radar outage page shows its local view: the
+/// page opens on the wide view and zooms in on its places halfway through,
+/// as The Weather Channel went from the national radar to the local one,
+/// so its statement and band air once (docs/08 "Radar zoom"). `None` for
+/// any other page; every regional page is framed on its places throughout.
+pub(crate) fn zoom_frame(world: &WorldMap, scene: &Scene, page_index: usize) -> Option<u64> {
     let page = &scene.pages[page_index];
-    page_index > 0
-        && matches!(page.body, PageBody::Outages { .. })
-        && scene.pages[page_index - 1].body == page.body
+    match &page.body {
+        PageBody::Outages { items } if scene.template == "map.timeline" => (on_map(world, items)
+            > 0)
+        .then(|| page.start_frame + (page.end_frame - page.start_frame) / 2),
+        _ => None,
+    }
 }
 
 /// Rows of the band of reports without a location.

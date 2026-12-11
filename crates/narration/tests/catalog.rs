@@ -17,7 +17,7 @@ fn vocabulary() -> Vec<u8> {
 fn catalog_declarations_are_exact() {
     let bytes = std::fs::read(root().join(station_narration::CATALOG_PATH)).unwrap();
     let catalog = Catalog::from_bytes(&bytes, &vocabulary()).expect("catalog validates");
-    assert_eq!(catalog.len(), 143);
+    assert_eq!(catalog.len(), 144);
     // Independent check of the declarations against the raw JSON.
     let raw: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let families: Vec<&str> = raw
@@ -249,6 +249,7 @@ fn assert_no_filler(catalog: &Catalog) {
         // Attributes the Local Forecast lines just said (their own text
         // carries no source); it names exactly the sources behind them.
         "conditions.forecast_sources",
+        "conditions.forecast_sources_also",
     ];
     for t in catalog.iter() {
         let only_source = t

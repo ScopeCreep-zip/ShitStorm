@@ -53,8 +53,9 @@ pub(super) fn ident(
         .product_icons
         .get(&scene.product_id)
         .and_then(|id| context.icons.get(id));
+    // The title is centred on the band, as R10's wordmark; with the art at
+    // the band's left it keeps the art's width clear on both sides.
     let mut room = BODY_WIDTH;
-    let mut name_center = center;
     if let Some(icon) = icon {
         let scale = 7;
         let height = (icon.height * scale) as i32;
@@ -65,8 +66,7 @@ pub(super) fn ident(
             scale,
         );
         let used = (icon.width * scale) as f32 + 60.0;
-        room -= used;
-        name_center = center + used / 2.0;
+        room -= 2.0 * used;
     }
     let px = p
         .fit(
@@ -78,7 +78,7 @@ pub(super) fn ident(
     p.fits_whole(title, px, room);
     p.text_center(
         title,
-        name_center,
+        center,
         band_top as f32 + band_h as f32 / 2.0 + px * 0.36,
         px,
         TITLE_YELLOW,

@@ -38,12 +38,12 @@ fn today_reason(rows: &[ScopeAssessment], lexicon: &ForecastLexicon) -> Option<S
         .map(|said| said.figure.clone())
 }
 
-/// Characters on one foot row of an R03 panel at the 52 px role.
-const PANEL_CHARS: usize = 17;
+/// Characters on one foot row of an R03 panel at the 52 px role: 16, as
+/// the renderer measured a 17-character row ("TEAMCITY AND MORE") wider
+/// than the panel.
+const PANEL_CHARS: usize = 16;
 /// Foot rows a panel holds under its condition word, its sky stepped down.
 const FOOT_ROWS: usize = 5;
-/// Rows one foot item may take.
-const ITEM_ROWS: usize = 3;
 
 /// An audience's short form on a narrow panel: whole words, never
 /// initials.
@@ -58,44 +58,33 @@ fn short(scope: Scope) -> &'static str {
     }
 }
 
-/// `names` on at most `rows` panel rows: every name, else as many as fit
-/// and how many more beside them ("A, B +2"); a count never stands alone.
-fn named(lead: &str, names: &[String], rows: usize) -> Option<String> {
-    (1..=names.len()).rev().find_map(|shown| {
-        let rest = names.len() - shown;
-        let more = if rest > 0 {
-            format!(" +{rest}")
-        } else {
-            String::new()
-        };
-        let text = format!("{lead}{}{more}", names[..shown].join(", "));
-        crate::display::lines_within(&[&text], PANEL_CHARS, rows).map(|_| text)
-    })
-}
-
-/// Whom a sky is over, by name (user review of the Extended Forecast:
-/// a count of audiences does not say who).
-fn over(scopes: &[Scope], rows: usize) -> Option<String> {
+/// Whom a sky is over, every audience by name (user review of the
+/// Extended Forecast: a count of audiences, or "and more", does not say
+/// who).
+fn over(scopes: &[Scope]) -> Option<String> {
     match scopes {
         [] => None,
         [one] => Some(format!("over {}", one.label())),
         _ if scopes.len() == Scope::ALL.len() => Some("over all audiences".into()),
-        _ => {
-            let names: Vec<String> = scopes.iter().map(|s| short(*s).to_string()).collect();
-            named("", &names, rows)
-        }
+        _ => Some(
+            scopes
+                .iter()
+                .map(|s| short(*s))
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
     }
 }
 
-/// The day's US federal deadlines by product ("US DUE: EXCHANGE SERVER").
-fn deadline_figure(deadlines: &[station_contracts::publication::PatchItem]) -> Option<String> {
-    let mut names: Vec<String> = Vec::new();
-    for item in deadlines {
-        if !names.contains(&item.product) {
-            names.push(item.product.clone());
-        }
-    }
-    named("US due: ", &names, 2)
+/// The figure of a day with US federal deadlines: no names and no count,
+/// since the patch outlook that follows names every product and its date
+/// (docs/08 "Names, not counts").
+pub(crate) const DEADLINES_FIGURE: &str = "US deadlines";
+
+/// Foot rows `text` takes on a panel.
+fn foot_rows(text: &str) -> usize {
+    crate::display::lines_within(&[text], PANEL_CHARS, FOOT_ROWS)
+        .map_or(FOOT_ROWS + 1, |l| l.lines().count())
 }
 
 /// Today's sky: the strongest stated level, credited to the outputs that
@@ -196,7 +185,7 @@ pub fn extended_forecast(
                 figures.splice(0..0, today_reason(&rows, lexicon));
             }
             if !deadlines.is_empty() {
-                figures.extend(deadline_figure(&deadlines));
+                figures.push(DEADLINES_FIGURE.into());
             } else if offset > 0 {
                 figures.push("No deadlines set".into());
             }
@@ -204,14 +193,17 @@ pub fn extended_forecast(
                 figures.push("Patch Tuesday".into());
             }
             figures.truncate(2);
-            let used: usize = figures
-                .iter()
-                .map(|f| {
-                    crate::display::lines_within(&[f], PANEL_CHARS, ITEM_ROWS)
-                        .map_or(ITEM_ROWS, |l| l.lines().count())
-                })
-                .sum();
-            let room = FOOT_ROWS.saturating_sub(used).clamp(1, ITEM_ROWS);
+            // Every audience airs; a figure gives way to them, the last
+            // first, as each figure's matter has its own page.
+            let audience = (class != SkyClass::Unknown)
+                .then(|| over(&scopes))
+                .flatten();
+            let audience_rows = audience.as_deref().map_or(0, foot_rows);
+            while audience_rows + figures.iter().map(|f| foot_rows(f)).sum::<usize>() > FOOT_ROWS {
+                if figures.pop().is_none() {
+                    break;
+                }
+            }
             let style = lexicon.style(class);
             ForecastPanel {
                 day_label: WEEKDAYS[weekday(day)][..3].to_uppercase(),
@@ -219,9 +211,7 @@ pub fn extended_forecast(
                 sky_icon: style.sky.clone(),
                 fallback_icon: style.fallback_icon.clone(),
                 condition: style.label.clone(),
-                audience: (class != SkyClass::Unknown)
-                    .then(|| over(&scopes, room))
-                    .flatten(),
+                audience,
                 figures,
                 credit_ids: credits.ids,
             }
@@ -235,37 +225,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn panel_names_fit_or_count_only_beside_names() {
-        let names = |n: &[&str]| n.iter().map(ToString::to_string).collect::<Vec<_>>();
+    fn a_panel_names_every_audience_never_a_count_or_and_more() {
+        let text = over(&[
+            Scope::Enterprise,
+            Scope::Developer,
+            Scope::InternetInfrastructure,
+            Scope::CriticalInfrastructure,
+            Scope::EmergingTechnology,
+        ])
+        .unwrap();
         assert_eq!(
-            named("US due: ", &names(&["Exchange Server"]), 2).as_deref(),
-            Some("US due: Exchange Server")
+            text,
+            "enterprise, developers, internet infra, critical infra, emerging tech"
         );
-        assert_eq!(
-            named(
-                "US due: ",
-                &names(&[
-                    "Secure Email Gateway",
-                    "BIG-IP APM",
-                    "Linux Kernel",
-                    ".NET Framework"
-                ]),
-                2
-            )
-            .as_deref(),
-            Some("US due: Secure Email Gateway +3")
-        );
-        assert_eq!(
-            over(
-                &[
-                    Scope::Enterprise,
-                    Scope::Developer,
-                    Scope::InternetInfrastructure
-                ],
-                3
-            )
-            .as_deref(),
-            Some("enterprise, developers, internet infra")
-        );
+        assert!(foot_rows(&text) <= FOOT_ROWS, "{text}");
+        assert_eq!(over(&Scope::ALL).as_deref(), Some("over all audiences"));
     }
 }

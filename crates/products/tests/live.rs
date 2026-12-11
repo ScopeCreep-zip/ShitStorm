@@ -188,8 +188,9 @@ fn the_measured_tunisia_outage_airs_beside_the_provider_incidents() {
         })
         .flatten()
         .collect();
-    // The wide view, then the same page framed on Tunisia (docs/08 "Radar").
-    assert_eq!(mapped, ["TN", "TN"], "{:?}", radar.pages);
+    // One page: the renderer opens it wide and zooms in on Tunisia
+    // (docs/08 "Radar zoom").
+    assert_eq!(mapped, ["TN"], "{:?}", radar.pages);
     assert!(
         radar
             .pages

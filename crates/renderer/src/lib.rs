@@ -170,6 +170,9 @@ pub(crate) struct PageContext<'a> {
     /// The block's start: a date in another year carries its year
     /// (`cg::date`).
     pub today_unix: i64,
+    /// A radar page past its zoom frame draws its local view
+    /// (`pages::zoom_frame`).
+    pub zoomed: bool,
 }
 
 /// Hashes a `Debug` rendering without building the string.
@@ -376,7 +379,11 @@ impl Renderer {
             Some((scene_index, page_index)) => {
                 // A cut: the page's first frame is the whole new page, so
                 // old and new facts are never on screen together.
-                let current = self.page(plan, scene_index, page_index);
+                let zoomed = self.world_map.as_ref().is_some_and(|world| {
+                    pages::zoom_frame(world, &plan.scenes[scene_index], page_index)
+                        .is_some_and(|at| frame_in_block >= at)
+                });
+                let current = self.page(plan, (scene_index, page_index), zoomed);
                 out.copy_from_slice(&self.pages[current].data);
                 if !self.reduced_motion {
                     let mut painter = Painter::new(out, WIDTH, HEIGHT, &mut self.fonts);
@@ -398,7 +405,8 @@ impl Renderer {
     }
 
     /// Index of the cached static page, rendering it on a miss.
-    fn page(&mut self, plan: &BlockPlan, scene_index: usize, page_index: usize) -> usize {
+    fn page(&mut self, plan: &BlockPlan, at: (usize, usize), zoomed: bool) -> usize {
+        let (scene_index, page_index) = at;
         let scene = &plan.scenes[scene_index];
         let page = &scene.pages[page_index];
         // The footer makes room for a strip that is on screen during any
@@ -413,8 +421,9 @@ impl Renderer {
         // Everything the static layers depend on.
         let _ = write!(
             hasher,
-            "{}|{}|{}|{}|{:?}|{}|{}|{}|{:?}",
+            "{}|{}|{}|{}|{}|{:?}|{}|{}|{}|{:?}",
             correction_strip,
+            zoomed,
             plan.block_start_unix,
             scene.product_id,
             scene.template,
@@ -457,6 +466,7 @@ impl Renderer {
                 fps: self.fps,
                 correction_strip,
                 today_unix: plan.block_start_unix.cast_signed(),
+                zoomed,
             };
             let mut painter = Painter::new(&mut data, WIDTH, HEIGHT, &mut self.fonts);
             pages::render(&mut painter, &context, plan, scene_index, page_index);
@@ -478,6 +488,7 @@ impl Renderer {
             fps: self.fps,
             correction_strip: false,
             today_unix: now_unix,
+            zoomed: false,
         };
         let mut painter = Painter::new(out, WIDTH, HEIGHT, &mut self.fonts);
         pages::chrome(&mut painter, &context, None, &self.identity.name);

@@ -229,3 +229,30 @@ fn fog_veils_the_tech_subject_and_never_replaces_it() {
         }
     }
 }
+
+#[test]
+fn no_weather_icon_is_cut_off_at_the_top() {
+    // Every sky icon and every subject under weather, each loop frame, at
+    // 48 and 96 px: their top row is clear, so a sun's rays or a cloud's
+    // top lobe end inside the sprite rather than at its edge. The pages
+    // draw them at integer scales, which keep that row clear.
+    let assets = station_renderer::assets::load(&root());
+    let mut checked = 0;
+    for (id, icon) in &assets.icons {
+        let weather =
+            id.starts_with("sky.") || (id.starts_with("blend.") && !id.contains(".plain."));
+        if !weather {
+            continue;
+        }
+        checked += 1;
+        for scale in 1..=4 {
+            let width = icon.width * scale;
+            let top_row_alpha: usize = (0..width)
+                .map(|x| usize::from(icon.rgba[(x / scale) * 4 + 3]))
+                .sum();
+            assert_eq!(top_row_alpha, 0, "{id} at {scale}x touches its top row");
+        }
+    }
+    // 8 skies and 7 subjects under 8 skies, at 48 px and four 96 px frames.
+    assert_eq!(checked, (8 + 7 * 8) * 5);
+}

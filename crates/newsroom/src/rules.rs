@@ -311,10 +311,23 @@ pub fn vendor_scopes(vendor: &str) -> Vec<Scope> {
     out
 }
 
-/// Advisory issuer (registry source id) -> audiences, for the
-/// research-advisory level of the threat outlook only.
-pub fn advisory_source_scopes(source_id: &str) -> &'static [Scope] {
+/// Where CISA files its industrial control system advisories (ICSA) and
+/// its medical device ones (ICSMA) on its site: CISA's own classification
+/// of the advisory, published in the feed item's link.
+const CISA_ICS_PATHS: [&str; 2] = [
+    "https://www.cisa.gov/news-events/ics-advisories/",
+    "https://www.cisa.gov/news-events/ics-medical-advisories/",
+];
+
+/// Advisory issuer (registry source id) and the advisory's link ->
+/// audiences, for the research-advisory level of the threat outlook only.
+pub fn advisory_scopes(source_id: &str, url: Option<&str>) -> &'static [Scope] {
     match source_id {
+        // CISA's industrial control system advisories address the
+        // operators of those systems (docs/08 "Unmonitored audiences").
+        "cisa" if url.is_some_and(|u| CISA_ICS_PATHS.iter().any(|p| u.starts_with(p))) => {
+            &[CriticalInfrastructure, Enterprise]
+        }
         // Industrial product CERT.
         "siemens" => &[CriticalInfrastructure, Enterprise],
         // Desktop and server platform vendor.
@@ -500,7 +513,22 @@ pub fn month_day(date: &str, short: bool) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::kev_action_screen;
+    use super::{CriticalInfrastructure, advisory_scopes, kev_action_screen};
+
+    #[test]
+    fn a_cisa_ics_advisory_reaches_critical_infrastructure_and_an_alert_does_not() {
+        // Live links of 10 December 2026.
+        let ics = "https://www.cisa.gov/news-events/ics-advisories/icsa-26-344-04";
+        let medical = "https://www.cisa.gov/news-events/ics-medical-advisories/icsma-26-344-01";
+        let alert = "https://www.cisa.gov/news-events/alerts/2026/12/10/cisa-adds-four-known-exploited-vulnerabilities-catalog";
+        for url in [ics, medical] {
+            assert!(advisory_scopes("cisa", Some(url)).contains(&CriticalInfrastructure));
+        }
+        assert!(!advisory_scopes("cisa", Some(alert)).contains(&CriticalInfrastructure));
+        assert!(!advisory_scopes("cisa", None).contains(&CriticalInfrastructure));
+        // The path is CISA's, not another issuer's copy of it.
+        assert!(!advisory_scopes("cert_eu", Some(ics)).contains(&CriticalInfrastructure));
+    }
 
     #[test]
     fn a_catalog_action_is_shown_by_its_opening_words_or_not_at_all() {

@@ -60,7 +60,9 @@ const NAME_CHARS: usize = 80;
 const HEADLINE_CHARS: usize = 200;
 const STATEMENT_CHARS: usize = 240;
 const TIP_CHARS: usize = 400;
-/// At most this many source names are read in one attribution.
+/// At most this many source names are read in one sentence; the rest are
+/// named in the sentences after it, never counted or left as "others"
+/// (docs/08 "Names, not counts").
 const MAX_SPOKEN_SOURCES: usize = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,27 +119,6 @@ fn join_list(names: &[String], conjunction: &str) -> String {
     }
 }
 
-fn join_names(names: &[String]) -> String {
-    match names {
-        [a, b, rest @ ..] if names.len() > MAX_SPOKEN_SOURCES => {
-            format!("{a}, {b} and {} other sources", rest.len())
-        }
-        _ => join_list(names, "and"),
-    }
-}
-
-fn join_spoken(names: &[String]) -> String {
-    match names {
-        [a, b, rest @ ..] if names.len() > MAX_SPOKEN_SOURCES => {
-            format!(
-                "{a}, {b} and {} other sources",
-                format::number_words(rest.len() as u64)
-            )
-        }
-        _ => join_list(names, "and"),
-    }
-}
-
 impl Sources {
     fn build(pairs: Vec<(String, String)>, lexicon: &Lexicon) -> Option<Self> {
         let mut display = Vec::new();
@@ -153,11 +134,24 @@ impl Sources {
         (!display.is_empty()).then_some(Sources { display, spoken })
     }
 
+    /// Every name, in one list.
     fn slot(&self) -> Slot {
         Slot {
-            display: join_names(&self.display),
-            spoken: join_spoken(&self.spoken),
+            display: join_list(&self.display, "and"),
+            spoken: join_list(&self.spoken, "and"),
         }
+    }
+
+    /// Every name, `MAX_SPOKEN_SOURCES` to a sentence.
+    fn slots(&self) -> Vec<Slot> {
+        self.display
+            .chunks(MAX_SPOKEN_SOURCES)
+            .zip(self.spoken.chunks(MAX_SPOKEN_SOURCES))
+            .map(|(display, spoken)| Slot {
+                display: join_list(display, "and"),
+                spoken: join_list(spoken, "and"),
+            })
+            .collect()
     }
 
     fn is_only(&self, name: &str) -> bool {
@@ -284,6 +278,20 @@ impl Ctx<'_> {
             chosen: 0,
         });
         true
+    }
+
+    /// The page's opener, naming every source behind its lines: the first
+    /// names in `conditions.forecast_sources`, the rest in whole sentences
+    /// of their own.
+    fn say_sources(&mut self, sources: &Sources) {
+        for (n, slot) in sources.slots().into_iter().enumerate() {
+            let id = if n == 0 {
+                "conditions.forecast_sources"
+            } else {
+                "conditions.forecast_sources_also"
+            };
+            self.say_one(Class::Opener, id, vec![("sources", slot)]);
+        }
     }
 
     fn say_one(&mut self, class: Class, id: &str, slots: Vec<(&str, Slot)>) -> bool {
@@ -496,8 +504,7 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
             if !ids.is_empty()
                 && let Some(sources) = ctx.item_sources(page, &ids)
             {
-                let slots = vec![("sources", sources.slot())];
-                ctx.say_one(Class::Opener, "conditions.forecast_sources", slots);
+                ctx.say_sources(&sources);
             }
             let texts = banner.map(|a| &a.text).into_iter();
             for (n, text) in texts.chain(lines.iter().map(|l| &l.text)).enumerate() {

@@ -6,10 +6,12 @@
 //! source-status or evergreen guidance").
 //!
 //! Statements are never shortened. A statement longer than an entry is
-//! split at sentence, then clause, boundaries into consecutive whole
-//! entries, each ending with its source; a clause that cannot be split
-//! further stays whole. The entry limit counts statements, so a split
-//! statement is never left half on air.
+//! split at sentence ends into consecutive whole entries, each ending with
+//! its source; a sentence longer than an entry stays whole, since a clause
+//! cut at its colon aired as "An exploitation watch for Fortinet
+//! FortiAnalyzer and FortiManager: - The Hacker News" (docs/08 "Whole
+//! sentences"). The entry limit counts statements, so a split statement is
+//! never left half on air.
 
 use crate::forecast::{incident_ticker_text, kev_ticker, ticker_statements};
 use crate::sourced::Credits;
@@ -18,9 +20,9 @@ use crate::{Audience, Compiler, LIMITS};
 /// Evergreen tips on the line when there is nothing to report.
 const TICKER_TIPS: usize = 3;
 
-/// The pieces of `statement` at sentence boundaries, then clause
-/// boundaries, each no longer than `room` characters where a boundary
-/// allows. Joining the pieces with spaces gives the statement back.
+/// The pieces of `statement` at sentence ends, each no longer than `room`
+/// characters where a sentence end allows; a longer sentence is a piece of
+/// its own. Joining the pieces with spaces gives the statement back.
 fn pieces(statement: &str, room: usize) -> Vec<String> {
     let words: Vec<&str> = statement.split_whitespace().collect();
     let len = |ws: &[&str]| ws.iter().map(|w| w.chars().count() + 1).sum::<usize>();
@@ -28,30 +30,21 @@ fn pieces(statement: &str, room: usize) -> Vec<String> {
     let mut start = 0;
     while start < words.len() {
         let rest = &words[start..];
-        if len(rest) <= room + 1 {
-            out.push(rest.join(" "));
-            break;
-        }
-        // The last sentence end, else clause end, that keeps the piece in
-        // room; else the first boundary of either kind at all.
-        let ends = |marks: &[char]| -> Vec<usize> {
-            (1..rest.len())
-                .filter(|&i| rest[i - 1].ends_with(marks))
-                .collect()
-        };
-        let sentence = ends(&['.', '?', '!']);
-        let clause = ends(&[',', ';', ':']);
-        let fitting = |cuts: &[usize]| {
-            cuts.iter()
+        let ends: Vec<usize> = (1..rest.len())
+            .filter(|&i| rest[i - 1].ends_with(['.', '?', '!']))
+            .collect();
+        // The last sentence end that keeps the piece in room; else the
+        // first sentence end; else the rest whole.
+        let cut = if len(rest) <= room + 1 {
+            rest.len()
+        } else {
+            ends.iter()
                 .rev()
                 .copied()
                 .find(|&i| len(&rest[..i]) <= room + 1)
+                .or_else(|| ends.first().copied())
+                .unwrap_or(rest.len())
         };
-        let cut = fitting(&sentence)
-            .or_else(|| fitting(&clause))
-            .or_else(|| sentence.first().copied())
-            .or_else(|| clause.first().copied())
-            .unwrap_or(rest.len());
         out.push(rest[..cut].join(" "));
         start += cut;
     }

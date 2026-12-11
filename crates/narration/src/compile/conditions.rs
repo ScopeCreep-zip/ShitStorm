@@ -131,8 +131,7 @@ pub(super) fn conditions_units(ctx: &mut Ctx<'_>, page: &Page, rows: &[ScopeAsse
         .filter(|r| r.current != CurrentCondition::Unknown || r.outlook != ThreatOutlook::Unknown)
         .collect();
     if let Some(all) = axis_sources(ctx, page, &assessed, |r| &r.credit_ids) {
-        let slots = vec![("sources", all.slot())];
-        ctx.say_one(Class::Opener, "conditions.forecast_sources", slots);
+        ctx.say_sources(&all);
     }
     let lexicon = ForecastLexicon::builtin();
 

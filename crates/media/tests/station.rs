@@ -165,7 +165,7 @@ fn as_aired(state: &Path, n: usize) -> Vec<serde_json::Value> {
 }
 
 #[test]
-fn a_new_revision_takes_over_the_block_on_air_at_a_page_boundary() {
+fn a_new_revision_takes_over_the_block_on_air_at_a_segment_boundary() {
     let design = Design::load(&root()).unwrap();
     let state = temp_state("revision");
     let created = install_publication(&state);

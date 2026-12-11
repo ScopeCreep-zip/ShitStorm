@@ -13,7 +13,7 @@
 //! refused by name, to the product's own pages (`pack`).
 
 use station_contracts::Fallback;
-use station_contracts::publication::{Credit, Scope, ScopeAssessment};
+use station_contracts::publication::{Credit, PatchItem, Scope, ScopeAssessment};
 use station_contracts::scene::{Page, PageBody, RejectedPage};
 
 use crate::pack::is_forecast;
@@ -261,10 +261,7 @@ impl Compiler<'_> {
             if let Some(own) = drafts.iter().position(|d| !lead(d))
                 && let Some(last) = drafts[..own].iter().rposition(is_forecast)
             {
-                let board = drafts[own + 1..]
-                    .iter()
-                    .take_while(|d| matches!(d.body, PageBody::Conditions { .. }))
-                    .count();
+                let board = board_pages(&drafts, own);
                 // The whole board, not only the pages that fit: a board
                 // page pushed off the slot is an audience off the air.
                 let kept = needs[own..=own + board].iter().sum::<u64>();
@@ -420,4 +417,47 @@ impl Compiler<'_> {
             | PageBody::Correction { .. } => None,
         }
     }
+}
+
+/// The pages after the product's own page (`drafts[own]`) kept with it:
+/// the whole conditions board, and the patch outlook up to the page that
+/// brings the last product due on a day the Extended Forecast marks "US
+/// deadlines", since the panel names none of them and leaves every one to
+/// the outlook (docs/08 "Names, not counts").
+fn board_pages(drafts: &[Draft], own: usize) -> usize {
+    let marked: Vec<&str> = drafts[..own]
+        .iter()
+        .filter_map(|d| match &d.body {
+            PageBody::ExtendedForecast { forecast } => Some(&forecast.panels),
+            _ => None,
+        })
+        .flatten()
+        .filter(|p| {
+            p.figures
+                .iter()
+                .any(|f| f == crate::forecast::DEADLINES_FIGURE)
+        })
+        .map(|p| p.date.as_str())
+        .collect();
+    let due = |i: &PatchItem| i.deadline.as_deref().is_some_and(|d| marked.contains(&d));
+    let mut aired: Vec<&str> = match &drafts[own].body {
+        PageBody::Patches { items } => items.iter().map(|i| i.product.as_str()).collect(),
+        _ => Vec::new(),
+    };
+    let mut board = 0;
+    for (index, draft) in drafts[own + 1..].iter().enumerate() {
+        match &draft.body {
+            PageBody::Conditions { .. } => board = index + 1,
+            PageBody::Patches { items } => {
+                for item in items {
+                    if due(item) && !aired.contains(&item.product.as_str()) {
+                        board = index + 1;
+                        aired.push(&item.product);
+                    }
+                }
+            }
+            _ => break,
+        }
+    }
+    board
 }

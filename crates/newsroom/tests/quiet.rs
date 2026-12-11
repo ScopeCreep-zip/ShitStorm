@@ -119,15 +119,18 @@ fn an_audience_without_a_required_status_provider_has_no_coverage() {
     let t = now();
     let cfg = config(&["ioda", "cloudflare_status"]);
     let d = derive_from(&cfg, &[quiet("cloudflare_status", t - MINUTE)], t);
-    for scope in [
-        Scope::Consumer,
-        Scope::CriticalInfrastructure,
-        Scope::EmergingTechnology,
+    // Developers have a registry provider that is not enabled here
+    // (github_status); no source in this registry can monitor the rest.
+    for (scope, reason) in [
+        (Scope::Developer, UnknownReason::NoCoverage),
+        (Scope::Consumer, UnknownReason::NotMonitored),
+        (Scope::CriticalInfrastructure, UnknownReason::NotMonitored),
+        (Scope::EmergingTechnology, UnknownReason::NotMonitored),
     ] {
         let row = assessment(&d, scope);
         assert_eq!(
             (row.current, row.unknown_reason),
-            (CurrentCondition::Unknown, Some(UnknownReason::NoCoverage)),
+            (CurrentCondition::Unknown, Some(reason)),
             "{scope:?}"
         );
     }

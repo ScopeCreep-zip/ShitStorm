@@ -167,13 +167,14 @@ fn world_map_loads_through_its_manifest_and_projects_into_the_panel() {
 #[test]
 fn map_marks_the_country_named_by_its_iso_code_and_nothing_else() {
     let mut renderer = renderer();
+    // Early in the page, before the radar zooms in on its places.
     let marked = frame(
         &mut renderer,
         &map_plan(
             vec![outage("BR", "country", "Brazil", true)],
             "map.timeline",
         ),
-        150,
+        30,
         None,
         NOW,
     );
@@ -185,7 +186,7 @@ fn map_marks_the_country_named_by_its_iso_code_and_nothing_else() {
             vec![outage("XA", "country", "Exampleland", true)],
             "map.timeline",
         ),
-        150,
+        30,
         None,
         NOW,
     );
@@ -209,7 +210,7 @@ fn map_marks_the_country_named_by_its_iso_code_and_nothing_else() {
             vec![outage("BR", "country", "Brazil", false)],
             "map.timeline",
         ),
-        150,
+        30,
         None,
         NOW,
     );
@@ -222,7 +223,7 @@ fn map_marks_the_country_named_by_its_iso_code_and_nothing_else() {
             vec![outage("BR-SP", "region", "Sao Paulo", true)],
             "map.timeline",
         ),
-        150,
+        30,
         None,
         NOW,
     );

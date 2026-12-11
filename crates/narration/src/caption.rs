@@ -7,7 +7,10 @@
 //! the narration compiler and the band agree to the pixel. A caption that
 //! does not fit is split into the fewest consecutive parts that do, broken
 //! at a sentence end where possible, then at a clause boundary, then between
-//! words. Words are never cut and nothing is dropped: identifiers, versions,
+//! words, with the parts as even as those breaks allow. A part never ends on
+//! a colon when any other break serves: "An exploitation watch on
+//! CVE-2026-0342:" alone on the band reads as a sentence with nothing
+//! after it (owner review, docs/08 "Whole sentences"). Words are never cut and nothing is dropped: identifiers, versions,
 //! scope and source names always appear whole, and the parts joined with
 //! single spaces are the approved caption.
 //!
@@ -34,7 +37,10 @@ pub const MIN_CAPTION_PART_MS: u64 = 1500;
 fn break_cost(word: &str, next: Option<&str>) -> u32 {
     if word.ends_with(['.', '?', '!']) {
         0
-    } else if word.ends_with([';', ':', ',']) || matches!(word, "-" | "\u{2014}") {
+    } else if word.ends_with(':') {
+        // What the colon introduces stays with it.
+        3
+    } else if word.ends_with([';', ',']) || matches!(word, "-" | "\u{2014}") {
         1
     } else if matches!(next, Some("-" | "\u{2014}")) {
         // Breaking before a spaced dash keeps the clause it opens together.
@@ -66,11 +72,12 @@ pub fn split(text: &str, fit: &mut dyn CaptionFit) -> Vec<String> {
         }
         *slot = j;
     }
-    // best[j]: (parts, cost, previous break) for words[..j].
-    let mut best: Vec<Option<(usize, u32, usize)>> = vec![None; n + 1];
-    best[0] = Some((0, 0, 0));
+    // best[j]: (parts, cost, longest part in characters, previous break)
+    // for words[..j].
+    let mut best: Vec<Option<(usize, u32, usize, usize)>> = vec![None; n + 1];
+    best[0] = Some((0, 0, 0, 0));
     for i in 0..n {
-        let Some((parts, cost, _)) = best[i] else {
+        let Some((parts, cost, longest, _)) = best[i] else {
             continue;
         };
         for j in i + 1..=reach[i] {
@@ -79,8 +86,14 @@ pub fn split(text: &str, fit: &mut dyn CaptionFit) -> Vec<String> {
             } else {
                 break_cost(words[j - 1], words.get(j).copied())
             };
-            let candidate = (parts + 1, cost + step, i);
-            if best[j].is_none_or(|(p, c, _)| (candidate.0, candidate.1) < (p, c)) {
+            let chars = words[i..j]
+                .iter()
+                .map(|w| w.chars().count() + 1)
+                .sum::<usize>();
+            let candidate = (parts + 1, cost + step, longest.max(chars), i);
+            if best[j]
+                .is_none_or(|(p, c, l, _)| (candidate.0, candidate.1, candidate.2) < (p, c, l))
+            {
                 best[j] = Some(candidate);
             }
         }
@@ -88,7 +101,7 @@ pub fn split(text: &str, fit: &mut dyn CaptionFit) -> Vec<String> {
     let mut bounds = vec![n];
     let mut at = n;
     while at > 0 {
-        let (_, _, previous) = best[at].expect("every word end is reachable one word at a time");
+        let (_, _, _, previous) = best[at].expect("every word end is reachable one word at a time");
         bounds.push(previous);
         at = previous;
     }
@@ -205,5 +218,18 @@ mod tests {
         let parts = split(&format!("a {token} b"), &mut Chars(10));
         assert_eq!(parts, ["a", token.as_str(), "b"]);
         assert_eq!(split("", &mut Chars(10)), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_part_never_ends_on_a_colon_and_parts_are_even() {
+        // A live caption of 10 December 2026, at the band's width in
+        // characters.
+        let text = "An exploitation watch on CVE-2026-0342: CISA added it to the known exploited list on December 10.";
+        let parts = split(text, &mut Chars(60));
+        assert_eq!(parts.len(), 2, "{parts:?}");
+        assert!(parts.iter().all(|p| !p.ends_with(':')), "{parts:?}");
+        assert_eq!(parts.join(" "), text);
+        let (a, b) = (parts[0].chars().count(), parts[1].chars().count());
+        assert!(a.abs_diff(b) <= 12, "{parts:?}");
     }
 }
