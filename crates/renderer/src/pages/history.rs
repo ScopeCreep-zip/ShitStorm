@@ -2,21 +2,25 @@
 //! the 4000 Almanac grammar (R08 lettering, 32 columns, at most seven
 //! lines): a one-fact line naming the window, column heads, named rows
 //! with right-aligned figures for this window and the prior one, and a
-//! closing line. A name too wide for its column takes its row alone and
-//! its figures move to the next row; nothing is cut or abbreviated. Rows
-//! beyond the page's lines are left to the narration's leaders, never
-//! squeezed; the lines a page must keep are refused whole when they do not
-//! fit.
+//! closing line. A table row keeps its label and figures on one line: a
+//! label too wide for its column takes its short form (the vendor's
+//! parenthetical, "HPE"; a shorter condition wording), and only then is
+//! cut at a word. Rows beyond the page's lines are left to the narration's
+//! leaders, never squeezed; the lines a page must keep are refused whole
+//! when they do not fit.
 
 use super::cg::{PERIOD, cell, period_line, period_lines, upper};
 use super::chrome::{LEFT, thousands};
 use super::item::{COLUMN, PITCH};
 use crate::canvas::{CREAM, Painter, Rgb, TITLE_YELLOW, WHITE};
 use station_contracts::publication::{
-    ConditionTime, KevRecord, Named, Period, RecordUnit, WeekPoint,
+    ConditionTime, CurrentCondition, KevRecord, Named, Period, RecordUnit, WeekPoint,
 };
 use station_contracts::scene::{HistoryPage, HistorySubject};
 use station_products::time;
+
+#[cfg(test)]
+mod tests;
 
 /// Right edges of the current and prior figure columns.
 const CURRENT_RIGHT: f32 = LEFT + 23.0 * PITCH;
@@ -33,6 +37,9 @@ struct Row {
     optional: bool,
     /// A row under the line it belongs to starts two columns in.
     indent: bool,
+    /// Shorter labels, preferred in order when the label leaves no room
+    /// for the figures.
+    short: Vec<String>,
 }
 
 fn row(label: impl Into<String>, color: Rgb) -> Row {
@@ -43,6 +50,7 @@ fn row(label: impl Into<String>, color: Rgb) -> Row {
         color,
         optional: false,
         indent: false,
+        short: Vec::new(),
     }
 }
 
@@ -62,7 +70,15 @@ fn figures(label: &str, current: String, prior: Option<String>, optional: bool) 
         color: WHITE,
         optional,
         indent: false,
+        short: Vec::new(),
     }
+}
+
+/// The short form a name carries in its own parenthetical: "Hewlett
+/// Packard Enterprise (HPE)" is "HPE".
+fn short_form(name: &str) -> Option<String> {
+    let (_, inner) = name.trim_end().strip_suffix(')')?.rsplit_once(" (")?;
+    (!inner.is_empty() && !inner.contains(' ')).then(|| inner.to_string())
 }
 
 /// The window as the page dates it: "10 NOV-9 DEC".
@@ -87,8 +103,9 @@ fn prior_cell(prior: Option<u32>) -> String {
 fn named_rows(rows: &[Named]) -> Vec<Row> {
     rows.iter()
         .enumerate()
-        .map(|(i, n)| {
-            figures(
+        .map(|(i, n)| Row {
+            short: short_form(&n.name).into_iter().collect(),
+            ..figures(
                 &n.name,
                 thousands(u64::from(n.current)),
                 Some(prior_cell(n.prior)),
@@ -98,17 +115,34 @@ fn named_rows(rows: &[Named]) -> Vec<Row> {
         .collect()
 }
 
-/// `long` when it fits the 32 columns, else `short`.
-fn fitting(p: &mut Painter, long: String, short: String) -> String {
-    if p.measure(&long, PERIOD.px) <= COLUMN {
-        long
-    } else {
-        short
+/// The label as drawn left of `figure_left`: the label, else its first
+/// short form that fits, else the label cut at the last word that fits.
+fn fitted(p: &mut Painter, r: &Row, figure_left: f32) -> String {
+    let px = PERIOD.px;
+    let mut fits = |text: &str| LEFT + p.measure(text, px) + PITCH <= figure_left;
+    if let Some(text) = std::iter::once(&r.label).chain(&r.short).find(|t| fits(t)) {
+        return text.clone();
     }
+    let words: Vec<&str> = r.label.split(' ').collect();
+    (1..words.len())
+        .rev()
+        .map(|n| words[..n].join(" "))
+        .find(|t| fits(t))
+        .unwrap_or_else(|| {
+            let mut cut = String::new();
+            for ch in r.label.chars() {
+                cut.push(ch);
+                if !fits(&cut) {
+                    cut.pop();
+                    break;
+                }
+            }
+            cut
+        })
 }
 
-/// The lines a row takes: one, or two when its name does not leave room
-/// for its figures; a row without figures wraps to the column.
+/// The lines a row takes: one for a row with figures, its label fitted
+/// beside them; a row without figures wraps to the column.
 fn lines_of(p: &mut Painter, r: &Row) -> Vec<String> {
     let px = PERIOD.px;
     let figure_left = match (&r.current, &r.prior) {
@@ -118,12 +152,7 @@ fn lines_of(p: &mut Painter, r: &Row) -> Vec<String> {
         (None, None) if r.indent => return cell(p.fonts, &r.label, COLUMN - 2.0 * PITCH, 2),
         (None, None) => return cell(p.fonts, &r.label, COLUMN, 2),
     };
-    if LEFT + p.measure(&r.label, px) + PITCH <= figure_left {
-        vec![r.label.clone()]
-    } else {
-        p.fits_whole(&r.label, px, COLUMN);
-        vec![r.label.clone(), String::new()]
-    }
+    vec![fitted(p, r, figure_left)]
 }
 
 /// Lay the rows out on the page's lines and draw them. Optional rows go
@@ -190,18 +219,20 @@ fn heads(name: &str, period: Period) -> Row {
         color: CREAM,
         optional: false,
         indent: false,
+        short: Vec::new(),
     }
 }
 
 fn vendors(p: &mut Painter, page: &HistoryPage, subject: (u32, Option<u32>, &[Named], u32)) {
     let (total, prior_total, rows, ransomware) = subject;
     let span = range(page, p.today_unix);
-    let fact = fitting(
-        p,
-        format!("{span}: {} KEV LISTINGS", thousands(u64::from(total))),
-        format!("{span}: {} LISTINGS", thousands(u64::from(total))),
-    );
-    let mut lines = vec![row(fact, TITLE_YELLOW)];
+    let mut lines = vec![
+        row(
+            format!("{} known exploited listings", thousands(u64::from(total))),
+            TITLE_YELLOW,
+        ),
+        row(span, TITLE_YELLOW),
+    ];
     if total > 0 {
         lines.push(heads("VENDOR", page.period));
         lines.extend(named_rows(rows));
@@ -221,11 +252,7 @@ fn vendors(p: &mut Painter, page: &HistoryPage, subject: (u32, Option<u32>, &[Na
 fn deadlines(p: &mut Painter, page: &HistoryPage, subject: (u32, Option<u32>, &[Named])) {
     let (total, prior_total, rows) = subject;
     let span = range(page, p.today_unix);
-    let fact = fitting(
-        p,
-        format!("US AGENCY DEADLINES {span}"),
-        "US AGENCY DEADLINES".to_string(),
-    );
+    let fact = format!("US agency deadlines {span}");
     let mut lines = vec![row(fact, TITLE_YELLOW), heads("VENDOR", page.period)];
     lines.extend(named_rows(rows));
     lines.push(figures(
@@ -272,7 +299,11 @@ fn records(
     let first = list.first()?;
     let today = p.today_unix;
     let from = super::cg::date(&first.records_from, today).unwrap_or_default();
-    let mut lines = vec![row(format!("KEV records from {from}"), TITLE_YELLOW)];
+    // Two title rows, broken before the date rather than inside it.
+    let mut lines = vec![
+        row("Known exploited records", TITLE_YELLOW),
+        row(format!("since {from}"), TITLE_YELLOW),
+    ];
     for (i, r) in list.iter().enumerate() {
         let head = if i == 0 {
             format!("Most listings in a {}", r.unit.noun())
@@ -282,14 +313,19 @@ fn records(
         lines.push(row(head, CREAM));
         lines.push(under(record_line(r, today)));
     }
-    lines.push(row(
-        format!(
-            "Last {}: {}",
-            length(page.period).to_lowercase(),
-            thousands(u64::from(total))
-        ),
-        CREAM,
-    ));
+    // The window's figures close the page when lines allow; the records
+    // are the subject and stay.
+    lines.push(Row {
+        optional: true,
+        ..row(
+            format!(
+                "Last {}: {} listings",
+                length(page.period).to_lowercase(),
+                thousands(u64::from(total))
+            ),
+            CREAM,
+        )
+    });
     if let Some(n) = leader {
         let mut led = under(format!("{} led with {}", n.name, n.current));
         led.optional = true;
@@ -309,7 +345,7 @@ fn chart(
     (total, prior, catalog): (u32, Option<u32>, u32),
 ) {
     p.text(
-        "KEV LISTINGS PER WEEK",
+        "KNOWN EXPLOITED LISTINGS PER WEEK",
         LEFT,
         super::chrome::TOP + 34.0,
         super::chrome::SMALL_PX,
@@ -353,6 +389,11 @@ fn held_label(t: &ConditionTime) -> &'static str {
     }
 }
 
+/// A shorter wording where the board's label leaves no room for the days.
+fn held_short(t: &ConditionTime) -> Option<&'static str> {
+    (t.condition == Some(CurrentCondition::NoWidespreadHarmEstablished)).then_some("No wide harm")
+}
+
 fn station(p: &mut Painter, scope_label: &str, subject: (u32, u32, &str, &[ConditionTime])) {
     let (recorded, window, from, held) = subject;
     let mut lines = vec![row(format!("{scope_label}: station record"), TITLE_YELLOW)];
@@ -370,6 +411,7 @@ fn station(p: &mut Painter, scope_label: &str, subject: (u32, u32, &str, &[Condi
                 color: WHITE,
                 optional: false,
                 indent: false,
+                short: held_short(t).map(upper).into_iter().collect(),
             });
         }
     }
