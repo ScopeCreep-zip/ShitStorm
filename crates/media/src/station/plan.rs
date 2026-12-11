@@ -127,6 +127,9 @@ pub(super) struct Prepared {
     /// `bulletin:<id>` and `correction:<id>` of the publication compiled
     /// in, to tell a new urgent item from one already on air.
     pub urgent: Vec<String>,
+    /// `Publication::content_digest` of the publication compiled in, to
+    /// tell a revision that airs nothing new from one that does.
+    pub content: Option<String>,
     /// Absolute sample of the block's first frame.
     pub block_start_sample: u64,
     pub samples_per_frame: u64,
@@ -282,6 +285,7 @@ impl Prepared {
             before: None,
             takeover: None,
             urgent: Vec::new(),
+            content: None,
             block_start_sample: start.0,
             samples_per_frame: start.1,
             clips: Mutex::new(Arc::new(Vec::new())),

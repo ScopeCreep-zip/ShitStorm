@@ -9,6 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 mod briefs;
+mod content;
 mod correction;
 mod guidance;
 mod history;

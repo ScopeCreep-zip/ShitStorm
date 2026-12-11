@@ -51,7 +51,7 @@ impl Pipeline {
     pub fn publish(&mut self, cfg: &Config, at: i64) -> Publication {
         match publish::publish(cfg, &self.state, &mut self.store, at).unwrap() {
             PublishOutcome::Published(p) => *p,
-            PublishOutcome::Paused => panic!("unexpectedly paused"),
+            other => panic!("unexpectedly {other:?}"),
         }
     }
 }

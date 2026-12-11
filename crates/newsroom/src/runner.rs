@@ -16,7 +16,6 @@ use crate::error::{Error, Result};
 use crate::export::{self, ExportOutcome};
 use crate::ingest;
 use crate::publish::{self, PublishOutcome};
-use crate::rules;
 use crate::store::Store;
 use crate::timeutil::HOUR;
 
@@ -87,7 +86,8 @@ pub struct Runner {
     last_prune: i64,
     was_paused: bool,
     /// Inputs applied while paused stay pending; so do any applied before a
-    /// restart, hence the first pass always publishes.
+    /// restart, hence the first pass always derives. It publishes only if
+    /// that changes what airs or the publication on air is due for refresh.
     pending: bool,
     /// Stale flag last written to `export/airing.json`.
     airing_stale: Option<bool>,
@@ -144,7 +144,7 @@ impl Runner {
         let expiring = store
             .latest_publication()?
             .as_ref()
-            .is_none_or(|p| now >= p.valid_until_unix - rules::REFRESH_MARGIN);
+            .is_none_or(|p| publish::due_for_refresh(p, now));
         if publish::paused(state) {
             if !self.was_paused {
                 eprintln!("publish: paused by control/pause-publication");
@@ -153,9 +153,12 @@ impl Runner {
         } else {
             self.was_paused = false;
             if self.pending || expiring {
-                log_publish(&publish::publish(cfg, state, store, now)?);
+                let outcome = publish::publish_if_changed(cfg, state, store, now)?;
+                log_publish(&outcome);
                 self.pending = false;
-                self.airing_stale = Some(false);
+                if matches!(outcome, PublishOutcome::Published(_)) {
+                    self.airing_stale = Some(false);
+                }
             }
         }
         Ok(())
@@ -180,5 +183,8 @@ pub fn log_publish(outcome: &PublishOutcome) {
             eprintln!("publish: revision {} {}", p.revision, p.publication_id);
         }
         PublishOutcome::Paused => eprintln!("publish: paused by control/pause-publication"),
+        PublishOutcome::Unchanged { standing } => {
+            eprintln!("publish: nothing on air changes; revision {standing} stands");
+        }
     }
 }

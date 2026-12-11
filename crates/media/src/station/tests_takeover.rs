@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use station_audio::{SpeechBus, SpeechClip};
-use station_contracts::publication::NewsItem;
+use station_contracts::publication::{NewsItem, Publication};
 use station_contracts::scene::{AiredVariant, PageBody, Substitution};
 use station_narration::SpeechCache;
 use station_narration::tts::KeyParams;
@@ -14,7 +14,7 @@ use station_narration::tts::KeyParams;
 use super::aired::{FrameNotes, PageTracker, record};
 use super::credit::TickerCredit;
 use super::plan::{Prepared, Variant, expired_pages};
-use super::schedule::Inputs;
+use super::schedule::{Inputs, PUBLICATION_PATH, Schedule};
 use super::tests::{BLOCK, BLOCK_SAMPLES, SPF, cue, plan, prepared, variant};
 
 fn records(
@@ -329,5 +329,81 @@ fn caption_parts_follow_the_measured_clip_once_it_loads() {
     assert_eq!(p.caption_at(live, compiled_switch).as_ref(), Some(&first));
     // The fallback variant's captions are never re-timed.
     assert_eq!(p.caption_at(&p.fallback, compiled_switch), None);
+    let _ = std::fs::remove_dir_all(&state);
+}
+
+/// A schedule over the pod's revision 2678 (`live-rev2678.json`), with
+/// `valid_for` seconds of validity from the start of the block on air and
+/// that block and the next prepared. Returns the block on air.
+fn on_air_schedule(state: &Path, valid_for: i64) -> (Schedule, Publication, u64) {
+    let _ = std::fs::remove_dir_all(state);
+    let text =
+        std::fs::read_to_string(repo().join("crates/products/tests/fixtures/live-rev2678.json"))
+            .unwrap();
+    let mut publication: Publication = serde_json::from_str(&text).unwrap();
+    let inputs = inputs(state);
+    let block_seconds = u64::from(inputs.design.flavor.block_seconds);
+    let block = publication.created_unix.cast_unsigned() / block_seconds + 1;
+    publication.valid_until_unix = (block * block_seconds).cast_signed() + valid_for;
+    let path = state.join(PUBLICATION_PATH);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, serde_json::to_vec(&publication).unwrap()).unwrap();
+    let frames = inputs.frames_per_block();
+    let schedule = Schedule::new(inputs, frames);
+    schedule
+        .on_air
+        .store(block * frames + 30, std::sync::atomic::Ordering::Relaxed);
+    schedule.ensure(block);
+    schedule.ensure(block + 1);
+    (schedule, publication, block)
+}
+
+/// The next revision of `p`, twenty seconds later: new stamps, a later
+/// last success for one source, the same content.
+fn refreshed(p: &Publication) -> Publication {
+    let mut next = p.clone();
+    next.revision += 1;
+    next.publication_id = format!("pub-{}", next.revision);
+    next.created_unix += 20;
+    next.valid_until_unix += 20;
+    let health = &mut next.views.source_health[0];
+    health.last_success_unix = Some(health.last_success_unix.unwrap_or(0) + 20);
+    next
+}
+
+#[test]
+fn a_revision_that_airs_nothing_new_keeps_the_plan_and_a_changed_one_takes_over() {
+    let state = std::env::temp_dir().join(format!("station-kept-{}", std::process::id()));
+    let (schedule, on_air, block) = on_air_schedule(&state, 1800);
+    let (current, next) = (
+        schedule.get(block).unwrap(),
+        schedule.get(block + 1).unwrap(),
+    );
+
+    let same = refreshed(&on_air);
+    schedule.revise(&same);
+    assert!(Arc::ptr_eq(&schedule.get(block).unwrap(), &current));
+    assert!(Arc::ptr_eq(&schedule.get(block + 1).unwrap(), &next));
+
+    let mut changed = refreshed(&same);
+    changed.views.news.clear();
+    schedule.revise(&changed);
+    let taken = schedule.get(block).unwrap();
+    assert!(!Arc::ptr_eq(&taken, &current));
+    assert_eq!(taken.takeover, Some(Substitution::RevisionTakeover));
+    assert_eq!(taken.live.plan.publication_revision, Some(changed.revision));
+    let _ = std::fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_plan_that_lapses_inside_its_block_is_compiled_again_from_the_same_content() {
+    let state = std::env::temp_dir().join(format!("station-lapse-{}", std::process::id()));
+    let (schedule, on_air, block) = on_air_schedule(&state, 300);
+    let current = schedule.get(block).unwrap();
+    let same = refreshed(&on_air);
+    schedule.revise(&same);
+    let taken = schedule.get(block).unwrap();
+    assert!(!Arc::ptr_eq(&taken, &current));
+    assert_eq!(taken.live.plan.publication_revision, Some(same.revision));
     let _ = std::fs::remove_dir_all(&state);
 }

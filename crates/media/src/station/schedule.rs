@@ -27,6 +27,20 @@ const MAX_PUBLICATION_BYTES: u64 = 8 * 1024 * 1024;
 /// Prepared blocks kept in memory (previous, current, next).
 const KEEP_BLOCKS: usize = 3;
 
+/// `publication`'s content digest; `None`, logged, when it cannot be
+/// computed, so the revision is compiled as if it changed.
+fn content_digest(publication: &Publication) -> Option<String> {
+    publication
+        .content_digest()
+        .inspect_err(|err| {
+            eprintln!(
+                "station: revision {}: no content digest ({err}); compiling it",
+                publication.revision
+            );
+        })
+        .ok()
+}
+
 /// Everything the planner needs to compile and voice a block.
 pub(super) struct Inputs {
     pub design: Design,
@@ -150,6 +164,7 @@ impl Inputs {
         );
         prepared.expired_pages = expired;
         prepared.urgent = urgent_ids(publication);
+        prepared.content = publication.and_then(content_digest);
         if let Some(cache) = &self.speech {
             prepared.keys = prepared
                 .live
@@ -260,10 +275,17 @@ impl Schedule {
     /// the next eligible boundary after it). The next block is replaced
     /// whole. Old-revision speech after the takeover is faded or dropped and
     /// its queued requests withdrawn.
+    ///
+    /// A revision that airs what the block's plan was compiled from
+    /// (`Publication::content_digest`), while that plan stays valid to the
+    /// block's end, is not compiled: the plan airs on, and the as-aired log
+    /// keeps naming the revision it was compiled from (docs/08 "Revision
+    /// churn").
     pub fn revise(&self, publication: &Publication) {
         let fps = self.inputs.fps;
         let on_air = self.on_air.load(Ordering::Relaxed);
         let current = on_air / self.frames_per_block;
+        let content = content_digest(publication);
         for block_index in [current, current + 1] {
             let Some(old) = self.get(block_index) else {
                 continue;
@@ -272,6 +294,19 @@ impl Schedule {
             if top.live.plan.publication_id.as_deref() == Some(publication.publication_id.as_str())
                 && top.live.plan.publication_revision == Some(publication.revision)
             {
+                continue;
+            }
+            // A plan compiled without its publication (one already
+            // expired) is never kept for a revision that is current.
+            if let Some(kept) = top.live.plan.publication_revision
+                && content.is_some()
+                && top.content == content
+                && top.live_until >= self.frames_per_block
+            {
+                eprintln!(
+                    "station: revision {}: nothing on air changes, kept plan of revision {kept} in block {block_index}",
+                    publication.revision
+                );
                 continue;
             }
             let previous = block_index.checked_sub(1).and_then(|b| self.get(b));

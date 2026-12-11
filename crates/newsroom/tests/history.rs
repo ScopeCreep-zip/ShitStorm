@@ -64,7 +64,7 @@ fn publish_at(store: &mut Store, state: &Path, as_of: i64) {
     let cfg = config(&[]);
     match publish::publish(&cfg, state, store, as_of).unwrap() {
         PublishOutcome::Published(_) => {}
-        PublishOutcome::Paused => panic!("unexpectedly paused"),
+        other => panic!("unexpectedly {other:?}"),
     }
 }
 

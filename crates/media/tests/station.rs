@@ -180,6 +180,10 @@ fn a_new_revision_takes_over_the_block_on_air_at_a_segment_boundary() {
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     let revision = publication["revision"].as_u64().unwrap();
     publication["revision"] = (revision + 1).into();
+    // A story leaves the news: a revision that only renumbers airs
+    // nothing new and keeps the plan (`station::tests_takeover`
+    // `a_revision_that_airs_nothing_new_keeps_the_plan_and_a_changed_one_takes_over`).
+    publication["views"]["news"].as_array_mut().unwrap().pop();
     std::thread::sleep(std::time::Duration::from_millis(1_100));
     std::fs::write(&path, serde_json::to_vec(&publication).unwrap()).unwrap();
     // The planner polls once a second; wait (holding the first frame on

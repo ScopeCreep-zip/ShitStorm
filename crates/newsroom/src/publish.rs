@@ -30,6 +30,19 @@ pub enum PublishOutcome {
     Published(Box<Publication>),
     /// `control/pause-publication` exists; nothing was written.
     Paused,
+    /// The derivation airs what revision `standing` airs, apart from the
+    /// fields a refresh alone moves (`Publication::content_digest`), and
+    /// that revision is not yet due for refresh; nothing was written.
+    Unchanged {
+        standing: u64,
+    },
+}
+
+/// The publication on air must be replaced by now: `REFRESH_MARGIN` before
+/// it lapses, so playout never airs past `valid_until` while the newsroom
+/// runs (02 "Publish immutable approved snapshots, including … expiry").
+pub fn due_for_refresh(publication: &Publication, now: i64) -> bool {
+    now >= publication.valid_until_unix - rules::REFRESH_MARGIN
 }
 
 /// Assemble a publication. The id is a hash of the content, so identical
@@ -141,6 +154,29 @@ pub fn publish(
     store: &mut Store,
     as_of: i64,
 ) -> Result<PublishOutcome> {
+    publish_when(cfg, state, store, as_of, false)
+}
+
+/// Derive at `as_of` and publish the next revision only if it airs
+/// something the latest one does not, or the latest is due for refresh
+/// (docs/08 "Revision churn"). A source turning stale or fresh changes
+/// `source_health` and the items it supports, so it still publishes.
+pub fn publish_if_changed(
+    cfg: &Config,
+    state: &Path,
+    store: &mut Store,
+    as_of: i64,
+) -> Result<PublishOutcome> {
+    publish_when(cfg, state, store, as_of, true)
+}
+
+fn publish_when(
+    cfg: &Config,
+    state: &Path,
+    store: &mut Store,
+    as_of: i64,
+    only_if_changed: bool,
+) -> Result<PublishOutcome> {
     if paused(state) {
         return Ok(PublishOutcome::Paused);
     }
@@ -153,6 +189,15 @@ pub fn publish(
     let derived = derive(cfg, &snapshot, &prior);
     let revision = store.latest_revision()? + 1;
     let publication = build(cfg, &derived, revision, as_of)?;
+    if only_if_changed
+        && let Some(latest) = store.latest_publication()?
+        && !due_for_refresh(&latest, as_of)
+        && latest.content_digest()? == publication.content_digest()?
+    {
+        return Ok(PublishOutcome::Unchanged {
+            standing: latest.revision,
+        });
+    }
     // Commit first: the database is the record; files follow and can be
     // rewritten from it by `reconcile`.
     store.commit_publication(
