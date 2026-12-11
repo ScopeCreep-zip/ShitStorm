@@ -8,6 +8,8 @@ pub mod gdelt;
 pub mod github_advisory;
 pub mod ioda;
 pub mod kev;
+pub mod nvd;
+pub mod osv;
 pub mod radar;
 pub mod status_feed;
 pub mod statuspage;

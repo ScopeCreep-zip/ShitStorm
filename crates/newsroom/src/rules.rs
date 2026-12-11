@@ -8,7 +8,7 @@ use station_contracts::publication::{Scope, Urgency};
 use crate::config::Source;
 use crate::timeutil::{DAY, HOUR, MINUTE, parse_date};
 
-pub const RULESET_VERSION: &str = "newsroom-rules-4";
+pub const RULESET_VERSION: &str = "newsroom-rules-5";
 
 // ---- list bounds -----------------------------------------------------------
 pub const MAX_VULNERABILITY_CARDS: usize = 12;
@@ -162,184 +162,14 @@ pub fn evidence_max_age(source: &Source, payload: &Payload) -> i64 {
     }
 }
 
-// ---- scope mapping ---------------------------------------------------------
+// ---- scope mapping: `scopes.rs` --------------------------------------------
 
-use Scope::{
-    Consumer, CriticalInfrastructure, Developer, EmergingTechnology, Enterprise,
-    InternetInfrastructure,
+mod scopes;
+
+pub use scopes::{
+    advisory_scopes, incident_scopes, outage_scopes, product_scopes, reports_component_status,
+    status_coverage_scopes, vendor_scopes,
 };
-
-/// Status provider (registry source id) -> audiences its incidents concern.
-/// A provider appears under `Consumer` only if the public uses it directly.
-const STATUS_PROVIDER_SCOPES: &[(&str, &[Scope])] = &[
-    // CDN / edge networks: carry other organisations' traffic.
-    ("cloudflare_status", &[InternetInfrastructure, Enterprise]),
-    ("fastly", &[InternetInfrastructure, Enterprise]),
-    // Hyperscale clouds: hosting for businesses and for developer workloads.
-    ("gcp", &[InternetInfrastructure, Enterprise, Developer]),
-    ("aws", &[InternetInfrastructure, Enterprise, Developer]),
-    ("azure", &[InternetInfrastructure, Enterprise, Developer]),
-    // Source hosting and CI used by engineering teams.
-    ("github_status", &[Developer, Enterprise]),
-    // Package registry: build and install pipelines.
-    ("npm", &[Developer]),
-    // Work-tracking and collaboration suite.
-    ("atlassian_status", &[Enterprise, Developer]),
-    // Workforce identity provider.
-    ("okta", &[Enterprise]),
-    // Payments: businesses integrate it, shoppers meet it at checkout, so it
-    // is the one consumer-facing provider in the current registry.
-    ("stripe", &[Enterprise, Consumer]),
-    // AI model provider (Claude apps and API), a station addition: the one
-    // emerging-technology status page whose incidents state component
-    // status (docs/08 "Unmonitored audiences"). Emerging technology only:
-    // to enterprises and developers it is one vendor among many.
-    ("anthropic_status", &[EmergingTechnology]),
-];
-
-/// Any other status provider: the baseline mapping.
-const STATUS_DEFAULT_SCOPES: &[Scope] = &[InternetInfrastructure, Enterprise];
-
-pub fn status_provider_scopes(source_id: &str) -> &'static [Scope] {
-    STATUS_PROVIDER_SCOPES
-        .iter()
-        .find(|(id, _)| *id == source_id)
-        .map_or(STATUS_DEFAULT_SCOPES, |(_, s)| *s)
-}
-
-/// Measured connectivity outage (entity type) -> audiences.
-pub fn outage_scopes(entity_type: &str) -> &'static [Scope] {
-    match entity_type {
-        // Loss of connectivity for a whole geography reaches the public and
-        // the businesses there as well as the network itself.
-        "country" | "region" => &[InternetInfrastructure, Consumer, Enterprise],
-        // One network (ASN): who depends on it is not known, so only the
-        // network layer is asserted.
-        _ => &[InternetInfrastructure],
-    }
-}
-
-/// Whether a status provider's adapter states a phase and each affected
-/// component's status, so its incidents can establish observed harm: only
-/// such a provider belongs to an audience's required-source set (docs/08
-/// "No new reports"). The status feeds (RSS, Atom) and Google Cloud state
-/// no component status.
-pub fn reports_component_status(adapter: &str) -> bool {
-    adapter == "statuspage"
-}
-
-/// Vendor name (exact match after lower-casing and trimming) -> additional
-/// audiences for a vulnerability. Every vulnerability is relevant to
-/// `Enterprise`; this table only adds scopes. Unknown vendors add nothing.
-const VENDOR_SCOPES: &[(Scope, &[&str])] = &[
-    // Devices and software the public runs directly.
-    (
-        Consumer,
-        &[
-            "apple", "google", "mozilla", "samsung", "whatsapp", "android", "d-link", "tp-link",
-            "netgear",
-        ],
-    ),
-    // Build, source-control and delivery tooling.
-    (
-        Developer,
-        &[
-            "gitlab",
-            "github",
-            "jetbrains",
-            "jenkins",
-            "atlassian",
-            "docker",
-            "kubernetes",
-            "npm",
-            "sonatype",
-            "jfrog",
-        ],
-    ),
-    // Industrial control and operational technology vendors.
-    (
-        CriticalInfrastructure,
-        &[
-            "siemens",
-            "schneider electric",
-            "rockwell automation",
-            "mitsubishi electric",
-            "abb",
-            "honeywell",
-            "moxa",
-            "advantech",
-            "delta electronics",
-            "omron",
-        ],
-    ),
-    // Network edge, routing, VPN and DNS equipment.
-    (
-        InternetInfrastructure,
-        &[
-            "cisco",
-            "juniper",
-            "juniper networks",
-            "fortinet",
-            "palo alto networks",
-            "f5",
-            "citrix",
-            "ivanti",
-            "sonicwall",
-            "mikrotik",
-            "arista",
-            "isc",
-            "zyxel",
-            "check point",
-            "barracuda networks",
-        ],
-    ),
-    // AI platforms and accelerators.
-    (
-        EmergingTechnology,
-        &["openai", "anthropic", "nvidia", "hugging face", "langchain"],
-    ),
-];
-
-pub fn vendor_scopes(vendor: &str) -> Vec<Scope> {
-    let v = vendor.trim().to_lowercase();
-    let mut out = vec![Enterprise];
-    for (scope, vendors) in VENDOR_SCOPES {
-        if vendors.contains(&v.as_str()) && !out.contains(scope) {
-            out.push(*scope);
-        }
-    }
-    out
-}
-
-/// Where CISA files its industrial control system advisories (ICSA) and
-/// its medical device ones (ICSMA) on its site: CISA's own classification
-/// of the advisory, published in the feed item's link.
-const CISA_ICS_PATHS: [&str; 2] = [
-    "https://www.cisa.gov/news-events/ics-advisories/",
-    "https://www.cisa.gov/news-events/ics-medical-advisories/",
-];
-
-/// Advisory issuer (registry source id) and the advisory's link ->
-/// audiences, for the research-advisory level of the threat outlook only.
-pub fn advisory_scopes(source_id: &str, url: Option<&str>) -> &'static [Scope] {
-    match source_id {
-        // CISA's industrial control system advisories address the
-        // operators of those systems (docs/08 "Unmonitored audiences").
-        "cisa" if url.is_some_and(|u| CISA_ICS_PATHS.iter().any(|p| u.starts_with(p))) => {
-            &[CriticalInfrastructure, Enterprise]
-        }
-        // Industrial product CERT.
-        "siemens" => &[CriticalInfrastructure, Enterprise],
-        // Desktop and server platform vendor.
-        "msrc" => &[Enterprise, Consumer],
-        // Server and developer distribution.
-        "ubuntu" => &[Enterprise, Developer],
-        // Package ecosystems.
-        "github_advisories" | "osv" => &[Developer],
-        // National CERTs and everything else: organisational defenders.
-        _ => &[Enterprise],
-    }
-}
 
 // ---- bulletins -------------------------------------------------------------
 
@@ -348,7 +178,7 @@ pub fn advisory_scopes(source_id: &str, url: Option<&str>) -> &'static [Scope] {
 /// the audience the issuer addresses. CISA Emergency Directives bind federal
 /// civilian agencies' networks: organisational defenders.
 pub const BULLETIN_ALLOW_LIST: &[(&str, &str, Scope)] =
-    &[("cisa", "Emergency Directive", Enterprise)];
+    &[("cisa", "Emergency Directive", Scope::Enterprise)];
 
 // ---- recommendations -------------------------------------------------------
 
@@ -513,22 +343,7 @@ pub fn month_day(date: &str, short: bool) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CriticalInfrastructure, advisory_scopes, kev_action_screen};
-
-    #[test]
-    fn a_cisa_ics_advisory_reaches_critical_infrastructure_and_an_alert_does_not() {
-        // Live links of 10 December 2026.
-        let ics = "https://www.cisa.gov/news-events/ics-advisories/icsa-26-344-04";
-        let medical = "https://www.cisa.gov/news-events/ics-medical-advisories/icsma-26-344-01";
-        let alert = "https://www.cisa.gov/news-events/alerts/2026/12/10/cisa-adds-four-known-exploited-vulnerabilities-catalog";
-        for url in [ics, medical] {
-            assert!(advisory_scopes("cisa", Some(url)).contains(&CriticalInfrastructure));
-        }
-        assert!(!advisory_scopes("cisa", Some(alert)).contains(&CriticalInfrastructure));
-        assert!(!advisory_scopes("cisa", None).contains(&CriticalInfrastructure));
-        // The path is CISA's, not another issuer's copy of it.
-        assert!(!advisory_scopes("cert_eu", Some(ics)).contains(&CriticalInfrastructure));
-    }
+    use super::kev_action_screen;
 
     #[test]
     fn a_catalog_action_is_shown_by_its_opening_words_or_not_at_all() {

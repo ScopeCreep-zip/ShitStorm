@@ -82,10 +82,12 @@ impl<'a> Deriver<'a> {
             }
             (None, _) => {
                 // Without a CVE Program record the score is not known to be
-                // absent: the record is asked for (`lookups`).
+                // absent: the record is asked for (`lookups`). NVD's record
+                // holds only NVD's own scores, so it is not that record.
                 let held = recs.iter().any(|o| {
                     self.cfg.source(&o.obs.source_id).is_some_and(|s| {
-                        rules::class_for_role(&s.role) == rules::SourceClass::CveRecords
+                        s.role != "severity enrichment"
+                            && rules::class_for_role(&s.role) == rules::SourceClass::CveRecords
                     })
                 });
                 card.cvss_unknown = Some(if held {

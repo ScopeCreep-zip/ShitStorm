@@ -172,7 +172,8 @@ pub fn publish(
 }
 
 /// Ask the broker for the CVE Program record of every card on air that
-/// has none (`ScoreUnknown::NotRetrieved`).
+/// has none (`ScoreUnknown::NotRetrieved`), and for every card's CVE from
+/// the enrichment sources (NIST NVD, OSV).
 pub fn write_lookups(state: &Path, publication: &Publication) -> Result<()> {
     let lookups = CveLookups {
         version: CVE_LOOKUPS_VERSION,
@@ -181,6 +182,13 @@ pub fn write_lookups(state: &Path, publication: &Publication) -> Result<()> {
             .vulnerabilities
             .iter()
             .filter(|c| c.cvss_unknown == Some(ScoreUnknown::NotRetrieved))
+            .map(|c| c.cve_id.clone())
+            .take(CVE_LOOKUPS_MAX)
+            .collect(),
+        enrich_ids: publication
+            .views
+            .vulnerabilities
+            .iter()
             .map(|c| c.cve_id.clone())
             .take(CVE_LOOKUPS_MAX)
             .collect(),

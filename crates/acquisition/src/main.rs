@@ -137,6 +137,7 @@ fn main() -> ExitCode {
             }
             Outcome::NotModified => "not modified".to_string(),
             Outcome::Unchanged => "unchanged".to_string(),
+            Outcome::NotHeld => "no record held".to_string(),
             Outcome::Failed { kind, detail, .. } => {
                 failed = true;
                 format!("failed ({kind}): {detail}")

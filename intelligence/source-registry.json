@@ -188,16 +188,20 @@
     {
       "id": "nvd",
       "url": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+      "lookup": {
+        "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={id}",
+        "allowed_origin": "https://services.nvd.nist.gov",
+        "adapter": "nvd",
+        "accept": [
+          "application/json"
+        ],
+        "spacing_seconds": 6
+      },
       "method": "GET",
       "adapter": "nvd",
       "poll_minutes": 120,
       "role": "severity enrichment",
-      "auth": "optional key",
-      "credential": {
-        "required": false,
-        "header": "apiKey",
-        "prefix": ""
-      },
+      "auth": "none",
       "activation": "onboarding",
       "publication_rights": "review required",
       "live_enabled": false,
@@ -208,7 +212,7 @@
         "application/json"
       ],
       "endpoint_status": "needs_parameters",
-      "endpoint_note": "needs lastModStartDate/lastModEndDate windows and pagination; no parser yet; NVD relays CNA and CISA-ADP data (metrics.ssvcV203, affected): a relay, never independent corroboration; only metrics whose source is nvd@nist.gov are NVD-authored",
+      "endpoint_note": "the base URL is a search over every CVE and is never polled; the station asks for each card's CVE by cveId (lookup), keyless, one request per 6 s (NVD's public limit is 5 requests in a rolling 30 s without a key); NVD relays CNA and CISA-ADP data (metrics.ssvcV203, affected): a relay, never independent corroboration; only metrics whose source is nvd@nist.gov are NVD-authored and kept (docs/08 \"Keyless sources\")",
       "attribution": {
         "display_name": "NIST NVD",
         "spoken_name": "NIST NVD",
@@ -226,15 +230,23 @@
         "documentation": "https://nvd.nist.gov/developers/vulnerabilities",
         "verification": "documented contract or candidate; actual response bytes and rights not validated",
         "publication_mode": "held_pending_onboarding",
-        "fixture": "nvd.json"
+        "fixture": "nvd_CVE-2025-3248.json"
       },
       "rights_profile": "noncommercial-public",
       "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
     },
     {
       "id": "osv",
-      "url": "https://api.osv.dev/v1/querybatch",
-      "method": "POST",
+      "url": "https://api.osv.dev/v1/vulns",
+      "lookup": {
+        "url": "https://api.osv.dev/v1/vulns/{id}",
+        "allowed_origin": "https://api.osv.dev",
+        "adapter": "osv",
+        "accept": [
+          "application/json"
+        ]
+      },
+      "method": "GET",
       "adapter": "osv",
       "poll_minutes": 1440,
       "role": "affected packages",
@@ -249,7 +261,7 @@
         "application/json"
       ],
       "endpoint_status": "needs_parameters",
-      "endpoint_note": "POST with a bounded package/version query body; no request builder or parser yet",
+      "endpoint_note": "the querybatch POST needs package versions the station does not hold; the station asks for each card's CVE with GET /v1/vulns/{id} (lookup), keyless; OSV answers 404 for a CVE no package ecosystem lists (docs/08 \"Keyless sources\")",
       "attribution": {
         "display_name": "OSV",
         "spoken_name": "OSV",
@@ -264,12 +276,12 @@
       "integration": {
         "contract": "osv",
         "stage": "M3",
-        "method": "POST",
+        "method": "GET",
         "freshness_hours": 72,
-        "documentation": "https://google.github.io/osv.dev/post-v1-querybatch/",
+        "documentation": "https://google.github.io/osv.dev/get-v1-vulns/",
         "verification": "documented contract or candidate; actual response bytes and rights not validated",
         "publication_mode": "held_pending_onboarding",
-        "fixture": null
+        "fixture": "osv_GHSA-rvqx-wpfh-mfx7.json"
       },
       "rights_profile": "noncommercial-public",
       "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
@@ -342,7 +354,7 @@
         "application/json"
       ],
       "endpoint_status": "not_pollable",
-      "endpoint_note": "base path of a per-package lookup service, not a pollable document",
+      "endpoint_note": "base path of a per-package lookup service, not a pollable document; its v3 API answers per package version (GetVersion) and per advisory (GetAdvisory), and its advisories are OSV's, which the station already asks for by CVE (osv lookup); the station holds no package versions to ask about (docs/08 \"Keyless sources\")",
       "attribution": {
         "display_name": "deps.dev",
         "spoken_name": "deps.dev",
@@ -1010,11 +1022,11 @@
       "id": "aws",
       "url": "https://status.aws.amazon.com/rss/all.rss",
       "method": "GET",
-      "adapter": "unresolved",
+      "adapter": "status_feed",
       "poll_minutes": 5,
       "role": "service impact",
       "auth": "none",
-      "activation": "endpoint discovery required",
+      "activation": "onboarding",
       "publication_rights": "review required",
       "live_enabled": false,
       "allowed_origin": "https://status.aws.amazon.com",
@@ -1028,7 +1040,7 @@
         "text/xml"
       ],
       "endpoint_status": "verified",
-      "endpoint_note": "RSS 2.0 with free-text status labels; no deterministic status parser yet. Alternative: https://health.aws.amazon.com/public/currentevents (undocumented JSON, UTF-16)",
+      "endpoint_note": "RSS 2.0 linked from the AWS Health Dashboard; each item is one statement, its guid #<service>-<region>_<unix time> groups an event's statements, and the title's dashboard label \"Service is operating normally:\" states resolution; checked live 2026-12-11 (200 application/rss+xml, generic client, no key). The undocumented health.aws.amazon.com/public/currentevents JSON is not used",
       "attribution": {
         "display_name": "AWS",
         "spoken_name": "AWS",
@@ -1041,15 +1053,14 @@
         "independence": "resolve per evidence origin; publisher group alone insufficient"
       },
       "integration": {
-        "contract": "unresolved",
-        "stage": "hold",
-        "method": null,
+        "contract": "status_feed",
+        "stage": "M3",
+        "method": "GET",
         "freshness_hours": 1,
         "documentation": "https://health.aws.amazon.com/health/status",
         "verification": "documented contract or candidate; actual response bytes and rights not validated",
         "publication_mode": "held_pending_onboarding",
-        "fixture": null,
-        "blocked_reason": "HOLD. No fetch, no HTML extraction, no guessed API suffix. Register an exact public documented endpoint and capture a fixture before implementing."
+        "fixture": "status_feed_aws.rss.xml"
       },
       "rights_profile": "noncommercial-public",
       "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
@@ -1241,6 +1252,51 @@
       "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
     },
     {
+      "id": "siemens_cloud",
+      "station_addition": "docs/08 Audience evidence",
+      "url": "https://status.sw.siemens.com/api/v2/summary.json",
+      "incidents_url": "https://status.sw.siemens.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.sw.siemens.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "Atlassian Statuspage (page 3wss2jhm5wjk, \"Siemens Service\": Siemens Xcelerator and Insights Hub, formerly MindSphere; status.mindsphere.io redirects here); summary.json and incidents.json answered 200 application/json to a generic client on 2026-12-11, every incident embeds its components with their status",
+      "attribution": {
+        "display_name": "Siemens Service",
+        "spoken_name": "Siemens Service",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "siemens_cloud",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "statuspage",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://status.sw.siemens.com/api",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "statuspage.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
       "id": "fastly",
       "url": "https://www.fastlystatus.com/rss/",
       "method": "GET",
@@ -1385,6 +1441,55 @@
       "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
     },
     {
+      "id": "ioda_asn",
+      "url": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/summary?entityType=asn",
+      "time_window": {
+        "seconds": 3600,
+        "start_param": "from",
+        "end_param": "until"
+      },
+      "method": "GET",
+      "adapter": "ioda",
+      "poll_minutes": 5,
+      "role": "connectivity impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.ioda.inetintel.cc.gatech.edu",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "network (ASN) summaries over the hour ending at each poll (time_window); keyless; replaces the token-only Cloudflare Radar outage annotations for network-level outages; checked live 2026-12-11 (about 500 networks an hour, a few seen by two datasources at once)",
+      "attribution": {
+        "display_name": "IODA",
+        "spoken_name": "IODA",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ioda",
+        "claim_authority_candidates": [
+          "connectivity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "ioda",
+        "stage": "hold",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://api.ioda.inetintel.cc.gatech.edu/v2/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed.",
+      "station_addition": "docs/08 Keyless sources"
+    },
+    {
       "id": "ripe",
       "url": "https://stat.ripe.net/data/routing-status/data.json",
       "method": "GET",
@@ -1392,7 +1497,7 @@
       "poll_minutes": 480,
       "role": "routing context",
       "auth": "none",
-      "activation": "rights hold",
+      "activation": "onboarding",
       "publication_rights": "provider terms; separate redistribution restrictions; Secondary analysis only until relevant redistribution rights confirmed; primary aggregate BGP reporting via Radar.",
       "live_enabled": false,
       "allowed_origin": "https://stat.ripe.net",
@@ -1402,7 +1507,7 @@
         "application/json"
       ],
       "endpoint_status": "needs_parameters",
-      "endpoint_note": "needs a resource parameter (for example an ASN); no parser yet",
+      "endpoint_note": "every RIPEstat data call (routing-status, country-routing-stats, visibility) answers for a named resource and none reports routing events across resources; the station keeps no reviewed resource list to poll, so the source stays unpolled; the former rights hold is removed (docs/08 \"Keyless sources\")",
       "attribution": {
         "display_name": "RIPEstat",
         "spoken_name": "RIPEstat",
@@ -1422,8 +1527,7 @@
         "documentation": "https://stat.ripe.net/docs/data-api/",
         "verification": "documented contract or candidate; actual response bytes and rights not validated",
         "publication_mode": "held_pending_onboarding",
-        "fixture": null,
-        "blocked_reason": "Public redistribution scope unresolved; Radar aggregate BGP route selected, distinct metric."
+        "fixture": null
       },
       "rights_profile": "noncommercial-public",
       "rights_evidence_url": "https://www.ripe.net/analyse/internet-measurements/routing-information-service-ris/commercial-use/",
@@ -1445,7 +1549,7 @@
         "header": "Authorization",
         "prefix": "Bearer "
       },
-      "activation": "onboarding",
+      "activation": "retired: needs an account token (docs/08 \"Keyless sources\")",
       "publication_rights": "CC-BY-NC-4.0; Selected for noncommercial station; credit Cloudflare Radar, date/window, transformations and license. No monetized distribution; resolve platform advertising implications before live.",
       "live_enabled": false,
       "allowed_origin": "https://api.cloudflare.com",
@@ -1455,7 +1559,7 @@
         "application/json"
       ],
       "endpoint_status": "documented",
-      "endpoint_note": "requires a bearer token; response shape taken from the API reference, not from a live response",
+      "endpoint_note": "requires a Cloudflare account API token; the station never runs on an account or key, and radar.cloudflare.com's own pages answer automated clients with a bot challenge (checked 2026-12-11). Retired; network-level outage telemetry comes from IODA (ioda_asn)",
       "attribution": {
         "display_name": "Cloudflare Radar",
         "spoken_name": "Cloudflare Radar",
@@ -1476,13 +1580,14 @@
         "verification": "documented contract or candidate; actual response bytes and rights not validated",
         "publication_mode": "held_pending_onboarding",
         "fixture": null,
-        "blocked_reason": "Documented endpoints selected; awaiting actual response captures, token, platform rights context and adapter tests."
+        "blocked_reason": "Retired: the API needs an account token; keyless replacement ioda_asn (docs/08 \"Keyless sources\")."
       },
       "rights_profile": "noncommercial-public",
       "rights_evidence_url": "https://developers.cloudflare.com/radar/",
       "rights_review_date": "2026-12-09",
       "rights_decision": "selected_documented_terms_pending_activation",
-      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed.",
+      "replacement_source_id": "ioda_asn"
     },
     {
       "id": "bleeping",
@@ -2141,8 +2246,8 @@
         "application/xml",
         "text/xml"
       ],
-      "endpoint_status": "unconfirmed",
-      "endpoint_note": "403 to automated clients",
+      "endpoint_status": "verified",
+      "endpoint_note": "RSS answered 200 text/xml to a generic client and to the broker's User-Agent on 2026-12-11; the Content API needs a key and is not used",
       "attribution": {
         "display_name": "The Guardian",
         "spoken_name": "The Guardian",

@@ -135,3 +135,23 @@ fn provider_errors_and_unexpected_shapes_are_refused_whole() {
     v["requestParameters"]["from"] = Value::Null;
     assert_eq!(code(parse(&v)), "invalid_field");
 }
+
+#[test]
+fn network_summaries_give_one_record_per_network_two_datasources_saw() {
+    // The live ASN summary of 11 December 2026, trimmed to four networks:
+    // Tunisie Telecom and PureVoltage with overlapping datasources, two
+    // with BGP alone.
+    let asn: Value = serde_json::from_slice(&fixture("ioda_summary_asn.json")).unwrap();
+    let out = parse(&asn).unwrap();
+    assert_eq!(codes(&out), ["AS327934", "AS26548"]);
+    assert_eq!(out[0].record_id, "asn:327934");
+    assert_eq!(outage(&out[0]).title, "AS327934 (Tunisie-Telecom)");
+
+    // One body is one entity type, and an ASN is digits.
+    let mut mixed = asn.clone();
+    mixed["data"][1] = summary()["data"][0].clone();
+    assert_eq!(code(parse(&mixed)), "invalid_field");
+    let mut bad = asn;
+    bad["data"][0]["entity"]["code"] = "AS327934".into();
+    assert_eq!(code(parse(&bad)), "invalid_field");
+}

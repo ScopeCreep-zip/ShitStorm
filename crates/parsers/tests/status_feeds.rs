@@ -1,4 +1,4 @@
-//! Provider status feeds (`status_feed`): Azure, Okta and Fastly, from
+//! Provider status feeds (`status_feed`): Azure, Okta, Fastly and AWS, from
 //! their real feeds of 2026-12-10, trimmed.
 
 pub mod common;
@@ -162,4 +162,81 @@ fn an_item_without_an_incident_path_keeps_its_own_identifier() {
     // "Mitigated" is not one of the four states.
     assert_eq!(outage(&out[0]).state, State::Unknown);
     assert_eq!(outage(&out[0]).url, None);
+}
+
+fn aws(text: &str) -> Vec<Observation> {
+    run("status_feed", "service impact", text.as_bytes()).unwrap()
+}
+
+#[test]
+fn the_live_aws_feed_holds_nothing_recent() {
+    // The live feed of 10 December 2026: its newest statements are from
+    // September, outside the recent window.
+    assert_eq!(aws(&fixture_text("status_feed_aws.rss.xml")), []);
+}
+
+#[test]
+fn aws_statements_group_by_service_and_region_and_state_only_its_label() {
+    let recent = fixture_text("status_feed_aws.rss.xml")
+        .replace(
+            "Tue, 15 Sep 2026 03:27:10 PDT",
+            "Wed, 09 Dec 2026 03:27:10 PST",
+        )
+        .replace(
+            "Tue, 15 Sep 2026 03:22:28 PDT",
+            "Wed, 09 Dec 2026 03:22:28 PST",
+        )
+        .replace(
+            "Thu, 30 Apr 2026 00:25:54 PDT",
+            "Tue, 08 Dec 2026 00:25:54 PST",
+        )
+        .replace(
+            "Thu, 30 Apr 2026 00:07:11 PDT",
+            "Tue, 08 Dec 2026 00:07:11 PST",
+        );
+    let out = aws(&recent);
+    let ids: Vec<&str> = out.iter().map(|o| o.record_id.as_str()).collect();
+    // Four statements, two regions; the guid's time is not part of the id.
+    assert_eq!(
+        ids,
+        [
+            "multipleservices-me-central-1",
+            "multipleservices-me-south-1"
+        ]
+    );
+    let uae = outage(&out[0]);
+    assert_eq!(uae.update_at, "2026-12-09T11:27:10Z");
+    assert_eq!(uae.provider, "Amazon Web Services Service Status");
+    // "Service disruption:" is a label, not a phase the contract knows.
+    assert!(out.iter().all(|o| outage(o).state == State::Unknown));
+
+    let closed = recent.replacen(
+        "Service disruption: Increased Error Rates",
+        "Service is operating normally: [RESOLVED] Increased Error Rates",
+        1,
+    );
+    let out = aws(&closed);
+    assert_eq!(outage(&out[0]).state, State::Resolved);
+    assert_eq!(outage(&out[1]).state, State::Unknown);
+}
+
+#[test]
+fn a_guid_that_is_not_aws_shaped_is_not_grouped_as_aws() {
+    let recent = fixture_text("status_feed_aws.rss.xml")
+        .replace(
+            "Tue, 15 Sep 2026 03:27:10 PDT",
+            "Wed, 09 Dec 2026 03:27:10 PST",
+        )
+        .replace(
+            "Tue, 15 Sep 2026 03:22:28 PDT",
+            "Wed, 09 Dec 2026 03:22:28 PST",
+        )
+        .replace(
+            "#multipleservices-me-central-1_1789468030",
+            "#multipleservices-me-central-1_17894x8030",
+        );
+    let out = aws(&recent);
+    assert_eq!(out.len(), 2);
+    assert_ne!(out[0].record_id, "multipleservices-me-central-1");
+    assert_eq!(out[1].record_id, "multipleservices-me-south-1");
 }

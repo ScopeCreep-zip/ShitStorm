@@ -119,13 +119,15 @@ fn an_audience_without_a_required_status_provider_has_no_coverage() {
     let t = now();
     let cfg = config(&["ioda", "cloudflare_status"]);
     let d = derive_from(&cfg, &[quiet("cloudflare_status", t - MINUTE)], t);
-    // Developers have a registry provider that is not enabled here
-    // (github_status); no source in this registry can monitor the rest.
+    // Developers, critical infrastructure and emerging technology have a
+    // registry provider that is not enabled here (github_status,
+    // siemens_cloud, anthropic_status); no source in this registry can
+    // monitor consumers.
     for (scope, reason) in [
         (Scope::Developer, UnknownReason::NoCoverage),
         (Scope::Consumer, UnknownReason::NotMonitored),
-        (Scope::CriticalInfrastructure, UnknownReason::NotMonitored),
-        (Scope::EmergingTechnology, UnknownReason::NotMonitored),
+        (Scope::CriticalInfrastructure, UnknownReason::NoCoverage),
+        (Scope::EmergingTechnology, UnknownReason::NoCoverage),
     ] {
         let row = assessment(&d, scope);
         assert_eq!(

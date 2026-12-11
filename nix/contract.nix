@@ -19,16 +19,21 @@ let
   catalog = readJson ../config/transmission.json;
   registry = readJson ../intelligence/source-registry.json;
   # The broker fetches a source only if its adapter is resolved and its
-  # endpoint confirmed (crates/acquisition `blocked_reason`); a required
-  # token is never available to the pod.
+  # endpoint confirmed (crates/acquisition `blocked_reason`), or, for a
+  # source whose own URL needs parameters, through its per-record lookup
+  # (NVD, OSV). The station never runs on an account token (docs/08
+  # "Keyless sources").
   fetchable =
     source:
     source.method == "GET"
     && source.adapter != "unresolved"
-    && lib.elem source.endpoint_status [
-      "verified"
-      "documented"
-    ]
+    && (
+      lib.elem source.endpoint_status [
+        "verified"
+        "documented"
+      ]
+      || source ? lookup
+    )
     && source.auth != "token";
   unfetchable = lib.filter (
     id: !(lib.any (source: source.id == id && fetchable source) registry.sources)
@@ -142,7 +147,7 @@ in
         "kev"
         "cisa"
       ];
-      description = "Registry source IDs to fetch live, in a copy of intelligence/source-registry.json with live_enabled set for exactly these. Local production pod only: the release registry ships every source disabled and nix/host.nix asserts this empty. Each must have a parser and a confirmed endpoint and need no token.";
+      description = "Registry source IDs to fetch live, in a copy of intelligence/source-registry.json with live_enabled set for exactly these. Local production pod only: the release registry ships every source disabled and nix/host.nix asserts this empty. Each must have a parser and a confirmed endpoint (or a per-record lookup) and need no token.";
     };
     data = lib.mkOption {
       type = lib.types.str;

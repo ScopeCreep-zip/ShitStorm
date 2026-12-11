@@ -45,10 +45,12 @@
       "stripe",
       "fastly",
       "npm",
-      "anthropic_status"
+      "anthropic_status",
+      "siemens_cloud"
     ],
     "connectivity": [
       "ioda",
+      "ioda_asn",
       "ripe",
       "radar"
     ],

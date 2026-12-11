@@ -22,14 +22,16 @@
     dryRun = false;
     streamKeyFile = "/run/secrets/station/stream-key";
     # The pod fetches live data: every source with a parser, a confirmed
-    # endpoint and no required token. The broker namespace's policy (public
-    # HTTPS and the resolvers only) is the host's; tools/pod.sh gives the pod
-    # an egress network for it. docs/09 "Local production pod" lists the set.
+    # endpoint (or a per-record lookup) and no key. The broker namespace's
+    # policy (public HTTPS and the resolvers only) is the host's;
+    # tools/pod.sh gives the pod an egress network for it. docs/09 "Local production pod" lists the set.
     brokerNetwork = true;
     liveSources = [
       "kev"
       "epss"
       "cve"
+      "nvd"
+      "osv"
       "github_advisories"
       "cisa"
       "cert_eu"
@@ -51,7 +53,10 @@
       "fastly"
       "npm"
       "anthropic_status"
+      "siemens_cloud"
+      "aws"
       "ioda"
+      "ioda_asn"
       "bleeping"
       "krebs"
       "record"
@@ -66,6 +71,7 @@
       "troyhunt"
       "bbc"
       "npr"
+      "guardian"
       "nyt"
       "ap"
       "gdelt"

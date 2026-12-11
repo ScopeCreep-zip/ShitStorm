@@ -1,17 +1,19 @@
 //! Provider status feeds in RSS 2.0 or Atom (`status_feed`): Microsoft
-//! Azure, Okta and Fastly publish their incidents only this way.
+//! Azure, Okta, Fastly and AWS publish their incidents this way.
 //!
 //! A feed lists one item per provider statement, so an incident appears
 //! once per update. Items are grouped by incident (the `incident/<id>`
 //! segment of the item's link or identifier, which all three providers
-//! use) and the newest statement stands for the incident: one `outage`
+//! use; AWS's `#<service>-<region>_<time>` guid groups by its service and
+//! region) and the newest statement stands for the incident: one `outage`
 //! observation per incident, dated by that statement (`update_at`). Items
 //! whose newest statement is older than the recent window are left out.
 //!
 //! These feeds carry no structured state. A state is read only where the
 //! provider writes one as the first word of the item title, as Okta does
 //! ("Resolved Service Disruption"): `Investigating`, `Identified`,
-//! `Monitoring` or `Resolved`. Every other item is `Unknown`; nothing is
+//! `Monitoring` or `Resolved`, and AWS's dashboard label "Service is
+//! operating normally:", its resolved state. Every other item is `Unknown`; nothing is
 //! inferred from the body text, so an incident is never taken as resolved
 //! from wording such as "fully restored" or from its absence. The feed
 //! states no components, regions, impact rating or cause.
@@ -30,8 +32,18 @@ use crate::{Draft, Limits, ParseError, Receipt, Sink, timefmt};
 /// Longest provider incident id kept as published (the contract allows 128).
 const INCIDENT_ID_MAX: usize = 64;
 
+/// AWS's dashboard label for a resolved event, which leads the title of
+/// its closing statement ("Service is operating normally: [RESOLVED] ...").
+const AWS_RESOLVED_LABEL: &str = "service is operating normally:";
+
 /// The state the provider wrote as the first word of the title, if any.
 fn title_state(title: &str) -> IncidentState {
+    if title
+        .get(..AWS_RESOLVED_LABEL.len())
+        .is_some_and(|t| t.eq_ignore_ascii_case(AWS_RESOLVED_LABEL))
+    {
+        return IncidentState::Resolved;
+    }
     let first = title
         .split(|c: char| c.is_whitespace() || matches!(c, ':' | '-'))
         .find(|w| !w.is_empty())
@@ -59,7 +71,7 @@ fn incident_key(item: &Item) -> Result<String, ParseError> {
                 .collect();
             (!id.is_empty() && id.len() <= INCIDENT_ID_MAX).then_some(id)
         });
-    if let Some(id) = from_path {
+    if let Some(id) = from_path.or_else(|| item.id.as_deref().and_then(aws_service_key)) {
         return Ok(id);
     }
     let raw = item
@@ -73,6 +85,20 @@ fn incident_key(item: &Item) -> Result<String, ParseError> {
         })?;
     Ok(provider_id(raw, INCIDENT_ID_MAX, "item id")
         .unwrap_or_else(|_| format!("sha256:{}", &sha256_hex(raw.as_bytes())[..32])))
+}
+
+/// AWS's item guid, `https://status.aws.amazon.com/#<service>-<region>_<unix>`,
+/// names the statement's time; its service and region name the event.
+fn aws_service_key(guid: &str) -> Option<String> {
+    let fragment = guid.strip_prefix("https://status.aws.amazon.com/#")?;
+    let (service, time) = fragment.rsplit_once('_')?;
+    let plain = !service.is_empty()
+        && service.len() <= INCIDENT_ID_MAX
+        && service
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    (plain && !time.is_empty() && time.chars().all(|c| c.is_ascii_digit()))
+        .then(|| service.to_string())
 }
 
 /// When the provider made the statement: its update time, else its

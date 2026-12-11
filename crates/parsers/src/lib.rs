@@ -84,6 +84,8 @@ pub const ADAPTERS: &[&str] = &[
     "gdelt",
     "cve_release",
     "cve_record",
+    "nvd",
+    "osv",
 ];
 
 /// Recorded with every receipt the parser handles (02 "Polling and persistence").
@@ -184,6 +186,8 @@ pub fn parse_into(
         "ioda" => adapters::ioda::parse(body, receipt, limits, sink),
         "gdelt" => adapters::gdelt::parse(body, receipt, limits, sink),
         "cve_record" => adapters::cve_release::parse_record(body, receipt, sink),
+        "nvd" => adapters::nvd::parse(body, receipt, limits, sink),
+        "osv" => adapters::osv::parse(body, receipt, sink),
         "cve_release" => {
             adapters::cve_release::parse(std::io::Cursor::new(body), receipt, limits, sink)
         }

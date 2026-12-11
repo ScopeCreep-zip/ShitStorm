@@ -143,9 +143,11 @@ impl<'a> Deriver<'a> {
                 && added <= today
                 && today - added <= rules::OUTLOOK_KEV_WINDOW_DAYS
             {
-                inputs
-                    .kev_watches
-                    .push((rules::vendor_scopes(&k.vendor), cve.clone(), o));
+                inputs.kev_watches.push((
+                    rules::product_scopes(&k.vendor, &k.product),
+                    cve.clone(),
+                    o,
+                ));
             }
         }
         for &o in &self.live {
@@ -163,7 +165,11 @@ impl<'a> Deriver<'a> {
                     }
                     let mut scopes = vec![Scope::Enterprise];
                     for a in &v.affected {
-                        for s in a.vendor.as_deref().map_or_default(rules::vendor_scopes) {
+                        let found = a
+                            .vendor
+                            .as_deref()
+                            .map(|vendor| rules::product_scopes(vendor, &a.product));
+                        for s in found.unwrap_or_default() {
                             if !scopes.contains(&s) {
                                 scopes.push(s);
                             }
@@ -209,7 +215,7 @@ impl<'a> Deriver<'a> {
             .iter()
             .filter(|(id, state)| {
                 state.class == SourceClass::ServiceStatus
-                    && rules::status_provider_scopes(id).contains(&scope)
+                    && rules::status_coverage_scopes(id).contains(&scope)
                     && self
                         .cfg
                         .source(id)
@@ -225,7 +231,7 @@ impl<'a> Deriver<'a> {
     fn monitorable(&self, scope: Scope) -> bool {
         self.cfg.sources.iter().any(|(id, source)| {
             rules::class_for_role(&source.role) == SourceClass::ServiceStatus
-                && rules::status_provider_scopes(id).contains(&scope)
+                && rules::status_coverage_scopes(id).contains(&scope)
                 && rules::reports_component_status(&source.adapter)
         })
     }

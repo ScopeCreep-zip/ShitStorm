@@ -36,6 +36,18 @@ pub const SOURCES: &[(&str, &str, &str, &str)] = &[
         "cloudflare",
     ),
     ("github_status", "service impact", "GitHub", "github"),
+    (
+        "siemens_cloud",
+        "service impact",
+        "Siemens Service",
+        "siemens_cloud",
+    ),
+    (
+        "anthropic_status",
+        "service impact",
+        "Anthropic",
+        "anthropic",
+    ),
     ("ioda", "connectivity impact", "IODA", "ioda"),
     ("radar", "aggregate telemetry", "Cloudflare Radar", "radar"),
     ("gdelt", "media attention", "GDELT", "gdelt"),

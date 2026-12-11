@@ -163,9 +163,11 @@ pub struct TimeWindow {
 }
 
 /// A per-record endpoint the newsroom asks for by id
-/// (`station_contracts::lookups`): `url` holds `{id}` once. Requests carry
-/// no credential and follow no redirect; bodies are spooled under the
-/// owning source with `adapter`.
+/// (`station_contracts::lookups`): `url` holds `{id}` once, in the path or
+/// as the value of its one query parameter. Requests carry no credential
+/// and follow no redirect; bodies are spooled under the owning source with
+/// `adapter`. `spacing_seconds` is the least time between two requests to
+/// it, for a provider that rate-limits per window (NVD: 5 in 30 s).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lookup {
@@ -173,10 +175,18 @@ pub struct Lookup {
     pub allowed_origin: String,
     pub adapter: String,
     pub accept: Vec<String>,
+    #[serde(default)]
+    pub spacing_seconds: u64,
 }
 
-/// The only lookup the newsroom asks for: one CVE Program record by CVE id.
+/// The lookup that fills a card with no CVE Program record, by CVE id
+/// (`CveLookups::cve_ids`).
 pub const LOOKUP_ADAPTER_CVE_RECORD: &str = "cve_record";
+/// The enrichment lookups, asked for every card's CVE
+/// (`CveLookups::enrich_ids`).
+pub const LOOKUP_ADAPTERS_ENRICH: [&str; 2] = ["nvd", "osv"];
+/// Longest spacing a lookup may ask for.
+const LOOKUP_SPACING_MAX: u64 = 60;
 
 /// Longest query window: one week.
 const TIME_WINDOW_MAX_SECONDS: u64 = 7 * 24 * 3600;
@@ -310,6 +320,10 @@ impl Source {
             incidents_url: None,
             time_window: None,
             lookup: None,
+            // The lookup endpoint is what the registry documents for a
+            // source whose own URL needs parameters (NVD, OSV).
+            endpoint_status: "documented".into(),
+            method: "GET".into(),
             ..self.clone()
         })
     }
@@ -412,14 +426,22 @@ impl Source {
             if origin != l.allowed_origin || sample.origin() != origin {
                 return Err("lookup.url is not on its canonical allowed_origin".into());
             }
-            if l.url.matches("{id}").count() != 1 || l.url.contains('?') {
-                return Err("lookup.url must hold {id} once and no query".into());
+            let query_ok = l.url.split_once('?').is_none_or(|(_, q)| {
+                q.strip_suffix("={id}")
+                    .is_some_and(|name| is_token(name, 32) && !name.contains(['&', '=']))
+            });
+            if l.url.matches("{id}").count() != 1 || !query_ok {
+                return Err(
+                    "lookup.url must hold {id} once, in its path or as its one query value".into(),
+                );
             }
-            if l.adapter != LOOKUP_ADAPTER_CVE_RECORD
-                || l.accept.is_empty()
-                || !l.accept.iter().all(|a| is_media_type(a))
-            {
-                return Err("lookup must be a cve_record adapter with media types".into());
+            let known = l.adapter == LOOKUP_ADAPTER_CVE_RECORD
+                || LOOKUP_ADAPTERS_ENRICH.contains(&l.adapter.as_str());
+            if !known || l.accept.is_empty() || !l.accept.iter().all(|a| is_media_type(a)) {
+                return Err("lookup must name a lookup adapter and media types".into());
+            }
+            if l.spacing_seconds > LOOKUP_SPACING_MAX {
+                return Err("lookup.spacing_seconds must be at most 60".into());
             }
         }
         if let Some(d) = &self.discovery {

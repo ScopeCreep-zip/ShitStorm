@@ -153,7 +153,7 @@ impl<'a> Deriver<'a> {
             let Some(phase) = incident_phase(s.state) else {
                 continue;
             };
-            let scopes = rules::status_provider_scopes(source_id).to_vec();
+            let scopes = rules::incident_scopes(source_id, &s.components);
             let statement = incident.updated.unwrap_or(incident.obs.first_received);
             if phase != IncidentPhase::Resolved {
                 if self.as_of - statement > rules::STALE_OPEN_INCIDENT {

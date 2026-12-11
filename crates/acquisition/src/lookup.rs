@@ -1,7 +1,8 @@
 //! Records fetched by name for the newsroom (`station_contracts::lookups`):
 //! the CVE Program record of each card on air that has none, so its score
 //! is not shown as missing merely because the hourly delta never carried
-//! the CVE. The ids come from a file another station identity writes, so
+//! the CVE, and every card's record from the enrichment sources (NIST NVD,
+//! OSV). The ids come from a file another station identity writes, so
 //! each is checked to be a CVE id before it reaches a URL, and the request
 //! goes only to the origin the owning source's registry entry names.
 
@@ -12,32 +13,39 @@ use station_contracts::lookups::{CVE_LOOKUPS_PATH, CveLookups};
 use time::OffsetDateTime;
 
 use crate::broker::{Broker, Outcome, SourceReport};
-use crate::config::LOOKUP_ADAPTER_CVE_RECORD;
+use crate::config::{LOOKUP_ADAPTER_CVE_RECORD, LOOKUP_ADAPTERS_ENRICH, Source};
 use crate::cursor::Cursor;
 
 /// Most records requested in one cycle; the rest wait for the next.
 pub const LOOKUPS_PER_CYCLE: usize = 16;
 
-/// When each id was last requested. In memory: after a restart each id
-/// still wanted is asked for once more, which the provider's rate limit
-/// (25,000 requests a minute) absorbs.
+/// When each (owner, id) was last requested, and each owner's last
+/// request. In memory: after a restart each id still wanted is asked for
+/// once more, paced by the owner's `spacing_seconds`.
 #[derive(Default)]
-pub struct Attempts(Mutex<HashMap<String, OffsetDateTime>>);
+pub struct Attempts(Mutex<Requests>);
+
+#[derive(Default)]
+struct Requests {
+    ids: HashMap<(String, String), OffsetDateTime>,
+    last: HashMap<String, OffsetDateTime>,
+}
 
 impl Broker {
-    /// Fetch the wanted records not requested within the owning source's
-    /// poll interval. Each body is spooled under the owning source with the
-    /// lookup's adapter; nothing is held on a cursor, since each record is
-    /// asked for only until the newsroom has it.
+    /// Fetch, for every enabled source with a lookup, the wanted records
+    /// not requested within its poll interval. Each body is spooled under
+    /// the owning source with the lookup's adapter; nothing is held on a
+    /// cursor, since each record is asked for only while it is wanted.
     pub fn run_lookups(&self, now: OffsetDateTime) -> Vec<SourceReport> {
-        let Some(owner) = self.registry().sources.iter().find(|s| {
-            s.live_enabled
-                && s.lookup
-                    .as_ref()
-                    .is_some_and(|l| l.adapter == LOOKUP_ADAPTER_CVE_RECORD)
-        }) else {
+        let owners: Vec<&Source> = self
+            .registry()
+            .sources
+            .iter()
+            .filter(|s| s.live_enabled && s.lookup.is_some())
+            .collect();
+        if owners.is_empty() {
             return Vec::new();
-        };
+        }
         let path = self.state_dir.join(CVE_LOOKUPS_PATH);
         let wanted: CveLookups = match std::fs::read(&path) {
             Ok(bytes) => match serde_json::from_slice(&bytes) {
@@ -53,23 +61,66 @@ impl Broker {
                 return Vec::new();
             }
         };
+        let mut reports = Vec::new();
+        for owner in owners {
+            reports.extend(self.lookups_of(owner, &wanted, now));
+        }
+        reports
+    }
+
+    fn lookups_of(
+        &self,
+        owner: &Source,
+        wanted: &CveLookups,
+        now: OffsetDateTime,
+    ) -> Vec<SourceReport> {
+        let Some(lookup) = &owner.lookup else {
+            return Vec::new();
+        };
+        let ids = if lookup.adapter == LOOKUP_ADAPTER_CVE_RECORD {
+            wanted.valid_ids()
+        } else if LOOKUP_ADAPTERS_ENRICH.contains(&lookup.adapter.as_str()) {
+            wanted.valid_enrich_ids()
+        } else {
+            return Vec::new();
+        };
         let interval = owner.poll_interval();
+        let spacing = time::Duration::seconds(i64::try_from(lookup.spacing_seconds).unwrap_or(60));
         let due: Vec<String> = {
-            let mut attempts = self
+            let mut requests = self
                 .lookups
                 .0
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let ids = wanted.valid_ids();
-            attempts.retain(|id, _| ids.contains(&id.as_str()));
+            requests
+                .ids
+                .retain(|(o, id), _| *o != owner.id || ids.contains(&id.as_str()));
+            // A spaced lookup asks for one record a cycle, and none until
+            // its spacing has passed since the last.
+            let room = if spacing.is_zero() {
+                LOOKUPS_PER_CYCLE
+            } else {
+                usize::from(
+                    requests
+                        .last
+                        .get(&owner.id)
+                        .is_none_or(|&t| now - t >= spacing),
+                )
+            };
             let due: Vec<String> = ids
                 .into_iter()
-                .filter(|id| attempts.get(*id).is_none_or(|&t| now - t >= interval))
-                .take(LOOKUPS_PER_CYCLE)
+                .filter(|id| {
+                    requests
+                        .ids
+                        .get(&(owner.id.clone(), (*id).to_string()))
+                        .is_none_or(|&t| now - t >= interval)
+                })
+                .take(room)
                 .map(str::to_string)
                 .collect();
             for id in &due {
-                attempts.insert(id.clone(), now);
+                requests.ids.insert((owner.id.clone(), id.clone()), now);
+                requests.last.insert(owner.id.clone(), now);
             }
             due
         };
@@ -83,6 +134,14 @@ impl Broker {
                 self.fetch_with_retries(&endpoint, &Cursor::default(), "-lookup");
             let outcome = match result {
                 Ok(done) => Self::record_success(done, &mut Cursor::default(), now),
+                // Only an enrichment lookup asks for every card, so only
+                // there is a missing record an expected answer.
+                Err(e)
+                    if e.status == Some(404)
+                        && LOOKUP_ADAPTERS_ENRICH.contains(&endpoint.adapter.as_str()) =>
+                {
+                    Outcome::NotHeld
+                }
                 Err(e) => Outcome::Failed {
                     kind: e.kind.code(),
                     status: e.status,

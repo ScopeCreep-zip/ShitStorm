@@ -105,3 +105,75 @@ fn wanted_records_are_fetched_once_per_interval_without_the_token() {
     assert_eq!(later.len(), 1);
     assert_eq!(server.requests().len(), 3);
 }
+
+#[test]
+fn enrichment_lookups_ask_for_every_card_by_query_and_keep_their_spacing() {
+    let pki = Pki::generate();
+    let server = Server::start(&pki, |r| {
+        if r.target.ends_with("CVE-2025-3248") {
+            Reply::status(404)
+        } else if r.path().starts_with("/rest/json/cves/2.0") {
+            Reply::json(r#"{"format":"NVD_CVE","vulnerabilities":[]}"#)
+        } else {
+            Reply::status(404)
+        }
+    });
+    let src = with(
+        source("nvd", &server, "/rest/json/cves/2.0"),
+        &json!({
+            "adapter": "nvd",
+            "poll_minutes": 120,
+            "role": "severity enrichment",
+            "endpoint_status": "needs_parameters",
+            "lookup": {
+                "url": server.url("/rest/json/cves/2.0?cveId={id}"),
+                "allowed_origin": server.origin,
+                "adapter": "nvd",
+                "accept": ["application/json"],
+                "spacing_seconds": 6
+            }
+        }),
+    );
+    let state = TempDir::new("nvd-lookups");
+    let broker = broker_with(&pki, &state, &[src], budgets(), None);
+    let wanted = state.0.join(CVE_LOOKUPS_PATH);
+    std::fs::create_dir_all(wanted.parent().unwrap()).unwrap();
+    std::fs::write(
+        &wanted,
+        json!({"version": 1, "cve_ids": [],
+               "enrich_ids": ["CVE-2026-144435", "CVE-2025-3248"]})
+        .to_string(),
+    )
+    .unwrap();
+
+    let t = timeutil::parse_rfc3339("2026-12-11T02:00:00Z").unwrap();
+    // The source's own URL needs parameters and is never polled; its
+    // lookup is, one record per spacing.
+    assert_eq!(
+        broker
+            .run_cycle(t, None)
+            .iter()
+            .filter(|r| matches!(r.outcome, Outcome::Fetched { .. }))
+            .count(),
+        0
+    );
+    assert_eq!(broker.run_lookups(t).len(), 1);
+    assert_eq!(broker.run_lookups(t + time::Duration::seconds(3)).len(), 0);
+    // A record the provider does not hold is an answer, not a failure.
+    let missing = broker.run_lookups(t + time::Duration::seconds(6));
+    assert_eq!(missing.len(), 1);
+    assert_eq!(missing[0].outcome, Outcome::NotHeld);
+    assert_eq!(
+        broker.run_lookups(t + time::Duration::seconds(12)).len(),
+        0,
+        "both asked"
+    );
+    let paths: Vec<String> = server.requests().iter().map(|r| r.target.clone()).collect();
+    assert_eq!(
+        paths,
+        [
+            "/rest/json/cves/2.0?cveId=CVE-2026-144435",
+            "/rest/json/cves/2.0?cveId=CVE-2025-3248"
+        ]
+    );
+}

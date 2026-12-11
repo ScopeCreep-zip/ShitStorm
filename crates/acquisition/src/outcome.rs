@@ -16,6 +16,9 @@ pub enum Outcome {
         detail: String,
         attempts: u32,
     },
+    /// A lookup the provider answered 404: it holds no record for the id
+    /// (OSV for a CVE no package ecosystem lists). An answer, not a fault.
+    NotHeld,
     Disabled,
     Blocked(&'static str),
     NotDue,
@@ -38,6 +41,7 @@ pub(crate) fn log_outcome(source_id: &str, outcome: &Outcome) {
             eprintln!("station-broker: source={source_id} outcome=not_modified");
         }
         Outcome::Unchanged => eprintln!("station-broker: source={source_id} outcome=unchanged"),
+        Outcome::NotHeld => eprintln!("station-broker: source={source_id} outcome=not_held"),
         Outcome::Failed {
             kind,
             status,

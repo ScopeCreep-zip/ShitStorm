@@ -1,6 +1,6 @@
 //! IODA outage summaries (`ioda`), `GET /v2/outages/summary` with
-//! `entityType=country` over the window the broker sends as `from` and
-//! `until` (registry `time_window`).
+//! `entityType=country` or `entityType=asn` over the window the broker
+//! sends as `from` and `until` (registry `time_window`).
 //!
 //! Checked against the API's embedded OpenAPI description and a live
 //! response of 2026-12-10. The envelope is `{type, metadata,
@@ -10,15 +10,16 @@
 //! is the sum of the merged events' scores and each `<datasource>.<method>`
 //! key is that datasource's score.
 //!
-//! One `outage` observation per country whose drop more than one IODA
+//! One `outage` observation per country or network whose drop more than one IODA
 //! datasource saw at once. IODA documents that overlapping events from
 //! different sources are merged and the merged event scores the product of
 //! theirs, while `overall` sums the merged events; without an overlap
 //! `overall` equals the sum of the datasource scores. So `overall` above
 //! that sum means at least two independent datasources (BGP, active
 //! probing, telescope) saw the same drop; a drop one datasource alone saw
-//! is not stored (docs/08 "Measured outage sources"). The entity code is
-//! the single `region_ids` entry and its IODA name the title.
+//! is not stored (docs/08 "Measured outage sources"). The entity code
+//! (alpha-2, or `AS<n>` for a network) is the single `region_ids` entry
+//! and its IODA name the title. One body holds one entity type.
 //! `observed_impact` states IODA's own figures verbatim with the window
 //! they cover; no severity or level is derived from them, because IODA's
 //! scores are unbounded magnitudes that are not comparable across
@@ -137,6 +138,31 @@ fn statement(
     Ok(Some(parts.join("; ")))
 }
 
+/// The record id (`country:<alpha-2>`, `asn:<n>`) and region id (alpha-2,
+/// `AS<n>`) of a summary entity; any other entity type is refused.
+fn entity(kind: &str, code: &str) -> Result<(String, String), ParseError> {
+    match kind {
+        "country" if code.len() == 2 && code.bytes().all(|b| b.is_ascii_uppercase()) => {
+            Ok((format!("country:{code}"), code.to_string()))
+        }
+        "asn"
+            if (1..=10).contains(&code.len())
+                && code.bytes().all(|b| b.is_ascii_digit())
+                && !code.starts_with('0') =>
+        {
+            Ok((format!("asn:{code}"), format!("AS{code}")))
+        }
+        "country" | "asn" => Err(ParseError::new(
+            "invalid_field",
+            format!("{kind} code is not well formed"),
+        )),
+        _ => Err(ParseError::new(
+            "invalid_field",
+            "summary entity is not a country or a network",
+        )),
+    }
+}
+
 pub fn parse(
     body: &[u8],
     receipt: &Receipt,
@@ -168,24 +194,19 @@ pub fn parse(
 
     let mut seen = HashSet::new();
     let mut out = Vec::new();
+    let mut kind: Option<&str> = None;
     for item in &data {
-        let code = &item.entity.code;
-        if item.entity.kind != "country" {
+        if *kind.get_or_insert(item.entity.kind.as_str()) != item.entity.kind {
             return Err(ParseError::new(
                 "invalid_field",
-                "summary entity is not a country",
+                "summary mixes entity types",
             ));
         }
-        if code.len() != 2 || !code.bytes().all(|b| b.is_ascii_uppercase()) {
-            return Err(ParseError::new(
-                "invalid_field",
-                "country code is not two capital letters",
-            ));
-        }
+        let (code, region) = entity(&item.entity.kind, &item.entity.code)?;
         if !seen.insert(code.clone()) {
             return Err(ParseError::new(
                 "duplicate_id",
-                format!("country {code} appears twice"),
+                format!("{code} appears twice"),
             ));
         }
         if item.scores.len() > SCORES_MAX {
@@ -195,26 +216,26 @@ pub fn parse(
             ));
         }
         let name = clean(item.entity.name.as_deref().unwrap_or(""), NAME_MAX)?;
-        let Some(impact) = statement(code, &item.scores, item.event_cnt, (&from, &until))? else {
+        let Some(impact) = statement(&code, &item.scores, item.event_cnt, (&from, &until))? else {
             continue;
         };
         let payload = Outage {
-            incident_id: format!("country:{code}"),
+            incident_id: code.clone(),
             provider: PROVIDER.to_string(),
-            title: if name.is_empty() { code.clone() } else { name },
+            title: if name.is_empty() {
+                region.clone()
+            } else {
+                name
+            },
             state: IncidentState::Unknown,
             components: Vec::new(),
-            region_ids: vec![code.clone()],
+            region_ids: vec![region],
             observed_impact: Some(impact),
             cause: None,
             url: None,
             update_at: until.clone(),
         };
-        let mut d = Draft::new(
-            format!("country:{code}"),
-            until.clone(),
-            Payload::Outage(payload),
-        );
+        let mut d = Draft::new(code, until.clone(), Payload::Outage(payload));
         d.observed_at = Some(until.clone());
         out.push(d.finish(receipt)?);
     }

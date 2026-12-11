@@ -373,7 +373,7 @@ impl<'a> Deriver<'a> {
             summary: Some(rules::kev_recommendation_summary(&issuer, &product)),
             affected_population: Some(rules::kev_recommendation_population(&product)),
             obligation: Obligation::Recommendation,
-            audiences: rules::vendor_scopes(&k.vendor),
+            audiences: rules::product_scopes(&k.vendor, &k.product),
             ..requirement.clone()
         };
         Some((requirement, organizations))
@@ -388,7 +388,7 @@ impl<'a> Deriver<'a> {
         let due = parse_date(k.due_date.as_deref()?)?;
         (due >= day_of(self.as_of)).then(|| {
             (
-                rules::vendor_scopes(&k.vendor),
+                rules::product_scopes(&k.vendor, &k.product),
                 Obligation::Recommendation,
                 rules::kev_urgency(&k.date_added, k.due_date.as_deref()),
                 kev,
