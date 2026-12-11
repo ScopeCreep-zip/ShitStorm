@@ -6,6 +6,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use serde::Deserialize;
+use time::OffsetDateTime;
+
+mod window;
+pub use window::TimeWindow;
 
 use crate::url::HttpsUrl;
 
@@ -166,15 +170,9 @@ pub const DISCOVERY_GITHUB_RELEASE_ASSET: &str = "github_release_asset";
 /// `<YYYYMMDDHHMMSS><asset_suffix>` beside the index.
 pub const DISCOVERY_GDELT_LASTUPDATE: &str = "gdelt_lastupdate";
 
-/// A query window ending at the poll: `<start_param>=<now - seconds>` and
-/// `<end_param>=<now>`, in Unix seconds, appended to `url` on each poll.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TimeWindow {
-    pub seconds: u64,
-    pub start_param: String,
-    pub end_param: String,
-}
+/// Most `Link` `rel="next"` pages one poll follows after the first; with
+/// the first page this stays under the spool's backlog of waiting bodies.
+pub const NEXT_PAGES_MAX: u32 = 4;
 
 /// A per-record endpoint the newsroom asks for by id
 /// (`station_contracts::lookups`): `url` holds `{id}` once, in the path or
@@ -238,6 +236,10 @@ pub struct Source {
     pub time_window: Option<TimeWindow>,
     #[serde(default)]
     pub lookup: Option<Lookup>,
+    /// How many `Link` `rel="next"` pages a poll follows after the first
+    /// (GitHub's cursor paging); 0 follows none.
+    #[serde(default)]
+    pub next_pages: u32,
 }
 
 /// Cursor key of a source's `incidents_url` endpoint. Not a source id: the
@@ -317,20 +319,16 @@ impl Source {
         }
     }
 
-    /// The source as requested at `now_unix`: with a `time_window`, its
-    /// URL carries the window ending now; otherwise it is unchanged.
+    /// The source as requested at `now`: with a `time_window`, its URL
+    /// carries the window ending now; otherwise it is unchanged.
     #[must_use]
-    pub fn at(&self, now_unix: i64) -> Source {
+    pub fn at(&self, now: OffsetDateTime) -> Source {
         let Some(w) = &self.time_window else {
             return self.clone();
         };
-        let start = now_unix.saturating_sub_unsigned(w.seconds);
         let separator = if self.url.contains('?') { '&' } else { '?' };
         Source {
-            url: format!(
-                "{}{separator}{}={start}&{}={now_unix}",
-                self.url, w.start_param, w.end_param
-            ),
+            url: format!("{}{separator}{}", self.url, w.query(now)),
             ..self.clone()
         }
     }
@@ -452,15 +450,31 @@ impl Source {
             }
         }
         if let Some(w) = &self.time_window {
-            if !(60..=TIME_WINDOW_MAX_SECONDS).contains(&w.seconds) {
+            if !(60..=TIME_WINDOW_MAX_SECONDS).contains(&w.seconds()) {
                 return Err("time_window.seconds must be between 60 and 604800".into());
             }
-            if !is_token(&w.start_param, 32) || !is_token(&w.end_param, 32) {
+            let named = match w {
+                TimeWindow::Unix {
+                    start_param,
+                    end_param,
+                    ..
+                } => is_token(start_param, 32) && is_token(end_param, 32),
+                TimeWindow::Range { range_param, .. } => is_token(range_param, 32),
+            };
+            if !named {
                 return Err("time_window parameters are not plain names".into());
             }
             if self.method != "GET" || self.discovery.is_some() || self.incidents_url.is_some() {
                 return Err("time_window is only defined for a plain GET source".into());
             }
+        }
+        if self.next_pages > NEXT_PAGES_MAX {
+            return Err(format!("next_pages must be at most {NEXT_PAGES_MAX}"));
+        }
+        if self.next_pages > 0
+            && (self.method != "GET" || self.discovery.is_some() || self.incidents_url.is_some())
+        {
+            return Err("next_pages is only defined for a plain GET source".into());
         }
         if let Some(l) = &self.lookup {
             let origin = HttpsUrl::parse_origin(&l.allowed_origin)

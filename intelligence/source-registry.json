@@ -288,7 +288,12 @@
     },
     {
       "id": "github_advisories",
-      "url": "https://api.github.com/advisories",
+      "url": "https://api.github.com/advisories?type=reviewed&per_page=100&sort=updated&direction=desc",
+      "time_window": {
+        "seconds": 86400,
+        "range_param": "modified"
+      },
+      "next_pages": 4,
       "method": "GET",
       "adapter": "github_advisory",
       "poll_minutes": 60,
@@ -309,6 +314,7 @@
         "application/json"
       ],
       "endpoint_status": "verified",
+      "endpoint_note": "reviewed advisories modified in the day ending at each poll (time_window, GitHub date-range syntax), newest update first, 100 a page, following Link rel=next up to 4 more pages (adapter-contracts.json github_advisory); keyless, 60 requests an hour shared with cve; checked live 2026-12-11: 45 modified in 24 h, one page (docs/08 \"GitHub advisory window\")",
       "attribution": {
         "display_name": "GitHub Advisory Database",
         "spoken_name": "GitHub Advisory Database",

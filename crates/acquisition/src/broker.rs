@@ -24,6 +24,8 @@ pub use crate::outcome::{Outcome, SourceReport};
 use crate::spool::{self, RECEIPT_VERSION, Receipt};
 use crate::{credentials, pending, timeutil};
 
+mod pages;
+
 /// Delays that the runtime profile does not define.
 #[derive(Debug, Clone)]
 pub struct RetryPolicy {
@@ -310,6 +312,7 @@ impl Broker {
                 receipt,
                 etag,
                 last_modified,
+                next: _,
             } => {
                 cursor.last_checked_at = Some(receipt.retrieved_at.clone());
                 cursor.last_success_at = Some(receipt.retrieved_at.clone());
@@ -345,15 +348,21 @@ impl Broker {
 
     /// Fetch one source with in-cycle retries, then record the result.
     fn poll(&self, registered: &Source, now: OffsetDateTime) -> Outcome {
-        let request = registered.at(now.unix_timestamp());
+        let request = registered.at(now);
         let source = &request;
         let mut cursor = self.cursor(&source.id);
         cursor.last_attempt_at = Some(timeutil::rfc3339(now));
         pending::settle(&self.state_dir, &source.id, &mut cursor);
 
         let (result, attempts) = self.fetch_with_retries(source, &cursor, "");
+        let mut next = None;
         let outcome = match result {
-            Ok(done) => Self::record_success(done, &mut cursor, now),
+            Ok(done) => {
+                if let Done::Spooled { next: n, .. } = &done {
+                    next.clone_from(n);
+                }
+                Self::record_success(done, &mut cursor, now)
+            }
             Err(e) => {
                 cursor.consecutive_failures = cursor.consecutive_failures.saturating_add(1);
                 cursor.last_failure = Some(e.kind.code().to_string());
@@ -384,6 +393,9 @@ impl Broker {
             ));
         }
         self.save_cursor(&source.id, cursor);
+        if source.next_pages > 0 {
+            self.follow_pages(source, next);
+        }
         if !matches!(outcome, Outcome::Failed { .. })
             && let Some(endpoint) = source.incidents_endpoint()
         {
@@ -517,6 +529,7 @@ impl Broker {
             receipt: Box::new(receipt),
             etag: fetched.etag,
             last_modified: fetched.last_modified,
+            next: fetched.next,
         })
     }
 
@@ -553,5 +566,7 @@ pub(crate) enum Done {
         receipt: Box<Receipt>,
         etag: Option<String>,
         last_modified: Option<String>,
+        /// The provider's next page, as its `Link` header names it.
+        next: Option<String>,
     },
 }

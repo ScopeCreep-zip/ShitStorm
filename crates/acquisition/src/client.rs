@@ -39,11 +39,13 @@ use crate::credentials::Secret;
 use crate::timeutil;
 use crate::url::HttpsUrl;
 
+mod headers;
 mod two_step;
+
+use headers::Validators;
 
 const MAX_REDIRECTS: usize = 5;
 const CHUNK: usize = 64 * 1024;
-const HEADER_VALUE_MAX: usize = 512;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FailureKind {
@@ -138,6 +140,8 @@ pub struct Fetched {
     pub bytes: u64,
     pub etag: Option<String>,
     pub last_modified: Option<String>,
+    /// The response's `Link` `rel="next"` target as written; unchecked.
+    pub next: Option<String>,
 }
 
 #[derive(Debug)]
@@ -469,6 +473,7 @@ impl HttpClient {
                 bytes,
                 etag: validators.etag,
                 last_modified: validators.last_modified,
+                next: validators.next,
             }),
             Err(e) => {
                 drop(file);
@@ -492,32 +497,6 @@ impl Conditional<'_> {
 
     fn is_some(&self) -> bool {
         self.etag.is_some() || self.last_modified.is_some()
-    }
-}
-
-struct Validators {
-    etag: Option<String>,
-    last_modified: Option<String>,
-}
-
-impl Validators {
-    fn from(headers: &HeaderMap) -> Self {
-        let pick = |name: &str| {
-            headers
-                .get(name)
-                .and_then(|v| v.to_str().ok())
-                .map(str::trim)
-                .filter(|v| {
-                    !v.is_empty()
-                        && v.len() <= HEADER_VALUE_MAX
-                        && v.bytes().all(|b| (0x20..=0x7e).contains(&b))
-                })
-                .map(str::to_string)
-        };
-        Validators {
-            etag: pick("etag"),
-            last_modified: pick("last-modified"),
-        }
     }
 }
 

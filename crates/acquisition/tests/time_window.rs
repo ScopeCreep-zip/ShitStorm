@@ -74,3 +74,42 @@ fn a_window_must_be_bounded_named_and_on_a_plain_get_source() {
     );
     assert!(parse(json!({"time_window": window(3600), "method": "POST"})).is_err());
 }
+
+#[test]
+fn a_range_window_is_one_parameter_in_utc() {
+    // GitHub's date-range filter: `modified=<start>..<end>`.
+    let pki = Pki::generate();
+    let server = Server::start(&pki, |_| Reply::json("[]"));
+    let state = TempDir::new("window-range");
+    let src = with(
+        source("github_advisories", &server, "/advisories?type=reviewed"),
+        &json!({"adapter": "github_advisory",
+                "time_window": {"seconds": 21600, "range_param": "modified"}}),
+    );
+    let broker = broker(&pki, &state, &[src]);
+    broker.run_cycle(
+        timeutil::parse_rfc3339("2026-12-10T10:00:00Z").unwrap(),
+        None,
+    );
+    assert_eq!(
+        server.requests()[0].target,
+        "/advisories?type=reviewed&modified=2026-12-10T04:00:00Z..2026-12-10T10:00:00Z"
+    );
+
+    let parse = |window: serde_json::Value| {
+        let src = with(
+            source("github_advisories", &server, "/advisories"),
+            &json!({"time_window": window}),
+        );
+        Registry::from_json(&json!({"version": "t", "sources": [src]}).to_string())
+    };
+    assert!(parse(json!({"seconds": 3600, "range_param": "modified"})).is_ok());
+    assert!(parse(json!({"seconds": 3600, "range_param": "modified&x=1"})).is_err());
+    // One form or the other, never both.
+    assert!(
+        parse(json!({"seconds": 3600, "range_param": "modified",
+                     "start_param": "from", "end_param": "until"}))
+        .is_err()
+    );
+    assert!(parse(json!({"seconds": 3600, "start_param": "from"})).is_err());
+}
