@@ -34,10 +34,12 @@ use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver
 use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 use ureq::{Agent, Body};
 
-use crate::config::{BodyClass, Budgets, Source};
+use crate::config::{Budgets, Source};
 use crate::credentials::Secret;
 use crate::timeutil;
 use crate::url::HttpsUrl;
+
+mod two_step;
 
 const MAX_REDIRECTS: usize = 5;
 const CHUNK: usize = 64 * 1024;
@@ -143,6 +145,8 @@ pub enum FetchOutcome {
     Fetched(Fetched),
     /// 304: the provider confirmed our validators are current.
     NotModified,
+    /// The discovered asset answered 404 (`Outcome::AssetPending`).
+    AssetPending,
 }
 
 pub struct FetchRequest<'a> {
@@ -319,63 +323,7 @@ impl HttpClient {
                 )
                 .map(FetchOutcome::Fetched)
             }
-            Some(discovery) => {
-                // Step 1: the discovery document, under the small budget,
-                // with the validators and the credential.
-                let deadline = Instant::now() + self.budgets.total_timeout(BodyClass::Small);
-                let document_type = discovery.document_type();
-                let (response, _) = self.get(
-                    source,
-                    start,
-                    document_type,
-                    &conditional,
-                    request.credential,
-                    deadline,
-                )?;
-                if response.status().as_u16() == 304 {
-                    return Ok(FetchOutcome::NotModified);
-                }
-                let validators = Validators::from(response.headers());
-                check_content_type(response.headers(), &[document_type.to_string()])?;
-                let mut document = Vec::new();
-                drain(
-                    response,
-                    self.budgets.compressed_max(BodyClass::Small),
-                    self.budgets.expanded_max(BodyClass::Small),
-                    deadline,
-                    &mut document,
-                )?;
-                let asset = crate::discovery::discover_asset(source, discovery, &document)?;
-
-                // Step 2: the asset, unconditionally, under the source's own
-                // budget. The discovered URL is held to the redirect policy.
-                let accept = source.accept.join(", ");
-                let deadline = Instant::now() + self.budgets.total_timeout(source.body_class);
-                let (response, url) = self.get(
-                    source,
-                    asset.url.clone(),
-                    &accept,
-                    &Conditional::NONE,
-                    request.credential,
-                    deadline,
-                )?;
-                if response.status().as_u16() == 304 {
-                    return Err(FetchError::new(
-                        FailureKind::HttpStatus,
-                        "unsolicited 304 for the asset",
-                    ));
-                }
-                let fetched = self.store(
-                    source,
-                    response,
-                    &url,
-                    validators,
-                    request.tmp_dir,
-                    deadline,
-                )?;
-                asset.check(&fetched)?;
-                Ok(FetchOutcome::Fetched(fetched))
-            }
+            Some(discovery) => self.fetch_discovered(request, discovery, start, &conditional),
         }
     }
 

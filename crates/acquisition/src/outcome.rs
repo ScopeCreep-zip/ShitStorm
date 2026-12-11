@@ -19,6 +19,11 @@ pub enum Outcome {
     /// A lookup the provider answered 404: it holds no record for the id
     /// (OSV for a CVE no package ecosystem lists). An answer, not a fault.
     NotHeld,
+    /// The discovery index names a file its host answers 404 for. GDELT
+    /// lists a batch before the file is served and skips some batches
+    /// outright (2026-12-11: 15 of 59 polls), so this is the newest batch
+    /// not being out yet, not a fault to back off from.
+    AssetPending,
     Disabled,
     Blocked(&'static str),
     NotDue,
@@ -42,6 +47,9 @@ pub(crate) fn log_outcome(source_id: &str, outcome: &Outcome) {
         }
         Outcome::Unchanged => eprintln!("station-broker: source={source_id} outcome=unchanged"),
         Outcome::NotHeld => eprintln!("station-broker: source={source_id} outcome=not_held"),
+        Outcome::AssetPending => {
+            eprintln!("station-broker: source={source_id} outcome=asset_pending");
+        }
         Outcome::Failed {
             kind,
             status,

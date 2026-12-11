@@ -294,6 +294,9 @@ impl Broker {
                 cursor.last_checked_at = Some(timeutil::rfc3339(now));
                 Outcome::NotModified
             }
+            // Nothing newer was obtained, so neither the check nor the
+            // success time moves; the next poll comes at the usual interval.
+            Done::AssetPending => Outcome::AssetPending,
             Done::Unchanged {
                 sha256,
                 etag,
@@ -476,6 +479,7 @@ impl Broker {
                 check(CheckOutcome::NotModified, None);
                 return Ok(Done::NotModified);
             }
+            FetchOutcome::AssetPending => return Ok(Done::AssetPending),
             FetchOutcome::Fetched(f) => f,
         };
         if pending::already_spooled(cursor, &fetched.sha256) {
@@ -539,6 +543,7 @@ impl Broker {
 
 pub(crate) enum Done {
     NotModified,
+    AssetPending,
     Unchanged {
         sha256: String,
         etag: Option<String>,

@@ -59,6 +59,7 @@ fn gdelt(pki: &Pki, zip: Vec<u8>) -> Server {
             "bad-md5" => line(size, other, &format!("{host}/bad-md5"), BATCH),
             "bad-size" => line(size + 1, &md5, &format!("{host}/bad-size"), BATCH),
             "elsewhere" => line(size, &md5, "data.example.org/bad-md5", BATCH),
+            "pending" => line(size, &md5, &format!("{host}/pending"), BATCH),
             "no-gkg" => line(
                 size,
                 &md5,
@@ -75,7 +76,9 @@ fn gdelt(pki: &Pki, zip: Vec<u8>) -> Server {
                 Reply::new(200, "text/plain", index(dir.trim_start_matches('/')))
                     .header("ETag", "\"idx-1\"")
             }
-            Some((_, BATCH)) => Reply::new(200, "application/zip", zip.clone()),
+            Some((dir, BATCH)) if dir != "/pending" => {
+                Reply::new(200, "application/zip", zip.clone())
+            }
             _ => Reply::status(404),
         }
     });
@@ -186,6 +189,30 @@ fn a_batch_unlike_its_index_line_is_refused_and_not_spooled() {
     assert_eq!(
         batches,
         [format!("/bad-md5/{BATCH}"), format!("/bad-size/{BATCH}")]
+    );
+}
+
+#[test]
+fn a_listed_batch_not_served_yet_is_pending_not_a_failure() {
+    let pki = Pki::generate();
+    let server = gdelt(&pki, gkg_zip());
+    let state = TempDir::new("gdelt-pending");
+    let broker = broker(&pki, &state, &[gkg_source("gdelt_gkg", &server, "pending")]);
+    let now = timeutil::now();
+    assert_eq!(
+        broker.run_cycle(now, Some("gdelt_gkg"))[0].outcome,
+        Outcome::AssetPending
+    );
+    let cursor = broker.cursor("gdelt_gkg");
+    assert_eq!(cursor.consecutive_failures, 0);
+    assert_eq!(cursor.backoff_until, None);
+    assert_eq!(cursor.last_checked_at, None);
+    assert!(
+        !state.0.join("spool/raw/gdelt_gkg").exists()
+            || std::fs::read_dir(state.0.join("spool/raw/gdelt_gkg"))
+                .unwrap()
+                .next()
+                .is_none()
     );
 }
 
