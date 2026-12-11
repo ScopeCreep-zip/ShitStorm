@@ -69,8 +69,11 @@ pub(super) struct Inputs {
 }
 
 impl Inputs {
+    /// `kind` names the variant in the log ("live" or "fallback"), so a
+    /// page the fallback cannot fit is not read as one missing from air.
     fn variant(
         &self,
+        kind: &str,
         rundown: &station_playout::Rundown,
         publication: Option<&Publication>,
         history: &AiredHistory,
@@ -89,7 +92,7 @@ impl Inputs {
         );
         for page in &plan.rejected {
             eprintln!(
-                "station: block {block_index}: page `{}` of {} not aired: {}",
+                "station: block {block_index}: {kind} page `{}` of {} not aired: {}",
                 page.title,
                 page.product_id,
                 page.reasons.join("; ")
@@ -153,7 +156,13 @@ impl Inputs {
     ) -> Prepared {
         let (start_frame, start_unix) = start;
         let rundown = station_playout::compile_block(&self.design, block_index, start_unix);
-        let live = self.variant(&rundown.clone().hold(held), publication, history, now_unix);
+        let live = self.variant(
+            "live",
+            &rundown.clone().hold(held),
+            publication,
+            history,
+            now_unix,
+        );
         let spans: Vec<(u64, u64)> = live
             .plan
             .scenes
@@ -161,6 +170,7 @@ impl Inputs {
             .map(|s| (s.start_frame, s.end_frame))
             .collect();
         let fallback = self.variant(
+            "fallback",
             &rundown.hold(&spans),
             None,
             &AiredHistory::default(),
