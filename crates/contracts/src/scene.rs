@@ -373,10 +373,17 @@ pub struct ConsumerDisplay {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UpNextEntry {
-    /// The programme's short title. Entries are in air order and carry no
-    /// clock time: each scene lasts what its content needs (docs/08
-    /// "Content sets the pace").
+    /// The programme's short title. Entries are in air order.
     pub title: String,
+    /// The block and running-order slot whose scene the row names.
+    pub block_index: u64,
+    pub slot_index: usize,
+    /// UTC second the row's scene starts airing, as the as-aired log
+    /// records it. The compiler cannot know it (scenes last what their
+    /// content needs); the station fills it from its timeline before the
+    /// page is drawn and again whenever the timeline changes (docs/08 "Up
+    /// next times"). `None` is drawn as no time.
+    pub starts_unix: Option<i64>,
 }
 
 /// One spoken sentence with its caption, scheduled on the block's sample

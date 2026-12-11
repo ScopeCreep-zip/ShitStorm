@@ -203,8 +203,12 @@ fn advisory_and_station_pages() -> Vec<PageFixture> {
             PageBody::UpNext {
                 entries: ["Security on the 8s", "Patch outlook", "News desk"]
                     .iter()
-                    .map(|title| UpNextEntry {
+                    .enumerate()
+                    .map(|(slot_index, title)| UpNextEntry {
                         title: (*title).into(),
+                        block_index: 1,
+                        slot_index,
+                        starts_unix: None,
                     })
                     .collect(),
             },

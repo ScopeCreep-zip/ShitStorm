@@ -8,8 +8,10 @@
 
 mod aired;
 mod credit;
+mod drawn;
 mod ledger;
 mod plan;
+mod revise;
 mod schedule;
 mod speech;
 #[cfg(test)]
@@ -18,6 +20,8 @@ mod tests;
 mod tests_programme;
 #[cfg(test)]
 mod tests_takeover;
+#[cfg(test)]
+mod tests_up_next;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -39,7 +43,8 @@ use station_renderer::Renderer;
 use crate::controls::Controls;
 use crate::stats::{self, Counters};
 use aired::{FrameNotes, PageEnded, PageTracker};
-use credit::{CreditView, MusicCredit, TickerCredit};
+use credit::{CreditView, MusicCredit};
+use drawn::{DrawnPlan, Timeline};
 use ledger::Ledger;
 use plan::Prepared;
 use schedule::{Inputs, Schedule, WallClock};
@@ -112,7 +117,7 @@ fn planner(schedule: &Schedule, events: &mpsc::Receiver<PlannerEvent>) {
                 schedule.revise(&publication);
             }
         }
-        schedule.follow_wall_clock();
+        schedule.keep_next_prepared();
         schedule.top_up_speech();
     }
 }
@@ -124,10 +129,13 @@ pub struct StationFrames {
     counters: Arc<Counters>,
     events: Sender<PlannerEvent>,
     current: Option<(u64, Arc<Prepared>)>,
+    /// The block prepared after the one on air, looked up again whenever
+    /// a prepared block is added or replaced.
+    next: Option<Arc<Prepared>>,
     seen_version: u64,
     tracker: PageTracker,
     credit: CreditView,
-    ticker: TickerCredit,
+    drawn: DrawnPlan,
     fps: u64,
     samples_per_frame: u64,
 }
@@ -172,6 +180,7 @@ impl FrameSource for StationFrames {
                 }
             }
             self.current = Some((index, Arc::clone(&p)));
+            self.next = self.schedule.get(index + 1);
             (index, p)
         };
         let frame_in_block = frame - top.start_frame;
@@ -183,13 +192,20 @@ impl FrameSource for StationFrames {
         let revision = |p: &Prepared| p.live.plan.publication_revision.unwrap_or(0);
         stats::set(&self.counters.revision_compiled, revision(&top));
         stats::set(&self.counters.revision_on_air, revision(&prepared));
-        let (variant, kind) = prepared.variant(frame_in_block, self.controls.force_fallback());
+        let forced = self.controls.force_fallback();
+        let (variant, kind) = prepared.variant(frame_in_block, forced);
         let sample = frame_in_block * self.samples_per_frame;
         let speech = prepared.caption_at(variant, sample);
         let speech = speech.as_deref();
         let epochs = self.epochs();
         let music = self.credit.track();
-        let (plan, in_ticker) = self.ticker.plan(&prepared, kind, music);
+        let timeline = Timeline {
+            on_air: &top,
+            next: self.next.as_ref(),
+            forced,
+            fps: self.fps,
+        };
+        let (plan, in_ticker) = self.drawn.plan(&prepared, kind, music, &timeline);
         let notes = FrameNotes {
             music,
             credit_in_ticker: in_ticker,
@@ -321,7 +337,7 @@ fn manifest_hashes(config: &Path) -> BTreeMap<String, String> {
 /// first block is prepared before returning so the first frame never waits
 /// on a file: the block the programme ledger has on air when the run
 /// resumes inside it, otherwise the next one (docs/08 "Content sets the
-/// pace"). With `wall_clock` a step in the wall clock moves the start of
+/// pace"), and the block after it. With `wall_clock` a step in the wall clock moves the start of
 /// the next block. Returns the sources and the run's first programme frame.
 pub fn build(
     config: &Path,
@@ -386,6 +402,9 @@ pub fn build(
     let schedule = Arc::new(Schedule::new(inputs, wall, Arc::clone(counters)));
     schedule.on_air.store(start.first_frame, Ordering::Relaxed);
     schedule.boot(&start);
+    // Up next reads its rows' times from the next block, so it is ready
+    // before the first frame (docs/08 "Up next times").
+    schedule.ensure_next(start.block_index);
 
     let library = Library::load(&config.join("production/music/catalog.json"), &policy)
         .map_err(|err| format!("music catalog: {err}"))?;
@@ -430,10 +449,11 @@ pub fn build(
             counters: Arc::clone(counters),
             events,
             current: None,
+            next: None,
             seen_version: 0,
             tracker: PageTracker::default(),
             credit: CreditView::new(Arc::clone(&credit)),
-            ticker: TickerCredit::default(),
+            drawn: DrawnPlan::default(),
             fps,
             samples_per_frame,
         },

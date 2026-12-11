@@ -486,6 +486,9 @@ fn every_product_opens_with_its_introduction_on_its_first_page_only() {
             PageBody::UpNext {
                 entries: vec![UpNextEntry {
                     title: "News desk".into(),
+                    block_index: 1,
+                    slot_index: 6,
+                    starts_unix: Some(4_200),
                 }],
             },
             vec![],

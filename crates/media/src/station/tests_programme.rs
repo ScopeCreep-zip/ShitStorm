@@ -114,7 +114,7 @@ fn a_wall_clock_step_moves_the_next_blocks_second_never_its_frame() {
     let current = schedule.boot(&start);
     let nominal = start_unix + current.frames() / fps;
 
-    schedule.follow_wall_clock();
+    schedule.keep_next_prepared();
     let next = schedule.get(1).unwrap();
     assert_eq!(
         (next.start_frame, next.start_unix()),
@@ -125,7 +125,7 @@ fn a_wall_clock_step_moves_the_next_blocks_second_never_its_frame() {
     // The clock steps an hour forward: the next block starts at the
     // clock's second, on the same programme frame.
     wall_ms.fetch_add(3_600_000, Ordering::Relaxed);
-    schedule.follow_wall_clock();
+    schedule.keep_next_prepared();
     let next = schedule.get(1).unwrap();
     assert_eq!(next.start_frame, current.end_frame());
     assert_eq!(next.start_unix(), nominal + 3600);

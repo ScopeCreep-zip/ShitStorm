@@ -12,7 +12,7 @@ use station_narration::SpeechCache;
 use station_narration::tts::KeyParams;
 
 use super::aired::{FrameNotes, PageTracker, record};
-use super::credit::TickerCredit;
+use super::drawn::{DrawnPlan, Timeline};
 use super::plan::{Prepared, Variant, expired_pages};
 use super::schedule::{Inputs, PUBLICATION_PATH, Schedule};
 use super::tests::{BLOCK, BLOCK_SAMPLES, SPF, START_FRAME, cue, plan, prepared, variant};
@@ -201,21 +201,27 @@ fn speech_still_sounding_at_a_takeover_fades_out_to_end_there() {
 #[test]
 fn the_ticker_carries_the_music_credit_and_is_rebuilt_only_on_change() {
     let p = Arc::new(prepared(Some(1), &[&[0, 600]], vec![], u64::MAX));
-    let mut ticker = TickerCredit::default();
-    let (plan, on) = ticker.plan(&p, AiredVariant::Live, None);
+    let timeline = Timeline {
+        on_air: &p,
+        next: None,
+        forced: false,
+        fps: 30,
+    };
+    let mut drawn = DrawnPlan::default();
+    let (plan, on) = drawn.plan(&p, AiredVariant::Live, None, &timeline);
     assert!(!on && plan.ticker.is_empty());
     let music = Some((1, "t", "Music: \"T\" by A (CC0)"));
-    let (plan, on) = ticker.plan(&p, AiredVariant::Live, music);
+    let (plan, on) = drawn.plan(&p, AiredVariant::Live, music, &timeline);
     assert!(on);
     assert_eq!(plan.ticker, vec!["Music: \"T\" by A (CC0)"]);
     let first = std::ptr::from_ref(plan);
-    let (again, _) = ticker.plan(&p, AiredVariant::Live, music);
+    let (again, _) = drawn.plan(&p, AiredVariant::Live, music, &timeline);
     assert_eq!(
         std::ptr::from_ref(again),
         first,
         "same plan and track: reused"
     );
-    let (fallback, _) = ticker.plan(&p, AiredVariant::ForcedFallback, music);
+    let (fallback, _) = drawn.plan(&p, AiredVariant::ForcedFallback, music, &timeline);
     assert!(fallback.publication_id.is_none());
 }
 

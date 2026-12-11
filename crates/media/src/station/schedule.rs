@@ -12,7 +12,6 @@ use std::time::{Duration, SystemTime};
 use station_audio::SpeechBus;
 use station_contracts::Design;
 use station_contracts::publication::Publication;
-use station_contracts::scene::Substitution;
 use station_narration::{Catalog, Lexicon, SpeechCache};
 use station_products::AiredHistory;
 use station_renderer::Layout;
@@ -21,9 +20,7 @@ use crate::stats::Counters;
 
 use super::aired;
 use super::ledger::{Ledger, Opening};
-use super::plan::{
-    Prepared, Variant, expired_pages, live_until, next_page_start, takeover_frame, urgent_ids,
-};
+use super::plan::{Prepared, Variant, expired_pages, live_until, urgent_ids};
 
 pub(super) const PUBLICATION_PATH: &str = "publication/current.json";
 /// Publications larger than this are ignored rather than parsed.
@@ -36,7 +33,7 @@ pub(super) type WallClock = Box<dyn Fn() -> Duration + Send + Sync>;
 
 /// `publication`'s content digest; `None`, logged, when it cannot be
 /// computed, so the revision is compiled as if it changed.
-fn content_digest(publication: &Publication) -> Option<String> {
+pub(super) fn content_digest(publication: &Publication) -> Option<String> {
     publication
         .content_digest()
         .inspect_err(|err| {
@@ -213,6 +210,18 @@ impl Inputs {
     }
 }
 
+/// Drop the oldest blocks beyond `KEEP_BLOCKS`, never one at or after
+/// `inserted`.
+fn trim(blocks: &mut BTreeMap<u64, Arc<Prepared>>, inserted: u64) {
+    while blocks.len() > KEEP_BLOCKS {
+        let oldest = *blocks.keys().next().unwrap();
+        if oldest >= inserted {
+            break;
+        }
+        blocks.remove(&oldest);
+    }
+}
+
 /// Prepared blocks shared by the planner and the two sources.
 pub(super) struct Schedule {
     pub inputs: Inputs,
@@ -315,7 +324,7 @@ impl Schedule {
     /// starts at the clock's second instead, so a step in the wall clock
     /// is absorbed at a block boundary and never cuts a scene; the flag
     /// says so.
-    fn next_start(&self, current: &Prepared) -> ((u64, u64), bool) {
+    pub(super) fn next_start(&self, current: &Prepared) -> ((u64, u64), bool) {
         let fps = self.inputs.fps.max(1);
         let nominal = current.start_unix() + current.frames() / fps;
         let start = (current.end_frame(), nominal);
@@ -422,170 +431,28 @@ impl Schedule {
             blocks.entry(block_index).or_insert(prepared).clone()
         };
         self.version.fetch_add(1, Ordering::Relaxed);
-        while blocks.len() > KEEP_BLOCKS {
-            let oldest = *blocks.keys().next().unwrap();
-            if oldest >= block_index {
-                break;
-            }
-            blocks.remove(&oldest);
-        }
+        trim(&mut blocks, block_index);
         entry
     }
 
-    /// Compile `publication` into the block on air and the next one.
-    ///
-    /// The block on air changes over at the next scene start at least a
-    /// second ahead: the scenes that have begun two seconds ahead are held
-    /// to the old plan's frames, so the new plan's next scene starts where
-    /// the old one's does. A new correction re-paces the scene on air and
-    /// takes the new plan's next page boundary at once; a new urgent
-    /// bulletin re-paces it too and takes over from the frame its alert
-    /// starts (the product compiler inserts the full-screen bulletin at the
-    /// next eligible boundary after it). The next block is replaced whole,
-    /// starting where the block on air now ends. Old-revision speech after
-    /// the takeover is faded or dropped and its queued requests withdrawn.
-    ///
-    /// A revision that airs what the block's plan was compiled from
-    /// (`Publication::content_digest`), while that plan stays valid to the
-    /// block's end, is not compiled: the plan airs on, and the as-aired log
-    /// keeps naming the revision it was compiled from (docs/08 "Revision
-    /// churn").
-    pub fn revise(&self, publication: &Publication) {
-        let fps = self.inputs.fps;
-        let Some((current, _, _)) = self.locate(self.on_air.load(Ordering::Relaxed)) else {
-            return;
-        };
-        let content = content_digest(publication);
-        let fresh_urgent = urgent_ids(Some(publication));
-        for block_index in [current, current + 1] {
-            let Some(old) = self.get(block_index) else {
-                continue;
-            };
-            let top = old.layer(u64::MAX);
-            if top.live.plan.publication_id.as_deref() == Some(publication.publication_id.as_str())
-                && top.live.plan.publication_revision == Some(publication.revision)
-            {
-                continue;
-            }
-            // A plan compiled without its publication (one already
-            // expired) is never kept for a revision that is current.
-            if let Some(kept) = top.live.plan.publication_revision
-                && content.is_some()
-                && top.content == content
-                && top.live_until >= top.frames()
-            {
-                eprintln!(
-                    "station: revision {}: nothing on air changes, kept plan of revision {kept} in block {block_index}",
-                    publication.revision
-                );
-                continue;
-            }
-            let urgent = fresh_urgent.iter().any(|id| !top.urgent.contains(id));
-            let (start, held, from_unix) = if block_index == current {
-                let frame = self
-                    .on_air
-                    .load(Ordering::Relaxed)
-                    .saturating_sub(old.start_frame);
-                // Whole seconds: the compiler's clock is Unix seconds.
-                let from = (frame + 2 * fps).div_ceil(fps) * fps;
-                let held: Vec<(u64, u64)> = old
-                    .scene_spans()
-                    .into_iter()
-                    .take_while(|(s, e)| if urgent { *e <= from } else { *s <= from })
-                    .collect();
-                let start = (old.start_frame, old.start_unix());
-                (start, held, (old.start_unix() + from / fps).cast_signed())
-            } else {
-                let Some(on) = self.get(current) else {
-                    continue;
-                };
-                let (start, _) = self.next_start(&on);
-                (start, Vec::new(), start.1.cast_signed())
-            };
-            let previous = block_index.checked_sub(1).and_then(|b| self.get(b));
-            let history = self.inputs.history(previous.as_deref());
-            let mut fresh = self.inputs.prepare(
-                block_index,
-                start,
-                &held,
-                Some(publication),
-                &history,
-                from_unix,
-            );
-            // Read the position again: compiling took time.
-            let on_air = self.on_air.load(Ordering::Relaxed);
-            if on_air >= old.end_frame() {
-                continue;
-            }
-            if block_index == current {
-                let frame = on_air.saturating_sub(old.start_frame);
-                let alert = fresh
-                    .live
-                    .plan
-                    .alert
-                    .as_ref()
-                    .filter(|a| {
-                        fresh_urgent
-                            .iter()
-                            .filter(|id| !top.urgent.contains(id))
-                            .any(|id| *id == format!("bulletin:{}", a.bulletin_id))
-                    })
-                    .map(|a| a.from_frame.max(frame + 2));
-                let correction = fresh_urgent
-                    .iter()
-                    .any(|id| id.starts_with("correction:") && !top.urgent.contains(id));
-                let (swap, why) = match alert {
-                    Some(at) => (Some(at), Substitution::UrgentTakeover),
-                    None if correction => (
-                        next_page_start(&fresh.live.plan, frame + fps).or(Some(frame + fps)),
-                        Substitution::UrgentTakeover,
-                    ),
-                    None => (
-                        takeover_frame(&top.live.plan, &fresh.live.plan, frame + fps),
-                        Substitution::RevisionTakeover,
-                    ),
-                };
-                let ends = top.frames().min(fresh.frames());
-                let Some(swap) = swap.filter(|s| *s < ends) else {
-                    eprintln!(
-                        "station: revision {} arrived with no scene boundary left in block {block_index}; \
-                         it airs from the next block",
-                        publication.revision
-                    );
-                    continue;
-                };
-                // An alert already on air stays up across the takeover.
-                if let (Some(new), Some(was)) = (&mut fresh.live.plan.alert, &top.live.plan.alert)
-                    && new.bulletin_id == was.bulletin_id
-                {
-                    new.from_frame = new.from_frame.min(was.from_frame);
-                }
-                fresh.swap_frame = swap;
-                fresh.before = Some(Arc::clone(&old));
-                fresh.takeover = Some(why);
-                eprintln!(
-                    "station: revision {} takes over block {block_index} at frame {swap} ({why:?})",
-                    publication.revision
-                );
-            }
-            fresh.publish_clips();
-            let fresh = Arc::new(fresh);
-            self.withdraw_superseded(&old, &fresh);
-            self.insert(block_index, fresh, true);
-            if block_index == current {
-                self.record(current);
-            }
+    /// Replace several prepared blocks under one lock, so the sources
+    /// never see one without the others (`revise`).
+    pub(super) fn insert_all(&self, prepared: Vec<(u64, Arc<Prepared>)>) {
+        let mut blocks = self.blocks.lock().unwrap();
+        let newest = prepared.iter().map(|(index, _)| *index).max();
+        blocks.extend(prepared);
+        self.version.fetch_add(1, Ordering::Relaxed);
+        if let Some(newest) = newest {
+            trim(&mut blocks, newest);
         }
-        // The block on air may now end elsewhere: the next one follows it.
-        self.ensure_next(current);
     }
 
-    /// Measure the wall clock against the programme on air and, when it
-    /// has stepped, move the next block's start (`ensure_next`).
-    pub fn follow_wall_clock(&self) {
-        if self.wall.is_none() {
-            return;
-        }
+    /// Keep the block after the one on air prepared, at the start
+    /// `next_start` gives: Up next reads the times of its rows from it
+    /// (docs/08 "Up next times"). With a wall clock this measures it
+    /// against the programme on air and, when it has stepped, moves the
+    /// next block's start (`ensure_next`).
+    pub fn keep_next_prepared(&self) {
         if let Some((current, ..)) = self.locate(self.on_air.load(Ordering::Relaxed)) {
             self.ensure_next(current);
         }

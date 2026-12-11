@@ -19,7 +19,7 @@ use station_contracts::Design;
 use station_contracts::publication::{Freshness, Publication, Scope, StrategicSignificance};
 use station_contracts::scene::{AlertNotice, BlockPlan, PageBody, SourceState};
 use station_playout::compile_block;
-use station_products::{Station, compile};
+use station_products::{Station, compile, scene_starts_unix, time_up_next};
 use station_renderer::{
     CAPTION_BOTTOM, CAPTION_TOP, HEIGHT, Layout, Renderer, SAFE_LEFT, SAFE_RIGHT, TICKER_BOTTOM,
     TICKER_TOP, TITLE_BOTTOM, TITLE_TOP, WIDTH,
@@ -47,6 +47,36 @@ fn compile_fixture(publication: Option<&Publication>, block_offset: u64) -> Bloc
         &mut layout,
     );
     assert_only_rotations(&plan);
+    plan
+}
+
+/// `plan` with its Up next times as the station fills them: from the plan
+/// itself and the block compiled to follow it (docs/08 "Up next times").
+fn timed(mut plan: BlockPlan, publication: Option<&Publication>) -> BlockPlan {
+    let design = Design::load(&root()).unwrap();
+    let station = Station::load(&root()).unwrap();
+    let fps = u64::from(design.flavor.fps);
+    let start = plan.block_start_unix + plan.frames() / fps;
+    let rundown = compile_block(&design, plan.block_index + 1, start);
+    let mut layout = Layout::new(root()).unwrap();
+    let next = compile(
+        &design,
+        &station,
+        &rundown,
+        publication,
+        start.cast_signed(),
+        &mut layout,
+    );
+    let this = plan.clone();
+    let unknown = time_up_next(&mut plan, |block, slot| {
+        let on = if block == this.block_index {
+            &this
+        } else {
+            &next
+        };
+        scene_starts_unix(on, slot, fps)
+    });
+    assert!(unknown.is_empty(), "{unknown:?}");
     plan
 }
 
@@ -177,7 +207,7 @@ fn add_boards(out: &mut Vec<Golden>, overflow_plan: &BlockPlan) {
 fn goldens() -> Vec<Golden> {
     let live = fixture();
     let [scoped, stale, overflow] = variants(&live);
-    let block = compile_fixture(Some(&live), 0);
+    let block = timed(compile_fixture(Some(&live), 0), Some(&live));
     let empty = compile_fixture(None, 0);
     let bulletin = compile_fixture(Some(&scoped), 0);
     let stale_plan = compile_fixture(Some(&stale), 0);

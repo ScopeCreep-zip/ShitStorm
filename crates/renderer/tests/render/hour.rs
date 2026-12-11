@@ -13,7 +13,9 @@ use station_contracts::Design;
 use station_contracts::publication::{Period, Publication};
 use station_contracts::scene::{BlockPlan, Page, PageBody, Scene, UpNextEntry};
 use station_playout::compile_block;
-use station_products::{AiredHistory, Station, compile_with_history, local_forecast};
+use station_products::{
+    AiredHistory, Station, compile_with_history, local_forecast, scene_starts_unix, time_up_next,
+};
 use station_renderer::Layout;
 use std::collections::BTreeSet;
 use std::fs;
@@ -42,7 +44,7 @@ fn simulate(p: &Publication, blocks: u64) -> Vec<BlockPlan> {
     let mut layout = Layout::new(root()).unwrap();
     let mut start = u64::try_from(p.created_unix).unwrap() + 60;
     let mut history = AiredHistory::default();
-    (0..blocks)
+    let mut plans: Vec<BlockPlan> = (0..blocks)
         .map(|block| {
             let rundown = compile_block(&design, block, start);
             let plan = compile_with_history(
@@ -58,7 +60,17 @@ fn simulate(p: &Publication, blocks: u64) -> Vec<BlockPlan> {
             start += plan.frames() / FPS;
             plan
         })
-        .collect()
+        .collect();
+    // Up next times as the station fills them from the plans that follow
+    // (docs/08 "Up next times"); the last block's next is not simulated.
+    let compiled = plans.clone();
+    for plan in &mut plans {
+        time_up_next(plan, |block, slot| {
+            let on = compiled.iter().find(|p| p.block_index == block)?;
+            scene_starts_unix(on, slot, FPS)
+        });
+    }
+    plans
 }
 
 fn pages(plans: &[BlockPlan]) -> impl Iterator<Item = &Page> {

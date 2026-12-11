@@ -7,10 +7,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use station_contracts::scene::{AiredVariant, BlockPlan};
-
-use super::plan::Prepared;
-
 /// The track on air, published by the audio thread.
 #[derive(Default)]
 pub(super) struct MusicCredit {
@@ -68,49 +64,5 @@ impl CreditView {
     pub fn track(&mut self) -> Option<(u64, &str, &str)> {
         self.refresh();
         (!self.text.is_empty()).then_some((self.seen, self.track_id.as_str(), self.text.as_str()))
-    }
-}
-
-/// A plan with the music credit on its lower display line, rebuilt only
-/// when the prepared block, its variant or the track changes. The block it
-/// was built from is held, so its address cannot be reused meanwhile.
-#[derive(Default)]
-pub(super) struct TickerCredit {
-    built_from: Option<(Arc<Prepared>, AiredVariant, u64)>,
-    plan: Option<BlockPlan>,
-}
-
-impl TickerCredit {
-    /// The plan to draw for `prepared`'s `kind` variant: its plan with the
-    /// credit appended to the ticker, or the plan itself with no music.
-    /// The flag says whether the credit is on.
-    pub fn plan<'a>(
-        &'a mut self,
-        prepared: &'a Arc<Prepared>,
-        kind: AiredVariant,
-        music: Option<(u64, &str, &str)>,
-    ) -> (&'a BlockPlan, bool) {
-        let own = if kind == AiredVariant::Live {
-            &prepared.live.plan
-        } else {
-            &prepared.fallback.plan
-        };
-        let Some((version, _, credit)) = music else {
-            return (own, false);
-        };
-        let same = self
-            .built_from
-            .as_ref()
-            .is_some_and(|(p, k, v)| Arc::ptr_eq(p, prepared) && *k == kind && *v == version);
-        if !same {
-            let mut credited = own.clone();
-            credited.ticker.push(credit.to_string());
-            self.plan = Some(credited);
-            self.built_from = Some((Arc::clone(prepared), kind, version));
-        }
-        match &self.plan {
-            Some(credited) => (credited, true),
-            None => (own, false),
-        }
     }
 }

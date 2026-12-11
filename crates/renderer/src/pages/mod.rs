@@ -268,7 +268,7 @@ pub(crate) fn render(
             })
         }
         PageBody::UpNext { entries } => {
-            up_next(p, &entries[..shown], page_index == 0);
+            up_next(p, &entries[..shown], &context.identity.zone);
             Some("In the order they air.".into())
         }
         PageBody::SourceStatus {

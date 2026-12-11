@@ -65,6 +65,7 @@ pub use rotation::{AiredHistory, COOLDOWN_SECONDS};
 pub use sources::{RegisteredSource, SOURCE_PRODUCTS_PATH, SOURCE_REGISTRY_PATH, SourceDirectory};
 pub use station::{Audience, LoadError, Station, Tip};
 use tile::{SceneInfo, Span};
+pub use up_next::{scene_starts_unix, time_up_next};
 
 pub const STATION_PATH: &str = "config/station.json";
 pub const EVERGREEN_PATH: &str = "production/evergreen.json";
