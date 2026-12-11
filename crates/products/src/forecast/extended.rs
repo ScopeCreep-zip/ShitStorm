@@ -77,9 +77,10 @@ fn over(scopes: &[Scope]) -> Option<String> {
 }
 
 /// The figure of a day with US federal deadlines: no names and no count,
-/// since the patch outlook that follows names every product and its date
-/// (docs/08 "Names, not counts").
-pub(crate) const DEADLINES_FIGURE: &str = "US deadlines";
+/// since the patch outlook that follows opens on the nearest deadline and
+/// names every product and its date within the hour (docs/08 "Names, not
+/// counts", "Pages per slot").
+const DEADLINES_FIGURE: &str = "US deadlines";
 
 /// Foot rows `text` takes on a panel.
 fn foot_rows(text: &str) -> usize {

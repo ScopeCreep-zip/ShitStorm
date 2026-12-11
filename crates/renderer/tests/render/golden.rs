@@ -14,9 +14,7 @@
 //! The legibility test reduces the same frames to 720, 480 and 360 lines
 //! and checks text height and contrast survive (04 "Graphics composition").
 
-use super::common::{
-    NOW, assert_only_forecast_waits_and_rotations, fixture, frame, renderer, root,
-};
+use super::common::{NOW, assert_only_shortfalls, fixture, frame, renderer, root};
 use station_contracts::Design;
 use station_contracts::publication::{Freshness, Publication, Scope, StrategicSignificance};
 use station_contracts::scene::{AlertNotice, BlockPlan, PageBody, SourceState};
@@ -48,7 +46,7 @@ fn compile_fixture(publication: Option<&Publication>, block_offset: u64) -> Bloc
         rundown.block_start_unix.cast_signed(),
         &mut layout,
     );
-    assert_only_forecast_waits_and_rotations(&plan);
+    assert_only_shortfalls(&plan);
     plan
 }
 

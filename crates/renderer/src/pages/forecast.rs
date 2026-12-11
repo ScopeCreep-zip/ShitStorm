@@ -207,6 +207,9 @@ pub(super) const SKY_PX: u32 = 96;
 const SKY_SCALE: usize = 2;
 const FALLBACK_SCALE: usize = 8;
 const CONDITION_BASELINE: f32 = 338.0;
+/// Foot rows a panel holds under its condition word, its sky stepped
+/// down (the products crate's `extended::FOOT_ROWS`).
+const FOOT_ROWS: usize = 5;
 /// Pitch of the foot lines in the 52 px lettering.
 const FOOT_LEADING: f32 = 56.0;
 /// Fill of a day with nothing known: gray, so it never reads as a calm
@@ -251,11 +254,19 @@ fn day_panel(p: &mut Painter, context: &PageContext, panel: &ForecastPanel, inde
         px,
         TITLE_YELLOW,
     );
-    // Foot rows (the audience by name, then at most two figures, each
-    // wrapped to at most three rows: "US DUE: EXCHANGE / SERVER"), last at
-    // the panel foot.
+    // Foot rows (the audience by name, wrapped at spaces onto as many of
+    // the panel's foot rows as it needs, since every audience airs; then
+    // at most two figures, each wrapped to at most three rows), last at
+    // the panel foot (docs/08 "Text that does not fit").
     let mut foot: Vec<String> = Vec::new();
-    for item in panel.audience.iter().chain(panel.figures.iter().take(2)) {
+    if let Some(audience) = &panel.audience {
+        foot.extend(
+            p.fonts
+                .wrap(&upper(audience), LINE_PX, &[room], FOOT_ROWS)
+                .0,
+        );
+    }
+    for item in panel.figures.iter().take(2) {
         foot.extend(p.fonts.wrap(&upper(item), LINE_PX, &[room], 3).0);
     }
     let (lines, _) = p.fonts.wrap(&upper(&panel.condition), px, &[room], 2);

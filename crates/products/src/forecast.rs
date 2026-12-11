@@ -30,7 +30,6 @@ mod display;
 mod extended;
 mod ticker;
 
-pub(crate) use extended::DEADLINES_FIGURE;
 pub use extended::extended_forecast;
 pub(crate) use ticker::{incident_ticker_text, kev_ticker, ticker_statements};
 

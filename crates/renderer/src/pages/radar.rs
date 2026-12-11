@@ -123,6 +123,26 @@ pub(super) fn outage_interval(item: &OutageItem) -> String {
     }
 }
 
+/// `name` as it fits the band's name column (docs/08 "Text that does not
+/// fit"): whole, else a network's code and registry name without the
+/// parentheses ("AS38019 CMNET-V4TIANJIN-AS-AP"), else the registry name
+/// alone, the source's own short form. A name that still does not fit is
+/// drawn whole and fails validation.
+pub(super) fn short_name(p: &mut Painter, name: &str, room: f32) -> String {
+    let mut forms = vec![name.to_string()];
+    if let Some((code, rest)) = name.split_once(" (")
+        && let Some(handle) = rest.strip_suffix(')')
+    {
+        forms.push(format!("{code} {handle}"));
+        forms.push(handle.to_string());
+    }
+    forms
+        .iter()
+        .find(|f| p.measure(f, BODY_PX) <= room)
+        .unwrap_or(&forms[0])
+        .clone()
+}
+
 // Outage table columns.
 const OUTAGE_CODE_X: f32 = 860.0;
 const OUTAGE_STATUS_X: f32 = 1140.0;

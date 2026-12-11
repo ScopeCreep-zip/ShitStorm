@@ -136,8 +136,9 @@ fn strategic_block() -> u64 {
 fn strategic_outlook_airs_only_strategic_assessments() {
     let block = strategic_block();
     // Threat outlooks alone never fill the strategic feature: the turn
-    // keeps its minute and airs the slot's evergreen fallback, under the
-    // education guidance's title (docs/08 "Fixed feature minutes").
+    // keeps its minute and airs the slot's evergreen fallback, under a
+    // title of its own, never the education turn's (docs/08 "Strategic
+    // fallback title").
     let mut publication = publication(0);
     let feature = scene(&plan(block, &publication), "feature").clone();
     assert_eq!(feature.product_id, "feature");
@@ -146,7 +147,7 @@ fn strategic_outlook_airs_only_strategic_assessments() {
         feature
             .pages
             .iter()
-            .all(|p| matches!(p.body, PageBody::Tip { .. }) && p.title == "Security education")
+            .all(|p| matches!(p.body, PageBody::Tip { .. }) && p.title == "Security basics")
     );
 
     publication.views.conditions[2].strategic_significance = StrategicSignificance::Realized;

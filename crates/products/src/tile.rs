@@ -1,22 +1,21 @@
 //! Giving drafts frame ranges, and refusing what cannot be presented.
 //!
-//! A page is sized by the larger of its reading time at the reference speed
-//! and its narration at the voice's natural pace, never under the minimum
-//! page time (04 "Scene grammar": measured reading speed and narration
-//! duration choose page count within the slot). Pages are kept in order
-//! while they fit the slot; the rest rotate to later blocks.
+//! A slot airs the whole pages its seconds hold at their dwell: reading
+//! time at the reference speed, never under the minimum page time (docs/08
+//! "Pages per slot"); `budget` chooses them, anchors first. The time left
+//! over goes to the pages whose narration wants more than their dwell, in
+//! proportion, so narration at the voice's natural pace keeps what time
+//! there is (04 "Scene grammar"). Pages not chosen rotate to later blocks.
 //!
 //! Every tiled page is then shown to the presenter. A page it refuses is
 //! split into two smaller pages when it holds more than one item, and is
-//! dropped when it holds one; the slot is re-tiled until every page passes.
-//! Local Forecast pages are packed first and yield their last lines, each
-//! refused by name, to the product's own pages (`pack`).
+//! dropped when it holds one; the slot is chosen again until every page
+//! passes. Local Forecast pages are packed first (`pack`).
 
 use station_contracts::Fallback;
-use station_contracts::publication::{Credit, PatchItem, Scope, ScopeAssessment};
+use station_contracts::publication::{Credit, Scope, ScopeAssessment};
 use station_contracts::scene::{Page, PageBody, RejectedPage};
 
-use crate::pack::is_forecast;
 use crate::present::PageCheck;
 use crate::sourced::Credits;
 use crate::{Compiler, Draft, READING_WORDS_PER_MINUTE, body_words};
@@ -74,6 +73,19 @@ impl Compiler<'_> {
         }
     }
 
+    /// Frames each draft dwells on screen at least: its reading time at the
+    /// reference speed, never under the minimum page time (docs/08 "Pages
+    /// per slot"). Pages are chosen by it, so the slot holds whole pages.
+    pub(crate) fn dwell(&self, info: SceneInfo<'_>, drafts: &[Draft]) -> Vec<u64> {
+        drafts
+            .iter()
+            .map(|d| {
+                let reading = body_words(&d.body) * 60 * self.fps / READING_WORDS_PER_MINUTE;
+                reading.max(self.min_frames(info.product_id))
+            })
+            .collect()
+    }
+
     /// Frames each draft needs: reading time, narration and the minimum.
     pub(crate) fn needs(&mut self, info: SceneInfo<'_>, drafts: &[Draft]) -> Vec<u64> {
         let preview: Vec<Page> = drafts.iter().map(|d| d.clone().into_page(0, 0)).collect();
@@ -90,37 +102,25 @@ impl Compiler<'_> {
 
     /// Fit the whole conditions board into what the slot leaves after the
     /// pages before it, each board page's need cut in proportion, never
-    /// below the product's minimum page time. The board's narration drops
-    /// its supporting sentences and its opener for time before any lead
-    /// (narration `Class`), so a shorter page still airs every audience,
-    /// where a page pushed off the slot would take audiences off the air.
-    ///
-    /// When even the minimum page times do not fit (a bulletin took part
-    /// of the slot) and the lead audience has a page of its own, the board
-    /// is laid out again with the lead first on a shared page, and `true`
-    /// asks for the needs to be measured again.
-    fn share_board(
-        &self,
-        info: SceneInfo<'_>,
-        drafts: &mut Vec<Draft>,
-        needs: &mut [u64],
-        (slot, may_merge): (u64, bool),
-    ) -> bool {
+    /// below the product's minimum page time, when the chosen pages are
+    /// longer than the slot (a bulletin took part of it). The board's
+    /// narration drops its supporting sentences and its opener for time
+    /// before any lead (narration `Class`), so a shorter page still airs
+    /// every audience, where a page pushed off the slot would take
+    /// audiences off the air.
+    fn share_board(&self, info: SceneInfo<'_>, drafts: &[Draft], needs: &mut [u64], slot: u64) {
         let is_board = |d: &Draft| matches!(d.body, PageBody::Conditions { .. });
         let Some(first) = drafts.iter().position(is_board) else {
-            return false;
+            return;
         };
         let last = first + drafts[first..].iter().take_while(|d| is_board(d)).count();
-        let room = slot.saturating_sub(needs[..first].iter().sum());
+        let after: u64 = needs[last..].iter().sum();
+        let room = slot.saturating_sub(needs[..first].iter().sum::<u64>() + after);
         let total: u64 = needs[first..last].iter().sum();
         if total <= room {
-            return false;
+            return;
         }
         let floor = self.min_frames(info.product_id);
-        if may_merge && (last - first) as u64 * floor > room && self.merge_lead(drafts, first, last)
-        {
-            return true;
-        }
         let wanted = needs[first..last].to_vec();
         // Pages whose share falls below the minimum keep the minimum; the
         // rest share what is left in proportion, until no share falls short.
@@ -149,15 +149,21 @@ impl Compiler<'_> {
                 for ((need, w), f) in needs[first..last].iter_mut().zip(&wanted).zip(&floored) {
                     *need = if *f { floor } else { share(*w) };
                 }
-                return false;
+                return;
             }
         }
     }
 
-    /// Lay the board in `drafts[first..last]` out again with its lone lead
-    /// audience first on a shared page; `false` when the lead shares a
-    /// page already, or doing so would not save a page.
-    fn merge_lead(&self, drafts: &mut Vec<Draft>, first: usize, last: usize) -> bool {
+    /// Lay the conditions board among `drafts` out again with its lone
+    /// lead audience first on a shared page; `false` when there is no
+    /// board, the lead shares a page already, or doing so would not save a
+    /// page.
+    fn merge_board(&self, drafts: &mut Vec<Draft>) -> bool {
+        let is_board = |d: &Draft| matches!(d.body, PageBody::Conditions { .. });
+        let Some(first) = drafts.iter().position(is_board) else {
+            return false;
+        };
+        let last = first + drafts[first..].iter().take_while(|d| is_board(d)).count();
         let mut rows: Vec<ScopeAssessment> = drafts[first..last]
             .iter()
             .flat_map(|d| match &d.body {
@@ -193,12 +199,14 @@ impl Compiler<'_> {
     }
 
     /// Give drafts frame ranges that tile `start..end`. Pages are kept in
-    /// order while they fit; time left over is shared in proportion to each
-    /// page's need, so no kept page gets less than it requires.
-    fn place(start: u64, end: u64, drafts: &[Draft], needs: &[u64]) -> Vec<Page> {
+    /// order while their dwell (`floors`) fits; each kept page gets its
+    /// dwell, and the time left over is shared in proportion to what its
+    /// narration and reading want beyond it (`wants`), or to the dwell
+    /// when no page wants more.
+    fn place(start: u64, end: u64, drafts: &[Draft], floors: &[u64], wants: &[u64]) -> Vec<Page> {
         let total = end.saturating_sub(start);
-        let sum = Self::kept_need(total, needs);
-        let kept = needs
+        let sum = Self::kept_need(total, floors);
+        let kept = floors
             .iter()
             .scan(0u64, |acc, need| {
                 *acc += need;
@@ -206,19 +214,34 @@ impl Compiler<'_> {
             })
             .take_while(|acc| *acc <= sum)
             .count();
+        let left = u128::from(total.saturating_sub(sum));
+        let extra: Vec<u64> = floors
+            .iter()
+            .zip(wants)
+            .take(kept)
+            .map(|(floor, want)| want.saturating_sub(*floor))
+            .collect();
+        let weights: &[u64] = if extra.iter().any(|e| *e > 0) {
+            &extra
+        } else {
+            &floors[..kept]
+        };
+        let weight_sum = u128::from(weights.iter().sum::<u64>().max(1));
         let mut pages = Vec::with_capacity(kept);
         let mut cursor = start;
-        let mut cumulative = 0u64;
-        for (index, (draft, need)) in drafts.iter().zip(needs).take(kept).enumerate() {
-            cumulative += need;
+        let (mut floor_sum, mut weight_acc) = (0u64, 0u64);
+        for (index, draft) in drafts.iter().take(kept).enumerate() {
+            floor_sum += floors[index];
+            weight_acc += weights[index];
             #[expect(
                 clippy::cast_possible_truncation,
-                reason = "The proportional offset is at most total because cumulative is at most sum"
+                reason = "The shared offset is at most the time left over, which is under total"
             )]
+            let shared = (left * u128::from(weight_acc) / weight_sum) as u64;
             let page_end = if index + 1 == kept {
                 end
             } else {
-                start + (u128::from(total) * u128::from(cumulative) / u128::from(sum.max(1))) as u64
+                start + floor_sum + shared
             };
             pages.push(draft.clone().into_page(cursor, page_end));
             cursor = page_end;
@@ -235,7 +258,9 @@ impl Compiler<'_> {
     }
 
     /// Tile `drafts` over `start..end` with every page checked. Empty when
-    /// nothing can be presented.
+    /// nothing can be presented. The slot airs the whole pages `choose`
+    /// picks; a page the presenter refuses is split and the slot chosen
+    /// again.
     pub(crate) fn tile(
         &mut self,
         info: SceneInfo<'_>,
@@ -244,70 +269,60 @@ impl Compiler<'_> {
         drafts: Vec<Draft>,
     ) -> Vec<Page> {
         let mut drafts = self.pack(info, drafts);
+        let slot = end.saturating_sub(start);
         let mut merged = false;
         for _ in 0..MAX_ROUNDS {
             if drafts.is_empty() {
                 return Vec::new();
             }
-            let mut needs = self.needs(info, &drafts);
-            let slot = end.saturating_sub(start);
-            // Leading forecast pages leave room for the product's lead page
-            // (the first that is not a forecast) and the whole conditions
-            // board (its audiences do not rotate to a later block as
-            // records do): while they push one of those off the slot,
-            // forecast lines are refused in turn (docs/08 "Local Forecast
-            // by axis", "Every forecast line airs"). One page of due lines
-            // holds its time when the lead page and the board at its
-            // shortest still fit beside it.
-            let lead =
-                |d: &Draft| is_forecast(d) || matches!(d.body, PageBody::ExtendedForecast { .. });
-            if let Some(own) = drafts.iter().position(|d| !lead(d))
-                && drafts[..own].iter().any(is_forecast)
-            {
-                let board = board_pages(&drafts, own);
-                let before = needs[..own].iter().sum::<u64>();
-                // The whole board, not only the pages that fit: a board
-                // page pushed off the slot is an audience off the air.
-                let kept = needs[own..=own + board].iter().sum::<u64>();
-                // Board pages share down to the minimum page time
-                // (`share_board`); a record page does not.
-                let floor = self.min_frames(info.product_id);
-                let shortest = (own..=own + board)
-                    .map(|i| match drafts[i].body {
-                        PageBody::Conditions { .. } => floor,
-                        _ if i == own => needs[i],
-                        _ => 0,
-                    })
-                    .sum::<u64>();
-                // An Extended Forecast still here is due: it and its
-                // board come first (`yield_extended`).
-                let extended = drafts[..own]
-                    .iter()
-                    .any(|d| matches!(d.body, PageBody::ExtendedForecast { .. }));
-                let hold = !extended && before + shortest.min(kept) <= slot;
-                if before + kept > slot
-                    && (self.yield_extended(info, &mut drafts, own)
-                        || self.yield_line(info, &mut drafts, own, hold))
-                {
-                    continue;
-                }
-            }
-            // Once only: a page the presenter then splits must not undo it.
-            if self.share_board(info, &mut drafts, &mut needs, (slot, !merged)) {
+            let dwell = self.dwell(info, &drafts);
+            let mut order = self.choose(&drafts, &dwell, slot);
+            order.sort_unstable();
+            let mut chosen: Vec<Draft> = order.iter().map(|&i| drafts[i].clone()).collect();
+            let mut floors: Vec<u64> = order.iter().map(|&i| dwell[i]).collect();
+            let shortest: u64 = chosen
+                .iter()
+                .zip(&floors)
+                .map(|(d, f)| match d.body {
+                    PageBody::Conditions { .. } => self.min_frames(info.product_id),
+                    _ => *f,
+                })
+                .sum();
+            if shortest > slot && !merged && self.merge_board(&mut drafts) {
+                // Even the board at its minimum page times does not fit (a
+                // bulletin took part of the slot): the board's lead shares
+                // a page, once.
                 merged = true;
                 continue;
             }
-            let pages = Self::place(start, end, &drafts, &needs);
+            self.share_board(info, &chosen, &mut floors, slot);
+            // Still too long (a bulletin took most of the slot): the
+            // forecast page gives way to the board, whose audiences do not
+            // rotate, and its lines are logged by name.
+            while floors.iter().sum::<u64>() > slot
+                && let Some(at) = chosen.iter().rposition(crate::pack::is_forecast)
+            {
+                let draft = chosen.remove(at);
+                floors.remove(at);
+                order.remove(at);
+                self.log_unplaced(info, &draft);
+            }
+            let wants = self.needs(info, &chosen);
+            let pages = Self::place(start, end, &chosen, &floors, &wants);
             let Some((index, reasons)) = self.refused(info, &pages) else {
-                self.refuse_unplaced(info, &drafts[pages.len()..]);
-                self.log_rotated(info, &pages, &drafts[pages.len()..]);
+                // Chosen pages past the slot are anchors (`choose` adds
+                // queue pages only while they fit).
+                for draft in chosen.drain(pages.len()..) {
+                    self.log_unplaced(info, &draft);
+                }
+                self.log_shortfall(info, &drafts, &order[..pages.len()]);
                 return pages;
             };
-            let draft = drafts.remove(index);
+            let draft = drafts.remove(order[index]);
             match self.split(&draft) {
                 Some((first, second)) => {
-                    drafts.insert(index, second);
-                    drafts.insert(index, first);
+                    drafts.insert(order[index], second);
+                    drafts.insert(order[index], first);
                 }
                 None => self.rejected.push(RejectedPage {
                     product_id: info.product_id.to_string(),
@@ -440,47 +455,4 @@ impl Compiler<'_> {
             | PageBody::Correction { .. } => None,
         }
     }
-}
-
-/// The pages after the product's own page (`drafts[own]`) kept with it:
-/// the whole conditions board, and the patch outlook up to the page that
-/// brings the last product due on a day the Extended Forecast marks "US
-/// deadlines", since the panel names none of them and leaves every one to
-/// the outlook (docs/08 "Names, not counts").
-fn board_pages(drafts: &[Draft], own: usize) -> usize {
-    let marked: Vec<&str> = drafts[..own]
-        .iter()
-        .filter_map(|d| match &d.body {
-            PageBody::ExtendedForecast { forecast } => Some(&forecast.panels),
-            _ => None,
-        })
-        .flatten()
-        .filter(|p| {
-            p.figures
-                .iter()
-                .any(|f| f == crate::forecast::DEADLINES_FIGURE)
-        })
-        .map(|p| p.date.as_str())
-        .collect();
-    let due = |i: &PatchItem| i.deadline.as_deref().is_some_and(|d| marked.contains(&d));
-    let mut aired: Vec<&str> = match &drafts[own].body {
-        PageBody::Patches { items } => items.iter().map(|i| i.product.as_str()).collect(),
-        _ => Vec::new(),
-    };
-    let mut board = 0;
-    for (index, draft) in drafts[own + 1..].iter().enumerate() {
-        match &draft.body {
-            PageBody::Conditions { .. } => board = index + 1,
-            PageBody::Patches { items } => {
-                for item in items {
-                    if due(item) && !aired.contains(&item.product.as_str()) {
-                        board = index + 1;
-                        aired.push(&item.product);
-                    }
-                }
-            }
-            _ => break,
-        }
-    }
-    board
 }

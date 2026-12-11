@@ -49,30 +49,23 @@ pub(super) fn fixture_plan(block_offset: u64, live: bool) -> BlockPlan {
         rundown.block_start_unix.cast_signed(),
         &mut layout,
     );
-    assert_only_forecast_waits_and_rotations(&plan);
+    assert_only_shortfalls(&plan);
     plan
 }
 
-/// Nothing is refused but forecast lines the slot has no time for beside
-/// the product's own pages (docs/08 "Local Forecast by axis"): the
-/// fixture's forecast says more than a 52 s conditions slot holds; and
-/// vulnerability cards logged as rotated to a later block (docs/08 "The
-/// vulnerability board rotates every card").
-pub(super) fn assert_only_forecast_waits_and_rotations(plan: &BlockPlan) {
-    let forecast_wait = |r: &RejectedPage| {
-        r.title.starts_with("Local Forecast: ")
-            && r.reasons == ["no time in the slot before the product's own pages"]
+/// Nothing is refused but a product's shortfall, logged once a block when
+/// its items outnumber what six blocks of its slot air, and forecast lines
+/// that gave way to the conditions board where a bulletin shortened the
+/// slot (docs/08 "Pages per slot").
+pub(super) fn assert_only_shortfalls(plan: &BlockPlan) {
+    let allowed = |r: &RejectedPage| {
+        let line = r.title.starts_with("Local Forecast: ")
+            && r.reasons == ["the slot ends before this page"];
+        let shortfall =
+            !r.reasons.is_empty() && r.reasons.iter().all(|x| x.starts_with("shortfall:"));
+        line || shortfall
     };
-    let rotated = |r: &RejectedPage| {
-        r.product_id == "vulnerabilities"
-            && !r.reasons.is_empty()
-            && r.reasons.iter().all(|x| x.starts_with("rotated:"))
-    };
-    assert!(
-        plan.rejected.iter().all(|r| forecast_wait(r) || rotated(r)),
-        "{:?}",
-        plan.rejected
-    );
+    assert!(plan.rejected.iter().all(allowed), "{:?}", plan.rejected);
 }
 
 /// A renderer with `reduced_motion` set: still lines, no icon loops.

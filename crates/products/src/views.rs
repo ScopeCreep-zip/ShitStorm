@@ -321,14 +321,25 @@ impl Compiler<'_> {
                 .then(b.published_unix.cmp(&a.published_unix))
                 .then(a.advisory_id.cmp(&b.advisory_id))
         });
-        // Deadlines within a week ahead of the rest (a passed one is not
-        // urgent); then every item in turn, new ones first, as the
-        // vulnerability board: with the urgent items always leading, the
-        // same soonest ones aired every block and the rest never did
-        // (docs/08 "Every forecast line airs").
-        let air = self.air_unix;
-        items.sort_by_key(|item| !item.urgent(air));
-        let items = crate::rotation::rotate_all(items, Sourced::evidence_id, self.history);
+        // The nearest deadline not passed opens the board, the slot's
+        // anchor page (docs/08 "Pages per slot"); then every other item in
+        // turn, new ones first, as the vulnerability board.
+        let today = time::iso_date(self.air_unix);
+        let nearest = items
+            .iter()
+            .position(|i| i.deadline.as_ref().is_some_and(|d| *d >= today));
+        let (due, rest): (Vec<_>, Vec<_>) = items
+            .into_iter()
+            .enumerate()
+            .partition(|(n, _)| Some(*n) == nearest);
+        let due: Vec<_> = due.into_iter().map(|(_, i)| i).collect();
+        let rest: Vec<_> = rest.into_iter().map(|(_, i)| i).collect();
+        let mut items = due;
+        items.extend(crate::rotation::rotate_all(
+            rest,
+            Sourced::evidence_id,
+            self.history,
+        ));
         let body = |items| PageBody::Patches { items };
         let mut drafts = self.list(title, &items, LIMITS.patches, body)?;
         if items.len() > 1 {

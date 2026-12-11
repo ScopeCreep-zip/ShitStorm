@@ -149,10 +149,14 @@ fn every_aired_line_is_whole_and_names_its_sources() {
     assert!(lines > 100, "{lines} lines");
 }
 
+/// The Extended Forecast airs with its figures guarded, and while its data
+/// is current the patch outlook opens on the nearest deadline; the others due
+/// on a marked day take turns and each airs within the hour (docs/08
+/// "Pages per slot"; renderer `pacing.rs` with the aired history).
 #[test]
-fn the_extended_forecast_marks_deadline_days_and_the_patch_outlook_names_every_product() {
+fn the_extended_forecast_airs_and_the_patch_outlook_opens_on_the_nearest_deadline() {
     let publication = live();
-    let mut panels = 0;
+    let (mut panels, mut patch_pages) = (0, 0);
     for block in blocks(&publication) {
         let (plan, _) = programme(&publication, block);
         assert!(
@@ -160,17 +164,29 @@ fn the_extended_forecast_marks_deadline_days_and_the_patch_outlook_names_every_p
             "block {block}: {:?}",
             plan.rejected
         );
-        let patch_products: Vec<String> = plan
+        let today = station_products::time::iso_date(plan.block_start_unix.cast_signed());
+        let nearest = publication
+            .views
+            .patches
+            .iter()
+            .filter_map(|i| i.deadline.as_deref())
+            .filter(|d| *d >= today.as_str())
+            .min()
+            .expect("a deadline ahead");
+        // Once the outlook's data expires the slot airs its fallback.
+        let first_patch_page = plan
             .scenes
             .iter()
-            .filter(|s| s.product_id == "patch")
+            .filter(|s| s.product_id == "patch" && s.fallback.is_none())
             .flat_map(|s| &s.pages)
-            .filter_map(|p| match &p.body {
-                PageBody::Patches { items } => Some(items.iter().map(|i| i.product.clone())),
+            .find_map(|p| match &p.body {
+                PageBody::Patches { items } => Some(items),
                 _ => None,
-            })
-            .flatten()
-            .collect();
+            });
+        if let Some(page) = first_patch_page {
+            patch_pages += 1;
+            assert_eq!(page[0].deadline.as_deref(), Some(nearest), "block {block}");
+        }
         for page in plan.scenes.iter().flat_map(|s| &s.pages) {
             let PageBody::ExtendedForecast { forecast } = &page.body else {
                 continue;
@@ -184,26 +200,9 @@ fn the_extended_forecast_marks_deadline_days_and_the_patch_outlook_names_every_p
                         "block {block}"
                     );
                 }
-                // A day marked with US deadlines leaves every product to
-                // the patch outlook of the same block, which names them all.
-                if !panel.figures.iter().any(|f| f == "US deadlines") {
-                    continue;
-                }
-                for item in publication
-                    .views
-                    .patches
-                    .iter()
-                    .filter(|i| i.deadline.as_deref() == Some(panel.date.as_str()))
-                {
-                    assert!(
-                        patch_products.contains(&item.product),
-                        "block {block}: {} due {} is not on the patch outlook",
-                        item.product,
-                        panel.date
-                    );
-                }
             }
         }
     }
     assert!(panels > 0, "the Extended Forecast airs");
+    assert!(patch_pages > 0, "the patch outlook airs");
 }

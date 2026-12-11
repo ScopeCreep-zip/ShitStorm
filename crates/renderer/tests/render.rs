@@ -31,6 +31,8 @@ mod live_briefing;
 mod live_information;
 #[path = "render/overlays.rs"]
 mod overlays;
+#[path = "render/pacing.rs"]
+mod pacing;
 #[path = "render/up_next.rs"]
 mod up_next;
 #[path = "render/world_map.rs"]

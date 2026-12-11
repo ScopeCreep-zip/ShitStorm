@@ -17,6 +17,7 @@
 //! - items that do not fit the slot at a readable and speakable pace do not
 //!   air this block.
 
+mod budget;
 mod bulletin;
 mod calm;
 mod consumer;
@@ -222,6 +223,11 @@ pub fn check_plan(plan: &BlockPlan, rundown: &Rundown) -> Result<(), Vec<String>
 /// (docs/08 "Hints and tips"); `products.json` keeps the design's.
 const ON_AIR_TITLES: [(&str, &str); 1] = [("continuity", "Hints and tips")];
 
+/// The title of the evergreen guidance the strategic outlook's turn airs
+/// when there is no strategic assessment; neither `products.json` nor the
+/// narration catalog names one (docs/08 "Strategic fallback title").
+const STRATEGIC_FALLBACK_TITLE: &str = "Security basics";
+
 struct Compiler<'a> {
     design: &'a Design,
     station: &'a Station,
@@ -347,11 +353,12 @@ impl Compiler<'_> {
     }
 
     /// The title of `product_id`'s catalog fallback as it airs: in the
-    /// feature slot the slot's evergreen guidance is the education
-    /// product's, and airs under its title.
+    /// feature slot (the strategic outlook's turn) the slot's evergreen
+    /// guidance airs under a title of its own, so it never reads as the
+    /// education turn (docs/08 "Strategic fallback title").
     fn fallback_title(&self, product_id: &str) -> String {
         if product_id == "feature" {
-            self.title("education")
+            STRATEGIC_FALLBACK_TITLE.to_string()
         } else {
             self.title(product_id)
         }

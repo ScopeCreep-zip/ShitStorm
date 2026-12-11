@@ -75,8 +75,11 @@ fn a_refused_page_is_split_and_a_refused_single_item_does_not_air() {
     );
 }
 
+/// The page count comes from the slot's seconds and the dwell, not from
+/// how long narration would like each page (docs/08 "Pages per slot"):
+/// narration that wants 20 s a page leaves the slot's pages as they are.
 #[test]
-fn narration_time_sizes_pages_so_fewer_fit_the_slot() {
+fn the_dwell_not_the_narration_sets_the_pages_a_slot_airs() {
     let publication = publication(30);
     let quick = plan(BLOCK, Some(&publication), NOW);
     let mut checks = Checks {
@@ -85,9 +88,9 @@ fn narration_time_sizes_pages_so_fewer_fit_the_slot() {
     };
     let spoken = plan_checked(BLOCK, Some(&publication), NOW, &mut checks);
     let count = |plan: &BlockPlan| scene(plan, "vulnerabilities").pages.len();
-    assert!(count(&spoken) < count(&quick));
+    assert_eq!(count(&spoken), count(&quick));
     for page in &scene(&spoken, "vulnerabilities").pages {
-        assert!(page.end_frame - page.start_frame >= 20 * 30);
+        assert!(page.end_frame - page.start_frame >= 10 * 30);
     }
 }
 

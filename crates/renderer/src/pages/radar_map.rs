@@ -110,7 +110,7 @@ const BAND_PITCH: f32 = 56.0;
 /// band's rows.
 pub(super) fn fitted(world: &WorldMap, body: &PageBody) -> usize {
     match body {
-        PageBody::Outages { items } if calm_page(items) || on_map(world, items) > 0 => {
+        PageBody::Outages { items } if items.is_empty() || on_map(world, items) > 0 => {
             let listed = items.iter().filter(|i| i.measured_by.is_some()).count();
             if listed > 0 {
                 on_map(world, items).min(BAND_ROWS)
@@ -147,7 +147,7 @@ pub(super) fn map_page(
         p.raise = super::chrome::STRIP_RAISE;
     }
     let (note, more, area) = match &page.body {
-        PageBody::Outages { items } if calm_page(items) || on_map(world, items) > 0 => {
+        PageBody::Outages { items } if items.is_empty() || on_map(world, items) > 0 => {
             // Measured drops are listed under the map as well as marked on
             // it: a country too small to see still reads by name.
             let measured: Vec<BandRow> = items
@@ -167,11 +167,18 @@ pub(super) fn map_page(
             }
             (note, more, area)
         }
+        // Networks have no place on the map: they are listed in the band,
+        // measured drops under the measured rows' own headings.
         PageBody::Outages { items } => {
             let rows: Vec<BandRow> = items.iter().map(outage_row).collect();
             let area = map_area(p.raise, rows.len(), 0);
             map::draw(p, world, &world_view_in(world, area), &[]);
-            band(p, ["NETWORK OUTAGES (NO LOCATION)", "CODE", "UTC"], &rows);
+            let headings = if calm_page(items) {
+                ["MEASURED NETWORKS (NO LOCATION)", "", "WINDOW UTC"]
+            } else {
+                ["NETWORK OUTAGES (NO LOCATION)", "CODE", "UTC"]
+            };
+            band(p, headings, &rows);
             ("Network outages: no place to mark on the map.", None, area)
         }
         PageBody::Incidents { items } => {
@@ -420,7 +427,8 @@ fn band(p: &mut Painter, [heading, third, right]: [&str; 3], rows: &[BandRow]) {
     for (index, row) in rows.iter().take(shown).enumerate() {
         let y = header + BAND_PITCH * (index + 1) as f32;
         let room = INCIDENT_STATUS_X - LEFT - 24.0;
-        p.text_whole(&row.name, LEFT, y, BODY_PX, room, TITLE_YELLOW);
+        let name = super::radar::short_name(p, &row.name, room);
+        p.text_whole(&name, LEFT, y, BODY_PX, room, TITLE_YELLOW);
         p.shape(
             row.shape,
             INCIDENT_STATUS_X + 14.0,

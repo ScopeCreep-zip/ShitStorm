@@ -1,7 +1,7 @@
 //! The vulnerability board over consecutive blocks on the live
-//! publication (revision 2034): a new listing leads the next block, every
-//! card airs within a bounded number of blocks, and a card the slot has no
-//! time for is logged as rotated, never dropped unseen.
+//! publication (revision 2034): a new listing leads the next block, and
+//! every card airs within a bounded number of blocks; a card the slot has
+//! no time for waits in the queue (docs/08 "Pages per slot").
 
 pub mod common;
 
@@ -26,19 +26,6 @@ fn board(plan: &BlockPlan) -> Vec<String> {
     out
 }
 
-/// Cards logged as rotated to a later block.
-fn rotated(plan: &BlockPlan) -> Vec<String> {
-    plan.rejected
-        .iter()
-        .filter(|r| r.reasons.iter().any(|reason| reason.starts_with("rotated")))
-        .flat_map(|r| {
-            r.evidence_ids
-                .iter()
-                .map(|id| id.trim_start_matches("cve:").to_string())
-        })
-        .collect()
-}
-
 #[test]
 fn the_board_leads_with_new_listings_and_airs_every_card_in_turn() {
     let design = design();
@@ -47,7 +34,7 @@ fn the_board_leads_with_new_listings_and_airs_every_card_in_turn() {
     let valid_until = publication.valid_until_unix;
     let block = start.cast_unsigned() / 600;
     // Three cards a board, as the renderer fits them, and 23 s of narration
-    // a page: the slot airs only some of the cards.
+    // a page, which shares the time the dwell leaves.
     let checks = || Checks {
         max_items: Some(3),
         narration_frames: 690,
@@ -80,10 +67,6 @@ fn the_board_leads_with_new_listings_and_airs_every_card_in_turn() {
         .map(|c| c.cve_id.clone())
         .collect();
 
-    // The slot has room for only some of the cards: rotation is needed.
-    assert!(board(&first).len() < all.len() - 1, "{:?}", board(&first));
-    assert_ne!(rotated(&first), Vec::<String>::new());
-
     let mut aired: Vec<String> = Vec::new();
     let mut blocks = 0;
     for n in 1..=all.len() as u64 {
@@ -94,7 +77,6 @@ fn the_board_leads_with_new_listings_and_airs_every_card_in_turn() {
         let plan = compile_at(n, &publication, &history);
         history.add_plan(&plan, 30);
         let shown = board(&plan);
-        let held = rotated(&plan);
         if n == 1 {
             assert_eq!(shown.first().map(String::as_str), Some("CVE-2026-105519"));
             // Then the cards the first block did not show, before any it did.
@@ -106,13 +88,6 @@ fn the_board_leads_with_new_listings_and_airs_every_card_in_turn() {
             if let (Some(repeat), Some(fresh)) = (first_repeat, unseen) {
                 assert!(fresh < repeat, "{shown:?} after {before:?}");
             }
-        }
-        // No card vanishes: each is on a page or logged as rotated.
-        for id in &all {
-            assert!(
-                shown.contains(id) || held.contains(id),
-                "block {n}: {id} skipped"
-            );
         }
         assert!(!shown.is_empty(), "block {n} airs no card");
         aired.extend(shown);

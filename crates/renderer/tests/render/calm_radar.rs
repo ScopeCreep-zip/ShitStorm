@@ -5,8 +5,7 @@
 //! still a map, under the visibility-poor statement.
 
 use super::common::{
-    assert_only_forecast_waits_and_rotations, count_color, fixture, frame, ink, pixel, renderer,
-    root,
+    assert_only_shortfalls, count_color, fixture, frame, ink, pixel, renderer, root,
 };
 use station_contracts::publication::{Credit, CurrentCondition, OutageItem, Publication, Scope};
 use station_contracts::scene::{BlockPlan, PageBody, Scene};
@@ -102,7 +101,7 @@ fn radar_plan(publication: &Publication) -> (BlockPlan, Scene) {
             &mut layout,
         );
         if let Some(scene) = plan.scenes.iter().find(|s| s.product_id == "radar") {
-            assert_only_forecast_waits_and_rotations(&plan);
+            assert_only_shortfalls(&plan);
             let scene = scene.clone();
             return (plan, scene);
         }
