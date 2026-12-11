@@ -414,6 +414,7 @@ impl Compiler<'_> {
             PageBody::Ident { .. }
             | PageBody::ExtendedForecast { .. }
             | PageBody::Trend { .. }
+            | PageBody::History { .. }
             | PageBody::Tip { .. }
             | PageBody::Bulletin { .. }
             | PageBody::Recap { .. }

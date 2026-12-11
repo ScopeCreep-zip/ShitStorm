@@ -27,6 +27,7 @@ mod editorial_tests;
 mod feature;
 mod forecast;
 mod headlines;
+mod history;
 mod limits;
 mod pack;
 mod present;

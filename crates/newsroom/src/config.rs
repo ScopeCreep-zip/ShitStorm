@@ -77,6 +77,8 @@ pub struct RetentionDays {
     pub raw_spool_max: i64,
     pub normalized_observations_target: i64,
     pub publication_ledger_target: i64,
+    /// The station's daily aggregates (history pages) are kept this long.
+    pub daily_aggregates_target: i64,
 }
 
 #[derive(Debug, Clone, Deserialize)]

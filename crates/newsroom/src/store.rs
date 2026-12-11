@@ -14,11 +14,13 @@ use crate::claims::ClaimRecord;
 use crate::error::{Error, Result};
 use crate::timeutil::DAY;
 
+mod aggregates;
 mod claims;
 mod extensions;
 mod receipts;
 mod schema;
 
+pub use aggregates::{Held, StationRecord};
 use schema::{BUSY_TIMEOUT, MIGRATIONS};
 
 /// One stored observation revision with the times this store saw it.
@@ -108,6 +110,9 @@ pub struct Prior {
     /// Playout's aired-items index; `None` when it could not be read
     /// (airing unknown). Not stored: `publish` reads it from the state.
     pub aired: Option<station_contracts::aired::AiredIndex>,
+    /// The station's condition record for the history pages. Not stored
+    /// here: `publish` reads it from the daily aggregates.
+    pub station: StationRecord,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

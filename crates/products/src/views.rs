@@ -444,13 +444,19 @@ impl Compiler<'_> {
             .kev_trend
             .as_ref()
             .filter(|t| has_credit(publication, *t))?;
-        Some(vec![Draft::sourced(
+        let chart = Draft::sourced(
             title,
             PageBody::Trend {
                 trend: trend.clone(),
             },
             Credits::of(publication, std::slice::from_ref(trend)),
-        )])
+        );
+        // The chart stays first; one history period follows it.
+        Some(
+            std::iter::once(chart)
+                .chain(self.history_drafts(publication))
+                .collect(),
+        )
     }
 
     /// A defensive action: the patch item with the soonest published

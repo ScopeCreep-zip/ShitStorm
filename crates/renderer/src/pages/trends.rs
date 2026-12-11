@@ -182,13 +182,9 @@ fn calendar(trend: &KevTrend) -> Vec<(String, Option<u32>)> {
 }
 
 /// Stepped vertical bars with an axis, units, dates and source (R03
-/// columns adapted, R04 labels).
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    reason = "at most 14 slots fit the chart, and u32 counts are scaled into a 286px plot with rounded bar heights"
-)]
-pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
+/// columns adapted, R04 labels). Returns the footer note: the design's
+/// required caveat (catalog `trends.caveat`) in the note's 43 characters.
+pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) -> String {
     p.text(
         "KNOWN EXPLOITED CATALOG: ADDITIONS PER UTC DAY",
         LEFT,
@@ -196,7 +192,36 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
         SMALL_PX,
         CREAM,
     );
-    let days = calendar(trend);
+    let days: Vec<(Option<String>, Option<u32>)> = calendar(trend)
+        .into_iter()
+        .map(|(date, n)| {
+            let label = super::cg::date(&date, p.today_unix).unwrap_or(date);
+            (Some(label), n)
+        })
+        .collect();
+    bars(p, &days);
+    summary(
+        p,
+        &[
+            ("LAST 7 DAYS", trend.last_7_days),
+            ("PREVIOUS 7 DAYS", trend.previous_7_days),
+            ("CATALOG TOTAL", trend.catalog_total),
+        ],
+        "ADDITIONS",
+    );
+    "Catalog additions are not attacks.".into()
+}
+
+/// The chart's bars over labelled slots, oldest first: a slot without a
+/// label draws none, one without a count is a gap marked as no data. A
+/// slot too narrow for its figure (the 52 weeks of a year) leaves the
+/// figure to the axis.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "at most 52 slots fit the chart, and u32 counts are scaled into a 286px plot with rounded bar heights"
+)]
+pub(super) fn bars(p: &mut Painter, days: &[(Option<String>, Option<u32>)]) {
     let axis_left = LEFT + 90.0;
     let width = RIGHT - axis_left;
     // Under a raised footer the chart and summary move up together.
@@ -239,11 +264,13 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
     } else {
         let slot = width / days.len() as f32;
         let bar_width = (slot - 10.0).clamp(4.0, 110.0);
-        for (index, (date, additions)) in days.iter().enumerate() {
+        let figures = slot >= 60.0;
+        for (index, (label, additions)) in days.iter().enumerate() {
             let center = axis_left + slot * (index as f32 + 0.5);
-            let label = super::cg::date(date, p.today_unix).unwrap_or_else(|| date.clone());
-            p.fits_whole(&label, META_PX, slot - 4.0);
-            p.text_center(&label, center, chart_bottom + 38.0, META_PX, GRAY);
+            if let Some(label) = label {
+                p.fits_whole(label, META_PX, slot.max(48.0) - 4.0);
+                p.text_center(label, center, chart_bottom + 38.0, META_PX, GRAY);
+            }
             let Some(additions) = *additions else {
                 // A day without a complete count is a gap, never a zero:
                 // an outlined empty slot marked as no data.
@@ -257,8 +284,10 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
                     2,
                     GRAY,
                 );
-                p.fits_whole("N/A", META_PX, slot - 4.0);
-                p.text_center("N/A", center, chart_bottom - 12.0, META_PX, GRAY);
+                if figures {
+                    p.fits_whole("N/A", META_PX, slot - 4.0);
+                    p.text_center("N/A", center, chart_bottom - 12.0, META_PX, GRAY);
+                }
                 continue;
             };
             let height = ((chart_bottom - chart_top) * additions as f32 / peak as f32).round();
@@ -281,20 +310,26 @@ pub(super) fn trend_chart(p: &mut Painter, trend: &KevTrend) {
                     24,
                 );
             }
-            let value = additions.to_string();
-            p.text_center(&value, center, chart_bottom - height - 12.0, META_PX, WHITE);
+            if figures {
+                let value = additions.to_string();
+                p.text_center(&value, center, chart_bottom - height - 12.0, META_PX, WHITE);
+            }
         }
     }
-    let summary = [
-        ("LAST 7 DAYS", trend.last_7_days),
-        ("PREVIOUS 7 DAYS", trend.previous_7_days),
-        ("CATALOG TOTAL", trend.catalog_total),
-    ];
-    for (index, (label, value)) in summary.iter().enumerate() {
+}
+
+/// The three labelled figures under a chart, each in `unit`.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "three summary columns, an index below 3"
+)]
+pub(super) fn summary(p: &mut Painter, figures: &[(&str, u32)], unit: &str) {
+    let lift = p.raise;
+    for (index, (label, value)) in figures.iter().enumerate() {
         let x = LEFT + index as f32 * (BODY_WIDTH / 3.0);
         p.text(label, x, TOP + 440.0 - lift, META_PX, HEADING_INK);
         p.text(
-            &format!("{} ADDITIONS", thousands(u64::from(*value))),
+            &format!("{} {unit}", thousands(u64::from(*value))),
             x,
             TOP + 490.0 - lift,
             SECONDARY_PX,

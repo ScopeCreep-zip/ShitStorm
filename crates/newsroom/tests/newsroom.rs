@@ -330,7 +330,7 @@ fn reingesting_a_file_is_a_no_op() {
     ingest::ingest_spool(&mut store, &state, now()).unwrap();
     assert_eq!(store.load_observations(now()).unwrap(), before);
     assert_eq!(store.observation_count().unwrap(), 2);
-    assert_eq!(store.schema_version().unwrap(), 5);
+    assert_eq!(store.schema_version().unwrap(), 6);
 }
 
 #[test]

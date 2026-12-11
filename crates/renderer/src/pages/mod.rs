@@ -35,6 +35,7 @@ mod chrome;
 mod conditions;
 mod feature;
 mod forecast;
+mod history;
 mod item;
 mod news;
 mod patches;
@@ -111,6 +112,7 @@ pub(crate) fn capacity(
         | PageBody::News { .. }
         | PageBody::Ident { .. }
         | PageBody::Trend { .. }
+        | PageBody::History { .. }
         | PageBody::Tip { .. }
         | PageBody::Bulletin { .. }
         | PageBody::Correction { .. }
@@ -137,6 +139,7 @@ pub(crate) fn item_count(body: &PageBody) -> usize {
         PageBody::ExtendedForecast { forecast } => forecast.panels.len(),
         PageBody::Ident { .. }
         | PageBody::Trend { .. }
+        | PageBody::History { .. }
         | PageBody::Tip { .. }
         | PageBody::Bulletin { .. }
         | PageBody::Correction { .. }
@@ -245,12 +248,8 @@ pub(crate) fn render(
             )
         }
         PageBody::Media { items } => Some(media(p, &items[..shown])),
-        PageBody::Trend { trend } => {
-            trend_chart(p, trend);
-            // The design's required caveat (catalog `trends.caveat`) in the
-            // footer note's 43 characters.
-            Some("Catalog additions are not attacks.".into())
-        }
+        PageBody::Trend { trend } => Some(trend_chart(p, trend)),
+        PageBody::History { page: h } => Some(history::history(p, h, page.credits.first())),
         PageBody::Tip {
             heading,
             text,

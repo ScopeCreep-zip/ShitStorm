@@ -1255,6 +1255,87 @@
       "attribution": "source",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "trends.history.intro",
+      "text": "Now, a look back at the past {period}.",
+      "fields": [
+        "period"
+      ],
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "the history period's noun (week, month, quarter, year); said once before its first page"
+    },
+    {
+      "id": "trends.history.vendor",
+      "text": "{vendor} led with {count}{rest}.",
+      "fields": [
+        "vendor",
+        "count",
+        "rest"
+      ],
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "the first and second vendor rows of the shown table, in order; follows trends.kev, which names the source"
+    },
+    {
+      "id": "trends.history.due",
+      "text": "Deadlines for U.S. federal agencies fell due on {count} catalog listings over the last {days} days, {vendor} the most with {n}, according to {source}.",
+      "fields": [
+        "count",
+        "days",
+        "vendor",
+        "n",
+        "source"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "trends.history.record",
+      "text": "The most listings {source} added in one {unit} remains {count}, in {when}.",
+      "fields": [
+        "source",
+        "unit",
+        "count",
+        "when"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "trends.history.conditions",
+      "text": "{station}'s own record: over the last {days}, {audience} spent {held} days at {condition}.",
+      "fields": [
+        "station",
+        "days",
+        "audience",
+        "held",
+        "condition"
+      ],
+      "attribution": "station",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "the station's own condition record from its daily aggregates: the audience's longest-held condition as shown"
+    },
+    {
+      "id": "trends.history.records_begin",
+      "text": "Station records begin on {date}.",
+      "fields": [
+        "date"
+      ],
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "the first day of the station's own record; nothing before it is reconstructed"
+    },
+    {
+      "id": "trends.history.retrospective",
+      "text": "This is a record of the past, not a prediction.",
+      "fields": [],
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
     }
   ],
   "regional": [

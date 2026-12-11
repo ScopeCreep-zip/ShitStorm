@@ -90,6 +90,7 @@ pub(super) fn heading_context(body: &PageBody) -> Option<&'static str> {
         | PageBody::Outages { .. }
         | PageBody::Incidents { .. }
         | PageBody::Trend { .. } => Some(AREA),
+        PageBody::History { page } => Some(page.period.label()),
         _ => None,
     }
 }

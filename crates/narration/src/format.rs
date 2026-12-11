@@ -332,6 +332,18 @@ pub fn date(s: &str, current_year: u32) -> Option<Slot> {
     })
 }
 
+/// The month of an ISO date, with its year: "2022-03-01" -> "March 2022" /
+/// "March twenty twenty-two".
+#[must_use]
+pub fn month_year(s: &str) -> Option<Slot> {
+    let (y, m, _) = parse_date(s)?;
+    let month = MONTHS[(m - 1) as usize];
+    Some(Slot {
+        display: format!("{month} {y}"),
+        spoken: format!("{month} {}", year_words(y)),
+    })
+}
+
 /// Days since the Unix epoch of an ISO date (`2026-12-10`).
 #[must_use]
 pub fn day_number(s: &str) -> Option<i64> {
