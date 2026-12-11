@@ -1,7 +1,8 @@
 //! The history pages are spoken as shown (docs/08 "History pages"): the
 //! period introduced once, the displayed names in the displayed order, no
 //! figure the page does not show, the station record attributed to the
-//! station, and the retrospective label closing the period's last page.
+//! station, and the period said as a listener says it ("the past month"),
+//! the introduction's "a look back" being the retrospective label.
 
 pub mod common;
 
@@ -71,7 +72,7 @@ fn spoken(bodies: Vec<(PageBody, &[&str])>) -> Vec<String> {
 }
 
 #[test]
-fn a_period_is_introduced_once_said_in_order_and_closed_as_retrospective() {
+fn a_period_is_introduced_once_and_said_in_order() {
     let text = spoken(vec![
         (month_vendors(), &["kev"]),
         (month_records(), &["kev"]),
@@ -82,10 +83,9 @@ fn a_period_is_introduced_once_said_in_order_and_closed_as_retrospective() {
         // chart's "weekly cyber trends" (docs/08 "History feature").
         [
             "Now, a look back at the past month.",
-            "CISA logged 48 new known exploited listings over the last 30 days.",
+            "CISA added 48 flaws to its known exploited list over the past month.",
             "Mitel led with 5, then Microsoft with 4.",
             "The most listings CISA added in one month remains 226, in March 2022.",
-            "This is a record of the past, not a prediction.",
         ]
     );
     // The prior total (34) and the ransomware share are not said: the
@@ -113,10 +113,7 @@ fn the_station_record_is_the_stations_own_and_says_when_it_began() {
     let begin = spoken(vec![(station(0, Vec::new()), &[])]);
     assert_eq!(
         &begin[1..],
-        [
-            "Station records begin on December 10, 2026.",
-            "This is a record of the past, not a prediction.",
-        ]
+        ["We started keeping our own records on December 10, 2026."]
     );
     let held = vec![
         ConditionTime {
@@ -151,7 +148,7 @@ fn deadlines_name_their_leading_vendor_and_the_agencies_they_bind() {
     // The period introduction gives way to the fact in a 30 s page.
     assert!(
         text.iter().any(|t| t
-            == "Deadlines for U.S. federal agencies fell due on 6 catalog listings over the last 7 days, Ping Identity the most with 2, according to CISA."),
+            == "CISA deadlines for U.S. federal agencies came due on 6 flaws over the past week; Ping Identity had the most, with 2."),
         "{text:?}"
     );
 }

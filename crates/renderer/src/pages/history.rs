@@ -461,8 +461,11 @@ pub(super) fn history(p: &mut Painter, page: &HistoryPage, credit: Option<&Strin
             held,
         } => {
             station(p, scope.label(), (*recorded_days, *window_days, from, held));
+            // The footer's capitals keep a mixed-case token as it is, so
+            // the possessive is capitalised here ("PACKETWEATHER's" aired
+            // on 11 December 2026).
             let station = credit.map_or_else(|| "The station".to_string(), |c| c.to_uppercase());
-            format!("{station}'s own assessments.")
+            format!("{station}'S OWN ASSESSMENTS.")
         }
     }
 }

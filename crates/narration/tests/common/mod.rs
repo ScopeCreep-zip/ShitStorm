@@ -246,6 +246,7 @@ pub fn news(title: &str, cves: &[&str], c: &[&str]) -> NewsItem {
     NewsItem {
         display: None,
         kicker: None,
+        product: None,
         story_id: "s".into(),
         title: title.into(),
         cve_ids: ids(cves),

@@ -3,7 +3,7 @@
 //! The board has one row per audience; the narration has one sentence per
 //! state, naming every audience in it, in the forecast lexicon's words
 //! ("a cyber watch for enterprise organizations"). The first sentence
-//! carries the attribution ("…, on evidence from …") once for the
+//! carries the attribution ("reports from … point to …") once for the
 //! whole board; the sentences after it continue that assessment. Observation (current conditions) and outlook (watches,
 //! advisories, warnings) are separate sentences with separate wording.
 //! The page opens with the station's forecast and every source behind it;

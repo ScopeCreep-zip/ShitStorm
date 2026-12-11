@@ -142,8 +142,10 @@ pub(super) fn advisories_units(ctx: &mut Ctx<'_>, page: &Page, items: &[Advisory
     }
 }
 
-/// A consumer advisory is said by its issuer and CVE, credited to the
-/// issuer alone, then each action. An action claim with a source the
+/// A consumer advisory is said by its title claim, which names what is
+/// affected and its issuer ("On the radar for Windows PCs: a security
+/// advisory from Microsoft MSRC."), else by its issuer and CVE, credited
+/// to the issuer alone; then each action. An action claim with a source the
 /// vocabulary names for an action (OWASP mobile guidance) is "What to do:
 /// …, says <source>"; a local claim with none (the reviewed library text,
 /// credited to the library, never to the issuer) is "Our advice: …", the
@@ -158,14 +160,20 @@ pub(super) fn consumer_units(ctx: &mut Ctx<'_>, page: &Page, items: &[ConsumerIt
             .as_ref()
             .map_or((true, true), |d| (d.title.is_some(), d.action.is_some()));
         if titled {
-            let (Some(src), Some(cve)) = (
+            let mut alts: Vec<Fill<'_>> = Vec::new();
+            if let Some(title) = ctx.text(&item.title, HEADLINE_CHARS) {
+                alts.push(("consumer.advisory_title", vec![("title", title)]));
+            }
+            if let (Some(src), Some(cve)) = (
                 ctx.item_sources(page, &item.issuer_credit_ids),
                 item.cve_ids.iter().find_map(|c| format::cve(c)),
-            ) else {
-                continue;
-            };
-            let slots = vec![("source", src.slot()), ("cve", cve)];
-            if !ctx.say_one(Class::Lead, "consumer.advisory_cve", slots) {
+            ) {
+                alts.push((
+                    "consumer.advisory_cve",
+                    vec![("source", src.slot()), ("cve", cve)],
+                ));
+            }
+            if !ctx.say(Class::Lead, &alts) {
                 continue;
             }
         }
@@ -194,9 +202,43 @@ pub(super) fn consumer_units(ctx: &mut Ctx<'_>, page: &Page, items: &[ConsumerIt
     }
 }
 
+/// A story is said by its outlets and CVE, with the product its card
+/// names, and that the catalog lists it as exploited when the page
+/// credits the catalog (the page carries the card's credits only when it
+/// shows the card); without a product, by outlets and CVE alone.
 pub(super) fn news_units(ctx: &mut Ctx<'_>, page: &Page, items: &[NewsItem]) {
-    let records = items
-        .iter()
+    let kev = ctx.claim_sources(&[&page.credit_ids], Claim::KnownExploitation, true);
+    let (plain, products): (Vec<&NewsItem>, Vec<&NewsItem>) =
+        items.iter().partition(|i| i.product.is_none());
+    for item in products {
+        let (Some(src), Some(cve), Some(product)) = (
+            ctx.item_sources(page, &item.credit_ids),
+            item.cve_ids.iter().find_map(|c| format::cve(c)),
+            item.product
+                .as_deref()
+                .and_then(|p| ctx.text(p, NAME_CHARS)),
+        ) else {
+            continue;
+        };
+        let (slot, many) = if src.display.len() > 1 {
+            ("sources", "_many")
+        } else {
+            ("source", "")
+        };
+        let base = vec![(slot, src.slot()), ("cve", cve), ("product", product)];
+        let mut alts: Vec<Fill<'_>> = Vec::new();
+        let exploited = format!("news.cve_exploited{many}");
+        if let Some(k) = &kev {
+            let mut with = base.clone();
+            with.push(("kev", k.slot()));
+            alts.push((&exploited, with));
+        }
+        let flaw = format!("news.cve_product{many}");
+        alts.push((&flaw, base));
+        ctx.say(Class::Lead, &alts);
+    }
+    let records = plain
+        .into_iter()
         .map(|i| (i.credit_ids.as_slice(), i.cve_ids.as_slice()));
     record_units(ctx, page, records, ("news.cve", Some("news.cve_many")));
     if items.is_empty() {
@@ -206,8 +248,9 @@ pub(super) fn news_units(ctx: &mut Ctx<'_>, page: &Page, items: &[NewsItem]) {
 
 pub(super) fn media_units(ctx: &mut Ctx<'_>, page: &Page, items: &[MediaItem]) {
     // Coverage volume is reported as a share and nothing else: this
-    // path has no access to warning or urgency templates.
-    let mut any_share = false;
+    // path has no access to warning or urgency templates. The design's
+    // caveat (`media.caveat`) is on the page itself, so it is not said
+    // (docs/08 "Broadcast wording").
     for item in items {
         let Some(topic) = ctx.text(&item.label, NAME_CHARS) else {
             continue;
@@ -221,7 +264,7 @@ pub(super) fn media_units(ctx: &mut Ctx<'_>, page: &Page, items: &[MediaItem]) {
             .flatten();
         match (share, ctx.item_sources(page, &item.credit_ids)) {
             (Some(p), Some(src)) => {
-                any_share |= ctx.say_one(
+                ctx.say_one(
                     Class::Lead,
                     "media.share",
                     vec![("source", src.slot()), ("topic", topic), ("percent", p)],
@@ -233,9 +276,6 @@ pub(super) fn media_units(ctx: &mut Ctx<'_>, page: &Page, items: &[MediaItem]) {
             (Some(_), None) => {}
         }
     }
-    if any_share {
-        ctx.say_one(Class::Caveat, "media.caveat", vec![]);
-    }
 }
 
 pub(super) fn trend_units(ctx: &mut Ctx<'_>, page: &Page, trend: &KevTrend) {
@@ -246,7 +286,10 @@ pub(super) fn trend_units(ctx: &mut Ctx<'_>, page: &Page, trend: &KevTrend) {
             vec![
                 ("source", src.slot()),
                 ("count", format::count(u64::from(trend.last_7_days))),
-                ("days", format::count(7)),
+                (
+                    "span",
+                    super::history::span(station_contracts::publication::Period::Week),
+                ),
             ],
         );
         if said {
@@ -259,7 +302,6 @@ pub(super) fn trend_units(ctx: &mut Ctx<'_>, page: &Page, trend: &KevTrend) {
                     ("days", format::count(7)),
                 ],
             );
-            ctx.say_one(Class::Caveat, "trends.caveat", vec![]);
         }
     }
 }
@@ -279,11 +321,32 @@ pub(super) fn up_next_units(ctx: &mut Ctx<'_>, index: usize, entries: &[UpNextEn
     }
 }
 
-pub(super) fn source_status_units(ctx: &mut Ctx<'_>, product_title: &str, sources: &[SourceRow]) {
+pub(super) fn source_status_units(
+    ctx: &mut Ctx<'_>,
+    product_id: &str,
+    product_title: &str,
+    sources: &[SourceRow],
+) {
     let current = sources
         .iter()
         .filter(|s| s.state == SourceState::Ok)
         .count();
+    let counts = || {
+        vec![
+            ("count", format::count(current as u64)),
+            ("total", format::count(sources.len() as u64)),
+        ]
+    };
+    // The media page measures coverage, not conditions: no weather words
+    // ("calm", "visibility poor"), only whether there are figures.
+    if product_id == "media" && !sources.is_empty() {
+        if current == sources.len() {
+            ctx.say_one(Class::Lead, "media.none_new", vec![]);
+        } else {
+            ctx.say_one(Class::Lead, "media.figures_unavailable", counts());
+        }
+        return;
+    }
     let mut alts: Vec<Fill<'_>> = Vec::new();
     if !sources.is_empty() && current == sources.len() {
         // Every listed source reports current data, so "unavailable" would
@@ -296,14 +359,7 @@ pub(super) fn source_status_units(ctx: &mut Ctx<'_>, product_title: &str, source
         alts.push(("fallback.unavailable", vec![]));
     }
     if ctx.say(Class::Lead, &alts) && !sources.is_empty() {
-        ctx.say_one(
-            Class::Supporting,
-            "fallback.sources",
-            vec![
-                ("count", format::count(current as u64)),
-                ("total", format::count(sources.len() as u64)),
-            ],
-        );
+        ctx.say_one(Class::Supporting, "fallback.sources", counts());
     }
 }
 

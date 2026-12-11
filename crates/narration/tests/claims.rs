@@ -335,15 +335,15 @@ fn conditions_group_audiences_by_state_and_attribute_once() {
         text,
         [
             "Now, your current cyber conditions.",
-            "PacketWeather's forecast, based on observations from Cloudflare Radar and CISA.",
-            "Right now, scattered disruptions for consumers, enterprise organizations, developers and internet infrastructure, on evidence from Cloudflare Radar and CISA.",
+            "PacketWeather's forecast draws on Cloudflare Radar and CISA.",
+            "Right now, reports from Cloudflare Radar and CISA point to scattered disruptions for consumers, enterprise organizations, developers and internet infrastructure.",
             "Looking ahead, a cyber watch for enterprise organizations.",
-            "Further out, a disturbance on the horizon for developers.",
+            "Further out, a disturbance on the horizon for developers, from new vulnerability reports.",
             "Visibility poor for critical infrastructure and emerging technology: not covered by monitored sources.",
         ]
     );
     let all = text.join(" ");
-    assert_eq!(all.matches("on evidence from").count(), 1);
+    assert_eq!(all.matches("reports from").count(), 1);
     assert_eq!(
         all.matches("scattered").count(),
         1,
@@ -381,12 +381,12 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
     assert_eq!(
         text,
         [
-            "For CVE-2026-142748, CISA set December 12 as the deadline for U.S. federal agencies and strongly recommends every organization fix it."
+            "CISA gave U.S. federal agencies until December 12 to fix CVE-2026-142748 in Example Vendor Example Gateway; it urges all organizations to follow suit."
         ]
     );
     assert_eq!(
         cues[0].spoken,
-        "For C V E twenty twenty-six, one four two seven four eight, the Cybersecurity and Infrastructure Security Agency set December twelfth as the deadline for U.S. federal agencies and strongly recommends every organization fix it."
+        "The Cybersecurity and Infrastructure Security Agency gave U S federal agencies until December twelfth to fix C V E twenty twenty-six, one four two seven four eight in Example Vendor Example Gateway; it urges all organizations to follow suit."
     );
     // A deadline whose authority is not credited is not stated.
     assert_eq!(briefing(&["vendor"]).0, Vec::<String>::new());
@@ -401,7 +401,7 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
     );
     assert_eq!(
         text[1],
-        "For CVE-2026-142748 in Example Vendor Example Gateway, CISA set December 12 as the deadline for U.S. federal agencies and strongly recommends every organization fix it."
+        "CISA gave U.S. federal agencies until December 12 to fix CVE-2026-142748 in Example Vendor Example Gateway; it urges all organizations to follow suit."
     );
 
     // The page airs on December 8: a deadline the day before has passed,
@@ -421,7 +421,7 @@ fn the_defensive_action_is_a_sentence_crediting_the_deadline_authority() {
     assert_eq!(
         captions(&run(&e, vec![s])),
         [
-            "For CVE-2026-142748, the deadline CISA set for U.S. federal agencies passed December 7, and it strongly recommends every organization fix it."
+            "CISA urges all organizations to fix CVE-2026-142748 in Example Vendor Example Gateway; its deadline for U.S. federal agencies passed on December 7."
         ]
     );
 }

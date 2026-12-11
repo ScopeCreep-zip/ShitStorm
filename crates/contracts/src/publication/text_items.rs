@@ -68,4 +68,8 @@ pub struct NewsItem {
     /// DEC"). Set with `display`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kicker: Option<String>,
+    /// The vendor and product of the card the screen form shows, so the
+    /// narration names what the story is about. Set with `display`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product: Option<String>,
 }

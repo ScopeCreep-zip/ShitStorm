@@ -35,7 +35,8 @@ pub(super) struct Item {
 }
 
 /// Sentences of `text`: split after `.`, `!` or `?` followed by a space,
-/// so versions and hosts (`4.2.1`, `example.com`) stay whole.
+/// so versions and hosts (`4.2.1`, `example.com`) stay whole, and not
+/// after an abbreviation ("U.S.").
 pub(super) fn sentences(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut current = String::new();
@@ -44,7 +45,7 @@ pub(super) fn sentences(text: &str) -> Vec<String> {
             current.push(' ');
         }
         current.push_str(word);
-        if word.ends_with(['.', '!', '?']) {
+        if station_contracts::sentence::ends_sentence(word) {
             out.push(std::mem::take(&mut current));
         }
     }
@@ -140,6 +141,13 @@ mod tests {
         assert_eq!(
             sentences("Update to 4.2.1 from example.com. Then restart!  Done"),
             ["Update to 4.2.1 from example.com.", "Then restart!", "Done"]
+        );
+        assert_eq!(
+            sentences("Fix it by 12 Dec at U.S. federal agencies. Then restart."),
+            [
+                "Fix it by 12 Dec at U.S. federal agencies.",
+                "Then restart."
+            ]
         );
         assert_eq!(sentences(""), Vec::<String>::new());
     }

@@ -185,6 +185,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                 .map(|i| NewsItem {
                     display: None,
                     kicker: None,
+                    product: None,
                     story_id: s(),
                     title: s(),
                     cve_ids: ids(i),

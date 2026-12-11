@@ -186,7 +186,13 @@ fn group_statement(
         )),
         credits: Credits::of(publication, &owned),
         attributed,
-        display: display::fragment(&display::level_words(phrase), &display::audiences(&scopes)),
+        display: display::fragment(
+            &display::level_words(phrase),
+            &display::evidence_words(phrase).map_or_else(
+                || display::audiences(&scopes),
+                |from| format!("{}...{from}", display::audiences(&scopes)),
+            ),
+        ),
     })
 }
 
@@ -396,7 +402,12 @@ fn trend_statement(publication: &Publication, lexicon: &ForecastLexicon) -> Opti
         ("count", &trend.last_7_days.to_string()),
         ("previous", &trend.previous_7_days.to_string()),
     ]);
-    let count = plural(trend.last_7_days as usize, "KEV listing", "KEV listings");
+    // In the sentence's words, not the catalog's abbreviation (docs/08
+    // "Broadcast wording").
+    let count = format!(
+        "{} listed as exploited",
+        plural(trend.last_7_days as usize, "flaw", "flaws")
+    );
     Some(Statement {
         text: capitalized(&text),
         credits: Credits::of(publication, std::slice::from_ref(trend)),

@@ -278,8 +278,8 @@ pub(crate) fn render(
             product_title,
             sources,
         } => {
-            source_status(p, product_title, &sources[..shown]);
-            Some("Unknown is not the same as safe.".into())
+            let coverage = scene.product_id == "media";
+            Some(source_status(p, product_title, &sources[..shown], coverage).into())
         }
         PageBody::LocalForecast { forecast } => {
             forecast::local_forecast(p, forecast);

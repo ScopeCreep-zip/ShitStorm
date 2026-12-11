@@ -1,5 +1,5 @@
-//! The consumer page: each advisory by its issuer and CVE, then what a home
-//! user should do. Guidance from a source the vocabulary names for an
+//! The consumer page: each advisory by its title claim, which names what
+//! is affected and the issuer, then what a home user should do. Guidance from a source the vocabulary names for an
 //! action is credited to it; the station's reviewed library text is said as
 //! the station's own advice and never credited to the issuer.
 
@@ -69,7 +69,7 @@ fn the_station_advice_and_the_guidance_follow_their_advisory() {
     )]);
     let i = text
         .iter()
-        .position(|t| t == "Acme PSIRT has posted an advisory covering CVE-2026-12345.")
+        .position(|t| t == "On the radar for Windows PCs: a security advisory from Acme PSIRT.")
         .unwrap_or_else(|| panic!("{text:?}"));
     assert_eq!(
         text[i + 1..i + 3],
@@ -92,8 +92,28 @@ fn an_action_is_never_credited_to_the_issuer() {
 #[test]
 fn an_action_without_its_advisory_sentence_is_unsaid() {
     let library = action("Install the latest system update.", "local", "library");
-    assert_eq!(
-        advice(said(vec![item(&[], vec![library])])),
-        Vec::<String>::new()
-    );
+    let untitled = ConsumerItem {
+        title: String::new(),
+        ..item(&[], vec![library])
+    };
+    assert_eq!(advice(said(vec![untitled])), Vec::<String>::new());
+}
+
+/// Live, the JPCERT/CC Acrobat advisory names no CVE, so only the
+/// introduction aired; and "Microsoft MSRC has posted an advisory covering
+/// CVE-2026-145712." never said what it was for (owner review).
+#[test]
+fn an_advisory_names_what_it_affects_with_or_without_a_cve() {
+    for cves in [&["CVE-2026-12345"][..], &[]] {
+        let library = action("Install the latest Windows updates.", "local", "library");
+        let text = said(vec![item(cves, vec![library])]);
+        assert_eq!(
+            text[1..],
+            [
+                "On the radar for Windows PCs: a security advisory from Acme PSIRT.",
+                "Our advice: Install the latest Windows updates.",
+            ],
+            "{cves:?}"
+        );
+    }
 }

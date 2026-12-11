@@ -14,8 +14,7 @@
 //! `MAX_VALUE_SENTENCES`): supporting details (last first), then a shorter
 //! approved form of a lead sentence (for time), after the forecast opener
 //! (for time), then lead sentences (last
-//! first) down to one, then the intro, then the last lead. A caveat stays
-//! as long as any lead sentence it qualifies stays. A supporting sentence never airs without
+//! first) down to one, then the intro, then the last lead. A supporting sentence never airs without
 //! the leads before it, so a continuation ("A threat watch is in effect
 //! for developers.") always follows the attributed lead it continues.
 
@@ -54,7 +53,7 @@ pub const MAX_SENTENCE_CHARS: usize = 500;
 /// Longest sentence spoken, in caption words (a CVE id is one word).
 pub const MAX_SENTENCE_WORDS: usize = 25;
 /// Most lead and supporting sentences on one page, besides the intro and
-/// any caveat.
+/// the forecast opener.
 pub const MAX_VALUE_SENTENCES: usize = 5;
 
 const NAME_CHARS: usize = 80;
@@ -70,12 +69,11 @@ const MAX_SPOKEN_SOURCES: usize = 3;
 enum Class {
     Intro,
     /// The forecast opener naming the page's sources: outside the sentence
-    /// cap like a caveat, and dropped for time after the supporting
+    /// cap, and dropped for time after the supporting
     /// details, before any lead.
     Opener,
     Supporting,
     Lead,
-    Caveat,
 }
 
 #[derive(Debug, Clone)]
@@ -178,12 +176,18 @@ struct Ctx<'a> {
 
 type Fill<'s> = (&'s str, Vec<(&'s str, Slot)>);
 
-/// Words of the longest sentence in `text` (a reviewed tip may hold two).
+/// Words of the longest sentence in `text` (a reviewed tip may hold two);
+/// a semicolon ends a sentence's count, an abbreviation's stop does not.
 fn longest_sentence_words(text: &str) -> usize {
-    text.split_inclusive(['.', '?', '!', ';'])
-        .map(|s| s.split_whitespace().count())
-        .max()
-        .unwrap_or(0)
+    let (mut longest, mut run) = (0, 0);
+    for word in text.split_whitespace() {
+        run += 1;
+        longest = longest.max(run);
+        if word.ends_with(';') || station_contracts::sentence::ends_sentence(word) {
+            run = 0;
+        }
+    }
+    longest
 }
 
 impl Ctx<'_> {
@@ -481,12 +485,12 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
         PageBody::SourceStatus {
             product_title,
             sources,
-        } => records::source_status_units(ctx, product_title, sources),
+        } => records::source_status_units(ctx, &scene.product_id, product_title, sources),
         PageBody::Bulletin { item } => records::bulletin_units(ctx, page, item),
         PageBody::Correction { item } => records::correction_units(ctx, page, item),
         // The page opens with the station's forecast and the sources behind
-        // its lines, as its credits band shows them; as a caveat it stays
-        // while any line does. A page resting on no source has none. The
+        // its lines, as its credits band shows them; short of time it goes
+        // before any line does. A page resting on no source has none. The
         // lines are said as shown; the first leads, so dropping for time
         // removes later lines first.
         PageBody::LocalForecast { forecast } => {
@@ -588,7 +592,7 @@ fn fit(units: &mut Vec<Unit>, budget: u64, gap: u64) {
         }
     }
     // With no lead fact left, only the product introduction is said: a
-    // caveat or detail with nothing to qualify says nothing.
+    // detail with nothing to qualify says nothing.
     if !units.iter().any(|u| u.class == Class::Lead) {
         units.retain(|u| u.class == Class::Intro);
     }

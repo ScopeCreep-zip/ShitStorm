@@ -31,7 +31,7 @@ fn pieces(statement: &str, room: usize) -> Vec<String> {
     while start < words.len() {
         let rest = &words[start..];
         let ends: Vec<usize> = (1..rest.len())
-            .filter(|&i| rest[i - 1].ends_with(['.', '?', '!']))
+            .filter(|&i| station_contracts::sentence::ends_sentence(rest[i - 1]))
             .collect();
         // The last sentence end that keeps the piece in room; else the
         // first sentence end; else the rest whole.
@@ -209,5 +209,19 @@ mod tests {
         assert_eq!(rejoined.join(" "), long);
         // Each piece ends a sentence, so no entry reads as a fragment.
         assert!(rejoined.iter().all(|p| p.ends_with('.')), "{rejoined:?}");
+    }
+
+    #[test]
+    fn an_abbreviation_does_not_end_a_piece() {
+        let statement = "CISA gave U.S. federal agencies until December 12 to fix it. \
+                         Apply the vendor's mitigations.";
+        let parts = pieces(statement, 20);
+        assert_eq!(
+            parts,
+            [
+                "CISA gave U.S. federal agencies until December 12 to fix it.",
+                "Apply the vendor's mitigations."
+            ]
+        );
     }
 }

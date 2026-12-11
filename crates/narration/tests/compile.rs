@@ -283,7 +283,7 @@ fn every_page_body_yields_attributed_sentences() {
         text(1),
         [
             "Now, your current cyber conditions.",
-            "PacketWeather's forecast, based on observations from CISA, Example Wire and IODA.",
+            "PacketWeather's forecast draws on CISA, Example Wire and IODA.",
             "Right now, a storm of severe disruption over internet infrastructure, as documented by IODA.",
             "Also, an isolated disruption for enterprise organizations.",
             "Looking ahead, a cyber watch for enterprise organizations.",
@@ -292,7 +292,7 @@ fn every_page_body_yields_attributed_sentences() {
         ]
     );
     assert!(spoken(1)[1].contains(
-        "based on observations from the Cybersecurity and Infrastructure Security Agency, Example Wire and I O D A."
+        "forecast draws on the Cybersecurity and Infrastructure Security Agency, Example Wire and I O D A."
     ));
     assert_eq!(
         text(2),
@@ -320,7 +320,7 @@ fn every_page_body_yields_attributed_sentences() {
         [
             "Now, the vulnerability board.",
             "An exploitation watch for Acme Router OS: CISA added CVE-2026-12345 to the known exploited list on December 2.",
-            "CISA set January 4, 2027 as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
+            "CISA gave U.S. federal agencies until January 4, 2027 to fix it, and urges all organizations to follow suit.",
             "A ransomware watch: CISA lists known use in ransomware campaigns.",
             "NIST NVD scores its technical severity at 9.8 out of ten.",
         ]
@@ -331,7 +331,7 @@ fn every_page_body_yields_attributed_sentences() {
     );
     assert_eq!(
         spoken(4)[2],
-        "The Cybersecurity and Infrastructure Security Agency set January fourth, twenty twenty-seven as the deadline for U.S. federal agencies and strongly recommends every organization fix it."
+        "The Cybersecurity and Infrastructure Security Agency gave U S federal agencies until January fourth, twenty twenty-seven to fix it, and urges all organizations to follow suit."
     );
     assert!(spoken(4)[4].ends_with("at nine point eight out of ten."));
     assert_eq!(
@@ -339,7 +339,7 @@ fn every_page_body_yields_attributed_sentences() {
         [
             "And now, your patch outlook.",
             "Relief for Acme Router OS: Acme PSIRT lists the fix in version 1.2.3.",
-            "CISA set December 23 as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
+            "CISA gave U.S. federal agencies until December 23 to fix it, and urges all organizations to follow suit.",
         ]
     );
     assert!(spoken(5)[1].ends_with("in version one point two point three."));
@@ -377,21 +377,18 @@ fn assert_coverage_and_station_sentences(
             "Now, a look at the news coverage.",
             "GDELT measures ransomware at 97.3 percent of monitored news coverage.",
             "Coverage measurements for phishing are unavailable.",
-            "News coverage is not a measure of technical severity.",
         ]
     );
     assert_eq!(
         text(9),
         [
             "Now, your weekly cyber trends.",
-            "CISA logged 12 new known exploited listings over the last 7 days.",
+            "CISA added 12 flaws to its known exploited list over the past week.",
             "That compares with 5 in the 7 days before, according to CISA.",
-            "Catalog listings are not a count of attacks.",
         ]
     );
     assert!(
-        spoken(9)[1]
-            .contains("logged twelve new known exploited listings over the last seven days")
+        spoken(9)[1].contains("added twelve flaws to its known exploited list over the past week")
     );
     assert_eq!(
         text(10),
@@ -614,7 +611,7 @@ fn catalog_and_coverage_language_rules() {
     ] {
         assert!(!all.contains(w), "{w}");
     }
-    // The trend caveat accompanies catalog counts.
+    // The trend caveat is the page's footer note, not a spoken sentence.
     let cues = run(
         &e,
         vec![scene(
@@ -633,10 +630,7 @@ fn catalog_and_coverage_language_rules() {
             &["kev"],
         )],
     );
-    assert_eq!(
-        cues.last().unwrap().caption,
-        "Catalog listings are not a count of attacks."
-    );
+    assert!(cues.iter().all(|c| c.template_ids[0] != "trends.caveat"));
 
     // Media volume, however large, never yields warning or urgency language.
     let items = vec![
@@ -654,7 +648,7 @@ fn catalog_and_coverage_language_rules() {
             &["gdelt"],
         )],
     );
-    assert_eq!(cues.len(), 5);
+    assert_eq!(cues.len(), 4);
     for c in &cues {
         let l = c.spoken.to_lowercase();
         for w in [
@@ -673,11 +667,8 @@ fn catalog_and_coverage_language_rules() {
             assert!(!l.contains(w), "{w}: {l}");
         }
         assert!(c.template_ids[0].starts_with("media."));
+        assert_ne!(c.template_ids[0], "media.caveat", "the caveat is on screen");
     }
-    assert_eq!(
-        cues.last().unwrap().caption,
-        "News coverage is not a measure of technical severity."
-    );
 }
 
 #[test]
@@ -767,7 +758,9 @@ fn overflow_drops_whole_sentences_in_order() {
     assert_eq!(conditions(30)[2].template_ids, ["conditions.localized_one"]);
     assert_eq!(
         captions(&conditions(9)),
-        ["Right now, PacketWeather sees an isolated disruption for enterprise organizations."]
+        [
+            "The PacketWeather forecast right now: an isolated disruption for enterprise organizations."
+        ]
     );
     // A caveat goes when the fact it qualifies goes; the intro may stay.
     let m = PageBody::Media {

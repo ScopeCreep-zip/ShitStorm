@@ -1,7 +1,7 @@
 //! The history pages of the trends product (docs/08 "History pages"): the
-//! period introduced once, each page's figures said in the order shown,
-//! the source named in each sentence, and the retrospective label closing
-//! the period's last page.
+//! period introduced once ("a look back at the past week", the spoken
+//! retrospective label), each page's figures said in the order shown,
+//! and the source named in each sentence.
 
 use station_contracts::publication::{ConditionTime, KevRecord, Named, Period, RecordUnit};
 use station_contracts::scene::{HistoryPage, HistorySubject, Page, PageBody, Scene};
@@ -18,6 +18,12 @@ fn slot(text: &str) -> Slot {
         display: text.to_string(),
         spoken: text.to_string(),
     }
+}
+
+/// A period as a listener says it: "past week", "past year", not "last
+/// 364 days".
+pub(super) fn span(period: Period) -> Slot {
+    slot(&format!("past {}", period.noun()))
 }
 
 /// Tenths of a day as shown ("2.1") and said ("two point one").
@@ -122,7 +128,7 @@ pub(super) fn history_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize, h: &
             vec![("period", slot(h.period.noun()))],
         );
     }
-    let window = format::count(h.period.days().unsigned_abs());
+    let window = span(h.period);
     let source = ctx.item_sources(page, &page.credit_ids);
     match (&h.subject, source) {
         (HistorySubject::Vendors { total, rows, .. }, Some(src)) => {
@@ -138,7 +144,7 @@ pub(super) fn history_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize, h: &
                     vec![
                         ("source", src.slot()),
                         ("count", format::count(u64::from(*total))),
-                        ("days", window),
+                        ("span", window),
                     ],
                 );
             // The prior total is not on the page, so it is not said. The
@@ -162,7 +168,7 @@ pub(super) fn history_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize, h: &
                     "trends.history.due",
                     vec![
                         ("count", format::count(u64::from(*total))),
-                        ("days", window),
+                        ("span", window),
                         ("vendor", vendor),
                         ("n", format::count(u64::from(lead.current))),
                         ("source", src.slot()),
@@ -195,7 +201,7 @@ pub(super) fn history_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize, h: &
                 vec![
                     ("source", src.slot()),
                     ("count", format::count(u64::from(*total))),
-                    ("days", window),
+                    ("span", window),
                 ],
             );
         }
@@ -233,8 +239,5 @@ pub(super) fn history_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize, h: &
         },
         // A catalog page whose credit does not resolve says nothing.
         (_, None) => {}
-    }
-    if !scene.pages[index + 1..].iter().any(is_history) {
-        ctx.say_one(Class::Caveat, "trends.history.retrospective", vec![]);
     }
 }

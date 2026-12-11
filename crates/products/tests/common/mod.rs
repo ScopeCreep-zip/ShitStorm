@@ -145,6 +145,7 @@ fn text_items(views: &mut Views, i: usize) {
     views.news.push(NewsItem {
         display: None,
         kicker: None,
+        product: None,
         story_id: format!("story-{i:03}"),
         title: format!("Synthetic headline {i}: example vendor ships a fix for an example flaw"),
         cve_ids: vec![],

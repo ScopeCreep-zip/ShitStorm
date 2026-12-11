@@ -29,6 +29,16 @@ pub(super) fn level_words(phrase: &Phrase) -> String {
     head.to_uppercase()
 }
 
+/// Where a level's evidence comes from, when its phrase says so after the
+/// audiences ("…, from new vulnerability reports"): a disturbance on the
+/// horizon that does not say what it is tells a viewer nothing (owner
+/// review, docs/08 "Broadcast wording").
+pub(super) fn evidence_words(phrase: &Phrase) -> Option<String> {
+    let (_, tail) = phrase.phrase.split_once("{scope}, ")?;
+    tail.starts_with("from ")
+        .then(|| tail.trim().to_uppercase())
+}
+
 /// The audiences on screen: every one by name, or "ALL AUDIENCES" for six.
 pub(super) fn audiences(scopes: &[Scope]) -> String {
     if scopes.len() == Scope::ALL.len() {
@@ -50,7 +60,7 @@ pub(super) fn fragment(level: &str, who: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use station_contracts::publication::CurrentCondition;
+    use station_contracts::publication::{CurrentCondition, ThreatOutlook};
     use station_narration::ForecastLexicon;
 
     #[test]
@@ -70,6 +80,25 @@ mod tests {
             "{text}"
         );
         assert_eq!(audiences(&Scope::ALL), "ALL AUDIENCES");
+        let horizon = lexicon.outlook(ThreatOutlook::ResearchAdvisory);
+        assert_eq!(
+            fragment(
+                &level_words(horizon),
+                &format!(
+                    "{}...{}",
+                    audiences(&[Scope::CriticalInfrastructure]),
+                    evidence_words(horizon).unwrap()
+                )
+            )
+            .as_deref(),
+            Some(
+                "DISTURBANCE ON THE\nHORIZON...CRITICAL\nINFRASTRUCTURE...FROM NEW\nVULNERABILITY REPORTS"
+            )
+        );
+        assert_eq!(
+            evidence_words(lexicon.current(CurrentCondition::LocalizedIncident, true)),
+            None
+        );
         // A form that cannot fit is left out, never cut.
         assert_eq!(fragment(&"X".repeat(40), "ENTERPRISE"), None);
         assert_eq!(fragment(&"WORD ".repeat(40), "ENTERPRISE"), None);

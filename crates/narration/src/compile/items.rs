@@ -39,7 +39,16 @@ enum Lead {
 /// The lead sentence for one card, which names the CVE: the catalog listing
 /// if the KEV source is credited, else the affected product, else the
 /// probability, else the score.
-fn card_lead(ctx: &mut Ctx<'_>, card: &VulnerabilityCard, cve: &Slot) -> Option<Lead> {
+/// In Security on the 8s, where the board's leads are shortened for time
+/// before any is dropped, the short form keeps the product and lets the
+/// CVE id (on screen) go: "An exploitation watch on CVE-…" named nothing
+/// a viewer runs (owner review).
+fn card_lead(
+    ctx: &mut Ctx<'_>,
+    card: &VulnerabilityCard,
+    cve: &Slot,
+    briefing: bool,
+) -> Option<Lead> {
     let ids: [&[String]; 2] = [&card.credit_ids, &card.overflow_credit_ids];
     let kev = ctx.claim_sources(&ids, Claim::KnownExploitation, true);
     // A catalogued CVE's vendor and product come from the catalog entry;
@@ -52,12 +61,24 @@ fn card_lead(ctx: &mut Ctx<'_>, card: &VulnerabilityCard, cve: &Slot) -> Option<
     let product = vendor_product(ctx, card.vendor.as_deref(), card.product.as_deref());
     let added = card.kev_date_added.as_deref().and_then(|d| ctx.date(d));
     if let (Some(src), Some(date)) = (&kev, added) {
-        let base = vec![("source", src.slot()), ("cve", cve.clone()), ("date", date)];
+        let base = vec![
+            ("source", src.slot()),
+            ("cve", cve.clone()),
+            ("date", date.clone()),
+        ];
         let mut alts: Vec<Fill<'_>> = Vec::new();
         if let Some(p) = &product {
             let mut with = base.clone();
             with.push(("product", p.clone()));
             alts.push(("vulnerabilities.kev_product", with));
+            if briefing {
+                let short = vec![
+                    ("source", src.slot()),
+                    ("date", date.clone()),
+                    ("product", p.clone()),
+                ];
+                alts.push(("vulnerabilities.kev_product_short", short));
+            }
         }
         alts.push(("vulnerabilities.kev", base));
         return ctx.say(Class::Lead, &alts).then_some(Lead::Catalog);
@@ -117,7 +138,7 @@ pub(super) fn vulnerabilities_units(
         let Some(cve) = format::cve(&card.cve_id) else {
             continue;
         };
-        let Some(lead) = card_lead(ctx, card, &cve) else {
+        let Some(lead) = card_lead(ctx, card, &cve, scene.product_id == "briefing") else {
             continue;
         };
         if !details {
@@ -259,7 +280,8 @@ pub(super) fn patches_units(ctx: &mut Ctx<'_>, scene: &Scene, items: &[PatchItem
 }
 
 /// Security on the 8s, defensive action: the published deadline, credited
-/// to the authority that set it, and the reviewed instruction.
+/// to the authority that set it, naming the product and its CVE, else
+/// whichever of the two the item has.
 pub(super) fn action_units(ctx: &mut Ctx<'_>, items: &[PatchItem]) {
     for item in items {
         let (Some(src), Some((date, cve_id))) = (
@@ -269,22 +291,31 @@ pub(super) fn action_units(ctx: &mut Ctx<'_>, items: &[PatchItem]) {
             continue;
         };
         let product_id = cve_id.replacen("action_cve", "action_product", 1);
+        let both_id = cve_id.replacen("action_cve", "action_cve_product", 1);
         let base = vec![("source", src.slot()), ("date", date)];
-        let mut alts: Vec<Fill<'_>> = Vec::new();
-        if let Some(cve) = item.cve_ids.iter().find_map(|c| format::cve(c)) {
-            let mut with = base.clone();
-            with.push(("cve", cve));
-            alts.push((&cve_id, with));
-        }
+        let cve = item.cve_ids.iter().find_map(|c| format::cve(c));
         let product = match ctx.catalog.vocabulary.ecosystem(&item.vendor) {
             Some(_) => ctx.text(&item.product, NAME_CHARS),
             None => vendor_product(ctx, Some(&item.vendor), Some(&item.product)),
         };
-        if let Some(p) = product {
-            let mut with = base;
-            with.push(("product", p));
-            alts.push((&product_id, with));
-        }
+        let with = |extra: &[(&'static str, &Option<Slot>)]| {
+            let mut slots = base.clone();
+            for (name, value) in extra {
+                slots.push((*name, (*value).clone()?));
+            }
+            Some(slots)
+        };
+        let alts: Vec<Fill<'_>> = [
+            (
+                both_id.as_str(),
+                with(&[("cve", &cve), ("product", &product)]),
+            ),
+            (product_id.as_str(), with(&[("product", &product)])),
+            (cve_id.as_str(), with(&[("cve", &cve)])),
+        ]
+        .into_iter()
+        .filter_map(|(id, slots)| Some((id, slots?)))
+        .collect();
         ctx.say(Class::Lead, &alts);
     }
 }

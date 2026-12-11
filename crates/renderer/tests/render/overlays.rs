@@ -205,6 +205,7 @@ fn news(title: &str) -> PageBody {
         items: vec![NewsItem {
             display: None,
             kicker: None,
+            product: None,
             story_id: "s".into(),
             title: title.into(),
             cve_ids: vec![],

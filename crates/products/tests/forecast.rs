@@ -77,9 +77,18 @@ fn the_local_forecast_runs_now_tonight_tomorrow_and_credits_every_fact() {
     // A comparison carries both counts (02 "report counts").
     assert!(
         now.contains(
-            &"A front of 28 new exploited-catalog listings this week, up from 12 last week."
+            &"An unsettled week: 28 flaws joined the known exploited list, up from 12 the week before."
         ),
         "{now:?}"
+    );
+    let trend = forecast.periods[0]
+        .lines
+        .iter()
+        .find(|l| l.text.starts_with("An unsettled week"))
+        .and_then(|l| l.display.as_deref());
+    assert_eq!(
+        trend,
+        Some("28 FLAWS LISTED AS\nEXPLOITED...THIS WEEK, 12 LAST\nWEEK")
     );
 }
 
@@ -517,6 +526,8 @@ fn the_forecast_pages_carry_their_typed_screen_forms() {
     assert_eq!(extended.panels[2].audience, None);
 
     // Degraded performance only: the provider's report, not a disruption.
+    // Its title follows a colon, so its own capital reads as a quotation
+    // ("Npm reports Delays in package publish" aired on 11 December 2026).
     for item in &mut p.views.incidents {
         item.component_states.clear();
     }
@@ -524,7 +535,8 @@ fn the_forecast_pages_carry_their_typed_screen_forms() {
     assert!(
         lines(&forecast)
             .iter()
-            .any(|l| l.text == "Example Cloud 0 reports Synthetic elevated error rates."),
+            .any(|l| l.text
+                == "A status update from Example Cloud 0: Synthetic elevated error rates."),
         "{:?}",
         lines(&forecast)
     );

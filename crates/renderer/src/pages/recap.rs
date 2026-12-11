@@ -11,6 +11,7 @@ use super::conditions::{outlook_status, row_status};
 use crate::canvas::{GOLD, PANEL_FRAME, Painter, Rgb, Shape, WHITE};
 use station_contracts::publication::{
     AdvisoryItem, CurrentCondition, PatchItem, ScopeAssessment, ThreatOutlook, VulnerabilityCard,
+    vendor_product,
 };
 
 /// What a recap page restates, as the contract carries it.
@@ -37,7 +38,9 @@ const ENTRY_GAP: f32 = PERIOD.leading / 4.0;
 /// Room a status shape takes before its value.
 const MARK: f32 = 48.0;
 
-fn rows(recap: &Recap<'_>, today_unix: i64) -> Vec<Row> {
+/// The recap's rows. The vulnerability is named by its product when
+/// `by_product` and the card names one, else by its CVE id.
+fn rows(recap: &Recap<'_>, today_unix: i64, by_product: bool) -> Vec<Row> {
     let mut out = Vec::new();
     for condition in recap.conditions {
         // What the briefing established: an observed event, else the
@@ -66,7 +69,10 @@ fn rows(recap: &Recap<'_>, today_unix: i64) -> Vec<Row> {
         out.push(Row {
             label: "Vulnerability".into(),
             status: None,
-            value: card.cve_id.clone(),
+            value: card
+                .product_label()
+                .filter(|_| by_product)
+                .unwrap_or_else(|| card.cve_id.clone()),
         });
     } else if let Some(item) = recap.advisory {
         out.push(Row {
@@ -79,7 +85,8 @@ fn rows(recap: &Recap<'_>, today_unix: i64) -> Vec<Row> {
         out.push(Row {
             label: "Defensive action".into(),
             status: None,
-            value: format!("{} {}", patch.vendor, patch.product),
+            value: vendor_product(Some(&patch.vendor), Some(&patch.product))
+                .unwrap_or_else(|| patch.advisory_id.clone()),
         });
         // Every published deadline is a KEV due date, binding US federal
         // civilian agencies alone (BOD 26-04): labelled with whom it binds,
@@ -115,21 +122,35 @@ fn rows(recap: &Recap<'_>, today_unix: i64) -> Vec<Row> {
 pub(super) fn recap(p: &mut Painter, recap: &Recap<'_>) {
     let px = PERIOD.px;
     column_header(p, &[("RECAP", LEFT), ("NOW", VALUE_X)]);
-    let mut entries = Vec::new();
-    for line in rows(recap, p.today_unix) {
-        let value_room = RIGHT - VALUE_X - if line.status.is_some() { MARK } else { 0.0 };
-        let labels = cell(p.fonts, &line.label, CELL, TABLE_ROWS);
-        let values = cell(p.fonts, &line.value, value_room, TABLE_ROWS);
-        entries.push((line, labels, values));
+    let set = |p: &mut Painter, by_product: bool| -> Vec<(Row, Vec<String>, Vec<String>)> {
+        rows(recap, p.today_unix, by_product)
+            .into_iter()
+            .map(|line| {
+                let value_room = RIGHT - VALUE_X - if line.status.is_some() { MARK } else { 0.0 };
+                let labels = cell(p.fonts, &line.label, CELL, TABLE_ROWS);
+                let values = cell(p.fonts, &line.value, value_room, TABLE_ROWS);
+                (line, labels, values)
+            })
+            .collect()
+    };
+    let height = |entries: &[(Row, Vec<String>, Vec<String>)]| -> usize {
+        entries
+            .iter()
+            .map(|(_, l, v)| l.len().max(v.len()).max(1))
+            .sum()
+    };
+    // The vulnerability is named by its product (owner review: a bare CVE
+    // id says nothing); a product too long for the table gives way to
+    // the id rather than hide a row.
+    let mut entries = set(p, true);
+    if height(&entries) > TABLE_ROWS {
+        entries = set(p, false);
     }
     // A row with no label continues the entry above it; every other entry
     // after the first is set off by a quarter line, or by a rule between
     // the rows when the table has no room for the space (under the strip).
     let starts = |(line, ..): &(Row, Vec<String>, Vec<String>)| !line.label.is_empty();
-    let rows_needed: usize = entries
-        .iter()
-        .map(|(_, l, v)| l.len().max(v.len()).max(1))
-        .sum();
+    let rows_needed = height(&entries);
     let gaps = entries.iter().skip(1).filter(|e| starts(e)).count();
     let last = BIG_FIRST + rows_needed.saturating_sub(1) as f32 * PERIOD.leading;
     let gap = if last + gaps as f32 * ENTRY_GAP <= body_bottom(p) {
@@ -202,9 +223,30 @@ mod tests {
             guidance: None,
         };
         // On 10 December 2026.
-        let rows = rows(&recap, 1_796_931_600);
+        let rows = rows(&recap, 1_796_931_600, true);
         assert_eq!(rows[0].value, "Microsoft Exchange Server");
         assert_eq!(rows[1].value, "US due 10 DEC");
+    }
+
+    /// "VULNERABILITY CVE-2026-136858" aired on 11 December 2026: a bare
+    /// identifier says nothing about what is affected.
+    #[test]
+    fn the_vulnerability_row_names_the_product_when_rows_allow() {
+        let card = VulnerabilityCard {
+            cve_id: "CVE-2026-136858".into(),
+            vendor: Some("Microsoft".into()),
+            product: Some("Windows".into()),
+            ..VulnerabilityCard::default()
+        };
+        let recap = Recap {
+            conditions: &[],
+            vulnerability: Some(&card),
+            advisory: None,
+            action: None,
+            guidance: None,
+        };
+        assert_eq!(rows(&recap, 0, true)[0].value, "Microsoft Windows");
+        assert_eq!(rows(&recap, 0, false)[0].value, "CVE-2026-136858");
     }
 
     #[test]
@@ -220,7 +262,7 @@ mod tests {
             action: None,
             guidance: None,
         };
-        let rows = rows(&recap, 0);
+        let rows = rows(&recap, 0, true);
         assert_eq!(
             (rows[0].label.as_str(), rows[0].value.as_str()),
             ("Enterprise", "Outlook Watch")

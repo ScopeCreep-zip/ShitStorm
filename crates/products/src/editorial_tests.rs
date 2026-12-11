@@ -51,6 +51,7 @@ fn publication(news: usize) -> Publication {
         views.news.push(NewsItem {
             display: None,
             kicker: None,
+            product: None,
             story_id: format!("story-{i:02}"),
             // Long enough that not every headline fits the slot, short
             // enough for the page's five headline lines.

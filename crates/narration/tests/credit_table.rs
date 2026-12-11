@@ -44,7 +44,7 @@ fn without_the_credit_table_only_unambiguous_pages_are_attributed_per_item() {
     assert_eq!(
         go(vec![scene("conditions", 0, 60, page, &["kev", "wire"])])[1..],
         [
-            "Right now, PacketWeather sees a storm of severe disruption over enterprise organizations.",
+            "The PacketWeather forecast right now: a storm of severe disruption over enterprise organizations.",
             "Looking ahead, a cyber watch for enterprise organizations.",
         ]
     );

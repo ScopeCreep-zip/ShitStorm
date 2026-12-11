@@ -15,6 +15,7 @@ pub mod on_air;
 pub mod owasp_guidance;
 pub mod publication;
 pub mod scene;
+pub mod sentence;
 pub mod spool_file;
 
 use std::collections::{BTreeMap, BTreeSet};

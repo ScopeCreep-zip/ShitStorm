@@ -49,11 +49,11 @@ fn one_incident_counted_by_two_audiences_is_an_isolated_disruption() {
     let text = board(&["status", "kev"], &["status"]);
     assert_eq!(
         text[1],
-        "PacketWeather's forecast, based on observations from Example Cloud and CISA."
+        "PacketWeather's forecast draws on Example Cloud and CISA."
     );
     assert_eq!(
         text[2],
-        "Right now, an isolated disruption for enterprise organizations and internet infrastructure, on evidence from Example Cloud."
+        "Right now, reports from Example Cloud point to an isolated disruption for enterprise organizations and internet infrastructure."
     );
 }
 
@@ -62,7 +62,7 @@ fn two_incidents_are_scattered_disruptions() {
     let text = board(&["status"], &["radar"]);
     assert!(
         text[2].starts_with(
-            "Right now, scattered disruptions for enterprise organizations and internet infrastructure"
+            "Right now, reports from Example Cloud and Cloudflare Radar point to scattered disruptions for enterprise organizations and internet infrastructure"
         ),
         "{text:?}"
     );
@@ -74,6 +74,7 @@ fn the_news_verb_agrees_with_the_number_of_outlets() {
         items: vec![NewsItem {
             display: None,
             kicker: None,
+            product: None,
             story_id: "s".into(),
             title: "Example headline".into(),
             cve_ids: vec!["CVE-2026-131530".into()],

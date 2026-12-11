@@ -49,7 +49,7 @@ fn a_local_forecast_opens_with_its_sources_and_is_said_as_shown() {
         text,
         [
             "Here is your local forecast.",
-            "PacketWeather's forecast, based on observations from CISA and Cloudflare Radar.",
+            "PacketWeather's forecast draws on CISA and Cloudflare Radar.",
             "A cyber watch for enterprise organizations.",
             "Scattered disruptions for internet infrastructure.",
             "Visibility poor for developers: sources disagree.",
@@ -63,7 +63,7 @@ fn a_local_forecast_opens_with_its_sources_and_is_said_as_shown() {
     )]);
     let text = one_page("conditions", 60, PageBody::LocalForecast { forecast }, &[]);
     assert!(
-        text.iter().all(|t| !t.contains("based on observations")),
+        text.iter().all(|t| !t.contains("forecast draws on")),
         "{text:?}"
     );
 }

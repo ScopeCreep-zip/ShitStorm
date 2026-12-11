@@ -297,20 +297,37 @@ pub fn source_state(state: SourceState) -> (&'static str, Shape, Rgb) {
 /// Source availability as aligned rows (R04), under an explicit "not an
 /// all-clear" heading. When every listed source reports current data the
 /// heading says they have nothing new, never that there is no current data.
-pub(super) fn source_status(p: &mut Painter, product_title: &str, sources: &[SourceRow]) {
+/// A coverage page measures news volume, not risk, so its heading speaks
+/// of figures and never of an all-clear (docs/08 "Broadcast wording").
+/// Returns the page's footer note.
+pub(super) fn source_status(
+    p: &mut Painter,
+    product_title: &str,
+    sources: &[SourceRow],
+    coverage: bool,
+) -> &'static str {
+    let footer = if coverage {
+        super::trends::MEDIA_CAVEAT
+    } else {
+        "Unknown is not the same as safe."
+    };
     p.shape(Shape::Question, LEFT + 26.0, TOP + 34.0, 26.0, GOLD);
     let x = LEFT + 74.0;
     let all_current = !sources.is_empty() && sources.iter().all(|s| s.state == SourceState::Ok);
-    let (heading, note) = if all_current {
-        (
+    let (heading, note) = match (coverage, all_current) {
+        (true, true) => ("No new figures", "EVERY MONITORED SOURCE IS UP TO DATE."),
+        (true, false) => (
+            "Figures unavailable",
+            "COVERAGE FIGURES RETURN WHEN SOURCES REPORT.",
+        ),
+        (false, true) => (
             "No new reports",
             "NOT AN ALL-CLEAR. NO REPORT IS NOT THE SAME AS NO RISK.",
-        )
-    } else {
-        (
+        ),
+        (false, false) => (
             "No current data",
             "NOT AN ALL-CLEAR. CONDITIONS ARE UNKNOWN UNTIL SOURCES REPORT.",
-        )
+        ),
     };
     let heading = upper(&format!("{heading}: {product_title}"));
     p.text_whole(
@@ -341,7 +358,7 @@ pub(super) fn source_status(p: &mut Painter, product_title: &str, sources: &[Sou
             BODY_PX,
             WHITE,
         );
-        return;
+        return footer;
     }
     // Five rows end above the footer, raised or not.
     let pitch = if p.raise > 0.0 { 56.0 } else { 62.0 };
@@ -361,4 +378,5 @@ pub(super) fn source_status(p: &mut Painter, product_title: &str, sources: &[Sou
             .map_or_else(|| "NEVER".to_string(), |t| upper(&stamp(Some(t))));
         p.text(&last, LAST_X, y, 36.0, PALE_BLUE);
     }
+    footer
 }

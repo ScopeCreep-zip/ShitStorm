@@ -35,7 +35,7 @@
     },
     {
       "id": "conditions.forecast_sources",
-      "text": "{station}'s forecast, based on observations from {sources}.",
+      "text": "{station}'s forecast draws on {sources}.",
       "fields": [
         "sources",
         "station"
@@ -46,7 +46,7 @@
     },
     {
       "id": "conditions.forecast_sources_also",
-      "text": "This forecast also draws on {sources}.",
+      "text": "It also draws on {sources}.",
       "fields": [
         "sources"
       ],
@@ -72,7 +72,7 @@
     },
     {
       "id": "conditions.no_harm",
-      "text": "Right now, {condition}, on evidence from {sources}.",
+      "text": "Right now, reports from {sources} point to {condition}.",
       "fields": [
         "condition",
         "sources"
@@ -83,7 +83,7 @@
     },
     {
       "id": "conditions.localized",
-      "text": "Right now, {condition}, on evidence from {sources}.",
+      "text": "Right now, reports from {sources} point to {condition}.",
       "fields": [
         "condition",
         "sources"
@@ -125,7 +125,7 @@
     },
     {
       "id": "conditions.watch",
-      "text": "Looking ahead, {condition}, on evidence from {sources}.",
+      "text": "Looking ahead, reports from {sources} point to {condition}.",
       "fields": [
         "condition",
         "sources"
@@ -167,7 +167,7 @@
     },
     {
       "id": "conditions.no_harm_short",
-      "text": "Right now, {station} sees {condition}.",
+      "text": "The {station} forecast right now: {condition}.",
       "fields": [
         "station",
         "condition"
@@ -178,7 +178,7 @@
     },
     {
       "id": "conditions.localized_short",
-      "text": "Right now, {station} sees {condition}.",
+      "text": "The {station} forecast right now: {condition}.",
       "fields": [
         "station",
         "condition"
@@ -189,7 +189,7 @@
     },
     {
       "id": "conditions.severe_short",
-      "text": "Right now, {station} sees {condition}.",
+      "text": "The {station} forecast right now: {condition}.",
       "fields": [
         "station",
         "condition"
@@ -200,7 +200,7 @@
     },
     {
       "id": "conditions.recovering",
-      "text": "Right now, {condition}, on evidence from {sources}.",
+      "text": "Right now, reports from {sources} point to {condition}.",
       "fields": [
         "condition",
         "sources"
@@ -211,7 +211,7 @@
     },
     {
       "id": "conditions.recovering_short",
-      "text": "Right now, {station} sees {condition}.",
+      "text": "The {station} forecast right now: {condition}.",
       "fields": [
         "station",
         "condition"
@@ -222,7 +222,7 @@
     },
     {
       "id": "conditions.research_advisory",
-      "text": "Looking ahead, {condition}, on evidence from {sources}.",
+      "text": "Looking ahead, reports from {sources} point to {condition}.",
       "fields": [
         "condition",
         "sources"
@@ -255,7 +255,7 @@
     },
     {
       "id": "conditions.scoped_warning",
-      "text": "Looking ahead, {condition}, on evidence from {sources}.",
+      "text": "Looking ahead, reports from {sources} point to {condition}.",
       "fields": [
         "condition",
         "sources"
@@ -277,7 +277,7 @@
     },
     {
       "id": "conditions.severe_warning",
-      "text": "Looking ahead, {condition}, on evidence from {sources}.",
+      "text": "Looking ahead, reports from {sources} point to {condition}.",
       "fields": [
         "condition",
         "sources"
@@ -319,7 +319,7 @@
     },
     {
       "id": "conditions.localized_one",
-      "text": "Right now, {condition}, on evidence from {sources}.",
+      "text": "Right now, reports from {sources} point to {condition}.",
       "fields": [
         "condition",
         "sources"
@@ -330,7 +330,7 @@
     },
     {
       "id": "conditions.localized_one_short",
-      "text": "Right now, {station} sees {condition}.",
+      "text": "The {station} forecast right now: {condition}.",
       "fields": [
         "station",
         "condition"
@@ -603,7 +603,7 @@
     },
     {
       "id": "vulnerabilities.deadline",
-      "text": "{source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
+      "text": "{source} gave U.S. federal agencies until {date} to fix it, and urges all organizations to follow suit.",
       "fields": [
         "source",
         "date"
@@ -614,7 +614,7 @@
     },
     {
       "id": "vulnerabilities.deadline_passed",
-      "text": "The deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
+      "text": "{source} urges all organizations to fix it; its deadline for U.S. federal agencies passed on {date}.",
       "fields": [
         "source",
         "date"
@@ -651,6 +651,18 @@
         "product",
         "source",
         "cve",
+        "date"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "vulnerabilities.kev_product_short",
+      "text": "An exploitation watch for {product}, on {source}'s known exploited list since {date}.",
+      "fields": [
+        "product",
+        "source",
         "date"
       ],
       "attribution": "source",
@@ -713,7 +725,7 @@
     },
     {
       "id": "patch.deadline",
-      "text": "{source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
+      "text": "{source} gave U.S. federal agencies until {date} to fix it, and urges all organizations to follow suit.",
       "fields": [
         "source",
         "date"
@@ -724,7 +736,7 @@
     },
     {
       "id": "patch.deadline_passed",
-      "text": "The deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
+      "text": "{source} urges all organizations to fix it; its deadline for U.S. federal agencies passed on {date}.",
       "fields": [
         "source",
         "date"
@@ -791,7 +803,7 @@
     },
     {
       "id": "patch.kev",
-      "text": "For {cve} in {product}, {source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
+      "text": "{source} gave U.S. federal agencies until {date} to fix {cve} in {product}; it urges all organizations to follow suit.",
       "fields": [
         "cve",
         "product",
@@ -804,7 +816,7 @@
     },
     {
       "id": "patch.kev_passed",
-      "text": "For {cve} in {product}, the deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
+      "text": "{source} urges all organizations to fix {cve} in {product}; its deadline for U.S. federal agencies passed on {date}.",
       "fields": [
         "cve",
         "product",
@@ -817,7 +829,7 @@
     },
     {
       "id": "patch.kev_short",
-      "text": "For {cve}, {source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
+      "text": "{source} gave U.S. federal agencies until {date} to fix {cve}; it urges all organizations to follow suit.",
       "fields": [
         "cve",
         "source",
@@ -829,7 +841,7 @@
     },
     {
       "id": "patch.kev_short_passed",
-      "text": "For {cve}, the deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
+      "text": "{source} urges all organizations to fix {cve}; its deadline for U.S. federal agencies passed on {date}.",
       "fields": [
         "cve",
         "source",
@@ -883,6 +895,16 @@
         "cve"
       ],
       "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "consumer.advisory_title",
+      "text": "{title}",
+      "fields": [
+        "title"
+      ],
+      "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
@@ -953,6 +975,56 @@
       "fields": [
         "sources",
         "cve"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "news.cve_product",
+      "text": "{source} is reporting on {cve}, a flaw in {product}.",
+      "fields": [
+        "source",
+        "cve",
+        "product"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "news.cve_product_many",
+      "text": "{sources} are reporting on {cve}, a flaw in {product}.",
+      "fields": [
+        "sources",
+        "cve",
+        "product"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "news.cve_exploited",
+      "text": "{source} is reporting on {cve}, a {product} flaw that {kev} lists as exploited.",
+      "fields": [
+        "source",
+        "cve",
+        "product",
+        "kev"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "news.cve_exploited_many",
+      "text": "{sources} are reporting on {cve}, a {product} flaw that {kev} lists as exploited.",
+      "fields": [
+        "sources",
+        "cve",
+        "product",
+        "kev"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -1118,7 +1190,7 @@
     },
     {
       "id": "briefing.action_cve",
-      "text": "For {cve}, {source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
+      "text": "{source} gave U.S. federal agencies until {date} to fix {cve}; it urges all organizations to follow suit.",
       "fields": [
         "cve",
         "source",
@@ -1130,7 +1202,7 @@
     },
     {
       "id": "briefing.action_cve_passed",
-      "text": "For {cve}, the deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
+      "text": "{source} urges all organizations to fix {cve}; its deadline for U.S. federal agencies passed on {date}.",
       "fields": [
         "cve",
         "source",
@@ -1142,7 +1214,7 @@
     },
     {
       "id": "briefing.action_product",
-      "text": "For {product}, {source} set {date} as the deadline for U.S. federal agencies and strongly recommends every organization fix it.",
+      "text": "{source} gave U.S. federal agencies until {date} to fix {product}; it urges all organizations to follow suit.",
       "fields": [
         "product",
         "source",
@@ -1154,11 +1226,37 @@
     },
     {
       "id": "briefing.action_product_passed",
-      "text": "For {product}, the deadline {source} set for U.S. federal agencies passed {date}, and it strongly recommends every organization fix it.",
+      "text": "{source} urges all organizations to fix {product}; its deadline for U.S. federal agencies passed on {date}.",
       "fields": [
         "product",
         "source",
         "date"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "a deadline before the page's day: said as passed, never as overdue (docs/08 'KEV deadlines')"
+    },
+    {
+      "id": "briefing.action_cve_product",
+      "text": "{source} gave U.S. federal agencies until {date} to fix {cve} in {product}; it urges all organizations to follow suit.",
+      "fields": [
+        "source",
+        "date",
+        "cve",
+        "product"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "briefing.action_cve_product_passed",
+      "text": "{source} urges all organizations to fix {cve} in {product}; its deadline for U.S. federal agencies passed on {date}.",
+      "fields": [
+        "date",
+        "source",
+        "cve",
+        "product"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -1223,6 +1321,25 @@
       "attribution": "none",
       "authorization": "approved_claim_required",
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "media.none_new",
+      "text": "There are no new coverage figures to report; every monitored source is up to date.",
+      "fields": [],
+      "attribution": "none",
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "media.figures_unavailable",
+      "text": "Current coverage figures are unavailable: {count} of {total} monitored sources are reporting.",
+      "fields": [
+        "count",
+        "total"
+      ],
+      "attribution": "none",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     }
   ],
   "trends": [
@@ -1236,11 +1353,11 @@
     },
     {
       "id": "trends.kev",
-      "text": "{source} logged {count} new known exploited listings over the last {days} days.",
+      "text": "{source} added {count} flaws to its known exploited list over the {span}.",
       "fields": [
         "source",
         "count",
-        "days"
+        "span"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -1290,13 +1407,13 @@
     },
     {
       "id": "trends.history.due",
-      "text": "Deadlines for U.S. federal agencies fell due on {count} catalog listings over the last {days} days, {vendor} the most with {n}, according to {source}.",
+      "text": "{source} deadlines for U.S. federal agencies came due on {count} flaws over the {span}; {vendor} had the most, with {n}.",
       "fields": [
+        "source",
         "count",
-        "days",
+        "span",
         "vendor",
-        "n",
-        "source"
+        "n"
       ],
       "attribution": "source",
       "authorization": "approved_claim_required",
@@ -1331,7 +1448,7 @@
     },
     {
       "id": "trends.history.records_begin",
-      "text": "Station records begin on {date}.",
+      "text": "We started keeping our own records on {date}.",
       "fields": [
         "date"
       ],

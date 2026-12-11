@@ -31,7 +31,7 @@ fn ticker_is_bounded_and_every_entry_ends_with_its_source() {
     let kev: Vec<_> = plan
         .ticker
         .iter()
-        .filter(|t| t.contains("known exploited"))
+        .filter(|t| t.contains("known exploited") && t.contains("CVE-"))
         .collect();
     assert_eq!(kev.len(), LIMITS.ticker_kev);
     // A CVE identifier is never shortened.

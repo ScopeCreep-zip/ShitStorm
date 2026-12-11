@@ -35,10 +35,11 @@ pub const MIN_CAPTION_PART_MS: u64 = 1500;
 
 /// Cost of breaking after a word: lower is a better place to break.
 fn break_cost(word: &str, next: Option<&str>) -> u32 {
-    if word.ends_with(['.', '?', '!']) {
+    if station_contracts::sentence::ends_sentence(word) {
         0
-    } else if word.ends_with(':') {
-        // What the colon introduces stays with it.
+    } else if word.ends_with([':', '.']) {
+        // What the colon introduces stays with it, and an abbreviation
+        // with the word it qualifies ("U.S. federal agencies").
         3
     } else if word.ends_with([';', ',']) || matches!(word, "-" | "\u{2014}") {
         1
@@ -218,6 +219,17 @@ mod tests {
         let parts = split(&format!("a {token} b"), &mut Chars(10));
         assert_eq!(parts, ["a", token.as_str(), "b"]);
         assert_eq!(split("", &mut Chars(10)), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_abbreviation_is_not_a_sentence_end() {
+        // A live caption of 11 December 2026 split as "… deadline for U.S."
+        // and "federal agencies …".
+        let text = "For CVE-2026-131530, CISA set December 12 as the deadline for U.S. federal agencies and strongly recommends every organization fix it.";
+        let parts = split(text, &mut Chars(80));
+        assert_eq!(parts.len(), 2, "{parts:?}");
+        assert!(parts.iter().all(|p| !p.ends_with("U.S.")), "{parts:?}");
+        assert_eq!(parts.join(" "), text);
     }
 
     #[test]

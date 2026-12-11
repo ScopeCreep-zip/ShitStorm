@@ -110,6 +110,7 @@ impl Compiler<'_> {
                 {
                     item.kicker = Some(kicker);
                     item.display = Some(display);
+                    item.product = card.as_ref().and_then(VulnerabilityCard::product_label);
                 }
                 (item, card)
             })

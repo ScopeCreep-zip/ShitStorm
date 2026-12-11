@@ -288,6 +288,7 @@ impl<'a> Deriver<'a> {
                     .then(|| self.cfg.hedges.unconfirmed_clause.clone()),
                 display: None,
                 kicker: None,
+                product: None,
             });
             briefs.push(c.brief);
             keys.push(brief_keys);

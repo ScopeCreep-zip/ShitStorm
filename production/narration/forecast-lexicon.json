@@ -15,7 +15,7 @@
   "current": {
     "unknown": { "class": "unknown", "phrase": "visibility poor for {scope}" },
     "no_new_reports": { "class": "calm", "phrase": "calm for {scope}" },
-    "no_widespread_harm_established": { "class": "calm", "phrase": "quiet for {scope}, with no widespread harm established" },
+    "no_widespread_harm_established": { "class": "calm", "phrase": "quiet for {scope}, with no confirmed widespread harm" },
     "localized_incident": { "class": "showers", "phrase": "scattered disruptions for {scope}" },
     "localized_incident_one": { "class": "showers", "phrase": "an isolated disruption for {scope}" },
     "severe_observed": { "class": "storm", "phrase": "a storm of severe disruption over {scope}" },
@@ -23,7 +23,7 @@
   },
   "outlook": {
     "unknown": { "class": "unknown", "phrase": "visibility poor for {scope}" },
-    "research_advisory": { "class": "disturbance", "phrase": "a disturbance on the horizon for {scope}" },
+    "research_advisory": { "class": "disturbance", "phrase": "a disturbance on the horizon for {scope}, from new vulnerability reports" },
     "watch": { "class": "watch", "phrase": "a cyber watch for {scope}" },
     "scoped_warning": { "class": "warning", "phrase": "a cyber warning for {scope}" },
     "severe_threat_warning": { "class": "storm", "phrase": "a severe storm warning for {scope}" }
@@ -35,14 +35,14 @@
     "deadline_due": { "class": "watch", "phrase": "a US federal patch deadline for {subject}" },
     "provider_reported": {
       "class": "calm",
-      "phrase": "{subject} reports {statement}"
+      "phrase": "a status update from {subject}: {statement}"
     },
     "provider_disruption": { "class": "showers", "phrase": "an isolated disruption at {subject}" },
     "provider_recovering": { "class": "clearing", "phrase": "clearing at {subject} as a fix takes hold" },
     "provider_resolved": { "class": "clearing", "phrase": "clearing at {subject}, with its incident resolved" },
-    "trend_rising": { "class": "disturbance", "phrase": "a front of {count} new exploited-catalog listings this week, up from {previous} last week" },
-    "trend_easing": { "class": "calm", "phrase": "easing, with {count} new exploited-catalog listings this week, down from {previous} last week" },
-    "trend_steady": { "class": "calm", "phrase": "steady, with {count} new exploited-catalog listings this week, the same as last week" }
+    "trend_rising": { "class": "disturbance", "phrase": "an unsettled week: {count} flaws joined the known exploited list, up from {previous} the week before" },
+    "trend_easing": { "class": "calm", "phrase": "a calmer week: {count} flaws joined the known exploited list, down from {previous} the week before" },
+    "trend_steady": { "class": "calm", "phrase": "a steady week: {count} flaws joined the known exploited list, the same as the week before" }
   },
   "unknown_reasons": {
     "not_monitored": { "class": "unknown", "phrase": "visibility poor for {scope}: it is not monitored, as no public source reports its current conditions", "figure": "No public status feed" },
@@ -68,6 +68,7 @@
     "regional.unknown": "unknown",
     "vulnerabilities.kev": "watch",
     "vulnerabilities.kev_product": "watch",
+    "vulnerabilities.kev_product_short": "watch",
     "vulnerabilities.ransomware": "watch",
     "patch.unknown": "unknown",
     "briefing.no_harm": "calm",
