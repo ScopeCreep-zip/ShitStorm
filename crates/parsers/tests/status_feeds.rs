@@ -176,7 +176,7 @@ fn the_live_aws_feed_holds_nothing_recent() {
 }
 
 #[test]
-fn aws_statements_group_by_service_and_region_and_state_only_its_label() {
+fn aws_statements_group_by_service_and_region_and_state_their_label() {
     let recent = fixture_text("status_feed_aws.rss.xml")
         .replace(
             "Tue, 15 Sep 2026 03:27:10 PDT",
@@ -207,8 +207,8 @@ fn aws_statements_group_by_service_and_region_and_state_only_its_label() {
     let uae = outage(&out[0]);
     assert_eq!(uae.update_at, "2026-12-09T11:27:10Z");
     assert_eq!(uae.provider, "Amazon Web Services Service Status");
-    // "Service disruption:" is a label, not a phase the contract knows.
-    assert!(out.iter().all(|o| outage(o).state == State::Unknown));
+    // "Service disruption:" is AWS's label for an event it holds open.
+    assert!(out.iter().all(|o| outage(o).state == State::Identified));
 
     let closed = recent.replacen(
         "Service disruption: Increased Error Rates",
@@ -217,7 +217,45 @@ fn aws_statements_group_by_service_and_region_and_state_only_its_label() {
     );
     let out = aws(&closed);
     assert_eq!(outage(&out[0]).state, State::Resolved);
-    assert_eq!(outage(&out[1]).state, State::Unknown);
+    assert_eq!(outage(&out[1]).state, State::Identified);
+}
+
+#[test]
+fn every_aws_open_label_states_an_open_event_and_nothing_else_does() {
+    let recent = fixture_text("status_feed_aws.rss.xml").replace(
+        "Tue, 15 Sep 2026 03:27:10 PDT",
+        "Wed, 09 Dec 2026 03:27:10 PST",
+    );
+    let with = |title: &str| {
+        let text = recent.replacen("Service disruption: Increased Error Rates", title, 1);
+        outage(&aws(&text)[0]).state
+    };
+    // The labels on the live feed's 38 statements of 11 December.
+    assert_eq!(
+        with("Service impact: Increased Error Rates"),
+        State::Identified
+    );
+    assert_eq!(
+        with("Service degradation: Increased Error Rates"),
+        State::Identified
+    );
+    assert_eq!(
+        with("SERVICE DISRUPTION: Increased Error Rates"),
+        State::Identified
+    );
+    // The label must lead the title and end with its colon.
+    assert_eq!(
+        with("Increased Error Rates: Service disruption"),
+        State::Unknown
+    );
+    assert_eq!(
+        with("Service disruptions Increased Error Rates"),
+        State::Unknown
+    );
+    assert_eq!(
+        with("Informational message: Increased Error Rates"),
+        State::Unknown
+    );
 }
 
 #[test]

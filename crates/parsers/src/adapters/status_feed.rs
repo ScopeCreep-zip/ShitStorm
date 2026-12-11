@@ -12,8 +12,11 @@
 //! These feeds carry no structured state. A state is read only where the
 //! provider writes one as the first word of the item title, as Okta does
 //! ("Resolved Service Disruption"): `Investigating`, `Identified`,
-//! `Monitoring` or `Resolved`, and AWS's dashboard label "Service is
-//! operating normally:", its resolved state. Every other item is `Unknown`; nothing is
+//! `Monitoring` or `Resolved`. AWS leads each title with its dashboard
+//! label: "Service is operating normally:" is its resolved state, and
+//! "Service disruption:", "Service impact:" and "Service degradation:" mark
+//! an event it holds open, read as `Identified` (the provider has publicly
+//! stated it, as for Google Cloud). Every other item is `Unknown`; nothing is
 //! inferred from the body text, so an incident is never taken as resolved
 //! from wording such as "fully restored" or from its absence. The feed
 //! states no components, regions, impact rating or cause.
@@ -36,13 +39,28 @@ const INCIDENT_ID_MAX: usize = 64;
 /// its closing statement ("Service is operating normally: [RESOLVED] ...").
 const AWS_RESOLVED_LABEL: &str = "service is operating normally:";
 
+/// AWS's dashboard labels for an event it holds open, as they lead the
+/// titles of its statements while the event lasts.
+const AWS_OPEN_LABELS: [&str; 3] = [
+    "service disruption:",
+    "service impact:",
+    "service degradation:",
+];
+
+/// Whether the title starts with `label`, ignoring ASCII case.
+fn led_by(title: &str, label: &str) -> bool {
+    title
+        .get(..label.len())
+        .is_some_and(|t| t.eq_ignore_ascii_case(label))
+}
+
 /// The state the provider wrote as the first word of the title, if any.
 fn title_state(title: &str) -> IncidentState {
-    if title
-        .get(..AWS_RESOLVED_LABEL.len())
-        .is_some_and(|t| t.eq_ignore_ascii_case(AWS_RESOLVED_LABEL))
-    {
+    if led_by(title, AWS_RESOLVED_LABEL) {
         return IncidentState::Resolved;
+    }
+    if AWS_OPEN_LABELS.iter().any(|l| led_by(title, l)) {
+        return IncidentState::Identified;
     }
     let first = title
         .split(|c: char| c.is_whitespace() || matches!(c, ':' | '-'))
