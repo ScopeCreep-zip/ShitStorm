@@ -100,6 +100,11 @@ fn read_sidecar(text: &str) -> std::result::Result<Extension, String> {
     {
         return Err("components sidecar needs 1 to 64 distinct named components".into());
     }
+    if let Facts::DatabaseAliases { ids } = &ext.facts
+        && !extension::database_aliases_valid(ids)
+    {
+        return Err("database_aliases sidecar needs 1 to 16 distinct database ids".into());
+    }
     if let Facts::Ssvc(s) = &ext.facts {
         let known = ["none", "poc", "active"].contains(&s.exploitation.as_str())
             && ["yes", "no"].contains(&s.automatable.as_str())

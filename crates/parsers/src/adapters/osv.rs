@@ -6,15 +6,22 @@
 //! fixed version its ranges state, and its summary. OSV states severity as
 //! CVSS vectors without scores, and the station computes no score, so no
 //! severity is kept. A withdrawn record is emitted as `withdrawn`.
+//!
+//! Its aliases in other databases ("GHSA-…", "PYSEC-…") follow as a
+//! `database_aliases` sidecar: OSV's record for a CVE id is converted from
+//! the CVE List and names a git range but no package, and the newsroom asks
+//! OSV for the aliased records, which name the package and its fix.
 
 use serde::Deserialize;
+use station_contracts::extension::{DATABASE_ALIASES_MAX, Facts};
+use station_contracts::lookups::is_database_id;
 use station_contracts::observation::{
     Affected, AffectedStatus, Payload, RecordState, Vulnerability,
 };
 
 use super::{CVES_MAX, NAME_MAX, https_url, json};
 use crate::sanitize::{clean, is_cve_id};
-use crate::{Draft, ParseError, Receipt, Sink, timefmt};
+use crate::{Draft, Output, ParseError, Receipt, Sink, timefmt};
 
 const PACKAGES_MAX: usize = 64;
 const VERSION_MAX: usize = 64;
@@ -86,6 +93,13 @@ pub fn parse(body: &[u8], receipt: &Receipt, sink: &mut Sink<'_>) -> Result<(), 
         .cloned()
         .collect();
     aliases.dedup();
+    let mut elsewhere: Vec<String> = Vec::new();
+    for a in &r.aliases {
+        if is_database_id(a) && *a != r.id && !elsewhere.contains(a) {
+            elsewhere.push(a.clone());
+        }
+    }
+    elsewhere.truncate(DATABASE_ALIASES_MAX);
     let withdrawn = r.withdrawn.as_deref().is_some_and(|w| !w.trim().is_empty());
     let summary = r
         .summary
@@ -121,7 +135,11 @@ pub fn parse(body: &[u8], receipt: &Receipt, sink: &mut Sink<'_>) -> Result<(), 
     let mut d = Draft::new(r.id.clone(), revision, Payload::Vulnerability(record));
     d.published_at = timefmt::normalize_opt(r.published.as_deref());
     d.observed_at = Some(modified);
-    sink(d.finish(receipt)?.into())
+    let o = d.finish(receipt)?;
+    let sidecar = (!elsewhere.is_empty())
+        .then(|| Output::sidecar(&o, Facts::DatabaseAliases { ids: elsewhere }));
+    sink(o.into())?;
+    sidecar.map_or(Ok(()), sink)
 }
 
 /// Affected packages, each with the first fixed version its ranges state.

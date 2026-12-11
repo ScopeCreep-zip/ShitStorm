@@ -244,7 +244,8 @@
         "adapter": "osv",
         "accept": [
           "application/json"
-        ]
+        ],
+        "spacing_seconds": 1
       },
       "method": "GET",
       "adapter": "osv",
@@ -261,7 +262,7 @@
         "application/json"
       ],
       "endpoint_status": "needs_parameters",
-      "endpoint_note": "the querybatch POST needs package versions the station does not hold; the station asks for each card's CVE with GET /v1/vulns/{id} (lookup), keyless; OSV answers 404 for a CVE no package ecosystem lists (docs/08 \"Keyless sources\")",
+      "endpoint_note": "the querybatch POST needs package versions the station does not hold; the station asks for each card's CVE with GET /v1/vulns/{id} (lookup), keyless; OSV answers 404 for a CVE no package ecosystem lists (docs/08 \"Keyless sources\"); the record OSV converts from the CVE List names no package, so up to 2 of its aliases in other databases (GHSA first, then PYSEC and the rest) are asked for too, one request a broker cycle (docs/08 \"OSV aliases\")",
       "attribution": {
         "display_name": "OSV",
         "spoken_name": "OSV",

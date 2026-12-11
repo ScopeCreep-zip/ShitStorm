@@ -2,9 +2,10 @@
 //! the CVE Program record of each card on air that has none, so its score
 //! is not shown as missing merely because the hourly delta never carried
 //! the CVE, every card's record from the enrichment sources (NIST NVD,
-//! OSV), and the countries IODA relates each network outage on air to.
+//! OSV) and OSV's records under the card's aliases in other databases
+//! (GHSA, PYSEC), and the countries IODA relates each network outage on air to.
 //! The ids come from files another station identity writes, so each is
-//! checked to be a CVE id or an AS number before it reaches a URL, and the
+//! checked to be a CVE id, a database id or an AS number before it reaches a URL, and the
 //! request goes only to the origin the owning source's registry entry
 //! names.
 
@@ -19,7 +20,8 @@ use time::OffsetDateTime;
 
 use crate::broker::{Broker, Outcome, SourceReport};
 use crate::config::{
-    LOOKUP_ADAPTER_CVE_RECORD, LOOKUP_ADAPTER_NETWORK_COUNTRIES, LOOKUP_ADAPTERS_ENRICH, Source,
+    LOOKUP_ADAPTER_CVE_RECORD, LOOKUP_ADAPTER_NETWORK_COUNTRIES, LOOKUP_ADAPTER_OSV,
+    LOOKUP_ADAPTERS_ENRICH, Source,
 };
 use crate::cursor::Cursor;
 
@@ -62,6 +64,13 @@ impl Broker {
             };
             let ids = if lookup.adapter == LOOKUP_ADAPTER_CVE_RECORD {
                 cves.as_ref().map(CveLookups::valid_ids)
+            } else if lookup.adapter == LOOKUP_ADAPTER_OSV {
+                // One list, so the owner's request times cover both.
+                cves.as_ref().map(|c| {
+                    let mut ids = c.valid_enrich_ids();
+                    ids.extend(c.valid_osv_alias_ids());
+                    ids
+                })
             } else if LOOKUP_ADAPTERS_ENRICH.contains(&lookup.adapter.as_str()) {
                 cves.as_ref().map(CveLookups::valid_enrich_ids)
             } else if lookup.adapter == LOOKUP_ADAPTER_NETWORK_COUNTRIES {

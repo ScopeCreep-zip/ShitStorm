@@ -198,6 +198,9 @@ pub const LOOKUP_ADAPTER_CVE_RECORD: &str = "cve_record";
 /// The enrichment lookups, asked for every card's CVE
 /// (`CveLookups::enrich_ids`).
 pub const LOOKUP_ADAPTERS_ENRICH: [&str; 2] = ["nvd", "osv"];
+/// The enrichment lookup also asked for the records a card's CVE record
+/// names in other databases (`CveLookups::osv_alias_ids`).
+pub const LOOKUP_ADAPTER_OSV: &str = "osv";
 /// The lookup of the countries IODA relates a network to, by AS number
 /// (`NetworkLookups::asns`).
 pub const LOOKUP_ADAPTER_NETWORK_COUNTRIES: &str = "ioda_entities";
@@ -345,7 +348,7 @@ impl Source {
     }
 
     /// The source pointed at its lookup endpoint for `id`, which the
-    /// caller has checked is a CVE id or an AS number: the lookup's origin, adapter and
+    /// caller has checked is a CVE id, a database id or an AS number: the lookup's origin, adapter and
     /// media types, without the source's credential, discovery or redirects.
     #[must_use]
     pub fn lookup_endpoint(&self, id: &str) -> Option<Source> {

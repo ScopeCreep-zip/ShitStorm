@@ -177,3 +177,58 @@ fn enrichment_lookups_ask_for_every_card_by_query_and_keep_their_spacing() {
         ]
     );
 }
+
+#[test]
+fn osv_is_asked_for_each_card_and_its_aliases_and_nvd_for_the_card_only() {
+    let pki = Pki::generate();
+    let server = Server::start(&pki, |_| Reply::json("{}"));
+    let enrich = |id: &str, path: &str, url: &str| {
+        with(
+            source(id, &server, path),
+            &json!({
+                "adapter": id,
+                "poll_minutes": 1440,
+                "role": "affected packages",
+                "endpoint_status": "needs_parameters",
+                "lookup": {
+                    "url": server.url(url),
+                    "allowed_origin": server.origin,
+                    "adapter": id,
+                    "accept": ["application/json"]
+                }
+            }),
+        )
+    };
+    let sources = [
+        enrich("osv", "/v1/vulns", "/v1/vulns/{id}"),
+        enrich(
+            "nvd",
+            "/rest/json/cves/2.0",
+            "/rest/json/cves/2.0?cveId={id}",
+        ),
+    ];
+    let state = TempDir::new("osv-aliases");
+    let broker = broker_with(&pki, &state, &sources, budgets(), None);
+    let wanted = state.0.join(CVE_LOOKUPS_PATH);
+    std::fs::create_dir_all(wanted.parent().unwrap()).unwrap();
+    std::fs::write(
+        &wanted,
+        json!({"version": 1, "cve_ids": [],
+               "enrich_ids": ["CVE-2025-3248"],
+               "osv_alias_ids": ["GHSA-rvqx-wpfh-mfx7", "PYSEC-2025-36", "../admin"]})
+        .to_string(),
+    )
+    .unwrap();
+    broker.run_lookups(timeutil::parse_rfc3339("2026-12-11T02:00:00Z").unwrap());
+    let mut paths: Vec<String> = server.requests().iter().map(|r| r.target.clone()).collect();
+    paths.sort();
+    assert_eq!(
+        paths,
+        [
+            "/rest/json/cves/2.0?cveId=CVE-2025-3248",
+            "/v1/vulns/CVE-2025-3248",
+            "/v1/vulns/GHSA-rvqx-wpfh-mfx7",
+            "/v1/vulns/PYSEC-2025-36",
+        ]
+    );
+}

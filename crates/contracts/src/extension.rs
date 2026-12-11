@@ -47,6 +47,25 @@ pub enum Facts {
     /// structured consequence the evidence rules ask of an outage
     /// (docs/08 "Provider incidents").
     Components { components: Vec<ComponentState> },
+    /// The record's ids in other vulnerability databases, in the record's
+    /// order (OSV: "GHSA-…", "PYSEC-…"), which the schema's CVE-only
+    /// `aliases` cannot hold. Sent only when there is at least one; the
+    /// newsroom asks OSV for the package records they name (docs/08
+    /// "Observation sidecars").
+    DatabaseAliases { ids: Vec<String> },
+}
+
+/// Most database ids one sidecar carries.
+pub const DATABASE_ALIASES_MAX: usize = 16;
+
+/// A valid database alias list: 1 to [`DATABASE_ALIASES_MAX`] distinct
+/// well-formed ids.
+pub fn database_aliases_valid(ids: &[String]) -> bool {
+    let distinct = ids.iter().enumerate().all(|(i, c)| !ids[..i].contains(c));
+    !ids.is_empty()
+        && ids.len() <= DATABASE_ALIASES_MAX
+        && distinct
+        && ids.iter().all(|c| crate::lookups::is_database_id(c))
 }
 
 /// Most components one sidecar carries.

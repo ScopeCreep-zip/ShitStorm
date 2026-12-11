@@ -19,6 +19,7 @@ impl Store {
             Facts::KevTriage { .. } => "kev_triage",
             Facts::Weaknesses { .. } => "weaknesses",
             Facts::Components { .. } => "components",
+            Facts::DatabaseAliases { .. } => "database_aliases",
         };
         let held: Option<String> = tx
             .prepare_cached(
@@ -30,7 +31,7 @@ impl Store {
             })
             .optional()?;
         let expected: &[&str] = match &ext.facts {
-            Facts::Ssvc(_) => &["vulnerability"],
+            Facts::Ssvc(_) | Facts::DatabaseAliases { .. } => &["vulnerability"],
             Facts::KevTriage { .. } => &["kev"],
             Facts::Weaknesses { .. } => &["kev", "vulnerability"],
             Facts::Components { .. } => &["outage"],

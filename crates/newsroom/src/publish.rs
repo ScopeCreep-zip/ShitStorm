@@ -6,9 +6,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use station_contracts::extension::Facts;
 use station_contracts::lookups::{
-    CVE_LOOKUPS_MAX, CVE_LOOKUPS_PATH, CVE_LOOKUPS_VERSION, CveLookups, NETWORK_LOOKUPS_MAX,
-    NETWORK_LOOKUPS_PATH, NETWORK_LOOKUPS_VERSION, NetworkLookups,
+    ALIAS_LOOKUPS_PER_CVE, CVE_LOOKUPS_MAX, CVE_LOOKUPS_PATH, CVE_LOOKUPS_VERSION, CveLookups,
+    NETWORK_LOOKUPS_MAX, NETWORK_LOOKUPS_PATH, NETWORK_LOOKUPS_VERSION, NetworkLookups,
 };
 use station_contracts::publication::{
     PUBLICATION_SCHEMA_VERSION, Publication, PublishedClaim, ScoreUnknown,
@@ -20,7 +21,7 @@ use crate::error::Result;
 pub use crate::export::{EXPORT_CURRENT_PATH, export_projection};
 use crate::export::{ExportInputs, ExportOutcome, write_export};
 use crate::rules;
-use crate::store::{NetworkAnswer, Store};
+use crate::store::{NetworkAnswer, Store, StoredObservation};
 use crate::util::{atomic_write, sha256_hex};
 
 pub const CURRENT_PATH: &str = "publication/current.json";
@@ -214,7 +215,7 @@ fn publish_when(
     )?;
     write_outputs(cfg, state, store, &publication)?;
     // A lost request only delays a score; the publication stands.
-    if let Err(e) = write_lookups(state, &publication) {
+    if let Err(e) = write_lookups(state, &publication, &snapshot.observations) {
         eprintln!("publish: could not write {CVE_LOOKUPS_PATH}: {e}");
     }
     if let Err(e) = write_network_lookups(state, &publication, &networks, as_of) {
@@ -224,9 +225,41 @@ fn publish_when(
 }
 
 /// Ask the broker for the CVE Program record of every card on air that
-/// has none (`ScoreUnknown::NotRetrieved`), and for every card's CVE from
-/// the enrichment sources (NIST NVD, OSV).
-pub fn write_lookups(state: &Path, publication: &Publication) -> Result<()> {
+/// has none (`ScoreUnknown::NotRetrieved`), for every card's CVE from the
+/// enrichment sources (NIST NVD, OSV), and from OSV for the records its
+/// current record of a card's CVE lists as aliases in other databases:
+/// the first [`ALIAS_LOOKUPS_PER_CVE`], GitHub's reviewed advisory first.
+/// Only a CVE record's aliases are followed, so a chain stops there.
+pub fn write_lookups(
+    state: &Path,
+    publication: &Publication,
+    observations: &[StoredObservation],
+) -> Result<()> {
+    let cards: Vec<&str> = publication
+        .views
+        .vulnerabilities
+        .iter()
+        .map(|c| c.cve_id.as_str())
+        .take(CVE_LOOKUPS_MAX)
+        .collect();
+    let mut osv_alias_ids: Vec<String> = Vec::new();
+    for o in observations {
+        if o.superseded || !cards.contains(&o.obs.record_id.as_str()) {
+            continue;
+        }
+        for f in &o.facts {
+            let Facts::DatabaseAliases { ids } = f else {
+                continue;
+            };
+            let mut ranked: Vec<&String> = ids.iter().collect();
+            ranked.sort_by_key(|id| !id.starts_with("GHSA-"));
+            for id in ranked.into_iter().take(ALIAS_LOOKUPS_PER_CVE) {
+                if !osv_alias_ids.contains(id) {
+                    osv_alias_ids.push(id.clone());
+                }
+            }
+        }
+    }
     let lookups = CveLookups {
         version: CVE_LOOKUPS_VERSION,
         cve_ids: publication
@@ -237,13 +270,8 @@ pub fn write_lookups(state: &Path, publication: &Publication) -> Result<()> {
             .map(|c| c.cve_id.clone())
             .take(CVE_LOOKUPS_MAX)
             .collect(),
-        enrich_ids: publication
-            .views
-            .vulnerabilities
-            .iter()
-            .map(|c| c.cve_id.clone())
-            .take(CVE_LOOKUPS_MAX)
-            .collect(),
+        enrich_ids: cards.iter().map(|c| (*c).to_string()).collect(),
+        osv_alias_ids,
     };
     atomic_write(
         &state.join(CVE_LOOKUPS_PATH),

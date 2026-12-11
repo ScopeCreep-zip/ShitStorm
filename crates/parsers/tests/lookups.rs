@@ -134,6 +134,52 @@ fn an_osv_cve_record_without_packages_keeps_its_summary_and_no_guessed_package()
 }
 
 #[test]
+fn an_osv_record_names_its_aliases_in_other_databases_beside_it() {
+    use station_contracts::extension::Facts;
+    use station_parsers::{Limits, Output, parse_outputs};
+
+    let body = fixture("osv_CVE-2025-3248.json");
+    let receipt = common::receipt_for("osv", "osv", "affected packages", &body);
+    let out = parse_outputs(&body, &receipt, &Limits::default()).unwrap();
+    let [Output::Observation(o), Output::Extension(e)] = out.as_slice() else {
+        panic!("one record and one sidecar: {out:?}");
+    };
+    assert_eq!(
+        (e.record_id.as_str(), e.digest.as_str()),
+        (o.record_id.as_str(), o.digest.as_str())
+    );
+    // The CVE-keyed record names no package; these records do.
+    assert_eq!(
+        e.facts,
+        Facts::DatabaseAliases {
+            ids: vec![
+                "GHSA-rvqx-wpfh-mfx7".into(),
+                "PYSEC-2025-36".into(),
+                "PYSEC-2026-380".into()
+            ]
+        }
+    );
+
+    // The GHSA record lists the CVE among its aliases: the CVE joins, only
+    // the PYSEC ids travel as database aliases.
+    let body = fixture("osv_GHSA-rvqx-wpfh-mfx7.json");
+    let out = parse_outputs(&body, &receipt, &Limits::default()).unwrap();
+    let ids: Vec<&Facts> = out
+        .iter()
+        .filter_map(|x| match x {
+            Output::Extension(e) => Some(&e.facts),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        ids,
+        [&Facts::DatabaseAliases {
+            ids: vec!["PYSEC-2025-36".into(), "PYSEC-2026-380".into()]
+        }]
+    );
+}
+
+#[test]
 fn osv_bodies_out_of_contract_are_refused() {
     let text = fixture_text("osv_GHSA-rvqx-wpfh-mfx7.json");
     let bad_id = text.replacen("\"id\":\"GHSA-rvqx-wpfh-mfx7\"", "\"id\":\"<script>\"", 1);

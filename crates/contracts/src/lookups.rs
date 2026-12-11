@@ -2,7 +2,9 @@
 //! record of each CVE on air whose card has no CVE record yet, so its
 //! CVSS score is not called unknown merely because the hourly delta
 //! release never carried it; and every CVE on air, for the enrichment
-//! sources (NIST NVD's own score, OSV's package record); and the countries
+//! sources (NIST NVD's own score, OSV's package record), with the ids in
+//! other databases that OSV lists as aliases of a card's CVE (its package
+//! records: the CVE-keyed record names no package); and the countries
 //! IODA relates each network outage on air to. The newsroom owns
 //! `spool/lookups/` and replaces each file by rename after each
 //! publication; the broker only reads them, and fetches only from the
@@ -24,7 +26,15 @@ pub struct CveLookups {
     /// Every card's CVE, for the lookups of the enrichment sources.
     #[serde(default)]
     pub enrich_ids: Vec<String>,
+    /// For OSV's lookup: the ids in other databases ("GHSA-…", "PYSEC-…")
+    /// that OSV lists as aliases of a card's CVE record, at most
+    /// [`ALIAS_LOOKUPS_PER_CVE`] a CVE.
+    #[serde(default)]
+    pub osv_alias_ids: Vec<String>,
 }
+
+/// Most alias records asked for per card's CVE.
+pub const ALIAS_LOOKUPS_PER_CVE: usize = 2;
 
 impl CveLookups {
     /// The ids that are well-formed CVE ids, at most [`CVE_LOOKUPS_MAX`];
@@ -39,6 +49,36 @@ impl CveLookups {
     pub fn valid_enrich_ids(&self) -> Vec<&str> {
         valid(&self.enrich_ids)
     }
+
+    /// The well-formed database ids of `osv_alias_ids`, at most
+    /// [`ALIAS_LOOKUPS_PER_CVE`] for each of [`CVE_LOOKUPS_MAX`] cards.
+    #[must_use]
+    pub fn valid_osv_alias_ids(&self) -> Vec<&str> {
+        self.osv_alias_ids
+            .iter()
+            .map(String::as_str)
+            .filter(|id| is_database_id(id))
+            .take(CVE_LOOKUPS_MAX * ALIAS_LOOKUPS_PER_CVE)
+            .collect()
+    }
+}
+
+/// An id in a vulnerability database other than the CVE List, as OSV
+/// names records: an upper-case prefix, a hyphen, then letters, digits and
+/// hyphens ("GHSA-rvqx-wpfh-mfx7", "PYSEC-2025-36"), at most 64 bytes.
+/// Never a CVE id, and nothing that could add a path segment or a query.
+#[must_use]
+pub fn is_database_id(s: &str) -> bool {
+    let Some((prefix, rest)) = s.split_once('-') else {
+        return false;
+    };
+    s.len() <= 64
+        && (2..=16).contains(&prefix.len())
+        && prefix.bytes().all(|b| b.is_ascii_uppercase())
+        && prefix != "CVE"
+        && !rest.is_empty()
+        && !rest.ends_with('-')
+        && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
 fn valid(ids: &[String]) -> Vec<&str> {
@@ -157,9 +197,22 @@ mod tests {
                 "CVE-2026-80325?x=1".into(),
             ],
             enrich_ids: vec!["CVE-2026-80325&x".into(), "CVE-2026-80325".into()],
+            osv_alias_ids: vec![
+                "GHSA-rvqx-wpfh-mfx7".into(),
+                "PYSEC-2025-36".into(),
+                "CVE-2025-3248".into(),
+                "GHSA-rvqx/../x".into(),
+                "pysec-2025-36".into(),
+                "GHSA-".into(),
+                "PYSEC-2025-36?x=1".into(),
+            ],
         };
         assert_eq!(file.valid_ids(), ["CVE-2026-145693"]);
         assert_eq!(file.valid_enrich_ids(), ["CVE-2026-80325"]);
+        assert_eq!(
+            file.valid_osv_alias_ids(),
+            ["GHSA-rvqx-wpfh-mfx7", "PYSEC-2025-36"]
+        );
     }
 
     #[test]
