@@ -115,6 +115,15 @@ impl IssueLog {
         });
     }
 
+    /// The text runs noted so far, with their boxes.
+    #[cfg(test)]
+    pub fn runs(&self) -> Vec<(String, [f32; 4])> {
+        self.boxes
+            .iter()
+            .map(|b| (b.text.clone(), b.rect))
+            .collect()
+    }
+
     /// Stop recording and return every issue, collisions included.
     pub fn finish(&mut self) -> Vec<Issue> {
         self.active = false;

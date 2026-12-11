@@ -11,12 +11,17 @@ use serde::{Deserialize, Serialize};
 mod briefs;
 mod correction;
 mod guidance;
+mod history;
 mod label;
 mod reports;
 mod series;
 mod text_items;
 pub use briefs::{BriefBasis, ConsumerAdvisory, NewsBrief};
 pub use guidance::{Obligation, Recommendation, Urgency};
+pub use history::{
+    AudienceRecord, ConditionHistory, ConditionTime, DueHistory, HistoryView, KevHistory,
+    KevRecord, Named, Period, PeriodHistory, RecordUnit, WeekPoint,
+};
 pub use label::vendor_product;
 pub use reports::ProviderReport;
 pub use series::{Freshness, KevDay, KevTrend, SourceHealth};
@@ -121,6 +126,9 @@ pub struct Views {
     pub outages: Vec<OutageItem>,
     pub media: Vec<MediaItem>,
     pub kev_trend: Option<KevTrend>,
+    /// The trends product's history pages (docs/08 "History pages").
+    #[serde(default)]
+    pub history: Option<HistoryView>,
     pub bulletins: Vec<BulletinItem>,
     pub corrections: Vec<CorrectionItem>,
     pub source_health: Vec<SourceHealth>,

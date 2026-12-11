@@ -338,6 +338,7 @@ pub fn kind(body: &PageBody) -> &'static str {
         PageBody::News { .. } => "news",
         PageBody::Media { .. } => "media",
         PageBody::Trend { .. } => "trend",
+        PageBody::History { .. } => "history",
         PageBody::Tip { .. } => "tip",
         PageBody::UpNext { .. } => "up_next",
         PageBody::SourceStatus { .. } => "source_status",

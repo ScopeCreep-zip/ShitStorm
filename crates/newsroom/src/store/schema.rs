@@ -98,6 +98,21 @@ pub(super) const MIGRATIONS: &[&str] = &[
         body TEXT NOT NULL,
         PRIMARY KEY (source_id, record_id, digest, kind)
      );",
+    // Daily aggregates (02 "daily aggregates 365 days"): one row per
+    // completed UTC day, metric and subject, for the history pages.
+    "CREATE TABLE daily_aggregates (
+        day TEXT NOT NULL,
+        metric TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        value REAL NOT NULL,
+        unit TEXT NOT NULL,
+        complete INTEGER NOT NULL,
+        origin TEXT NOT NULL CHECK (origin IN ('station', 'backfill')),
+        source_id TEXT,
+        computed_unix INTEGER NOT NULL,
+        calc_version INTEGER NOT NULL,
+        PRIMARY KEY (day, metric, subject)
+     );",
 ];
 
 /// SQLite busy timeout (design sql/001: `busy_timeout = 5000`).

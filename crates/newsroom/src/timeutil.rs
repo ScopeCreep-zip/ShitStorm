@@ -56,6 +56,18 @@ pub fn format_day(day: i64) -> String {
     }
 }
 
+/// Year and month of days since the epoch.
+pub fn year_month(day: i64) -> Option<(i32, u8)> {
+    let date = Date::from_julian_day(i32::try_from(day + EPOCH_JULIAN_DAY).ok()?).ok()?;
+    Some((date.year(), u8::from(date.month())))
+}
+
+/// Days since the epoch of the first day of `month` (1-12) in `year`.
+pub fn month_start(year: i32, month: u8) -> Option<i64> {
+    let date = Date::from_calendar_date(year, Month::try_from(month).ok()?, 1).ok()?;
+    Some(i64::from(date.to_julian_day()) - EPOCH_JULIAN_DAY)
+}
+
 /// Format Unix seconds as an RFC 3339 UTC timestamp.
 pub fn format_rfc3339(unix: i64) -> String {
     OffsetDateTime::from_unix_timestamp(unix)

@@ -6,10 +6,13 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Fallback;
+
+mod history;
 use crate::publication::{
     AdvisoryItem, BulletinItem, CorrectionItem, IncidentItem, KevTrend, MediaItem, NewsItem,
     OutageItem, PatchItem, PublishedClaim, Scope, ScopeAssessment, VulnerabilityCard,
 };
+pub use history::{HistoryPage, HistorySubject};
 
 /// Everything needed to render and narrate one ten-minute block.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -149,6 +152,10 @@ pub enum PageBody {
     },
     Trend {
         trend: KevTrend,
+    },
+    /// One subject of one history period, after the trend chart.
+    History {
+        page: HistoryPage,
     },
     /// Reviewed local guidance (education, evergreen, continuity).
     Tip {

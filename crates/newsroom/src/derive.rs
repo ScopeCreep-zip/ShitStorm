@@ -7,21 +7,21 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use station_contracts::observation::{IncidentState, Payload};
 use station_contracts::publication::{
-    BulletinItem, ConsumerAdvisory, Credit, Freshness, KevDay, KevTrend, OutageItem, Scope,
-    SourceHealth, Views,
+    BulletinItem, ConsumerAdvisory, Credit, Freshness, OutageItem, Scope, SourceHealth, Views,
 };
 
 pub use crate::assess::{gate_current, gate_outlook};
 use crate::claims::{ClaimDraft, ClaimRecord, claims};
 use crate::config::Config;
-use crate::lineage::{Lineage, LineageBook};
+use crate::lineage::LineageBook;
 use crate::relevance;
-use crate::resolver::{self, Candidate, Domain, Rejection, credit_for_source};
+use crate::resolver::{self, Candidate, Domain, Rejection};
 use crate::rules::{self, SourceClass};
 use crate::store::{LedgerItem, Prior, SourceChecks, StoredCorrection, StoredObservation};
-use crate::timeutil::{DAY, day_of, format_day, parse_date, parse_rfc3339};
+use crate::timeutil::parse_rfc3339;
 use crate::util::{normalize_title, sanitize};
 
+mod history;
 mod measured;
 mod media;
 
@@ -336,76 +336,6 @@ impl<'a> Deriver<'a> {
         }
     }
 
-    fn kev_trend(&mut self, kev: &KevState<'a>) -> Option<KevTrend> {
-        let source_id = kev.source_id.as_deref()?;
-        if !kev.fresh || !kev.complete || kev.members.is_empty() {
-            return None;
-        }
-        let today = day_of(self.as_of);
-        let first = today - rules::KEV_TREND_DAYS;
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "The KEV trend has a fixed window of 14 days"
-        )]
-        let mut counts = [0u32; rules::KEV_TREND_DAYS as usize];
-        let mut counted = BTreeSet::new();
-        for o in kev.members.values() {
-            if let Payload::Kev(k) = &o.obs.payload
-                && let Some(d) = parse_date(&k.date_added)
-                && d >= first
-                && d < today
-            {
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    clippy::cast_sign_loss,
-                    reason = "The date is inside the 14-day trend window, so the offset is in 0 through 13"
-                )]
-                let index = (d - first) as usize;
-                counts[index] += 1;
-                self.evidence.insert(o.id);
-                counted.insert(o.public_evidence_id());
-            }
-        }
-        // The catalog as retrieved is the measurement; credit its issuer.
-        let credit = credit_for_source(self.cfg, source_id, kev.snapshot_unix)?;
-        let credit_evidence = counted
-            .first()
-            .map_or_default(|e: &String| BTreeMap::from([(credit.id.clone(), e.clone())]));
-        let credit_ids = self.keep(vec![credit]);
-        // The additions counted are the evidence; a window without
-        // additions rests on the catalog retrieval alone (the credit).
-        self.lineage.insert(
-            "kev_trend".into(),
-            Lineage {
-                evidence_ids: counted,
-                evidence_unix: kev.snapshot_unix,
-                expires_unix: None,
-                origins: 1,
-                authoritative: self.cfg.authority_rank("known_exploitation", source_id)
-                    != usize::MAX,
-                credit_evidence,
-            },
-        );
-        let half = counts.len() / 2;
-        // A day's count is complete once a complete catalog was retrieved
-        // after the day ended.
-        let snapshot = kev.snapshot_unix.unwrap_or(i64::MIN);
-        Some(KevTrend {
-            days: (first..today)
-                .zip(counts)
-                .map(|(day, additions)| KevDay {
-                    date: format_day(day),
-                    additions,
-                    complete: snapshot >= (day + 1) * DAY,
-                })
-                .collect(),
-            previous_7_days: counts[..half].iter().sum(),
-            last_7_days: counts[half..].iter().sum(),
-            catalog_total: u32::try_from(kev.members.len()).unwrap_or(u32::MAX),
-            credit_ids,
-        })
-    }
-
     // ---- advisories, news, bulletins ----------------------------------------
 
     /// Current stories, newest first, de-duplicated by (publisher group,
@@ -683,6 +613,7 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
     let consumer_keys = d.consumer_pages(&advisories);
     let (bulletins, official) = d.bulletins();
     let kev_trend = d.kev_trend(&kev);
+    let history = d.history(&kev, &prior.station);
 
     // Incidents: every creditable, displayable one feeds the assessment; the
     // published list is bounded afterwards.
@@ -730,6 +661,7 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
         outages: outage_rows.into_iter().map(|(item, _)| item).collect(),
         media,
         kev_trend,
+        history,
         bulletins,
         corrections,
         source_health: d.source_health(),

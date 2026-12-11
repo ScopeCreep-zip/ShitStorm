@@ -15,6 +15,8 @@ mod design;
 mod extreme;
 #[path = "render/golden.rs"]
 mod golden;
+#[path = "render/history.rs"]
+mod history;
 #[path = "render/information.rs"]
 mod information;
 #[path = "render/kev_action.rs"]

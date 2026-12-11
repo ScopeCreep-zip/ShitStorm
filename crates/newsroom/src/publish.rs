@@ -148,6 +148,8 @@ pub fn publish(
         .with_checks(store.load_source_checks(as_of)?);
     let mut prior = store.load_prior()?;
     prior.aired = crate::aired::load(state);
+    store.write_station_days(as_of)?;
+    prior.station = store.load_station_record()?;
     let derived = derive(cfg, &snapshot, &prior);
     let revision = store.latest_revision()? + 1;
     let publication = build(cfg, &derived, revision, as_of)?;
@@ -199,6 +201,7 @@ pub fn prune(cfg: &Config, state: &Path, store: &mut Store, as_of: i64) -> Resul
         cfg.retention.normalized_observations_target,
         cfg.retention.publication_ledger_target,
     )?;
+    store.prune_aggregates(as_of, cfg.retention.daily_aggregates_target)?;
     prune_rejected(state, cfg.retention.raw_spool_max, as_of);
     if let Some(max) = report.max_pruned_revision {
         {

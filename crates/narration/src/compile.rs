@@ -20,6 +20,7 @@
 //! for developers.") always follows the attributed lead it continues.
 
 mod conditions;
+mod history;
 mod items;
 mod records;
 mod schedule;
@@ -467,6 +468,7 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
         PageBody::News { items } => records::news_units(ctx, page, items),
         PageBody::Media { items } => records::media_units(ctx, page, items),
         PageBody::Trend { trend } => records::trend_units(ctx, page, trend),
+        PageBody::History { page: h } => history::history_units(ctx, scene, index, h),
         PageBody::Tip { text, .. } => {
             // Reviewed local guidance is spoken whole or not at all.
             if let Some(t) = ctx.text(text, TIP_CHARS) {
