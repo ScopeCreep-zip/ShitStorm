@@ -59,6 +59,7 @@ fn gdelt(pki: &Pki, zip: Vec<u8>) -> Server {
             "bad-md5" => line(size, other, &format!("{host}/bad-md5"), BATCH),
             "bad-size" => line(size + 1, &md5, &format!("{host}/bad-size"), BATCH),
             "elsewhere" => line(size, &md5, "data.example.org/bad-md5", BATCH),
+            "bucket/gdelt" => line(size, &md5, "data.example.org/gdelt", BATCH),
             "pending" => line(size, &md5, &format!("{host}/pending"), BATCH),
             "no-gkg" => line(
                 size,
@@ -189,6 +190,29 @@ fn a_batch_unlike_its_index_line_is_refused_and_not_spooled() {
     assert_eq!(
         batches,
         [format!("/bad-md5/{BATCH}"), format!("/bad-size/{BATCH}")]
+    );
+}
+
+#[test]
+fn a_bucket_index_listing_its_public_host_is_fetched_from_the_bucket() {
+    let pki = Pki::generate();
+    let server = gdelt(&pki, gkg_zip());
+    let state = TempDir::new("gdelt-bucket");
+    let mut entry = gkg_source("gdelt_gkg", &server, "bucket/gdelt");
+    entry["discovery"]["listed_under"] = json!("data.example.org/gdelt/");
+    let broker = broker(&pki, &state, &[entry]);
+    let reports = broker.run_cycle(timeutil::now(), Some("gdelt_gkg"));
+    assert!(
+        matches!(reports[0].outcome, Outcome::Fetched { .. }),
+        "{:?}",
+        reports[0].outcome
+    );
+    // The file comes from beside the index, never from the listed host.
+    assert!(
+        server
+            .requests()
+            .iter()
+            .any(|r| r.path() == format!("/bucket/gdelt/{BATCH}"))
     );
 }
 

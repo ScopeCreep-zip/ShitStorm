@@ -2410,12 +2410,13 @@
     {
       "id": "gdelt_gkg",
       "station_addition": "docs/08 GDELT bulk files",
-      "url": "https://data.gdeltproject.org/gdeltv2/lastupdate.txt",
+      "url": "https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/lastupdate.txt",
       "method": "GET",
       "adapter": "gdelt_gkg",
       "discovery": {
         "kind": "gdelt_lastupdate",
-        "asset_suffix": ".gkg.csv.zip"
+        "asset_suffix": ".gkg.csv.zip",
+        "listed_under": "data.gdeltproject.org/gdeltv2/"
       },
       "poll_minutes": 5,
       "role": "media attention",
@@ -2423,7 +2424,7 @@
       "activation": "onboarding",
       "publication_rights": "aggregate reuse review; no article rebroadcast",
       "live_enabled": false,
-      "allowed_origin": "https://data.gdeltproject.org",
+      "allowed_origin": "https://storage.googleapis.com",
       "allowed_redirect_origins": [],
       "body_class": "bulk",
       "accept": [

@@ -152,6 +152,13 @@ pub struct Discovery {
     #[serde(default)]
     pub asset_contains: String,
     pub asset_suffix: String,
+    /// `<host>/<directory>/` the index writes before each file name, when
+    /// that is not the index's own host and directory: GDELT's bucket read
+    /// at `storage.googleapis.com/data.gdeltproject.org/` lists its files as
+    /// `data.gdeltproject.org/`. The file is still requested beside the
+    /// index. A `gdelt_lastupdate` only.
+    #[serde(default)]
+    pub listed_under: String,
 }
 
 pub const DISCOVERY_GITHUB_RELEASE_ASSET: &str = "github_release_asset";
@@ -460,14 +467,19 @@ impl Source {
             };
             let fields_ok = match d.kind.as_str() {
                 DISCOVERY_GITHUB_RELEASE_ASSET => {
-                    d.repository.split('/').count() == 2
+                    d.listed_under.is_empty()
+                        && d.repository.split('/').count() == 2
                         && d.repository
                             .split('/')
                             .all(|p| is_token(&p.replace('.', "-"), 100))
                         && piece(&d.asset_contains)
                 }
                 DISCOVERY_GDELT_LASTUPDATE => {
-                    d.repository.is_empty() && d.asset_contains.is_empty()
+                    d.repository.is_empty()
+                        && d.asset_contains.is_empty()
+                        && (d.listed_under.is_empty()
+                            || (d.listed_under.ends_with('/')
+                                && d.listed_under.split('/').all(|p| p.is_empty() || piece(p))))
                 }
                 _ => return Err("discovery.kind is not supported".into()),
             };

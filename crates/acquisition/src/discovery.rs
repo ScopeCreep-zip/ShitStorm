@@ -125,11 +125,15 @@ fn gdelt_file(
     // `<host>[:port]/<index directory>/`: the asset sits beside the index.
     let origin = index.origin();
     let path = index.path();
-    let beside = format!(
-        "{}{}",
-        origin.strip_prefix("https://").unwrap_or(&origin),
-        &path[..=path.rfind('/').unwrap_or(0)]
-    );
+    let beside = if discovery.listed_under.is_empty() {
+        format!(
+            "{}{}",
+            origin.strip_prefix("https://").unwrap_or(&origin),
+            &path[..=path.rfind('/').unwrap_or(0)]
+        )
+    } else {
+        discovery.listed_under.clone()
+    };
     let mut found: Option<(String, Expected)> = None;
     for line in text.lines().take(INDEX_LINES_MAX) {
         let mut parts = line.split_ascii_whitespace();
