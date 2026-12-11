@@ -240,7 +240,9 @@ fn goldens() -> Vec<Golden> {
             .find(|s| design.flavor.slots[s.slot_index].product_id == "feature")
             .unwrap();
         let name = slot.product_id.clone();
-        if out.iter().any(|g| g.name == name) {
+        // A mode with nothing to show airs a fallback in its turn; the
+        // goldens are of each product's own pages.
+        if slot.fallback.is_some() || out.iter().any(|g| g.name == name) {
             continue;
         }
         let at = page_frame(&plan, &name, any, false);

@@ -11,20 +11,16 @@
 
 use std::collections::HashMap;
 
-use station_contracts::HISTORY_MODE;
 use station_contracts::scene::{AiredPage, BlockPlan};
-
-use crate::history::PERIOD_KEY_PREFIX;
 
 /// Routine cooldown: a record does not repeat within this many seconds
 /// unless nothing else is eligible.
 pub const COOLDOWN_SECONDS: i64 = 20 * 60;
 
-/// When each canonical record id, and each product, last aired.
+/// When each canonical record id last aired.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AiredHistory {
     last: HashMap<String, i64>,
-    products: HashMap<String, i64>,
 }
 
 impl AiredHistory {
@@ -38,19 +34,6 @@ impl AiredHistory {
         self.last.get(evidence_id).copied()
     }
 
-    /// Note that `product_id` aired its own content (not its fallback).
-    pub fn record_product(&mut self, product_id: &str, unix: i64) {
-        let entry = self.products.entry(product_id.to_string()).or_insert(unix);
-        *entry = (*entry).max(unix);
-    }
-
-    /// When `product_id` last aired its own content; the feature slot picks
-    /// its mode by this.
-    #[must_use]
-    pub fn product_last_aired(&self, product_id: &str) -> Option<i64> {
-        self.products.get(product_id).copied()
-    }
-
     /// Add the pages of `playout/as-aired.jsonl` text. Lines that are not
     /// page records are skipped: the log is append-only and its tail may hold
     /// a line cut short by a crash.
@@ -59,10 +42,6 @@ impl AiredHistory {
             if let Ok(page) = serde_json::from_str::<AiredPage>(line) {
                 for id in &page.evidence_ids {
                     self.record(id, page.start_unix);
-                }
-                if page.scene_fallback.is_none() {
-                    let product = product_key(&page.product_id, &page.evidence_ids);
-                    self.record_product(product, page.start_unix);
                 }
             }
         }
@@ -77,26 +56,8 @@ impl AiredHistory {
                 for id in &page.evidence_ids {
                     self.record(id, unix);
                 }
-                if scene.fallback.is_none() {
-                    self.record_product(product_key(&scene.product_id, &page.evidence_ids), unix);
-                }
             }
         }
-    }
-}
-
-/// The product key a page airs under: a history page (it carries a period
-/// key) under the history feature mode, though it airs as `trends`, so the
-/// feature rotation tells the history turn from the chart's (docs/08
-/// "History feature").
-fn product_key<'a>(product_id: &'a str, evidence_ids: &[String]) -> &'a str {
-    if evidence_ids
-        .iter()
-        .any(|id| id.starts_with(PERIOD_KEY_PREFIX))
-    {
-        HISTORY_MODE
-    } else {
-        product_id
     }
 }
 

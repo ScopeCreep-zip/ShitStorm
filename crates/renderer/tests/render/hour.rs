@@ -156,6 +156,28 @@ fn every_record_and_forecast_line_airs_within_the_hour() {
     );
 }
 
+/// Every mode keeps its minute of the hour (docs/08 "Fixed feature
+/// minutes"): the six blocks of an hour air the six modes in clock order,
+/// a mode with nothing to show under its own fallback.
+#[test]
+fn every_feature_mode_airs_at_its_minute_within_the_hour() {
+    let design = Design::load(&root()).unwrap();
+    let plans = simulate(&live(), BLOCKS_PER_HOUR);
+    for plan in &plans {
+        let mode = station_playout::feature_mode(&design, plan.block_index);
+        let feature = slot(plan, "feature");
+        let expected = match &mode {
+            station_playout::FeatureMode::Product(id) => id.as_str(),
+            station_playout::FeatureMode::History => "trends",
+            station_playout::FeatureMode::Strategic => "feature",
+        };
+        assert_eq!(feature.product_id, expected, "block {}", plan.block_index);
+        if mode == station_playout::FeatureMode::History {
+            assert!(history_period(plan).is_some(), "block {}", plan.block_index);
+        }
+    }
+}
+
 #[test]
 fn every_history_period_airs_within_four_hours_on_its_own_turn() {
     let plans = simulate(&live(), 4 * BLOCKS_PER_HOUR);
@@ -183,20 +205,18 @@ fn every_history_period_airs_within_four_hours_on_its_own_turn() {
 }
 
 #[test]
-fn up_next_lists_every_slot_to_the_end_of_the_next_block() {
-    let design = Design::load(&root()).unwrap();
+fn up_next_lists_every_slot_to_the_end_of_the_next_block_as_it_airs() {
     let station = Station::load(&root()).unwrap();
     let plans = simulate(&live(), BLOCKS_PER_HOUR + 1);
     for pair in plans.windows(2) {
         let (this, next) = (&pair[0], &pair[1]);
-        // The feature row names what the next block then airs.
+        // The feature row names what the next block's compiled plan airs:
+        // the history period, else its feature scene's title, a fallback's
+        // included (revision 3065 has no media query and no strategic
+        // assessment).
         let feature = match history_period(next) {
             Some(period) => format!("History: past {}", period.noun()),
-            None => design
-                .product(&slot(next, "feature").product_id)
-                .unwrap()
-                .title
-                .clone(),
+            None => slot(next, "feature").pages[0].title.clone(),
         };
         let expected = [
             "Security on the 8s",

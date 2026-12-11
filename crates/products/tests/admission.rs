@@ -167,44 +167,30 @@ fn feature_block(mode: &str) -> u64 {
 }
 
 #[test]
-fn feature_airs_the_eligible_mode_that_aired_least_recently() {
+fn every_feature_mode_keeps_its_minute_and_airs_its_fallback_when_empty() {
     let design = design();
     let station = station();
-    let publication = publication(4);
     let block = feature_block("media");
-    let compile_at = |history: &AiredHistory| {
+    let compile_at = |publication: Option<&Publication>| {
         compile_with_history(
             &design,
             &station,
             &compile_block(&design, block),
-            Some(&publication),
+            publication,
             (block * 600).cast_signed(),
-            history,
+            &AiredHistory::default(),
             &mut Checks::default(),
         )
     };
-    // No history: the clock's mode, since it is eligible.
-    assert_eq!(
-        scene(&compile_at(&AiredHistory::default()), "feature").product_id,
-        "media"
-    );
-    // Media aired recently and trends never: trends.
-    let mut history = AiredHistory::default();
-    for product in ["media", "regional", "education", "feature"] {
-        history.record_product(product, NOW - 60);
-    }
-    assert_eq!(scene(&compile_at(&history), "feature").product_id, "trends");
-    // With no data, only education is eligible, whatever the clock says.
-    let empty = compile_with_history(
-        &design,
-        &station,
-        &compile_block(&design, block),
-        None,
-        (block * 600).cast_signed(),
-        &AiredHistory::default(),
-        &mut Checks::default(),
-    );
-    assert_eq!(scene(&empty, "feature").product_id, "education");
+    let with_media = compile_at(Some(&publication(4)));
+    assert_eq!(scene(&with_media, "feature").product_id, "media");
+    assert_eq!(scene(&with_media, "feature").fallback, None);
+    // Without data the turn stays media's: its own fallback, source
+    // status, says so, and no other mode takes the minute.
+    let empty = compile_at(None);
+    let feature = scene(&empty, "feature");
+    assert_eq!(feature.product_id, "media");
+    assert_eq!(feature.fallback, Some(Fallback::SourceStatus));
 }
 
 #[test]

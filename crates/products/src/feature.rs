@@ -1,27 +1,23 @@
 //! The rotating feature (04 §5: "Feature rotation deterministic by eligible
-//! product and history"). The clock's mode for the block
-//! (`station_playout::feature_mode`) is only where the search starts: the
-//! slot airs the eligible mode that aired least recently, ties going to the
-//! clock order from that start. A mode is eligible when it has content of
-//! its own to show (education always does). With no history this is the
-//! clock's mode when eligible, else the next eligible one.
+//! product and history"). The slot airs the clock's mode for the block
+//! (`station_playout::feature_mode`), so every mode keeps its minute of
+//! the hour; a mode with nothing of its own to show airs its catalog
+//! fallback in its turn rather than giving the turn to another mode
+//! (docs/08 "Fixed feature minutes").
 
-use station_contracts::HISTORY_MODE;
 use station_contracts::publication::Period;
 use station_playout::FeatureMode;
 
-use crate::history::{choose_period, period_key};
-use crate::rotation::AiredHistory;
+use crate::history::period_at;
 use crate::{Audience, Built, Compiler};
 
-/// The history key a mode airs under: the product the slot shows, the slot
-/// itself for the strategic outlook, and the history mode's own key for
-/// the history pages (`rotation::product_key`), which air as `trends`.
-fn history_key(mode: &FeatureMode) -> &str {
+/// The catalog product a mode airs as: the history pages are pages of
+/// `trends`, the strategic outlook keeps the slot's own id.
+pub(crate) fn aired_product(mode: &FeatureMode) -> &str {
     match mode {
         FeatureMode::Product(id) => id,
+        FeatureMode::History => "trends",
         FeatureMode::Strategic => "feature",
-        FeatureMode::History => HISTORY_MODE,
     }
 }
 
@@ -34,12 +30,20 @@ impl Compiler<'_> {
         }
     }
 
-    /// What Up next calls a mode: its title, and for the history pages the
-    /// period they will show ("History: past month").
-    pub(crate) fn feature_listing(&self, mode: &FeatureMode, period: Option<Period>) -> String {
+    /// What Up next calls the feature of `block`: the mode's title, for
+    /// the history pages the period they show ("History: past month"), and
+    /// for a mode with nothing to show the title of the fallback it airs.
+    fn feature_listing(&self, mode: &FeatureMode, block: u64) -> String {
+        if !self.eligible_mode(mode, block) {
+            return self.fallback_title(aired_product(mode));
+        }
+        let period = self
+            .live
+            .and_then(|p| p.views.history.as_ref())
+            .and_then(|view| period_at(view, block, self.design))
+            .map(|h| h.period);
         match (mode, period) {
-            (FeatureMode::History, Some(period)) => format!("History: past {}", period.noun()),
-            (FeatureMode::History, None) => "History".to_string(),
+            (FeatureMode::History, Some(period)) => history_listing(period),
             _ => self.feature_title(mode),
         }
     }
@@ -56,11 +60,12 @@ impl Compiler<'_> {
                 _ => Built::Data(None),
             },
             FeatureMode::Strategic => Built::Data(self.strategic(&title)),
-            FeatureMode::History => Built::Data(self.history()),
+            FeatureMode::History => Built::Data(self.history(self.rundown.block_index)),
         }
     }
 
-    fn eligible_mode(&self, mode: &FeatureMode) -> bool {
+    /// Whether `mode` has content of its own in `block`.
+    fn eligible_mode(&self, mode: &FeatureMode, block: u64) -> bool {
         let title = self.feature_title(mode);
         match mode {
             FeatureMode::Product(id) => match id.as_str() {
@@ -71,62 +76,24 @@ impl Compiler<'_> {
                 _ => false,
             },
             FeatureMode::Strategic => self.strategic(&title).is_some(),
-            FeatureMode::History => self.history().is_some(),
+            FeatureMode::History => self.history(block).is_some(),
         }
     }
 
-    fn pick_feature(&self, block_index: u64, history: &AiredHistory) -> FeatureMode {
-        let rotation = &self.design.flavor.feature_rotation;
-        let clock = station_playout::feature_mode(self.design, block_index);
-        let start = rotation
-            .iter()
-            .position(|name| FeatureMode::named(name) == clock)
-            .unwrap_or(0);
-        rotation[start..]
-            .iter()
-            .chain(&rotation[..start])
-            .map(|name| FeatureMode::named(name))
-            .enumerate()
-            .filter(|(_, mode)| self.eligible_mode(mode))
-            .min_by_key(|(order, mode)| {
-                (
-                    history
-                        .product_last_aired(history_key(mode))
-                        .unwrap_or(i64::MIN),
-                    *order,
-                )
-            })
-            .map_or(clock, |(_, mode)| mode)
-    }
-
-    /// The history period a history airing under `history` shows.
-    fn period_under(&self, history: &AiredHistory) -> Option<Period> {
-        let view = self.live?.views.history.as_ref()?;
-        choose_period(view, history).map(|p| p.period)
-    }
-
-    /// Choose this block's feature and the one the next block will air if
-    /// nothing changes, with the period a history airing next would show,
-    /// for the up-next listing.
+    /// Set this block's feature, and what Up next lists for the next
+    /// block's, by the same rules its compile will use.
     pub(crate) fn choose_features(&mut self) {
         if !self.rundown.cues.iter().any(|c| c.product_id == "feature") {
             return;
         }
         let block = self.rundown.block_index;
-        let this = self.pick_feature(block, self.history);
-        let mut after = self.history.clone();
-        let at = self.rundown.block_start_unix.cast_signed();
-        after.record_product(history_key(&this), at);
-        if this == FeatureMode::History
-            && let Some(period) = self.period_under(self.history)
-        {
-            after.record(&period_key(period), at);
-        }
-        let next = self.pick_feature(block + 1, &after);
-        self.next_period = (next == FeatureMode::History)
-            .then(|| self.period_under(&after))
-            .flatten();
-        self.next_feature = Some(next);
-        self.feature = Some(this);
+        let next = station_playout::feature_mode(self.design, block + 1);
+        self.next_listing = Some(self.feature_listing(&next, block + 1));
+        self.feature = Some(station_playout::feature_mode(self.design, block));
     }
+}
+
+/// The Up next row of a history airing.
+fn history_listing(period: Period) -> String {
+    format!("History: past {}", period.noun())
 }

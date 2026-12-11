@@ -135,17 +135,18 @@ fn strategic_block() -> u64 {
 #[test]
 fn strategic_outlook_airs_only_strategic_assessments() {
     let block = strategic_block();
-    // Threat outlooks alone never fill the strategic feature: the slot
-    // moves on to an eligible mode (education is always eligible).
+    // Threat outlooks alone never fill the strategic feature: the turn
+    // keeps its minute and airs the slot's evergreen fallback, under the
+    // education guidance's title (docs/08 "Fixed feature minutes").
     let mut publication = publication(0);
     let feature = scene(&plan(block, &publication), "feature").clone();
-    assert_eq!(feature.product_id, "education");
-    assert_eq!(feature.fallback, None);
+    assert_eq!(feature.product_id, "feature");
+    assert_eq!(feature.fallback, Some(crate::Fallback::Evergreen));
     assert!(
         feature
             .pages
             .iter()
-            .all(|p| matches!(p.body, PageBody::Tip { .. }))
+            .all(|p| matches!(p.body, PageBody::Tip { .. }) && p.title == "Security education")
     );
 
     publication.views.conditions[2].strategic_significance = StrategicSignificance::Realized;

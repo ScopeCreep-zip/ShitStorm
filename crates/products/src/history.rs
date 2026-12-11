@@ -1,11 +1,12 @@
 //! The history pages of the trends product (docs/08 "History pages"),
 //! aired on the history feature's own turn ("History feature"): one
-//! period's pages each airing. The period is the one aired least recently
-//! (ties: week, month, quarter, year), the rule the feature rotation uses.
-//! Its catalog-by-vendor table always leads; the other subjects follow
+//! period's pages each airing, the periods in turn by the clock, as the
+//! feature modes are ("Fixed feature minutes"). Its catalog-by-vendor
+//! table always leads; the other subjects follow
 //! least recently aired first, and those the slot has no time for rotate
 //! to a later airing.
 
+use station_contracts::Design;
 use station_contracts::publication::{HistoryView, Period, PeriodHistory, Publication, Scope};
 use station_contracts::scene::{HistoryPage, HistorySubject, PageBody};
 
@@ -17,29 +18,23 @@ use crate::{Compiler, Draft};
 /// period as its context line.
 pub(crate) const HISTORY_TITLE: &str = "Historical Trends";
 
-/// The prefix of every period's rotation key; only history pages carry
-/// one, so the as-aired log tells a history airing from a chart airing of
-/// the same product (`rotation::product_key`).
-pub(crate) const PERIOD_KEY_PREFIX: &str = "trends.period.";
-
-/// The rotation key a period airs under.
-pub(crate) fn period_key(period: Period) -> String {
-    format!("{PERIOD_KEY_PREFIX}{}", period.noun())
+/// The key a period's pages are logged under.
+fn period_key(period: Period) -> String {
+    format!("trends.period.{}", period.noun())
 }
 
-/// The period aired least recently; ties in `Period::ALL` order.
-pub(crate) fn choose_period<'v>(
+/// The period a history airing in `block` shows: the published periods in
+/// turn, one a pass of the feature rotation (an hour), so each of four
+/// airs every four hours and Up next knows which comes, whatever aired
+/// before.
+pub(crate) fn period_at<'v>(
     view: &'v HistoryView,
-    history: &AiredHistory,
+    block: u64,
+    design: &Design,
 ) -> Option<&'v PeriodHistory> {
-    view.periods.iter().min_by_key(|p| {
-        (
-            history
-                .last_aired(&period_key(p.period))
-                .unwrap_or(i64::MIN),
-            Period::ALL.iter().position(|q| *q == p.period),
-        )
-    })
+    let modes = u64::try_from(design.flavor.feature_rotation.len()).ok()?;
+    let turn = usize::try_from(block / modes.max(1)).ok()?;
+    view.periods.get(turn % view.periods.len().max(1))
 }
 
 /// The period's pages in air order: the vendor table, then every other
@@ -144,16 +139,17 @@ pub(crate) fn words(page: &HistoryPage) -> u64 {
 }
 
 impl Compiler<'_> {
-    /// The history feature's pages; `None` when there are none to show.
-    pub(crate) fn history(&self) -> Option<Vec<Draft>> {
-        let drafts = self.history_drafts(self.live?);
+    /// The history feature's pages for `block`; `None` when there are
+    /// none to show.
+    pub(crate) fn history(&self, block: u64) -> Option<Vec<Draft>> {
+        let drafts = self.history_drafts(self.live?, block);
         (!drafts.is_empty()).then_some(drafts)
     }
 
     /// The chosen period's drafts, credited to the catalog retrieval, or
     /// for the station record to the station alone. Empty without a
     /// history view whose credit resolves.
-    fn history_drafts(&self, publication: &Publication) -> Vec<Draft> {
+    fn history_drafts(&self, publication: &Publication, block: u64) -> Vec<Draft> {
         let Some(view) = publication.views.history.as_ref().filter(|v| {
             v.credit_ids
                 .iter()
@@ -161,7 +157,7 @@ impl Compiler<'_> {
         }) else {
             return Vec::new();
         };
-        let Some(period) = choose_period(view, self.history) else {
+        let Some(period) = period_at(view, block, self.design) else {
             return Vec::new();
         };
         period_pages(view, period, self.history)
@@ -241,25 +237,16 @@ mod tests {
         }
     }
 
-    /// Air `pages` at `unix` as the compiler's drafts record them.
-    fn air(history: &mut AiredHistory, pages: &[HistoryPage], unix: i64) {
-        for p in pages {
-            history.record(&period_key(p.period), unix);
-            history.record(&p.subject_key(), unix);
-        }
-    }
-
     #[test]
-    fn the_period_rotates_least_recently_aired_in_week_month_quarter_year_order() {
+    fn the_period_turns_once_an_hour_by_the_clock_in_week_month_quarter_year_order() {
         let view = view();
-        let mut history = AiredHistory::default();
-        let mut aired = Vec::new();
-        for airing in 0..5 {
-            let chosen = choose_period(&view, &history).unwrap();
-            aired.push(chosen.period);
-            let pages = period_pages(&view, chosen, &history);
-            air(&mut history, &pages, 1000 * (airing + 1));
-        }
+        let design =
+            Design::load(&std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
+                .unwrap();
+        // The history turns of five hours (block 2 of each, at :20).
+        let aired: Vec<Period> = (0..5)
+            .map(|hour| period_at(&view, hour * 6 + 2, &design).unwrap().period)
+            .collect();
         assert_eq!(
             aired,
             [
@@ -269,6 +256,11 @@ mod tests {
                 Period::Year,
                 Period::Week
             ]
+        );
+        // Any block of an hour names that hour's period, for Up next.
+        assert_eq!(
+            period_at(&view, 6 + 5, &design).unwrap().period,
+            Period::Month
         );
     }
 

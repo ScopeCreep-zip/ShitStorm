@@ -174,17 +174,22 @@ fn no_or_expired_publication_means_fallbacks_everywhere() {
                 );
                 assert_eq!(page.credits, Vec::<String>::new());
             }
-            // With no data the feature slot airs its one always-eligible
-            // mode, education, which is local content.
             let local = matches!(
                 slot.product_id.as_str(),
-                "station-id" | "up-next" | "continuity" | "feature"
+                "station-id" | "up-next" | "continuity"
             );
+            // With no data the feature slot keeps its mode and airs that
+            // product's own catalog fallback.
+            let fallback = if slot.product_id == "feature" {
+                design.product(&scene.product_id).unwrap().fallback
+            } else {
+                slot.fallback
+            };
             if local {
                 assert_eq!(scene.fallback, None, "{}", slot.product_id);
             } else {
-                assert_eq!(scene.fallback, Some(slot.fallback), "{}", slot.product_id);
-                let expected = match slot.fallback {
+                assert_eq!(scene.fallback, Some(fallback), "{}", slot.product_id);
+                let expected = match fallback {
                     Fallback::SourceStatus => "source_status",
                     _ => "tip",
                 };
@@ -209,7 +214,8 @@ fn no_or_expired_publication_means_fallbacks_everywhere() {
             }
             other => panic!("{other:?}"),
         }
-        assert_eq!(scene(&plan, "feature").product_id, "education");
+        // The clock's mode at BLOCK, media, keeps its turn.
+        assert_eq!(scene(&plan, "feature").product_id, "media");
         assert!(plan.ticker[0].contains("not the same as no risk"));
         assert!(plan.ticker[0].ends_with(&plan.station_name));
     }
@@ -335,11 +341,16 @@ fn feature_rotation_produces_each_mode() {
         let feature = scene(&plan, "feature");
         let rotation = &design.flavor.feature_rotation;
         let mode = &rotation[usize::try_from(block).unwrap() % rotation.len()];
+        // The synthetic publication has no history view: the history
+        // turn keeps its minute and airs trends' fallback (the live
+        // history is in the renderer's `hour.rs`).
+        if mode == "history" {
+            assert_eq!(feature.product_id, "trends");
+            assert_eq!(feature.fallback, Some(Fallback::SourceStatus));
+            continue;
+        }
         let (product, body) = match mode.as_str() {
-            // The synthetic publication has no history view: the turn
-            // passes to the next mode in clock order (the live history is
-            // in the renderer's `hour.rs`).
-            "history" | "regional" => ("regional", "outages"),
+            "regional" => ("regional", "outages"),
             "media" => ("media", "media"),
             "trends" => ("trends", "trend"),
             "education" => ("education", "tip"),
@@ -363,10 +374,7 @@ fn feature_rotation_produces_each_mode() {
         seen.push(body);
     }
     seen.sort_unstable();
-    assert_eq!(
-        seen,
-        ["conditions", "media", "outages", "outages", "tip", "trend"]
-    );
+    assert_eq!(seen, ["conditions", "media", "outages", "tip", "trend"]);
 }
 
 #[test]

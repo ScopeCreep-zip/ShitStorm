@@ -134,8 +134,7 @@ pub fn compile_with_history(
         presenter,
         strip: false,
         feature: None,
-        next_feature: None,
-        next_period: None,
+        next_listing: None,
         air_from_frame: elapsed.saturating_mul(fps).min(rundown.frames),
         rejected: Vec::new(),
     };
@@ -239,11 +238,10 @@ struct Compiler<'a> {
     presenter: &'a mut dyn Presenter,
     /// A correction or alert strip (z80) is over routine pages this block.
     strip: bool,
-    /// The feature mode chosen for this block and the one expected next,
-    /// with the period a history airing next would show.
+    /// This block's feature mode, and what the next block's feature slot
+    /// will air as Up next lists it.
     feature: Option<FeatureMode>,
-    next_feature: Option<FeatureMode>,
-    next_period: Option<station_contracts::publication::Period>,
+    next_listing: Option<String>,
     /// First block frame at or after `now_unix`.
     air_from_frame: u64,
     /// Pages the presenter refused, for the playout log.
@@ -334,17 +332,28 @@ impl Compiler<'_> {
     /// this block or the next; the station ID by the station's name, as
     /// its page is titled.
     fn cue_title(&self, cue: &Cue, next_block: bool) -> String {
-        let mode = if next_block {
-            self.next_feature.as_ref()
-        } else {
-            self.feature.as_ref()
-        };
-        match (cue.product_id.as_str(), mode) {
-            ("feature", Some(mode)) => {
-                self.feature_listing(mode, next_block.then_some(self.next_period).flatten())
-            }
+        match (cue.product_id.as_str(), next_block) {
+            ("feature", true) => self
+                .next_listing
+                .clone()
+                .unwrap_or_else(|| self.title(&cue.product_id)),
+            ("feature", false) => self.feature.as_ref().map_or_else(
+                || self.title(&cue.product_id),
+                |mode| self.feature_title(mode),
+            ),
             ("station-id", _) => self.station.name.clone(),
             _ => self.title(&cue.product_id),
+        }
+    }
+
+    /// The title of `product_id`'s catalog fallback as it airs: in the
+    /// feature slot the slot's evergreen guidance is the education
+    /// product's, and airs under its title.
+    fn fallback_title(&self, product_id: &str) -> String {
+        if product_id == "feature" {
+            self.title("education")
+        } else {
+            self.title(product_id)
         }
     }
 
@@ -399,7 +408,7 @@ impl Compiler<'_> {
     }
 
     fn fallback_drafts(&mut self, cue: &Cue, product_id: &str) -> Vec<Draft> {
-        let title = self.title(product_id);
+        let title = self.fallback_title(product_id);
         let frames = cue.end_frame - cue.start_frame;
         match self.fallback_of(cue, product_id) {
             Fallback::Continuity if cue.product_id == "station-id" => vec![self.ident()],
@@ -503,11 +512,10 @@ impl Compiler<'_> {
                 let mode = self.feature.clone();
                 // The feature slot airs a concrete catalog product; the
                 // history pages are pages of `trends`.
-                let aired = match &mode {
-                    Some(FeatureMode::Product(id)) => Some(id.as_str()),
-                    Some(FeatureMode::History) => Some("trends"),
-                    _ => None,
-                };
+                let aired = mode
+                    .as_ref()
+                    .map(feature::aired_product)
+                    .filter(|id| *id != "feature");
                 if let Some(id) = aired {
                     product_id = id.to_string();
                     if let Some(product) = self.design.product(id) {
