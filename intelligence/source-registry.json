@@ -4,7 +4,7 @@
   "fields": {
     "method": "HTTP method; the broker polls GET sources only",
     "adapter": "parser that handles the body; 'unresolved' means no parser exists and the broker will not fetch. integration.contract names the v0.21 adapter contract: radar_outages is the parser for the radar contract's outages route; status_feed reads provider status feeds (RSS or Atom) whose contract is unresolved; deps stays unresolved until its parser exists",
-    "discovery": "optional two-step fetch: the url is a discovery document and the body is an asset it names",
+    "discovery": "optional two-step fetch: the url is a discovery document (kind github_release_asset: a GitHub release, the asset matched by repository, asset_contains and asset_suffix; kind gdelt_lastupdate: GDELT's lastupdate.txt, the listed <YYYYMMDDHHMMSS><asset_suffix> file beside the index, held to the index's size and MD5) and the body is the asset it names",
     "time_window": "optional query window ending at each poll: <start_param>=<now - seconds>&<end_param>=<now>, Unix seconds, appended to url",
     "lookup": "optional per-record endpoint the newsroom asks for by id (spool/lookups/cve-records.json): url holds {id}; fetched without credential or redirect from its own allowed_origin, spooled under this source with its adapter",
     "station_addition": "marks a source the station adds to the design's 48 candidates and names the docs/08 entry that records why; tools/verify-design.sh removes these entries from the copy the package verifier reads",
@@ -2370,7 +2370,7 @@
       "poll_minutes": 30,
       "role": "media attention",
       "auth": "none",
-      "activation": "onboarding",
+      "activation": "retired: the DOC API refuses this station's address (docs/08 \"GDELT bulk files\")",
       "publication_rights": "aggregate reuse review; no article rebroadcast",
       "live_enabled": false,
       "allowed_origin": "https://api.gdeltproject.org",
@@ -2380,7 +2380,7 @@
         "application/json"
       ],
       "endpoint_status": "verified",
-      "endpoint_note": "one fixed query (cybersecurity) over the last 24 hours, so no time_window is appended; checked live 2026-12-10: 200 application/json, query_details.date_resolution 15m, and only the bins GDELT reports (two for the day), which the adapter keeps as separate intervals; the provider answers 429 with a plain-text body to more than one request every 5 seconds, which the 30-minute poll stays far below",
+      "endpoint_note": "one fixed query (cybersecurity) over the last 24 hours, so no time_window is appended; checked live 2026-12-10: 200 application/json, query_details.date_resolution 15m, and only the bins GDELT reports (two for the day), which the adapter keeps as separate intervals. From about 19:25 UTC on 2026-12-10 every request, the first included, answers 429 \"Please limit requests to one every 5 seconds ... switch to our ngrams dataset\": an address-level refusal, not the poll rate. Retired; media attention comes from GDELT's bulk GKG files (gdelt_gkg)",
       "attribution": {
         "display_name": "GDELT",
         "spoken_name": "GDELT",
@@ -2400,7 +2400,57 @@
         "documentation": "https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/",
         "verification": "documented contract or candidate; actual response bytes and rights not validated",
         "publication_mode": "held_pending_onboarding",
-        "fixture": null
+        "fixture": null,
+        "blocked_reason": "Retired: the DOC API refuses the station's address; keyless replacement gdelt_gkg (docs/08 \"GDELT bulk files\")."
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed.",
+      "replacement_source_id": "gdelt_gkg"
+    },
+    {
+      "id": "gdelt_gkg",
+      "station_addition": "docs/08 GDELT bulk files",
+      "url": "https://data.gdeltproject.org/gdeltv2/lastupdate.txt",
+      "method": "GET",
+      "adapter": "gdelt_gkg",
+      "discovery": {
+        "kind": "gdelt_lastupdate",
+        "asset_suffix": ".gkg.csv.zip"
+      },
+      "poll_minutes": 5,
+      "role": "media attention",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "aggregate reuse review; no article rebroadcast",
+      "live_enabled": false,
+      "allowed_origin": "https://data.gdeltproject.org",
+      "allowed_redirect_origins": [],
+      "body_class": "bulk",
+      "accept": [
+        "application/zip"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "GDELT 2.0 bulk feed, keyless; checked live 2026-12-11: lastupdate.txt answers 200 text/plain with an ETag and lists the newest export, mentions and gkg files (size, MD5, http:// URL), and each gkg.csv.zip answers 200 application/zip over HTTPS on the same host (2.3 to 7.0 MB, one tab-separated entry of 561 to 1,645 documents). A batch can be missing (20261211053000 answered 404); a 5-minute poll, mostly answered 304, sees every batch the index lists",
+      "attribution": {
+        "display_name": "GDELT",
+        "spoken_name": "GDELT",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "gdelt",
+        "claim_authority_candidates": [
+          "media_attention"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "gdelt_gkg",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 24,
+        "documentation": "http://data.gdeltproject.org/documentation/GDELT-Global_Knowledge_Graph_Codebook-V2.1.pdf",
+        "verification": "live response captured 2026-12-11 (crates/parsers/tests/fixtures/gdelt_gkg_20261211060000.gkg.csv.zip)",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "gdelt_gkg_20261211060000.gkg.csv.zip"
       },
       "rights_profile": "noncommercial-public",
       "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."

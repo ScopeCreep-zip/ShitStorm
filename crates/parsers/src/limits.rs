@@ -34,6 +34,11 @@ pub struct Limits {
     /// Largest declared-to-compressed size ratio of one archive entry. CVE
     /// JSON deflates about tenfold; a bomb is orders of magnitude beyond.
     pub archive_max_ratio: u64,
+    /// Largest expanded CSV of one GDELT GKG batch. Busy batches expanded
+    /// to 22 MB on 10 December 2026.
+    pub gkg_entry_max_bytes: u64,
+    /// Most rows (documents) in one GKG batch; 1,645 on 10 December 2026.
+    pub gkg_max_records: usize,
     /// Resolved incidents older than this many days are not re-emitted.
     pub recent_days: i64,
 }
@@ -58,6 +63,8 @@ impl Default for Limits {
             baseline_max_entries: 600_000,
             archive_entry_max_bytes: 8 * MIB,
             archive_max_ratio: 200,
+            gkg_entry_max_bytes: 128 * MIB,
+            gkg_max_records: 100_000,
             recent_days: 7,
         }
     }

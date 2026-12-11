@@ -74,7 +74,7 @@
       "guardian"
       "nyt"
       "ap"
-      "gdelt"
+      "gdelt_gkg"
     ];
     dnsResolvers = [ "9.9.9.9" ];
     localIngest = {

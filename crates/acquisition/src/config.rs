@@ -145,12 +145,19 @@ pub struct CredentialSpec {
 pub struct Discovery {
     pub kind: String,
     /// `owner/name`; the asset must live under this repository's releases.
+    /// A `github_release_asset` only.
+    #[serde(default)]
     pub repository: String,
+    /// A `github_release_asset` only.
+    #[serde(default)]
     pub asset_contains: String,
     pub asset_suffix: String,
 }
 
 pub const DISCOVERY_GITHUB_RELEASE_ASSET: &str = "github_release_asset";
+/// GDELT's `lastupdate.txt`: the asset is the listed
+/// `<YYYYMMDDHHMMSS><asset_suffix>` beside the index.
+pub const DISCOVERY_GDELT_LASTUPDATE: &str = "gdelt_lastupdate";
 
 /// A query window ending at the poll: `<start_param>=<now - seconds>` and
 /// `<end_param>=<now>`, in Unix seconds, appended to `url` on each poll.
@@ -445,20 +452,26 @@ impl Source {
             }
         }
         if let Some(d) = &self.discovery {
-            if d.kind != DISCOVERY_GITHUB_RELEASE_ASSET {
-                return Err("discovery.kind is not supported".into());
-            }
-            let repo_ok = d.repository.split('/').count() == 2
-                && d.repository
-                    .split('/')
-                    .all(|p| is_token(&p.replace('.', "-"), 100));
             let piece = |s: &str| {
                 !s.is_empty()
                     && s.len() <= 64
                     && s.bytes()
                         .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
             };
-            if !repo_ok || !piece(&d.asset_contains) || !piece(&d.asset_suffix) {
+            let fields_ok = match d.kind.as_str() {
+                DISCOVERY_GITHUB_RELEASE_ASSET => {
+                    d.repository.split('/').count() == 2
+                        && d.repository
+                            .split('/')
+                            .all(|p| is_token(&p.replace('.', "-"), 100))
+                        && piece(&d.asset_contains)
+                }
+                DISCOVERY_GDELT_LASTUPDATE => {
+                    d.repository.is_empty() && d.asset_contains.is_empty()
+                }
+                _ => return Err("discovery.kind is not supported".into()),
+            };
+            if !fields_ok || !piece(&d.asset_suffix) {
                 return Err("discovery fields are not plain names".into());
             }
         }

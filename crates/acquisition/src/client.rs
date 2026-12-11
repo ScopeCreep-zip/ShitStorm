@@ -26,7 +26,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use flate2::read::GzDecoder;
-use serde_json::Value;
 use sha2::{Digest, Sha256};
 use ureq::config::Config;
 use ureq::http::{HeaderMap, Uri};
@@ -35,7 +34,7 @@ use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver
 use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 use ureq::{Agent, Body};
 
-use crate::config::{BodyClass, Budgets, DISCOVERY_GITHUB_RELEASE_ASSET, Discovery, Source};
+use crate::config::{BodyClass, Budgets, Source};
 use crate::credentials::Secret;
 use crate::timeutil;
 use crate::url::HttpsUrl;
@@ -114,7 +113,7 @@ pub struct FetchError {
 }
 
 impl FetchError {
-    fn new(kind: FailureKind, detail: impl Into<String>) -> Self {
+    pub(crate) fn new(kind: FailureKind, detail: impl Into<String>) -> Self {
         FetchError {
             kind,
             status: None,
@@ -324,10 +323,11 @@ impl HttpClient {
                 // Step 1: the discovery document, under the small budget,
                 // with the validators and the credential.
                 let deadline = Instant::now() + self.budgets.total_timeout(BodyClass::Small);
+                let document_type = discovery.document_type();
                 let (response, _) = self.get(
                     source,
                     start,
-                    "application/json",
+                    document_type,
                     &conditional,
                     request.credential,
                     deadline,
@@ -336,7 +336,7 @@ impl HttpClient {
                     return Ok(FetchOutcome::NotModified);
                 }
                 let validators = Validators::from(response.headers());
-                check_content_type(response.headers(), &["application/json".to_string()])?;
+                check_content_type(response.headers(), &[document_type.to_string()])?;
                 let mut document = Vec::new();
                 drain(
                     response,
@@ -345,7 +345,7 @@ impl HttpClient {
                     deadline,
                     &mut document,
                 )?;
-                let asset = discover_asset(source, discovery, &document)?;
+                let asset = crate::discovery::discover_asset(source, discovery, &document)?;
 
                 // Step 2: the asset, unconditionally, under the source's own
                 // budget. The discovered URL is held to the redirect policy.
@@ -353,7 +353,7 @@ impl HttpClient {
                 let deadline = Instant::now() + self.budgets.total_timeout(source.body_class);
                 let (response, url) = self.get(
                     source,
-                    asset,
+                    asset.url.clone(),
                     &accept,
                     &Conditional::NONE,
                     request.credential,
@@ -365,15 +365,16 @@ impl HttpClient {
                         "unsolicited 304 for the asset",
                     ));
                 }
-                self.store(
+                let fetched = self.store(
                     source,
                     response,
                     &url,
                     validators,
                     request.tmp_dir,
                     deadline,
-                )
-                .map(FetchOutcome::Fetched)
+                )?;
+                asset.check(&fetched)?;
+                Ok(FetchOutcome::Fetched(fetched))
             }
         }
     }
@@ -737,65 +738,6 @@ fn drain(
     }
     let sha256 = station_contracts::observation::lower_hex(&hasher.finalize());
     Ok((sha256, total))
-}
-
-/// Pick the asset a release document names. The release API is discovery
-/// only: the asset must be named as the registry entry describes and must
-/// live under that repository's release downloads on an approved origin.
-fn discover_asset(
-    source: &Source,
-    discovery: &Discovery,
-    document: &[u8],
-) -> Result<HttpsUrl, FetchError> {
-    let fail = |what: &str| FetchError::new(FailureKind::Discovery, what.to_string());
-    if discovery.kind != DISCOVERY_GITHUB_RELEASE_ASSET {
-        return Err(FetchError::new(
-            FailureKind::Config,
-            "unsupported discovery kind",
-        ));
-    }
-    let doc: Value =
-        serde_json::from_slice(document).map_err(|_| fail("release document is not JSON"))?;
-    let assets = doc
-        .get("assets")
-        .and_then(Value::as_array)
-        .ok_or_else(|| fail("release document has no assets"))?;
-    let mut best: Option<(&str, &str)> = None;
-    for asset in assets.iter().take(64) {
-        let (Some(name), Some(url)) = (
-            asset.get("name").and_then(Value::as_str),
-            asset.get("browser_download_url").and_then(Value::as_str),
-        ) else {
-            continue;
-        };
-        let plain = name.len() <= 128
-            && name
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
-        if plain
-            && name.contains(&discovery.asset_contains)
-            && name.ends_with(&discovery.asset_suffix)
-            && best.is_none_or(|(n, _)| name > n)
-        {
-            best = Some((name, url));
-        }
-    }
-    let (name, url) = best.ok_or_else(|| fail("no asset matches the registry pattern"))?;
-    let url = HttpsUrl::parse(url).map_err(|_| fail("asset URL is not a plain HTTPS URL"))?;
-    let origin = url.origin();
-    if origin != source.allowed_origin && !source.redirect_allowed(&origin) {
-        return Err(FetchError::new(
-            FailureKind::RedirectDenied,
-            format!("asset origin {origin} is not approved for this source"),
-        ));
-    }
-    let prefix = format!("/{}/releases/download/", discovery.repository);
-    if !url.path().starts_with(&prefix) || !url.path().ends_with(&format!("/{name}")) {
-        return Err(fail(
-            "asset URL is not under the expected repository's releases",
-        ));
-    }
-    Ok(url)
 }
 
 /// Classify a transport error without echoing library text that could carry

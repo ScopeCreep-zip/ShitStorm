@@ -5,6 +5,7 @@ pub mod cve_release;
 pub mod epss;
 pub mod gcp;
 pub mod gdelt;
+pub mod gdelt_gkg;
 pub mod github_advisory;
 pub mod ioda;
 pub mod kev;

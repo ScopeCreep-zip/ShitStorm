@@ -3,13 +3,14 @@
 //!
 //! * [`config`] loads the source registry and the request budgets.
 //! * [`client`] performs one bounded, policy-checked fetch.
+//! * `discovery` picks the asset of a two-step fetch from its index.
 //! * [`spool`] hands the body and its receipt to the parser as files.
 //! * [`cursor`] persists per-source validators and scheduling state.
 //! * [`pending`] holds validators until the parser accepts their body.
 //! * [`broker`] decides what is due and applies retry and backoff.
 //!
-//! Nothing here interprets a response body beyond the release-discovery
-//! document of a `discovery` source; parsing belongs to `station-parsers`.
+//! Nothing here interprets a response body beyond the discovery document
+//! of a `discovery` source; parsing belongs to `station-parsers`.
 
 // Untrusted input: a panic here is a remote crash (06 "Input and availability").
 #![cfg_attr(
@@ -22,6 +23,7 @@ pub mod client;
 pub mod config;
 pub mod credentials;
 pub mod cursor;
+mod discovery;
 pub mod lookup;
 mod outcome;
 pub mod pending;

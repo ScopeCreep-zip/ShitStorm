@@ -28,6 +28,8 @@ rustls = { version = "0.23", default-features = false, features = [
   "tls12",
 ] }
 sha2 = "0.11.3"
+# GDELT states each bulk file's MD5 in its index (`discovery`).
+md-5 = "0.11"
 flate2 = "1.1"
 time = { version = "0.3", features = ["formatting", "parsing"] }
 fastrand = "2.3"

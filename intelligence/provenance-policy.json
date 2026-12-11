@@ -55,7 +55,8 @@
       "radar"
     ],
     "media_attention": [
-      "gdelt"
+      "gdelt",
+      "gdelt_gkg"
     ]
   },
   "public_export_allowlist": [
