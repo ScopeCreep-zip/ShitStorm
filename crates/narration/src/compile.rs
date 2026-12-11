@@ -461,7 +461,7 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
         }
         PageBody::Conditions { rows } => conditions::conditions_units(ctx, page, rows),
         PageBody::Incidents { items } => records::incidents_units(ctx, page, items),
-        PageBody::Outages { items } => records::outage_units(ctx, page, &scene.product_id, items),
+        PageBody::Outages { items } => records::outage_units(ctx, scene, index, items),
         PageBody::Vulnerabilities { cards } => {
             items::vulnerabilities_units(ctx, scene, page, cards);
         }

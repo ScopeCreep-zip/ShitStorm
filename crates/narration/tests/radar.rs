@@ -76,3 +76,32 @@ fn a_page_credited_to_the_measurement_alone_says_what_it_measures() {
     );
     assert!(text.iter().any(|t| t.contains("Freedonia")), "{text:?}");
 }
+
+#[test]
+fn a_zoom_to_places_already_said_is_silent_and_a_new_place_is_said_once() {
+    let e = env();
+    let (a, b) = (outage("Freedonia", false), outage("United States", false));
+    let credits: &[&str] = &["ioda"];
+    let wide = (
+        PageBody::Outages {
+            items: vec![a.clone(), b.clone()],
+        },
+        credits,
+    );
+    let zoom = (PageBody::Outages { items: vec![b] }, credits);
+    let more = (
+        PageBody::Outages {
+            items: vec![a, outage("Sylvania", false)],
+        },
+        credits,
+    );
+    let scenes = vec![multi_page("radar", 90, vec![wide, zoom, more])];
+    let p = plan(scenes.clone());
+    let cues = run(&e, scenes);
+    check_invariants(&e, &p, &cues);
+    let text = captions(&cues);
+    let count = |name: &str| text.iter().filter(|t| t.contains(name)).count();
+    assert_eq!(count("Freedonia"), 1, "{text:?}");
+    assert_eq!(count("in the United States"), 1, "{text:?}");
+    assert_eq!(count("Sylvania"), 1, "{text:?}");
+}

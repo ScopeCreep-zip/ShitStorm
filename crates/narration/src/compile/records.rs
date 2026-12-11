@@ -6,7 +6,9 @@ use station_contracts::publication::{
     AdvisoryItem, BulletinItem, CorrectionItem, IncidentItem, IncidentPhase, IncidentSeverity,
     KevTrend, MediaItem, NewsItem, OutageItem,
 };
-use station_contracts::scene::{ConsumerItem, Page, SourceRow, SourceState, UpNextEntry};
+use station_contracts::scene::{
+    ConsumerItem, Page, PageBody, Scene, SourceRow, SourceState, UpNextEntry,
+};
 
 use super::{Class, Ctx, Fill, HEADLINE_CHARS, NAME_CHARS, STATEMENT_CHARS, scope_list};
 use crate::format::{self, Slot};
@@ -67,7 +69,48 @@ pub(super) fn incidents_units(ctx: &mut Ctx<'_>, page: &Page, items: &[IncidentI
     }
 }
 
-pub(super) fn outage_units(ctx: &mut Ctx<'_>, page: &Page, product_id: &str, items: &[OutageItem]) {
+/// Country names said with "the" ("in the United States").
+const THE_COUNTRIES: [&str; 9] = [
+    "Bahamas",
+    "Czech Republic",
+    "Dominican Republic",
+    "Gambia",
+    "Maldives",
+    "Netherlands",
+    "Philippines",
+    "Solomon Islands",
+    "Central African Republic",
+];
+
+/// A country's name as it is said after "in".
+fn place_name(name: &str) -> String {
+    if name.starts_with("United ")
+        || name.starts_with("Democratic Republic")
+        || THE_COUNTRIES.contains(&name)
+    {
+        format!("the {name}")
+    } else {
+        name.to_string()
+    }
+}
+
+/// An outage page says only what no earlier page of its scene said: a
+/// radar zoom repeats the wide view's places on a closer map, and the
+/// viewer has already heard them (owner: "it only needs to say it once
+/// before zooming in"). A page whose places were all said is silent.
+pub(super) fn outage_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize, items: &[OutageItem]) {
+    let page = &scene.pages[index];
+    let said = |item: &OutageItem| {
+        scene.pages[..index]
+            .iter()
+            .any(|p| matches!(&p.body, PageBody::Outages { items } if items.contains(item)))
+    };
+    let fresh: Vec<OutageItem> = items.iter().filter(|i| !said(i)).cloned().collect();
+    if fresh.is_empty() && !items.is_empty() {
+        return;
+    }
+    let items = fresh.as_slice();
+    let product_id = scene.product_id.as_str();
     // With no reported outage and monitors crediting the page, the radar
     // is calm; its measured signals stay on screen, since "scattered
     // trouble" would contradict the calm. A page credited to the
@@ -85,7 +128,7 @@ pub(super) fn outage_units(ctx: &mut Ctx<'_>, page: &Page, product_id: &str, ite
     for item in items {
         let (Some(src), Some(region)) = (
             ctx.item_sources(page, &item.credit_ids),
-            ctx.text(&item.entity_name, NAME_CHARS),
+            ctx.text(&place_name(&item.entity_name), NAME_CHARS),
         ) else {
             continue;
         };
@@ -94,7 +137,7 @@ pub(super) fn outage_units(ctx: &mut Ctx<'_>, page: &Page, product_id: &str, ite
         if let Some(country) = item.network_country().filter(|_| item.ongoing) {
             let (Some(network), Some(region)) = (
                 ctx.text(item.network_handle(), NAME_CHARS),
-                ctx.text(&country.name, NAME_CHARS),
+                ctx.text(&place_name(&country.name), NAME_CHARS),
             ) else {
                 continue;
             };
