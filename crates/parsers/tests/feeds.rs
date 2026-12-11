@@ -148,6 +148,43 @@ fn an_updated_rdf_item_stays_one_record_keyed_on_its_resource() {
 }
 
 #[test]
+fn the_wordpress_footer_is_not_part_of_a_summary() {
+    // As CyberScoop's feed of 11 December 2026 ends every description.
+    let item = |description: &str| {
+        let out = run(
+            "syndication",
+            NEWS,
+            &rss(&format!(
+                "<item><guid>c1</guid><title>Nominees pass committee</title>\
+                 <description><![CDATA[{description}]]></description></item>"
+            )),
+        )
+        .unwrap();
+        news(&out[0]).excerpt.clone()
+    };
+    assert_eq!(
+        item(
+            "<p>The committee approved both nominees.</p>\n<p>The post \
+             <a href=\"https://cyberscoop.com/x/\">National Cyber Director, CISA nominees \
+             pass Senate committee</a> appeared first on \
+             <a href=\"https://cyberscoop.com\">CyberScoop</a>.</p>\n"
+        )
+        .as_deref(),
+        Some("The committee approved both nominees.")
+    );
+    // A summary that only mentions a post keeps its words.
+    assert_eq!(
+        item("The post office reopened. It appeared first on Monday").as_deref(),
+        Some("The post office reopened. It appeared first on Monday")
+    );
+    // A summary that is nothing but the footer has no excerpt.
+    assert_eq!(
+        item("<p>The post <a href=\"https://x.example/\">T</a> appeared first on X.</p>"),
+        None
+    );
+}
+
+#[test]
 fn role_selects_news_or_advisory_and_other_roles_are_refused() {
     let out = run("syndication", NEWS, &fixture("advisories.rss.xml")).unwrap();
     let n = news(&out[0]);

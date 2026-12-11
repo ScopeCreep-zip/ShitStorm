@@ -261,10 +261,11 @@ pub fn parse(
             continue; // the same entry repeated in one document is one record
         }
         let plain = strip_markup(item.summary.as_deref().unwrap_or(""));
+        let plain = without_syndication_footer(&plain);
         // Exact CVE tokens in the title and the whole summary read, not only
         // the part kept as the excerpt.
         let cves = extract_cve_ids(&format!("{title}\n{plain}"), CVES_MAX);
-        let excerpt = Some(clean(&plain, EXCERPT_MAX)?).filter(|e| !e.is_empty());
+        let excerpt = Some(clean(plain, EXCERPT_MAX)?).filter(|e| !e.is_empty());
         let payload = match kind {
             Kind::Advisory => Payload::Advisory(Advisory {
                 advisory_id: id.clone(),
@@ -300,6 +301,26 @@ pub fn parse(
         sink(o.into())?;
     }
     Ok(())
+}
+
+/// The summary without the footer WordPress appends to every feed item,
+/// "The post <title> appeared first on <site>." (CyberScoop and
+/// SecurityWeek, on all 20 items each on 11 December 2026): it restates the
+/// headline and the outlet, and its shared words made unrelated stories of
+/// one outlet look alike when stories are grouped.
+fn without_syndication_footer(text: &str) -> &str {
+    const LEAD: &str = "The post ";
+    const MIDDLE: &str = " appeared first on ";
+    let trimmed = text.trim_end();
+    let Some(at) = trimmed.rfind(LEAD) else {
+        return text;
+    };
+    let footer = &trimmed[at..];
+    if footer.contains(MIDDLE) && footer.ends_with('.') {
+        trimmed[..at].trim_end()
+    } else {
+        text
+    }
 }
 
 fn collect<'a, 'i: 'a>(
