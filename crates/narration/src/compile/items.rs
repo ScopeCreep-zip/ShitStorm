@@ -111,6 +111,29 @@ fn card_lead(
     None
 }
 
+/// FIRST's percentile, said right after the probability it ranks and never
+/// alone (D12), on a card's detail page, which draws it. Cut to a whole
+/// number as drawn: 0.9749 is "above 97 percent".
+fn epss_percentile(ctx: &mut Ctx<'_>, card: &VulnerabilityCard, ids: &[&[String]; 2]) {
+    let Some(pct) = card
+        .epss_percentile
+        .filter(|v| v.is_finite() && (0.01..=1.0).contains(v))
+    else {
+        return;
+    };
+    let Some(src) = ctx.claim_sources(ids, Claim::Probability, true) else {
+        return;
+    };
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "pct is in 0.01..=1.0, so the floor is 1..=100 before the clamp"
+    )]
+    let whole = (pct * 100.0).floor().min(99.0) as u64;
+    let slots = vec![("source", src.slot()), ("percentile", format::count(whole))];
+    ctx.say_one(Class::Supporting, "vulnerabilities.epss_percentile", slots);
+}
+
 /// The action of a guidance claim, without the guidance edition the
 /// newsroom's template appends ("... Guidance: OWASP <project> <version>.").
 pub(super) fn action_sentence(text: &str) -> &str {
@@ -145,6 +168,9 @@ pub(super) fn vulnerabilities_units(
             continue;
         }
         let ids: [&[String]; 2] = [&card.credit_ids, &card.overflow_credit_ids];
+        if lead == Lead::Probability {
+            epss_percentile(ctx, card, &ids);
+        }
         if let Some(kev) = ctx.claim_sources(&ids, Claim::KnownExploitation, true) {
             let due = card.kev_due_date.as_deref();
             if let Some((d, id)) = due.and_then(|d| ctx.deadline(d, "vulnerabilities.deadline")) {
@@ -175,7 +201,9 @@ pub(super) fn vulnerabilities_units(
             )
         {
             let slots = vec![("source", src.slot()), ("percent", p)];
-            ctx.say_one(Class::Supporting, "vulnerabilities.epss", slots);
+            if ctx.say_one(Class::Supporting, "vulnerabilities.epss", slots) {
+                epss_percentile(ctx, card, &ids);
+            }
         }
         if lead != Lead::Severity
             && let (Some(src), Some(s)) = (

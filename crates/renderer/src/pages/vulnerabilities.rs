@@ -84,6 +84,37 @@ fn chance(card: &VulnerabilityCard) -> Option<String> {
     ))
 }
 
+/// The detail page's EPSS row (docs/08 "Vulnerability board and detail"):
+/// the chance with FIRST's percentile beside it, never the percentile
+/// alone ("31% CHANCE (92ND PCTL)"), and the score's date. The percentile
+/// is cut to a whole number, so 0.9749 reads 97TH: at least that share of
+/// scored CVEs score the same or lower.
+fn epss_row(card: &VulnerabilityCard, today_unix: i64) -> Option<(String, String)> {
+    let chance = chance(card)?;
+    let label = match card.epss_percentile.filter(|v| v.is_finite()) {
+        Some(pct) => {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "clamped to 0..=99 before the cast"
+            )]
+            let n = (pct * 100.0).floor().clamp(0.0, 99.0) as u32;
+            let suffix = match (n % 10, n % 100) {
+                (_, 11..=13) | (0 | 4..=9, _) => "TH",
+                (1, _) => "ST",
+                (2, _) => "ND",
+                _ => "RD",
+            };
+            format!("{chance} ({n}{suffix} PCTL)")
+        }
+        None => chance,
+    };
+    let day = card.epss_date.as_ref().map_or_else(String::new, |d| {
+        date(d, today_unix).unwrap_or_else(|| d.clone())
+    });
+    Some((label, day))
+}
+
 /// The board's severity cell: "CVSS 9.8", "CVSS 10"; `None` without a
 /// score, here or on the detail page.
 fn score_cell(card: &VulnerabilityCard) -> Option<String> {
@@ -197,7 +228,8 @@ fn detail_lines(fonts: &mut Fonts, card: &VulnerabilityCard, today_unix: i64) ->
 /// The rows under the product, each a left part and a right part, only
 /// for what is known (no empty label: an absent field is no row): the
 /// impact; the listing and its US due date (a due date always says whom it
-/// binds); CVSS with its version and issuer; the EPSS chance only without
+/// binds); CVSS with its version and issuer; the EPSS chance and percentile
+/// only without
 /// a listing (a listing is exploitation observed; EPSS, a prediction of
 /// it, is not shown beside it); a stated fix, or the record's word that
 /// there is none yet; CISA's action.
@@ -229,9 +261,9 @@ fn measurements(card: &VulnerabilityCard, today_unix: i64) -> Vec<(String, Strin
         rows.push((cvss, by));
     }
     if card.kev_date_added.is_none()
-        && let Some(chance) = chance(card)
+        && let Some(row) = epss_row(card, today_unix)
     {
-        rows.push((format!("{chance} IN 30 DAYS"), String::new()));
+        rows.push(row);
     }
     match card.fix_available {
         Some(true) => rows.push(("VENDOR FIX AVAILABLE".to_string(), String::new())),
@@ -314,5 +346,52 @@ mod tests {
         );
         let cards = vec![card("Example Systems Mail Relay"); 4];
         assert_eq!(fitted(&mut fonts, &cards), 3);
+    }
+
+    #[test]
+    fn the_detail_page_draws_the_epss_percentile_beside_the_chance() {
+        let today = 20_432 * 86_400; // 2025-12-10
+        let card = |percentile: Option<f64>| VulnerabilityCard {
+            cve_id: "CVE-2099-0001".into(),
+            epss_probability: Some(0.312),
+            epss_percentile: percentile,
+            epss_date: Some("2025-12-10".into()),
+            ..VulnerabilityCard::default()
+        };
+        let epss = |c: &VulnerabilityCard| {
+            measurements(c, today)
+                .into_iter()
+                .find(|(label, _)| label.contains("CHANCE"))
+        };
+        // FIRST's percentile is cut, not rounded: 0.9749 is the 97th.
+        assert_eq!(
+            epss(&card(Some(0.9749))),
+            Some(("31% CHANCE (97TH PCTL)".into(), "10 DEC".into()))
+        );
+        for (pct, form) in [
+            (0.921, "92ND"),
+            (0.111, "11TH"),
+            (0.013, "1ST"),
+            (0.233, "23RD"),
+            (0.99984, "99TH"),
+        ] {
+            let (label, _) = epss(&card(Some(pct))).unwrap();
+            assert!(label.ends_with(&format!("({form} PCTL)")), "{pct}: {label}");
+        }
+        // The percentile is never drawn alone; the chance can be.
+        assert_eq!(epss(&card(None)).unwrap().0, "31% CHANCE");
+        // Within the period line: 32 characters with one space between.
+        let longest = VulnerabilityCard {
+            epss_probability: Some(1.0),
+            ..card(Some(0.99))
+        };
+        let (label, value) = epss(&longest).unwrap();
+        assert!(label.len() + 1 + value.len() <= 32, "{label} {value}");
+        // A listed card shows no prediction beside observed exploitation.
+        let listed = VulnerabilityCard {
+            kev_date_added: Some("2025-12-01".into()),
+            ..card(Some(0.9749))
+        };
+        assert_eq!(epss(&listed), None);
     }
 }

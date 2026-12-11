@@ -132,6 +132,20 @@ fn each_vulnerability_claim_names_only_its_own_source() {
         ]
     );
 
+    // FIRST's percentile is said right after the probability it ranks.
+    let mut ranked = card("CVE-2026-12345");
+    ranked.credit_ids = ids(&["epss"]);
+    (ranked.kev_date_added, ranked.kev_due_date) = (None, None);
+    ranked.epss_percentile = Some(0.9749);
+    assert_eq!(
+        cards(vec![ranked.clone()], &["epss"])[2..],
+        ["That ranks it above 97 percent of the flaws FIRST EPSS scores."]
+    );
+    // Never alone: without the probability there is no percentile.
+    ranked.epss_probability = None;
+    let text = cards(vec![ranked], &["epss"]);
+    assert!(text.iter().all(|t| !t.contains("ranks it")), "{text:?}");
+
     // Two records that could have scored it: ambiguous, so unspoken. The
     // overflow credits count as the card's sources too.
     let mut two_scorers = card("CVE-2026-12345");

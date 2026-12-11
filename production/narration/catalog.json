@@ -604,6 +604,17 @@
       "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
     },
     {
+      "id": "vulnerabilities.epss_percentile",
+      "text": "That ranks it above {percentile} percent of the flaws {source} scores.",
+      "fields": [
+        "source",
+        "percentile"
+      ],
+      "attribution": "source",
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
       "id": "vulnerabilities.ransomware",
       "text": "A ransomware watch: {source} lists known use in ransomware campaigns.",
       "fields": [
