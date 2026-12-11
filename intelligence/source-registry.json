@@ -6,7 +6,7 @@
     "adapter": "parser that handles the body; 'unresolved' means no parser exists and the broker will not fetch. integration.contract names the v0.21 adapter contract: radar_outages is the parser for the radar contract's outages route; status_feed reads provider status feeds (RSS or Atom) whose contract is unresolved; deps stays unresolved until its parser exists",
     "discovery": "optional two-step fetch: the url is a discovery document (kind github_release_asset: a GitHub release, the asset matched by repository, asset_contains and asset_suffix; kind gdelt_lastupdate: GDELT's lastupdate.txt, the listed <YYYYMMDDHHMMSS><asset_suffix> file beside the index, held to the index's size and MD5) and the body is the asset it names",
     "time_window": "optional query window ending at each poll: <start_param>=<now - seconds>&<end_param>=<now>, Unix seconds, appended to url",
-    "lookup": "optional per-record endpoint the newsroom asks for by id (spool/lookups/cve-records.json): url holds {id}; fetched without credential or redirect from its own allowed_origin, spooled under this source with its adapter",
+    "lookup": "optional per-record endpoint the newsroom asks for by id (spool/lookups/cve-records.json for CVE ids, spool/lookups/networks.json for AS numbers): url holds {id} once, in its path or at the end of its last query value; fetched without credential or redirect from its own allowed_origin, spooled under this source with its adapter",
     "station_addition": "marks a source the station adds to the design's 48 candidates and names the docs/08 entry that records why; tools/verify-design.sh removes these entries from the copy the package verifier reads",
     "incidents_url": "statuspage sources only: the provider's recent-incidents document on allowed_origin, fetched after url in the same poll; it carries explicit resolutions that summary.json drops",
     "credential": "optional request header carrying a token read from <credentials dir>/<id>; sent to allowed_origin only",
@@ -1448,6 +1448,15 @@
         "start_param": "from",
         "end_param": "until"
       },
+      "lookup": {
+        "url": "https://api.ioda.inetintel.cc.gatech.edu/v2/entities/query?entityType=country&relatedTo=asn/{id}",
+        "allowed_origin": "https://api.ioda.inetintel.cc.gatech.edu",
+        "adapter": "ioda_entities",
+        "accept": [
+          "application/json"
+        ],
+        "spacing_seconds": 5
+      },
       "method": "GET",
       "adapter": "ioda",
       "poll_minutes": 5,
@@ -1463,7 +1472,7 @@
         "application/json"
       ],
       "endpoint_status": "verified",
-      "endpoint_note": "network (ASN) summaries over the hour ending at each poll (time_window); keyless; replaces the token-only Cloudflare Radar outage annotations for network-level outages; checked live 2026-12-11 (about 500 networks an hour, a few seen by two datasources at once)",
+      "endpoint_note": "network (ASN) summaries over the hour ending at each poll (time_window); keyless; replaces the token-only Cloudflare Radar outage annotations for network-level outages; checked live 2026-12-11 (about 500 networks an hour, a few seen by two datasources at once); lookup (station addition): the countries IODA relates each network outage on air to, by AS number, keyless, one request per 5 s, each answer asked again after 7 days (docs/08 \"Network outages placed by country\")",
       "attribution": {
         "display_name": "IODA",
         "spoken_name": "IODA",

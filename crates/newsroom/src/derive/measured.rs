@@ -1,11 +1,54 @@
 //! What a measured outage (a connectivity-impact source, IODA) may carry
-//! onto the air: its window, never its figures.
+//! onto the air: its window, never its figures, and for a network the
+//! countries IODA relates it to.
+
+use std::collections::BTreeMap;
 
 use station_contracts::observation::Outage;
+use station_contracts::publication::{NetworkCountry, OutageItem};
 
+use super::Snapshot;
 use crate::rules;
+use crate::store::{NetworkAnswer, StoredObservation};
 use crate::timeutil::parse_rfc3339;
 use crate::util::sanitize;
+
+impl Snapshot {
+    /// Attach IODA's answers on the countries each network is related to
+    /// (docs/08 "Network outages placed by country"); answers received
+    /// after `as_of` are dropped.
+    #[must_use]
+    pub fn with_networks(mut self, answers: BTreeMap<String, NetworkAnswer>) -> Self {
+        let as_of = self.as_of;
+        self.networks = answers
+            .into_iter()
+            .filter(|(_, a)| a.received_unix <= as_of)
+            .map(|(asn, a)| (asn, a.countries))
+            .collect();
+        self
+    }
+}
+
+/// Each network outage carries the countries IODA relates its network to,
+/// as answered; a network with no answer held carries none, which is
+/// unknown, never a place.
+pub(super) fn place_networks(
+    rows: &mut [(OutageItem, &StoredObservation)],
+    networks: &BTreeMap<String, Vec<NetworkCountry>>,
+) {
+    for (item, _) in rows {
+        if item.entity_type != "network" {
+            continue;
+        }
+        if let Some(countries) = item
+            .entity_code
+            .strip_prefix("AS")
+            .and_then(|asn| networks.get(asn))
+        {
+            item.countries.clone_from(countries);
+        }
+    }
+}
 
 /// A reported outage's stated impact. A measured source's figures (IODA's
 /// unbounded scores, its datasource medians and window) are telemetry, not

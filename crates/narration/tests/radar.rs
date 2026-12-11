@@ -26,6 +26,7 @@ fn outage(name: &str, measured: bool) -> OutageItem {
         measured_by: measured.then(|| "IODA".to_string()),
         window_start_unix: None,
         window_end_unix: None,
+        countries: Vec::new(),
     }
 }
 

@@ -2,9 +2,11 @@
 //! record of each CVE on air whose card has no CVE record yet, so its
 //! CVSS score is not called unknown merely because the hourly delta
 //! release never carried it; and every CVE on air, for the enrichment
-//! sources (NIST NVD's own score, OSV's package record). The newsroom owns `spool/lookups/` and
-//! replaces the file by rename after each publication; the broker only
-//! reads it, and fetches only from the origin its registry entry names.
+//! sources (NIST NVD's own score, OSV's package record); and the countries
+//! IODA relates each network outage on air to. The newsroom owns
+//! `spool/lookups/` and replaces each file by rename after each
+//! publication; the broker only reads them, and fetches only from the
+//! origin the registry entry names.
 
 use serde::{Deserialize, Serialize};
 
@@ -47,6 +49,88 @@ fn valid(ids: &[String]) -> Vec<&str> {
         .collect()
 }
 
+/// Relative to the state directory: the networks whose related countries
+/// the newsroom asks for (docs/08 "Network outages placed by country").
+pub const NETWORK_LOOKUPS_PATH: &str = "spool/lookups/networks.json";
+pub const NETWORK_LOOKUPS_VERSION: u32 = 1;
+/// Most networks asked for at once: the outage view's bound.
+pub const NETWORK_LOOKUPS_MAX: usize = 64;
+
+/// The autonomous system numbers, as digits ("327934"), of the network
+/// outages on air whose related countries the newsroom holds no answer
+/// for, or none younger than its refresh interval.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkLookups {
+    pub version: u32,
+    pub asns: Vec<String>,
+}
+
+impl NetworkLookups {
+    /// The well-formed AS numbers, at most [`NETWORK_LOOKUPS_MAX`];
+    /// anything else in the file is ignored, never requested.
+    #[must_use]
+    pub fn valid_ids(&self) -> Vec<&str> {
+        self.asns
+            .iter()
+            .map(String::as_str)
+            .filter(|id| is_asn(id))
+            .take(NETWORK_LOOKUPS_MAX)
+            .collect()
+    }
+}
+
+/// An AS number as digits: 1 to 10 digits, no leading zero.
+#[must_use]
+pub fn is_asn(s: &str) -> bool {
+    (1..=10).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit()) && !s.starts_with('0')
+}
+
+/// The spool line a lookup of a network's related countries yields:
+/// the countries IODA relates AS `asn` to, as it answered at
+/// `received_at`. An empty list is IODA's answer that it relates the
+/// network to no country. The line starts with its version key, which
+/// tells it from an observation or a sidecar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkCountries {
+    #[expect(
+        clippy::struct_field_names,
+        reason = "the wire key `network_countries_version` leads the line; ingest tells it apart by it"
+    )]
+    pub network_countries_version: u32,
+    pub source_id: String,
+    pub asn: String,
+    pub countries: Vec<crate::publication::NetworkCountry>,
+    pub received_at: String,
+}
+
+pub const NETWORK_COUNTRIES_VERSION: u32 = 1;
+/// The JSON key that tells a network-countries line from the others.
+pub const NETWORK_COUNTRIES_KEY: &str = "network_countries_version";
+/// Most countries one answer may relate a network to: every alpha-2 code.
+pub const NETWORK_COUNTRIES_MAX: usize = 249;
+
+impl NetworkCountries {
+    /// A well-formed line: an AS number, distinct alpha-2 codes, and
+    /// bounded names free of control characters.
+    #[must_use]
+    pub fn valid(&self) -> bool {
+        let codes_ok = self.countries.iter().enumerate().all(|(i, c)| {
+            c.code.len() == 2
+                && c.code.bytes().all(|b| b.is_ascii_uppercase())
+                && self.countries[..i].iter().all(|o| o.code != c.code)
+                && !c.name.trim().is_empty()
+                && c.name.chars().count() <= 200
+                && !c.name.chars().any(char::is_control)
+        });
+        self.network_countries_version == NETWORK_COUNTRIES_VERSION
+            && is_asn(&self.asn)
+            && self.countries.len() <= NETWORK_COUNTRIES_MAX
+            && codes_ok
+    }
+}
+
 /// `CVE-YYYY-NNNN` with 4 to 19 sequence digits, as the KEV schema bounds it.
 #[must_use]
 pub fn is_cve_id(s: &str) -> bool {
@@ -76,5 +160,22 @@ mod tests {
         };
         assert_eq!(file.valid_ids(), ["CVE-2026-145693"]);
         assert_eq!(file.valid_enrich_ids(), ["CVE-2026-80325"]);
+    }
+
+    #[test]
+    fn only_plain_as_numbers_are_requested() {
+        let file = NetworkLookups {
+            version: NETWORK_LOOKUPS_VERSION,
+            asns: vec![
+                "327934".into(),
+                "AS4773".into(),
+                "0".into(),
+                "01".into(),
+                "1/../x".into(),
+                "12345678901".into(),
+                "61317".into(),
+            ],
+        };
+        assert_eq!(file.valid_ids(), ["327934", "61317"]);
     }
 }

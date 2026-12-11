@@ -178,7 +178,8 @@ pub struct TimeWindow {
 
 /// A per-record endpoint the newsroom asks for by id
 /// (`station_contracts::lookups`): `url` holds `{id}` once, in the path or
-/// as the value of its one query parameter. Requests carry no credential
+/// at the end of its last query value (`relatedTo=asn/{id}`), after fixed
+/// plain parameters. Requests carry no credential
 /// and follow no redirect; bodies are spooled under the owning source with
 /// `adapter`. `spacing_seconds` is the least time between two requests to
 /// it, for a provider that rate-limits per window (NVD: 5 in 30 s).
@@ -199,6 +200,9 @@ pub const LOOKUP_ADAPTER_CVE_RECORD: &str = "cve_record";
 /// The enrichment lookups, asked for every card's CVE
 /// (`CveLookups::enrich_ids`).
 pub const LOOKUP_ADAPTERS_ENRICH: [&str; 2] = ["nvd", "osv"];
+/// The lookup of the countries IODA relates a network to, by AS number
+/// (`NetworkLookups::asns`).
+pub const LOOKUP_ADAPTER_NETWORK_COUNTRIES: &str = "ioda_entities";
 /// Longest spacing a lookup may ask for.
 const LOOKUP_SPACING_MAX: u64 = 60;
 
@@ -269,6 +273,32 @@ fn is_media_type(s: &str) -> bool {
     s.len() <= 80 && part(kind) && part(sub)
 }
 
+/// A lookup's query: plain `name=value` pairs, the last ending in `{id}`
+/// after an optional plain prefix (`relatedTo=asn/{id}`), so the id is
+/// only ever a value and never adds a parameter.
+fn lookup_query((_, query): (&str, &str)) -> bool {
+    let plain = |s: &str| {
+        s.len() <= 32
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'/'))
+    };
+    let pairs: Vec<&str> = query.split('&').collect();
+    pairs.iter().enumerate().all(|(i, pair)| {
+        let Some((name, value)) = pair.split_once('=') else {
+            return false;
+        };
+        let value = if i + 1 == pairs.len() {
+            match value.strip_suffix("{id}") {
+                Some(prefix) => prefix,
+                None => return false,
+            }
+        } else {
+            value
+        };
+        is_token(name, 32) && plain(value) && (i + 1 == pairs.len() || !value.is_empty())
+    })
+}
+
 impl Source {
     /// Why the broker will not fetch this source even if it is enabled.
     #[must_use]
@@ -317,7 +347,7 @@ impl Source {
     }
 
     /// The source pointed at its lookup endpoint for `id`, which the
-    /// caller has checked is a CVE id: the lookup's origin, adapter and
+    /// caller has checked is a CVE id or an AS number: the lookup's origin, adapter and
     /// media types, without the source's credential, discovery or redirects.
     #[must_use]
     pub fn lookup_endpoint(&self, id: &str) -> Option<Source> {
@@ -440,16 +470,15 @@ impl Source {
             if origin != l.allowed_origin || sample.origin() != origin {
                 return Err("lookup.url is not on its canonical allowed_origin".into());
             }
-            let query_ok = l.url.split_once('?').is_none_or(|(_, q)| {
-                q.strip_suffix("={id}")
-                    .is_some_and(|name| is_token(name, 32) && !name.contains(['&', '=']))
-            });
-            if l.url.matches("{id}").count() != 1 || !query_ok {
+            if l.url.matches("{id}").count() != 1 || !l.url.split_once('?').is_none_or(lookup_query)
+            {
                 return Err(
-                    "lookup.url must hold {id} once, in its path or as its one query value".into(),
+                    "lookup.url must hold {id} once, in its path or at the end of its last query value"
+                        .into(),
                 );
             }
             let known = l.adapter == LOOKUP_ADAPTER_CVE_RECORD
+                || l.adapter == LOOKUP_ADAPTER_NETWORK_COUNTRIES
                 || LOOKUP_ADAPTERS_ENRICH.contains(&l.adapter.as_str());
             if !known || l.accept.is_empty() || !l.accept.iter().all(|a| is_media_type(a)) {
                 return Err("lookup must name a lookup adapter and media types".into());

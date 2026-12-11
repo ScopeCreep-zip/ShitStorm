@@ -158,6 +158,7 @@ mod tests {
                     measured_by: Some("IODA".into()),
                     window_start_unix: Some(poll - 3600),
                     window_end_unix: Some(poll),
+                    countries: Vec::new(),
                 }],
                 ..Views::default()
             },

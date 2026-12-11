@@ -33,8 +33,8 @@ pub use error::ParseError;
 pub use limits::Limits;
 pub use receipt::Receipt;
 
-/// One spool line: an observation, or a sidecar for the observation
-/// emitted just before it.
+/// One spool line: an observation, a sidecar for the observation
+/// emitted just before it, or the countries a network lookup answered.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(untagged)]
 #[expect(
@@ -44,6 +44,7 @@ pub use receipt::Receipt;
 pub enum Output {
     Observation(Observation),
     Extension(Extension),
+    NetworkCountries(station_contracts::lookups::NetworkCountries),
 }
 
 impl From<Observation> for Output {
@@ -81,6 +82,7 @@ pub const ADAPTERS: &[&str] = &[
     "github_advisory",
     "radar_outages",
     "ioda",
+    "ioda_entities",
     "gdelt",
     "gdelt_gkg",
     "cve_release",
@@ -185,6 +187,7 @@ pub fn parse_into(
         "github_advisory" => adapters::github_advisory::parse(body, receipt, limits, sink),
         "radar_outages" => adapters::radar::parse(body, receipt, limits, sink),
         "ioda" => adapters::ioda::parse(body, receipt, limits, sink),
+        "ioda_entities" => adapters::ioda_entities::parse(body, receipt, sink),
         "gdelt" => adapters::gdelt::parse(body, receipt, limits, sink),
         "gdelt_gkg" => adapters::gdelt_gkg::parse(body, receipt, limits, sink),
         "cve_record" => adapters::cve_release::parse_record(body, receipt, sink),
@@ -208,7 +211,7 @@ pub fn parse_bytes(
         .into_iter()
         .filter_map(|o| match o {
             Output::Observation(o) => Some(o),
-            Output::Extension(_) => None,
+            Output::Extension(_) | Output::NetworkCountries(_) => None,
         })
         .collect())
 }

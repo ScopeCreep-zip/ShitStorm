@@ -2,11 +2,13 @@
 //! `publication/revisions/<revision>.json`, the validated public export
 //! under `export/` and, last, `publication/current.json`.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
 use station_contracts::lookups::{
-    CVE_LOOKUPS_MAX, CVE_LOOKUPS_PATH, CVE_LOOKUPS_VERSION, CveLookups,
+    CVE_LOOKUPS_MAX, CVE_LOOKUPS_PATH, CVE_LOOKUPS_VERSION, CveLookups, NETWORK_LOOKUPS_MAX,
+    NETWORK_LOOKUPS_PATH, NETWORK_LOOKUPS_VERSION, NetworkLookups,
 };
 use station_contracts::publication::{
     PUBLICATION_SCHEMA_VERSION, Publication, PublishedClaim, ScoreUnknown,
@@ -18,7 +20,7 @@ use crate::error::Result;
 pub use crate::export::{EXPORT_CURRENT_PATH, export_projection};
 use crate::export::{ExportInputs, ExportOutcome, write_export};
 use crate::rules;
-use crate::store::Store;
+use crate::store::{NetworkAnswer, Store};
 use crate::util::{atomic_write, sha256_hex};
 
 pub const CURRENT_PATH: &str = "publication/current.json";
@@ -180,8 +182,10 @@ fn publish_when(
     if paused(state) {
         return Ok(PublishOutcome::Paused);
     }
+    let networks = store.load_network_countries(as_of)?;
     let snapshot = Snapshot::new(store.load_observations(as_of)?, as_of)
-        .with_checks(store.load_source_checks(as_of)?);
+        .with_checks(store.load_source_checks(as_of)?)
+        .with_networks(networks.clone());
     let mut prior = store.load_prior()?;
     prior.aired = crate::aired::load(state);
     store.write_station_days(as_of)?;
@@ -213,6 +217,9 @@ fn publish_when(
     if let Err(e) = write_lookups(state, &publication) {
         eprintln!("publish: could not write {CVE_LOOKUPS_PATH}: {e}");
     }
+    if let Err(e) = write_network_lookups(state, &publication, &networks, as_of) {
+        eprintln!("publish: could not write {NETWORK_LOOKUPS_PATH}: {e}");
+    }
     Ok(PublishOutcome::Published(Box::new(publication)))
 }
 
@@ -240,6 +247,46 @@ pub fn write_lookups(state: &Path, publication: &Publication) -> Result<()> {
     };
     atomic_write(
         &state.join(CVE_LOOKUPS_PATH),
+        &serde_json::to_vec(&lookups)?,
+    )?;
+    Ok(())
+}
+
+/// How long IODA's answer on a network's countries stands before it is
+/// asked again. The relation comes from IODA's geolocation of the
+/// network's address space, which its answers do not date; a week keeps a
+/// network that moves within a week of the move at one request a week
+/// (docs/08 "Network outages placed by country").
+pub const NETWORK_COUNTRIES_REFRESH: i64 = 7 * crate::timeutil::DAY;
+
+/// Ask the broker for the countries IODA relates each network outage on
+/// air to, when no answer is held or the held one is older than
+/// [`NETWORK_COUNTRIES_REFRESH`].
+pub fn write_network_lookups(
+    state: &Path,
+    publication: &Publication,
+    held: &BTreeMap<String, NetworkAnswer>,
+    as_of: i64,
+) -> Result<()> {
+    let mut asns: Vec<String> = Vec::new();
+    for item in &publication.views.outages {
+        let Some(asn) = item.entity_code.strip_prefix("AS") else {
+            continue;
+        };
+        let current = held
+            .get(asn)
+            .is_some_and(|a| as_of - a.received_unix < NETWORK_COUNTRIES_REFRESH);
+        if item.entity_type == "network" && !current && !asns.iter().any(|a| a == asn) {
+            asns.push(asn.to_string());
+        }
+    }
+    asns.truncate(NETWORK_LOOKUPS_MAX);
+    let lookups = NetworkLookups {
+        version: NETWORK_LOOKUPS_VERSION,
+        asns,
+    };
+    atomic_write(
+        &state.join(NETWORK_LOOKUPS_PATH),
         &serde_json::to_vec(&lookups)?,
     )?;
     Ok(())

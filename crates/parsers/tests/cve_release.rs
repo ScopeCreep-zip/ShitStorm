@@ -172,7 +172,7 @@ fn cna_cwe_ids_travel_as_a_weaknesses_sidecar_in_record_order() {
                     Facts::Weaknesses { cwes } => Some(cwes),
                     _ => None,
                 },
-                Output::Observation(_) => None,
+                Output::Observation(_) | Output::NetworkCountries(_) => None,
             })
             .collect()
     };

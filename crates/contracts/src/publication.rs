@@ -14,6 +14,7 @@ mod correction;
 mod guidance;
 mod history;
 mod label;
+mod network;
 mod reports;
 mod series;
 mod text_items;
@@ -24,6 +25,7 @@ pub use history::{
     KevRecord, Named, Period, PeriodHistory, RecordUnit, WeekPoint,
 };
 pub use label::vendor_product;
+pub use network::NetworkCountry;
 pub use reports::ProviderReport;
 pub use series::{Freshness, KevDay, KevTrend, SourceHealth};
 pub use text_items::{AdvisoryItem, ConsumerAdvice, NewsItem};
@@ -524,6 +526,9 @@ pub struct OutageItem {
     pub window_start_unix: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window_end_unix: Option<i64>,
+    /// A network's related countries (`network`; empty when unknown).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub countries: Vec<NetworkCountry>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

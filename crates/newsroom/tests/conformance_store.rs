@@ -325,7 +325,7 @@ fn the_database_states_its_version_and_publications_are_immutable() {
     let user_version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(user_version, 6);
+    assert_eq!(user_version, 7);
     let rewrite = conn.execute(
         "UPDATE publications SET body = '{}' WHERE revision = ?1",
         [p.revision.cast_signed()],

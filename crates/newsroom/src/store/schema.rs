@@ -113,6 +113,9 @@ pub(super) const MIGRATIONS: &[&str] = &[
         calc_version INTEGER NOT NULL,
         PRIMARY KEY (day, metric, subject)
      );",
+    // IODA's related countries per network (docs/08 "Network outages
+    // placed by country").
+    super::networks::MIGRATION,
 ];
 
 /// SQLite busy timeout (design sql/001: `busy_timeout = 5000`).

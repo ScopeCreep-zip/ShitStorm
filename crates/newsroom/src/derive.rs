@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use station_contracts::observation::{IncidentState, Payload};
 use station_contracts::publication::{
-    BulletinItem, ConsumerAdvisory, Credit, Freshness, OutageItem, Scope, SourceHealth, Views,
+    BulletinItem, ConsumerAdvisory, Credit, Freshness, NetworkCountry, OutageItem, Scope,
+    SourceHealth, Views,
 };
 
 pub use crate::assess::{gate_current, gate_outlook};
@@ -33,6 +34,8 @@ pub struct Snapshot {
     pub observations: Vec<StoredObservation>,
     /// Per source, the latest provider contact from receipt records.
     pub checks: BTreeMap<String, SourceChecks>,
+    /// Per AS number, the countries IODA relates the network to (`measured`).
+    pub networks: BTreeMap<String, Vec<NetworkCountry>>,
 }
 
 impl Snapshot {
@@ -77,6 +80,7 @@ impl Snapshot {
             as_of,
             observations: rows,
             checks: BTreeMap::new(),
+            networks: BTreeMap::new(),
         }
     }
 
@@ -543,6 +547,7 @@ impl<'a> Deriver<'a> {
                     measured_by: measured.then(|| source.attribution.display_name.clone()),
                     window_start_unix: window.map(|w| w.0),
                     window_end_unix: window.map(|w| w.1),
+                    countries: Vec::new(),
                 },
                 o,
             ));
@@ -622,6 +627,7 @@ pub fn derive(cfg: &Config, snapshot: &Snapshot, prior: &Prior) -> Derived {
     let mut events = rows.events;
 
     let mut outage_rows = d.outage_items();
+    measured::place_networks(&mut outage_rows, &snapshot.networks);
     // A measured signal may sit beside a reported outage on the radar but
     // never creates an event for an audience on its own (02 "Evidence":
     // measurement prompts discovery).

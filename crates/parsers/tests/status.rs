@@ -351,6 +351,7 @@ fn statuspage_component_status_travels_in_a_sidecar() {
                 };
                 pairs.push((obs.record_id.clone(), components));
             }
+            Output::NetworkCountries(_) => panic!("a status page answers no network lookup"),
         }
     }
     let beirut = &pairs.iter().find(|(id, _)| id == "fcxza02y1yhq").unwrap().1;

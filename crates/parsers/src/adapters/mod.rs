@@ -8,6 +8,7 @@ pub mod gdelt;
 pub mod gdelt_gkg;
 pub mod github_advisory;
 pub mod ioda;
+pub mod ioda_entities;
 pub mod kev;
 pub mod nvd;
 pub mod osv;

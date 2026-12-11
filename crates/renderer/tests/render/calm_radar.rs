@@ -79,6 +79,7 @@ fn measured(mut p: Publication) -> Publication {
         measured_by: Some("IODA".into()),
         window_start_unix: None,
         window_end_unix: None,
+        countries: Vec::new(),
     });
     p
 }

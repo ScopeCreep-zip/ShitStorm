@@ -28,6 +28,7 @@ fn outage(code: &str, kind: &str, name: &str, ongoing: bool) -> OutageItem {
         measured_by: None,
         window_start_unix: None,
         window_end_unix: None,
+        countries: Vec::new(),
     }
 }
 

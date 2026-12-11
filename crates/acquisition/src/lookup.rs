@@ -1,19 +1,26 @@
 //! Records fetched by name for the newsroom (`station_contracts::lookups`):
 //! the CVE Program record of each card on air that has none, so its score
 //! is not shown as missing merely because the hourly delta never carried
-//! the CVE, and every card's record from the enrichment sources (NIST NVD,
-//! OSV). The ids come from a file another station identity writes, so
-//! each is checked to be a CVE id before it reaches a URL, and the request
-//! goes only to the origin the owning source's registry entry names.
+//! the CVE, every card's record from the enrichment sources (NIST NVD,
+//! OSV), and the countries IODA relates each network outage on air to.
+//! The ids come from files another station identity writes, so each is
+//! checked to be a CVE id or an AS number before it reaches a URL, and the
+//! request goes only to the origin the owning source's registry entry
+//! names.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use station_contracts::lookups::{CVE_LOOKUPS_PATH, CveLookups};
+use serde::de::DeserializeOwned;
+use station_contracts::lookups::{
+    CVE_LOOKUPS_PATH, CveLookups, NETWORK_LOOKUPS_PATH, NetworkLookups,
+};
 use time::OffsetDateTime;
 
 use crate::broker::{Broker, Outcome, SourceReport};
-use crate::config::{LOOKUP_ADAPTER_CVE_RECORD, LOOKUP_ADAPTERS_ENRICH, Source};
+use crate::config::{
+    LOOKUP_ADAPTER_CVE_RECORD, LOOKUP_ADAPTER_NETWORK_COUNTRIES, LOOKUP_ADAPTERS_ENRICH, Source,
+};
 use crate::cursor::Cursor;
 
 /// Most records requested in one cycle; the rest wait for the next.
@@ -46,42 +53,46 @@ impl Broker {
         if owners.is_empty() {
             return Vec::new();
         }
-        let path = self.state_dir.join(CVE_LOOKUPS_PATH);
-        let wanted: CveLookups = match std::fs::read(&path) {
-            Ok(bytes) => match serde_json::from_slice(&bytes) {
-                Ok(w) => w,
-                Err(e) => {
-                    eprintln!("station-broker: {CVE_LOOKUPS_PATH} is not readable: {e}");
-                    return Vec::new();
-                }
-            },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
-            Err(e) => {
-                eprintln!("station-broker: {CVE_LOOKUPS_PATH}: {}", e.kind());
-                return Vec::new();
-            }
-        };
+        let cves: Option<CveLookups> = self.wanted(CVE_LOOKUPS_PATH);
+        let networks: Option<NetworkLookups> = self.wanted(NETWORK_LOOKUPS_PATH);
         let mut reports = Vec::new();
         for owner in owners {
-            reports.extend(self.lookups_of(owner, &wanted, now));
+            let Some(lookup) = &owner.lookup else {
+                continue;
+            };
+            let ids = if lookup.adapter == LOOKUP_ADAPTER_CVE_RECORD {
+                cves.as_ref().map(CveLookups::valid_ids)
+            } else if LOOKUP_ADAPTERS_ENRICH.contains(&lookup.adapter.as_str()) {
+                cves.as_ref().map(CveLookups::valid_enrich_ids)
+            } else if lookup.adapter == LOOKUP_ADAPTER_NETWORK_COUNTRIES {
+                networks.as_ref().map(NetworkLookups::valid_ids)
+            } else {
+                None
+            };
+            if let Some(ids) = ids {
+                reports.extend(self.lookups_of(owner, &ids, now));
+            }
         }
         reports
     }
 
-    fn lookups_of(
-        &self,
-        owner: &Source,
-        wanted: &CveLookups,
-        now: OffsetDateTime,
-    ) -> Vec<SourceReport> {
+    /// The newsroom's request file at `relative`; `None` when it has
+    /// written none yet, or (logged) when it cannot be read.
+    fn wanted<T: DeserializeOwned>(&self, relative: &str) -> Option<T> {
+        match std::fs::read(self.state_dir.join(relative)) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|e| eprintln!("station-broker: {relative} is not readable: {e}"))
+                .ok(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => {
+                eprintln!("station-broker: {relative}: {}", e.kind());
+                None
+            }
+        }
+    }
+
+    fn lookups_of(&self, owner: &Source, ids: &[&str], now: OffsetDateTime) -> Vec<SourceReport> {
         let Some(lookup) = &owner.lookup else {
-            return Vec::new();
-        };
-        let ids = if lookup.adapter == LOOKUP_ADAPTER_CVE_RECORD {
-            wanted.valid_ids()
-        } else if LOOKUP_ADAPTERS_ENRICH.contains(&lookup.adapter.as_str()) {
-            wanted.valid_enrich_ids()
-        } else {
             return Vec::new();
         };
         let interval = owner.poll_interval();
@@ -108,7 +119,8 @@ impl Broker {
                 )
             };
             let due: Vec<String> = ids
-                .into_iter()
+                .iter()
+                .copied()
                 .filter(|id| {
                     requests
                         .ids

@@ -115,6 +115,7 @@ fn every_body(text: &str, count: usize) -> Vec<PageBody> {
                     measured_by: None,
                     window_start_unix: None,
                     window_end_unix: None,
+                    countries: Vec::new(),
                 })
                 .collect(),
         },

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 use station_contracts::extension::{self, EXTENSION_KEY, EXTENSION_VERSION, Extension, Facts};
+use station_contracts::lookups::{NETWORK_COUNTRIES_KEY, NetworkCountries};
 use station_contracts::observation::{self, Observation, RECEIPT_RECORD_VERSION, ReceiptRecord};
 use station_contracts::spool_file::{self, SpoolFileError};
 
@@ -71,6 +72,13 @@ fn read_line(text: &str) -> std::result::Result<(Observation, bool), String> {
 fn is_sidecar(text: &str) -> bool {
     text.strip_prefix("{\"")
         .and_then(|r| r.strip_prefix(EXTENSION_KEY))
+        .is_some_and(|r| r.starts_with("\":"))
+}
+
+/// A lookup's network-countries line begins `{"network_countries_version":`.
+fn is_network_countries(text: &str) -> bool {
+    text.strip_prefix("{\"")
+        .and_then(|r| r.strip_prefix(NETWORK_COUNTRIES_KEY))
         .is_some_and(|r| r.starts_with("\":"))
 }
 
@@ -146,6 +154,17 @@ pub fn apply_file(store: &mut Store, path: &Path, now_unix: i64) -> Result<FileO
         // The parser writes a sidecar's fields in declaration order, so its
         // line starts with the version key; anything else is read as an
         // observation, which refuses unknown fields.
+        if is_network_countries(text) {
+            let refused = match serde_json::from_str::<NetworkCountries>(text) {
+                Err(e) => format!("network countries: {e}"),
+                Ok(line) => match Store::upsert_network_countries(&tx, &line) {
+                    Ok(()) => continue,
+                    Err(crate::error::Error::Invalid(e)) => e,
+                    Err(e) => return Err(e),
+                },
+            };
+            return Ok(FileOutcome::Rejected(format!("line {line_no}: {refused}")));
+        }
         if is_sidecar(text) {
             let refused = match read_sidecar(text) {
                 Err(e) => e,

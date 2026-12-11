@@ -17,10 +17,12 @@ use crate::timeutil::DAY;
 mod aggregates;
 mod claims;
 mod extensions;
+mod networks;
 mod receipts;
 mod schema;
 
 pub use aggregates::{Held, StationRecord};
+pub use networks::NetworkAnswer;
 use schema::{BUSY_TIMEOUT, MIGRATIONS};
 
 /// One stored observation revision with the times this store saw it.
@@ -534,6 +536,10 @@ impl Store {
             [obs_cutoff],
         )?;
         tx.execute("DELETE FROM receipts WHERE applied_unix < ?1", [obs_cutoff])?;
+        tx.execute(
+            "DELETE FROM network_countries WHERE received_unix < ?1",
+            [obs_cutoff],
+        )?;
         tx.execute(
             "DELETE FROM publication_rejections
              WHERE revision NOT IN (SELECT revision FROM publications)",
