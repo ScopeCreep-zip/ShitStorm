@@ -85,34 +85,26 @@ fn chance(card: &VulnerabilityCard) -> Option<String> {
 }
 
 /// The detail page's EPSS row (docs/08 "Vulnerability board and detail"):
-/// the chance with FIRST's percentile beside it, never the percentile
-/// alone ("31% CHANCE (92ND PCTL)"), and the score's date. The percentile
-/// is cut to a whole number, so 0.9749 reads 97TH: at least that share of
-/// scored CVEs score the same or lower.
-fn epss_row(card: &VulnerabilityCard, today_unix: i64) -> Option<(String, String)> {
+/// the chance with its 30-day horizon, and FIRST's percentile on the right
+/// as the share of scored CVEs ranked at or above it ("31% CHANCE IN 30
+/// DAYS", "TOP 8%"), never the rank without the chance. The percentile is
+/// cut to a whole number before the share is taken, so 0.9749 reads TOP 3%:
+/// the share is never understated.
+fn epss_row(card: &VulnerabilityCard) -> Option<(String, String)> {
     let chance = chance(card)?;
-    let label = match card.epss_percentile.filter(|v| v.is_finite()) {
-        Some(pct) => {
+    let rank = card
+        .epss_percentile
+        .filter(|v| v.is_finite())
+        .map_or_else(String::new, |pct| {
             #[expect(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
                 reason = "clamped to 0..=99 before the cast"
             )]
-            let n = (pct * 100.0).floor().clamp(0.0, 99.0) as u32;
-            let suffix = match (n % 10, n % 100) {
-                (_, 11..=13) | (0 | 4..=9, _) => "TH",
-                (1, _) => "ST",
-                (2, _) => "ND",
-                _ => "RD",
-            };
-            format!("{chance} ({n}{suffix} PCTL)")
-        }
-        None => chance,
-    };
-    let day = card.epss_date.as_ref().map_or_else(String::new, |d| {
-        date(d, today_unix).unwrap_or_else(|| d.clone())
-    });
-    Some((label, day))
+            let below = (pct * 100.0).floor().clamp(0.0, 99.0) as u32;
+            format!("TOP {}%", 100 - below)
+        });
+    Some((format!("{chance} IN 30 DAYS"), rank))
 }
 
 /// The board's severity cell: "CVSS 9.8", "CVSS 10"; `None` without a
@@ -261,7 +253,7 @@ fn measurements(card: &VulnerabilityCard, today_unix: i64) -> Vec<(String, Strin
         rows.push((cvss, by));
     }
     if card.kev_date_added.is_none()
-        && let Some(row) = epss_row(card, today_unix)
+        && let Some(row) = epss_row(card)
     {
         rows.push(row);
     }
@@ -363,23 +355,24 @@ mod tests {
                 .into_iter()
                 .find(|(label, _)| label.contains("CHANCE"))
         };
-        // FIRST's percentile is cut, not rounded: 0.9749 is the 97th.
+        // FIRST's percentile is cut, not rounded: 0.9749 is the top 3%.
         assert_eq!(
             epss(&card(Some(0.9749))),
-            Some(("31% CHANCE (97TH PCTL)".into(), "10 DEC".into()))
+            Some(("31% CHANCE IN 30 DAYS".into(), "TOP 3%".into()))
         );
-        for (pct, form) in [
-            (0.921, "92ND"),
-            (0.111, "11TH"),
-            (0.013, "1ST"),
-            (0.233, "23RD"),
-            (0.99984, "99TH"),
+        for (pct, rank) in [
+            (0.921, "TOP 8%"),
+            (0.111, "TOP 89%"),
+            (0.0, "TOP 100%"),
+            (0.99984, "TOP 1%"),
         ] {
-            let (label, _) = epss(&card(Some(pct))).unwrap();
-            assert!(label.ends_with(&format!("({form} PCTL)")), "{pct}: {label}");
+            assert_eq!(epss(&card(Some(pct))).unwrap().1, rank, "{pct}");
         }
-        // The percentile is never drawn alone; the chance can be.
-        assert_eq!(epss(&card(None)).unwrap().0, "31% CHANCE");
+        // The rank is never drawn alone; the chance can be.
+        assert_eq!(
+            epss(&card(None)),
+            Some(("31% CHANCE IN 30 DAYS".into(), String::new()))
+        );
         // Within the period line: 32 characters with one space between.
         let longest = VulnerabilityCard {
             epss_probability: Some(1.0),
