@@ -1,4 +1,5 @@
-//! History pages (docs/08 "History pages") on the captured publication of
+//! History pages (docs/08 "History pages"), on the history feature's own
+//! turn ("History feature"), on the captured publication of
 //! 10 Dec 2026 (`fixtures/live-briefing.json`, its CISA catalog credit and
 //! 14-day trend), with the history view of `fixtures/history.json`. Its
 //! month table, week deadlines, records and year totals are the report's
@@ -38,15 +39,14 @@ fn publication(periods: &[Period], edit: impl Fn(&mut HistoryView)) -> Publicati
     p
 }
 
-/// The first block after the publication whose feature slot airs trends.
-fn trends_plan(p: &Publication) -> BlockPlan {
+/// The first block after the publication whose feature slot airs history.
+fn history_plan(p: &Publication) -> BlockPlan {
     let design = Design::load(&root()).unwrap();
     let station = Station::load(&root()).unwrap();
     let first = u64::try_from(p.created_unix).unwrap() / 600 + 1;
-    let trends = FeatureMode::Product("trends".into());
     let block = (first..first + 12)
-        .find(|b| station_playout::feature_mode(&design, *b) == trends)
-        .expect("the clock reaches the trends mode");
+        .find(|b| station_playout::feature_mode(&design, *b) == FeatureMode::History)
+        .expect("the clock reaches the history mode");
     let rundown = compile_block(&design, block);
     let mut layout = Layout::new(root()).unwrap();
     let plan = compile(
@@ -100,12 +100,11 @@ fn assert_admitted(plan: &BlockPlan) {
 }
 
 #[test]
-fn each_period_airs_after_the_unchanged_chart_with_the_vendor_table_first() {
+fn each_period_airs_alone_on_its_turn_with_the_vendor_table_first() {
     for period in Period::ALL {
-        let plan = trends_plan(&publication(&[period], |_| {}));
+        let plan = history_plan(&publication(&[period], |_| {}));
         assert_admitted(&plan);
         let pages = trends_pages(&plan);
-        assert!(matches!(pages[0].body, PageBody::Trend { .. }));
         let history: Vec<_> = pages
             .iter()
             .filter_map(|p| match &p.body {
@@ -113,12 +112,14 @@ fn each_period_airs_after_the_unchanged_chart_with_the_vendor_table_first() {
                 _ => None,
             })
             .collect();
+        // The slot is the history pages' alone, not shared with the chart.
+        assert_eq!(history.len(), pages.len(), "{period:?}");
         assert!(history.len() >= 2, "{period:?}: {}", history.len());
         assert!(history.iter().all(|h| h.period == period));
         assert!(matches!(history[0].subject, HistorySubject::Vendors { .. }));
         // The catalog pages credit the catalog; the station page the
         // station alone.
-        for page in &pages[1..] {
+        for page in &pages {
             let station = matches!(&page.body, PageBody::History { page }
                 if matches!(page.subject, HistorySubject::Station { .. }));
             if station {
@@ -157,12 +158,12 @@ fn every_history_subject_passes_admission_with_the_longest_names_and_under_the_s
     for keep in ["deadlines", "records", "chart"] {
         for period in Period::ALL {
             let mut p = publication(&[period], only(keep));
-            let plan = trends_plan(&p);
+            let plan = history_plan(&p);
             assert_admitted(&plan);
             draw_history(&plan, &format!("{}-{keep}", period.noun()));
             // The correction strip leaves six lines.
             p.views.corrections = fixture_correction();
-            let plan = trends_plan(&p);
+            let plan = history_plan(&p);
             assert_admitted(&plan);
             draw_history(&plan, &format!("strip-{}-{keep}", period.noun()));
         }
@@ -181,7 +182,7 @@ fn fixture_correction() -> Vec<station_contracts::publication::CorrectionItem> {
 
 #[test]
 fn the_station_record_says_when_it_begins_and_how_much_is_recorded() {
-    let plan = trends_plan(&publication(&[Period::Week], |v| {
+    let plan = history_plan(&publication(&[Period::Week], |v| {
         for h in &mut v.periods {
             h.due.total = 0;
         }
@@ -206,7 +207,7 @@ fn the_station_record_says_when_it_begins_and_how_much_is_recorded() {
     draw_history(&plan, "station-begin");
 
     // Three days recorded of seven: the time held, the gap apart, no prior.
-    let recorded = trends_plan(&publication(&[Period::Week], |v| {
+    let recorded = history_plan(&publication(&[Period::Week], |v| {
         for h in &mut v.periods {
             h.due.total = 0;
             h.conditions.recorded_days = 3;

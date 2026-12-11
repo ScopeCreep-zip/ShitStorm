@@ -81,6 +81,10 @@
   "feature_rotation": [
     "media",
     "trends",
+    {
+      "mode": "history",
+      "station_addition": "docs/08 History feature"
+    },
     "regional",
     "education",
     "strategic"

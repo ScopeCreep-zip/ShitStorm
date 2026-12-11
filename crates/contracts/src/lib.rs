@@ -32,6 +32,11 @@ pub const TRANSMISSION_PATH: &str = "production/transmission-profile.json";
 /// product of its own (see `design/PacketWeather-v0.21/04-production.md`, 04:106).
 pub const STRATEGIC_MODE: &str = "strategic";
 
+/// The station's history feature mode (docs/08 "History feature"): the
+/// history pages of `trends` on a turn of their own, like the strategic
+/// outlook a mode of the feature slot rather than a product.
+pub const HISTORY_MODE: &str = "history";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Fallback {
@@ -96,10 +101,43 @@ pub struct Flavor {
     pub block_seconds: u32,
     pub block_start_minutes: Vec<u32>,
     pub slots: Vec<Slot>,
+    /// The rotation's mode names in clock order. A station addition is an
+    /// object naming its docs/08 decision (`{"mode": "history",
+    /// "station_addition": "..."}`), so the package verifier, which
+    /// asserts the design's five modes, can leave it out.
+    #[serde(deserialize_with = "rotation_modes")]
     pub feature_rotation: Vec<String>,
     pub briefing_parts_seconds: Vec<u32>,
     #[serde(default)]
     pub feature_mode_note: Option<String>,
+}
+
+/// A feature-rotation entry: the design's bare mode name, or a station
+/// addition with the decision that records it.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RotationEntry {
+    Design(String),
+    Station(StationMode),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StationMode {
+    mode: String,
+    /// Required, so an addition without its docs/08 decision fails to load.
+    #[serde(rename = "station_addition")]
+    _decision: String,
+}
+
+fn rotation_modes<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    let entries = Vec::<RotationEntry>::deserialize(d)?;
+    Ok(entries
+        .into_iter()
+        .map(|e| match e {
+            RotationEntry::Design(mode) | RotationEntry::Station(StationMode { mode, .. }) => mode,
+        })
+        .collect())
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -314,7 +352,8 @@ impl Design {
             }
         }
 
-        // Feature rotation entries are catalog products or the strategic mode.
+        // Feature rotation entries are catalog products or the strategic or
+        // history mode.
         if flavor.feature_rotation.is_empty() {
             problems.push("feature_rotation is empty".to_string());
         }
@@ -326,7 +365,8 @@ impl Design {
             if !seen_modes.insert(mode.as_str()) {
                 problems.push(format!("feature mode `{mode}` is listed twice"));
             }
-            if mode != STRATEGIC_MODE && !by_id.contains_key(mode.as_str()) {
+            if mode != STRATEGIC_MODE && mode != HISTORY_MODE && !by_id.contains_key(mode.as_str())
+            {
                 problems.push(format!("feature mode `{mode}` is not a catalog product"));
             } else if slotted.contains(mode.as_str()) {
                 problems.push(format!("feature mode `{mode}` already has its own slot"));

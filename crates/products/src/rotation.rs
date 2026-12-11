@@ -11,7 +11,10 @@
 
 use std::collections::HashMap;
 
+use station_contracts::HISTORY_MODE;
 use station_contracts::scene::{AiredPage, BlockPlan};
+
+use crate::history::PERIOD_KEY_PREFIX;
 
 /// Routine cooldown: a record does not repeat within this many seconds
 /// unless nothing else is eligible.
@@ -58,7 +61,8 @@ impl AiredHistory {
                     self.record(id, page.start_unix);
                 }
                 if page.scene_fallback.is_none() {
-                    self.record_product(&page.product_id, page.start_unix);
+                    let product = product_key(&page.product_id, &page.evidence_ids);
+                    self.record_product(product, page.start_unix);
                 }
             }
         }
@@ -74,10 +78,25 @@ impl AiredHistory {
                     self.record(id, unix);
                 }
                 if scene.fallback.is_none() {
-                    self.record_product(&scene.product_id, unix);
+                    self.record_product(product_key(&scene.product_id, &page.evidence_ids), unix);
                 }
             }
         }
+    }
+}
+
+/// The product key a page airs under: a history page (it carries a period
+/// key) under the history feature mode, though it airs as `trends`, so the
+/// feature rotation tells the history turn from the chart's (docs/08
+/// "History feature").
+fn product_key<'a>(product_id: &'a str, evidence_ids: &[String]) -> &'a str {
+    if evidence_ids
+        .iter()
+        .any(|id| id.starts_with(PERIOD_KEY_PREFIX))
+    {
+        HISTORY_MODE
+    } else {
+        product_id
     }
 }
 

@@ -252,21 +252,43 @@ impl Compiler<'_> {
             let mut needs = self.needs(info, &drafts);
             let slot = end.saturating_sub(start);
             // Leading forecast pages leave room for the product's lead page
-            // (the first that is not a forecast) and the whole conditions board (its audiences do not rotate
-            // to a later block as records do): while they push one of those
-            // off the slot, the last forecast line is refused (docs/08
-            // "Local Forecast by axis").
+            // (the first that is not a forecast) and the whole conditions
+            // board (its audiences do not rotate to a later block as
+            // records do): while they push one of those off the slot,
+            // forecast lines are refused in turn (docs/08 "Local Forecast
+            // by axis", "Every forecast line airs"). One page of due lines
+            // holds its time when the lead page and the board at its
+            // shortest still fit beside it.
             let lead =
                 |d: &Draft| is_forecast(d) || matches!(d.body, PageBody::ExtendedForecast { .. });
             if let Some(own) = drafts.iter().position(|d| !lead(d))
-                && let Some(last) = drafts[..own].iter().rposition(is_forecast)
+                && drafts[..own].iter().any(is_forecast)
             {
                 let board = board_pages(&drafts, own);
+                let before = needs[..own].iter().sum::<u64>();
                 // The whole board, not only the pages that fit: a board
                 // page pushed off the slot is an audience off the air.
                 let kept = needs[own..=own + board].iter().sum::<u64>();
-                if needs[..own].iter().sum::<u64>() + kept > slot {
-                    self.refuse_last_line(info, &mut drafts, last);
+                // Board pages share down to the minimum page time
+                // (`share_board`); a record page does not.
+                let floor = self.min_frames(info.product_id);
+                let shortest = (own..=own + board)
+                    .map(|i| match drafts[i].body {
+                        PageBody::Conditions { .. } => floor,
+                        _ if i == own => needs[i],
+                        _ => 0,
+                    })
+                    .sum::<u64>();
+                // An Extended Forecast still here is due: it and its
+                // board come first (`yield_extended`).
+                let extended = drafts[..own]
+                    .iter()
+                    .any(|d| matches!(d.body, PageBody::ExtendedForecast { .. }));
+                let hold = !extended && before + shortest.min(kept) <= slot;
+                if before + kept > slot
+                    && (self.yield_extended(info, &mut drafts, own)
+                        || self.yield_line(info, &mut drafts, own, hold))
+                {
                     continue;
                 }
             }
@@ -405,7 +427,7 @@ impl Compiler<'_> {
                 let (a, b) = lines.split_at(cut);
                 Some((
                     self.forecast_draft(draft, a, forecast),
-                    self.forecast_draft(draft, b, forecast),
+                    self.forecast_draft(draft, b, &crate::pack::without_banner(forecast)),
                 ))
             }
             PageBody::Ident { .. }

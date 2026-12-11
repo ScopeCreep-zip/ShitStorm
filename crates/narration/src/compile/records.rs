@@ -264,8 +264,15 @@ pub(super) fn trend_units(ctx: &mut Ctx<'_>, page: &Page, trend: &KevTrend) {
     }
 }
 
-pub(super) fn up_next_units(ctx: &mut Ctx<'_>, entries: &[UpNextEntry]) {
-    for (e, id) in entries.iter().zip(["up-next.first", "up-next.then"]) {
+/// The first two rows of an up-next page; a continuation page's rows
+/// follow on from the first page's, so neither is said as "first".
+pub(super) fn up_next_units(ctx: &mut Ctx<'_>, index: usize, entries: &[UpNextEntry]) {
+    let ids = if index == 0 {
+        ["up-next.first", "up-next.then"]
+    } else {
+        ["up-next.then", "up-next.then"]
+    };
+    for (e, id) in entries.iter().zip(ids) {
         if let Some(title) = ctx.closing_text(&e.title, NAME_CHARS) {
             ctx.say_one(Class::Lead, id, vec![("title", title)]);
         }

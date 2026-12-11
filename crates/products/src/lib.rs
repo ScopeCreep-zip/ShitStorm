@@ -135,6 +135,7 @@ pub fn compile_with_history(
         strip: false,
         feature: None,
         next_feature: None,
+        next_period: None,
         air_from_frame: elapsed.saturating_mul(fps).min(rundown.frames),
         rejected: Vec::new(),
     };
@@ -218,8 +219,9 @@ pub fn check_plan(plan: &BlockPlan, rundown: &Rundown) -> Result<(), Vec<String>
     }
 }
 
-/// Slots Up next leaves out.
-const NOT_PROGRAMMES: [&str; 2] = ["station-id", "continuity"];
+/// On-air titles the station gives catalog products, by product id
+/// (docs/08 "Hints and tips"); `products.json` keeps the design's.
+const ON_AIR_TITLES: [(&str, &str); 1] = [("continuity", "Hints and tips")];
 
 struct Compiler<'a> {
     design: &'a Design,
@@ -237,9 +239,11 @@ struct Compiler<'a> {
     presenter: &'a mut dyn Presenter,
     /// A correction or alert strip (z80) is over routine pages this block.
     strip: bool,
-    /// The feature mode chosen for this block and the one expected next.
+    /// The feature mode chosen for this block and the one expected next,
+    /// with the period a history airing next would show.
     feature: Option<FeatureMode>,
     next_feature: Option<FeatureMode>,
+    next_period: Option<station_contracts::publication::Period>,
     /// First block frame at or after `now_unix`.
     air_from_frame: u64,
     /// Pages the presenter refused, for the playout log.
@@ -256,6 +260,9 @@ enum Built {
 
 impl Compiler<'_> {
     fn title(&self, product_id: &str) -> String {
+        if let Some((_, title)) = ON_AIR_TITLES.iter().find(|(id, _)| *id == product_id) {
+            return (*title).to_string();
+        }
         self.design
             .product(product_id)
             .map_or_else(|| product_id.to_string(), |p| p.title.clone())
@@ -323,8 +330,9 @@ impl Compiler<'_> {
         drafts
     }
 
-    /// The title shown for a cue: the feature slot's chosen mode, for this
-    /// block or the next.
+    /// What Up next calls a cue: the feature slot by the mode it airs, for
+    /// this block or the next; the station ID by the station's name, as
+    /// its page is titled.
     fn cue_title(&self, cue: &Cue, next_block: bool) -> String {
         let mode = if next_block {
             self.next_feature.as_ref()
@@ -332,34 +340,34 @@ impl Compiler<'_> {
             self.feature.as_ref()
         };
         match (cue.product_id.as_str(), mode) {
-            ("feature", Some(mode)) => self.feature_title(mode),
+            ("feature", Some(mode)) => {
+                self.feature_listing(mode, next_block.then_some(self.next_period).flatten())
+            }
+            ("station-id", _) => self.station.name.clone(),
             _ => self.title(&cue.product_id),
         }
     }
 
-    /// What follows `cue`, read from the rundown itself. The clock repeats
-    /// every block, so entries past the end come from the next block.
+    /// Every slot after `cue` to the end of the block, then every slot of
+    /// the next block but its own Up next, read from the rundown the
+    /// station airs; tiling continues the rows onto a second page when
+    /// one does not hold them (docs/08 "Up next lists everything").
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "Up-next offsets cover at most the validated 600-second broadcast block"
+        reason = "Up-next offsets cover at most two validated 600-second broadcast blocks"
     )]
     fn up_next(&self, cue: &Cue) -> Draft {
-        // The station ID and continuity slots are the station's own
-        // interstitials, not programmes a viewer tunes in for.
-        let listed = |c: &&Cue| !NOT_PROGRAMMES.contains(&c.product_id.as_str());
         let later = self
             .rundown
             .cues
             .iter()
-            .filter(listed)
             .filter(|c| c.start_frame > cue.start_frame)
             .map(|c| (self.cue_title(c, false), c.start_frame - cue.start_frame));
-        let wrapped = self
+        let next_block = self
             .rundown
             .cues
             .iter()
-            .filter(listed)
-            .filter(|c| c.start_frame <= cue.start_frame)
+            .filter(|c| c.product_id != cue.product_id)
             .map(|c| {
                 (
                     self.cue_title(c, true),
@@ -367,8 +375,7 @@ impl Compiler<'_> {
                 )
             });
         let entries = later
-            .chain(wrapped)
-            .take(LIMITS.up_next_entries)
+            .chain(next_block)
             .map(|(title, frames)| UpNextEntry {
                 title,
                 starts_in_seconds: (frames / self.fps) as u32,
@@ -494,9 +501,15 @@ impl Compiler<'_> {
             "continuity" => return self.continuity(cue),
             "feature" => {
                 let mode = self.feature.clone();
-                if let Some(FeatureMode::Product(id)) = &mode {
-                    // The feature slot airs a concrete catalog product.
-                    product_id.clone_from(id);
+                // The feature slot airs a concrete catalog product; the
+                // history pages are pages of `trends`.
+                let aired = match &mode {
+                    Some(FeatureMode::Product(id)) => Some(id.as_str()),
+                    Some(FeatureMode::History) => Some("trends"),
+                    _ => None,
+                };
+                if let Some(id) = aired {
+                    product_id = id.to_string();
                     if let Some(product) = self.design.product(id) {
                         template.clone_from(&product.template);
                     }

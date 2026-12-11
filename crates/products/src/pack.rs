@@ -1,19 +1,72 @@
 //! Local Forecast pages packed to the renderer's budget, and forecast
 //! lines that cannot air refused by name (docs/08 "Local Forecast by
 //! axis"): a forecast line is never dropped without a `RejectedPage`.
+//! Lines without time take turns (docs/08 "Every forecast line airs").
 //! A patch board is packed the same way, onto continuation pages each as
 //! full as the table holds (docs/08 "Names, not counts").
 
 use station_contracts::publication::PatchItem;
-use station_contracts::scene::{ForecastLine, LocalForecast, Page, PageBody, RejectedPage};
+use station_contracts::scene::{
+    ForecastAlert, ForecastLine, LocalForecast, Page, PageBody, RejectedPage,
+};
 
 use crate::sourced::{Credits, Sourced};
 use crate::tile::SceneInfo;
 use crate::views::{forecast_credits, forecast_part, lines_of};
 use crate::{Compiler, Draft};
 
+/// A forecast line not aired for this long is due: one page of due lines
+/// holds its time ahead of the product's board. With the pages a slot
+/// can give, every line then airs within the hour.
+pub(crate) const LINE_DUE_SECONDS: i64 = 30 * 60;
+
+/// The rotation key the Extended Forecast airs under.
+pub(crate) const EXTENDED_KEY: &str = "extended-forecast";
+
+/// The reason a forecast line waits for a later block.
+const NO_TIME: &str = "no time in the slot before the product's own pages";
+
 pub(crate) fn is_forecast(draft: &Draft) -> bool {
     matches!(draft.body, PageBody::LocalForecast { .. })
+}
+
+/// The rotation key of a forecast line, logged with the pages that show
+/// it: its sentence, so a line that changes is a new line.
+pub(crate) fn line_key(line: &ForecastLine) -> String {
+    format!("forecast-line:{}", line.text)
+}
+
+/// `forecast` without its banner: the banner opens the first page only, as
+/// the watch statement opened the R08 text it was part of.
+pub(crate) fn without_banner(forecast: &LocalForecast) -> LocalForecast {
+    LocalForecast {
+        alert: None,
+        ..forecast.clone()
+    }
+}
+
+/// The forecast drafts among `drafts` as one forecast: periods in order,
+/// one with the label of the period before it joined to it, the first
+/// banner kept.
+fn merged(drafts: &[Draft]) -> LocalForecast {
+    let mut out = LocalForecast::default();
+    for draft in drafts {
+        let PageBody::LocalForecast { forecast } = &draft.body else {
+            continue;
+        };
+        if out.alert.is_none() {
+            out.alert.clone_from(&forecast.alert);
+        }
+        for period in &forecast.periods {
+            match out.periods.last_mut() {
+                Some(last) if last.label == period.label => {
+                    last.lines.extend(period.lines.iter().cloned());
+                }
+                _ => out.periods.push(period.clone()),
+            }
+        }
+    }
+    out
 }
 
 impl Compiler<'_> {
@@ -102,25 +155,61 @@ impl Compiler<'_> {
                 continue;
             };
             let lines = lines_of(forecast);
+            // The banner opens the first page only.
+            let mut source = forecast.clone();
             let mut from = 0;
             while from < lines.len() {
                 let rest = &lines[from..];
                 let taken = self.longest_fit(rest.len(), |c, k| {
-                    let page = c.forecast_draft(&draft, &rest[..k], forecast);
+                    let page = c.forecast_draft(&draft, &rest[..k], &source);
                     c.check_alone(info, &page).is_ok()
                 });
-                if taken == 0 {
-                    let page = self.forecast_draft(&draft, &rest[..1], forecast);
+                if taken == 0
+                    && let Some(alert) = source.alert.take()
+                {
+                    // No line fits beside the banner: it opens a page alone.
+                    self.banner_alone(info, &draft, &source, alert, &mut out);
+                } else if taken == 0 {
+                    let page = self.forecast_draft(&draft, &rest[..1], &source);
                     let reasons = self.check_alone(info, &page).err().unwrap_or_default();
                     self.refuse_line(info, rest[0].1, reasons);
                     from += 1;
                 } else {
-                    out.push(self.forecast_draft(&draft, &rest[..taken], forecast));
+                    out.push(self.forecast_draft(&draft, &rest[..taken], &source));
+                    source.alert = None;
                     from += taken;
                 }
             }
         }
         out
+    }
+
+    /// The banner as a page of its own, or refused by name when even that
+    /// cannot be shown.
+    fn banner_alone(
+        &mut self,
+        info: SceneInfo<'_>,
+        draft: &Draft,
+        source: &LocalForecast,
+        alert: ForecastAlert,
+        out: &mut Vec<Draft>,
+    ) {
+        let banner = LocalForecast {
+            alert: Some(alert.clone()),
+            ..source.clone()
+        };
+        let page = self.forecast_draft(draft, &[], &banner);
+        match self.check_alone(info, &page) {
+            Ok(()) => out.push(page),
+            Err(reasons) => {
+                self.rejected.push(RejectedPage {
+                    product_id: info.product_id.to_string(),
+                    title: format!("Local Forecast: {}", alert.text),
+                    evidence_ids: alert.evidence_ids,
+                    reasons,
+                });
+            }
+        }
     }
 
     fn refuse_line(&mut self, info: SceneInfo<'_>, line: &ForecastLine, reasons: Vec<String>) {
@@ -132,28 +221,100 @@ impl Compiler<'_> {
         });
     }
 
-    /// Refuse the last line of forecast draft `index` for want of time
-    /// before the product's own pages; the draft goes when it is empty.
-    pub(crate) fn refuse_last_line(
+    /// Hold the Extended Forecast among `drafts[..own]` for a later block
+    /// when it aired within `LINE_DUE_SECONDS` and a Local Forecast line
+    /// is due; `false` when it stays. Beside the Extended Forecast the
+    /// patch board keeps every product due on a day it marks ("Names, not
+    /// counts"), which leaves no page for the forecast, so the two take
+    /// turns: a due Extended Forecast airs with its board and the lines
+    /// yield, otherwise due lines take its time.
+    pub(crate) fn yield_extended(
         &mut self,
         info: SceneInfo<'_>,
         drafts: &mut Vec<Draft>,
-        index: usize,
-    ) {
-        let draft = drafts.remove(index);
-        let PageBody::LocalForecast { forecast } = &draft.body else {
-            drafts.insert(index, draft);
-            return;
+        own: usize,
+    ) -> bool {
+        let Some(at) =
+            (0..own).find(|&i| matches!(drafts[i].body, PageBody::ExtendedForecast { .. }))
+        else {
+            return false;
         };
-        let lines = lines_of(forecast);
-        let Some((last, kept)) = lines.split_last() else {
-            return;
+        let due = |key: &str| {
+            self.history
+                .last_aired(key)
+                .is_none_or(|t| self.air_unix - t >= LINE_DUE_SECONDS)
         };
-        let reason = "no time in the slot before the product's own pages".to_string();
-        self.refuse_line(info, last.1, vec![reason]);
-        if !kept.is_empty() {
-            drafts.insert(index, self.forecast_draft(&draft, kept, forecast));
+        let line_due = drafts[..own].iter().any(|d| match &d.body {
+            PageBody::LocalForecast { forecast } => {
+                lines_of(forecast).iter().any(|(_, l)| due(&line_key(l)))
+            }
+            _ => false,
+        });
+        if due(EXTENDED_KEY) || !line_due {
+            return false;
         }
+        let draft = drafts.remove(at);
+        self.rejected.push(RejectedPage {
+            product_id: info.product_id.to_string(),
+            title: draft.title,
+            evidence_ids: draft.credits.evidence,
+            reasons: vec!["waits: due Local Forecast lines take its turn".to_string()],
+        });
+        true
+    }
+
+    /// Refuse one line of the forecast pages among `drafts[..own]` for
+    /// want of time before the product's own pages, and pack the rest
+    /// again; `false` when nothing was refused. The line refused is the
+    /// one aired most recently, never-aired lines last and ties going to
+    /// the later line, so the lines take turns where the same tail used
+    /// to wait every block. With `hold`, one page of lines that are all
+    /// due (`LINE_DUE_SECONDS`), and the banner opening it, keep their
+    /// time ahead of the board.
+    pub(crate) fn yield_line(
+        &mut self,
+        info: SceneInfo<'_>,
+        drafts: &mut Vec<Draft>,
+        own: usize,
+        hold: bool,
+    ) -> bool {
+        let pages: Vec<usize> = (0..own).filter(|&i| is_forecast(&drafts[i])).collect();
+        let (Some(&first), Some(&last)) = (pages.first(), pages.last()) else {
+            return false;
+        };
+        let forecast = merged(&drafts[first..=last]);
+        let lines = lines_of(&forecast);
+        let aired = |line: &ForecastLine| self.history.last_aired(&line_key(line));
+        let due =
+            |line: &ForecastLine| aired(line).is_none_or(|t| self.air_unix - t >= LINE_DUE_SECONDS);
+        // A banner that fits beside no line opens a page of its own, which
+        // holds no line.
+        let line_pages = pages
+            .iter()
+            .filter(|&&i| matches!(&drafts[i].body, PageBody::LocalForecast { forecast } if !forecast.periods.is_empty()))
+            .count();
+        if hold && line_pages == 1 && lines.iter().all(|(_, line)| due(line)) {
+            return false;
+        }
+        let Some(victim) = (0..lines.len()).max_by_key(|&i| (aired(lines[i].1), i)) else {
+            return false;
+        };
+        let line = lines[victim].1.clone();
+        let kept: Vec<_> = lines
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != victim)
+            .map(|(_, l)| *l)
+            .collect();
+        let rest = if kept.is_empty() {
+            Vec::new()
+        } else {
+            let draft = self.forecast_draft(&drafts[first], &kept, &forecast);
+            self.pack(info, vec![draft])
+        };
+        drafts.splice(first..=last, rest);
+        self.refuse_line(info, &line, vec![NO_TIME.to_string()]);
+        true
     }
 
     /// Refuse every line of the forecast drafts, and every conditions

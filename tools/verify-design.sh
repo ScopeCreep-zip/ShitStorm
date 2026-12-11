@@ -30,18 +30,21 @@ cp "$spec"/config/release-gates.json "$spec"/config/rights-policy.json "$work"/c
 cp -R "$spec"/references "$spec"/tools "$spec"/fixtures "$work"/
 # Downloaded media is not part of the design contract.
 rm -rf "$work"/production/music/tracks "$work"/production/narration/voices
-# The package verifier checks the design's 48 candidate sources and 14
-# music candidates; the station's own additions (`station_addition`,
-# docs/08 "Unmonitored audiences" and "Music library") leave its copies of
-# the registry and the music catalog.
+# The package verifier checks the design's 48 candidate sources, 14
+# music candidates and five feature modes; the station's own additions
+# (`station_addition`, docs/08 "Unmonitored audiences", "Music library"
+# and "History feature") leave its copies of the registry, the music
+# catalog and the clock.
 python3 -I - "$work" <<'PY'
 import json, os, sys
 for rel, key in (("intelligence/source-registry.json", "sources"),
-                 ("production/music/catalog.json", "tracks")):
+                 ("production/music/catalog.json", "tracks"),
+                 ("production/flavors.json", "feature_rotation")):
     path = os.path.join(sys.argv[1], rel)
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
-    doc[key] = [e for e in doc[key] if "station_addition" not in e]
+    doc[key] = [e for e in doc[key]
+                if not (isinstance(e, dict) and "station_addition" in e)]
     with open(path, "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=2, ensure_ascii=False)
 PY

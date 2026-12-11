@@ -159,8 +159,10 @@ fn plan_at_none(block: u64) -> BlockPlan {
 
 fn feature_block(mode: &str) -> u64 {
     let design = design();
-    (BLOCK..BLOCK + 5)
-        .find(|b| design.flavor.feature_rotation[usize::try_from(b % 5).unwrap()] == mode)
+    (BLOCK..BLOCK + 6)
+        .find(|b| {
+            station_playout::feature_mode(&design, *b) == station_playout::FeatureMode::named(mode)
+        })
         .unwrap()
 }
 

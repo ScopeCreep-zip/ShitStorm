@@ -26,6 +26,9 @@ pub struct Checks {
     pub seen: Vec<(String, String, usize)>,
 }
 
+/// Up next's rows a page in the renderer (`pages/mod.rs`).
+pub const UP_NEXT_ROWS: usize = 6;
+
 pub fn items_on(body: &PageBody) -> usize {
     item_count(body).0.max(1)
 }
@@ -38,6 +41,10 @@ impl Presenter for Checks {
             .push((page.product_id.to_string(), p.title.clone(), items));
         if self.max_items.is_some_and(|max| items > max) {
             return Err(vec![format!("{items} items")]);
+        }
+        // The renderer draws six up-next rows a page.
+        if matches!(&p.body, PageBody::UpNext { entries } if entries.len() > UP_NEXT_ROWS) {
+            return Err(vec![format!("{items} rows")]);
         }
         if let Some(text) = &self.refuse_text
             && format!("{:?}", p.body).contains(text.as_str())
@@ -361,7 +368,7 @@ pub fn item_count(body: &PageBody) -> (usize, usize) {
         PageBody::ConsumerAdvisories { items } => (items.len(), LIMITS.advisories),
         PageBody::News { items } => (items.len(), LIMITS.headlines),
         PageBody::Media { items } => (items.len(), LIMITS.media_rows),
-        PageBody::UpNext { entries } => (entries.len(), LIMITS.up_next_entries),
+        PageBody::UpNext { entries } => (entries.len(), UP_NEXT_ROWS),
         PageBody::SourceStatus { sources, .. } => (sources.len(), LIMITS.source_rows),
         _ => (0, 0),
     }

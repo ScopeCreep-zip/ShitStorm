@@ -7,7 +7,7 @@
 //! the hour, so block boundaries fall on :00, :10, :20 and so on in UTC.
 
 use serde::Serialize;
-use station_contracts::{Design, Fallback, STRATEGIC_MODE};
+use station_contracts::{Design, Fallback, HISTORY_MODE, STRATEGIC_MODE};
 
 const NANOS_PER_SECOND: u64 = 1_000_000_000;
 
@@ -56,6 +56,20 @@ fn wrapping_pts_ns(index: u64, rate: u32) -> u64 {
 pub enum FeatureMode {
     Product(String),
     Strategic,
+    /// The history pages of `trends` (docs/08 "History feature").
+    History,
+}
+
+impl FeatureMode {
+    /// The mode a `feature_rotation` entry names.
+    #[must_use]
+    pub fn named(name: &str) -> Self {
+        match name {
+            STRATEGIC_MODE => Self::Strategic,
+            HISTORY_MODE => Self::History,
+            product => Self::Product(product.to_string()),
+        }
+    }
 }
 
 /// One scheduled slot. Frame and sample ranges are half-open and relative to
@@ -107,12 +121,7 @@ pub fn feature_mode(design: &Design, block_index: u64) -> FeatureMode {
         clippy::cast_possible_truncation,
         reason = "The remainder is smaller than the rotation length, which is a usize"
     )]
-    let mode = &rotation[(block_index % rotation.len() as u64) as usize];
-    if mode == STRATEGIC_MODE {
-        FeatureMode::Strategic
-    } else {
-        FeatureMode::Product(mode.clone())
-    }
+    FeatureMode::named(&rotation[(block_index % rotation.len() as u64) as usize])
 }
 
 /// Compile the rundown for one block. The design must already be validated.
@@ -238,16 +247,25 @@ mod tests {
     }
 
     #[test]
-    fn feature_rotation_cycles_through_every_mode() {
+    fn every_feature_mode_airs_once_an_hour_at_the_same_minute() {
+        // Six modes for the six blocks of an hour (docs/08 "History
+        // feature"); block 0 starts on the hour.
         let design = design();
-        let modes: Vec<_> = (0..5).map(|b| feature_mode(&design, b)).collect();
-        assert_eq!(modes.len(), 5);
-        assert!(modes.contains(&FeatureMode::Strategic));
-        assert!(modes.contains(&FeatureMode::Product("media".into())));
-        assert_eq!(feature_mode(&design, 0), feature_mode(&design, 5));
-        for pair in modes.windows(2) {
-            assert_ne!(pair[0], pair[1]);
-        }
+        let hour: Vec<_> = (0..6).map(|b| feature_mode(&design, b)).collect();
+        assert_eq!(
+            hour,
+            [
+                FeatureMode::Product("media".into()),
+                FeatureMode::Product("trends".into()),
+                FeatureMode::History,
+                FeatureMode::Product("regional".into()),
+                FeatureMode::Product("education".into()),
+                FeatureMode::Strategic,
+            ]
+        );
+        // An hour later, at :20, the history turn again.
+        let block = block_index_at(&design, 3600 * 1000 + 20 * 60);
+        assert_eq!(feature_mode(&design, block), FeatureMode::History);
     }
 
     #[test]

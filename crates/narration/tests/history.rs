@@ -78,8 +78,9 @@ fn a_period_is_introduced_once_said_in_order_and_closed_as_retrospective() {
     ]);
     assert_eq!(
         text,
+        // The history feature's own turn opens with its period, not the
+        // chart's "weekly cyber trends" (docs/08 "History feature").
         [
-            "Now, your weekly cyber trends.",
             "Now, a look back at the past month.",
             "CISA logged 48 new known exploited listings over the last 30 days.",
             "Mitel led with 5, then Microsoft with 4.",
@@ -111,7 +112,7 @@ fn the_station_record_is_the_stations_own_and_says_when_it_began() {
     };
     let begin = spoken(vec![(station(0, Vec::new()), &[])]);
     assert_eq!(
-        &begin[2..],
+        &begin[1..],
         [
             "Station records begin on December 10, 2026.",
             "This is a record of the past, not a prediction.",
@@ -129,7 +130,7 @@ fn the_station_record_is_the_stations_own_and_says_when_it_began() {
     ];
     let recorded = spoken(vec![(station(3, held), &[])]);
     assert_eq!(
-        recorded[2],
+        recorded[1],
         "PacketWeather's own record: over the last 3 days, consumers spent 2.1 days at no new reports."
     );
 }

@@ -422,7 +422,9 @@ fn intro_id(scene: &Scene, index: usize) -> Option<String> {
     // A forecast page leading its scene has its own introduction in place
     // of the product's.
     match &page.body {
-        PageBody::Ident { .. } => None,
+        // The history feature's pages introduce their period instead
+        // (`history::history_units`).
+        PageBody::Ident { .. } | PageBody::History { .. } => None,
         PageBody::LocalForecast { .. } if index == 0 => Some("conditions.local_forecast".into()),
         PageBody::ExtendedForecast { .. } if index == 0 => Some("patch.extended_forecast".into()),
         _ if index == 0 => Some(format!("{}.intro", scene.product_id)),
@@ -475,7 +477,7 @@ fn page_units(ctx: &mut Ctx<'_>, scene: &Scene, index: usize) {
                 ctx.say_one(Class::Lead, "education.tip", vec![("text", t)]);
             }
         }
-        PageBody::UpNext { entries } => records::up_next_units(ctx, entries),
+        PageBody::UpNext { entries } => records::up_next_units(ctx, index, entries),
         PageBody::SourceStatus {
             product_title,
             sources,

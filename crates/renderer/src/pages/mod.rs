@@ -75,7 +75,10 @@ pub(crate) use self::radar_map::{world_view, world_view_above_band, zoom_frame};
 const FEATURE_TEMPLATE: &str = "feature.router";
 /// Rows of the R04 tables with a page heading above them.
 const SOURCE_ROWS: usize = 5;
-const UP_NEXT_ROWS: usize = 5;
+/// Up next's rows at R08's period lettering under its column headings:
+/// the sixth baseline sits 70 px above the body's foot, a seventh would
+/// cross it.
+const UP_NEXT_ROWS: usize = 6;
 
 /// How many items of `page` its template draws at the minimum type sizes.
 /// Items past this count are not drawn; the footer says how many.

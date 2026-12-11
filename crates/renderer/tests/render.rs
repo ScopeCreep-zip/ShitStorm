@@ -17,6 +17,8 @@ mod extreme;
 mod golden;
 #[path = "render/history.rs"]
 mod history;
+#[path = "render/hour.rs"]
+mod hour;
 #[path = "render/information.rs"]
 mod information;
 #[path = "render/kev_action.rs"]

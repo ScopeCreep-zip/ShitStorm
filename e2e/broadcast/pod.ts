@@ -46,7 +46,8 @@ export interface Flavors {
   block_start_minutes: number[];
   slots: FlavorSlot[];
   /** The products the feature slot rotates through (04: "feature router selects a concrete existing product"). */
-  feature_rotation: string[];
+  /** A station addition is an object naming its mode and docs/08 decision (the history mode airs as `trends`). */
+  feature_rotation: (string | { mode: string; station_addition: string })[];
   briefing_parts_seconds: number[];
 }
 

@@ -18,8 +18,9 @@ use std::fs;
 
 /// The first block after the publication: its radar and briefing.
 const BLOCK: u64 = 2_994_886;
-/// The block before, which airs the media feature.
-const MEDIA_BLOCK: u64 = 2_994_885;
+/// The last block the publication is current in, which airs the media
+/// feature (the first of the six modes, docs/08 "History feature").
+const MEDIA_BLOCK: u64 = 2_994_888;
 
 fn live() -> Publication {
     let text = fs::read_to_string(root().join("crates/products/tests/fixtures/live-rev2034.json"))

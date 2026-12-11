@@ -49,7 +49,9 @@ pub(crate) fn forecast_credits(
         credits.add_ids(publication, &alert.credit_ids, &alert.evidence_ids);
     }
     for line in forecast.periods.iter().flat_map(|p| &p.lines) {
-        credits.add_ids(publication, &line.credit_ids, &line.evidence_ids);
+        let mut evidence = line.evidence_ids.clone();
+        evidence.push(crate::pack::line_key(line));
+        credits.add_ids(publication, &line.credit_ids, &evidence);
     }
     credits
 }
@@ -319,7 +321,14 @@ impl Compiler<'_> {
                 .then(b.published_unix.cmp(&a.published_unix))
                 .then(a.advisory_id.cmp(&b.advisory_id))
         });
-        let items = self.rotated(items);
+        // Deadlines within a week ahead of the rest (a passed one is not
+        // urgent); then every item in turn, new ones first, as the
+        // vulnerability board: with the urgent items always leading, the
+        // same soonest ones aired every block and the rest never did
+        // (docs/08 "Every forecast line airs").
+        let air = self.air_unix;
+        items.sort_by_key(|item| !item.urgent(air));
+        let items = crate::rotation::rotate_all(items, Sourced::evidence_id, self.history);
         let body = |items| PageBody::Patches { items };
         let mut drafts = self.list(title, &items, LIMITS.patches, body)?;
         if items.len() > 1 {
@@ -441,19 +450,15 @@ impl Compiler<'_> {
             .kev_trend
             .as_ref()
             .filter(|t| has_credit(publication, *t))?;
-        let chart = Draft::sourced(
+        // The history pages have a turn of their own (docs/08 "History
+        // feature"), so the chart has the slot to itself.
+        Some(vec![Draft::sourced(
             title,
             PageBody::Trend {
                 trend: trend.clone(),
             },
             Credits::of(publication, std::slice::from_ref(trend)),
-        );
-        // The chart stays first; one history period follows it.
-        Some(
-            std::iter::once(chart)
-                .chain(self.history_drafts(publication))
-                .collect(),
-        )
+        )])
     }
 
     /// A defensive action: the patch item with the soonest published
@@ -528,7 +533,11 @@ impl Compiler<'_> {
         }
         let mut credits = Credits::default();
         for panel in &forecast.panels {
-            credits.add_ids(publication, &panel.credit_ids, &[]);
+            credits.add_ids(
+                publication,
+                &panel.credit_ids,
+                &[crate::pack::EXTENDED_KEY.to_string()],
+            );
         }
         vec![Draft::sourced(
             EXTENDED_FORECAST_TITLE,

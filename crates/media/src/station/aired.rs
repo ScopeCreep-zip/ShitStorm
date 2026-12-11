@@ -14,8 +14,13 @@ use station_contracts::scene::{
 use super::plan::{Prepared, listed};
 
 pub(super) const AS_AIRED_PATH: &str = "playout/as-aired.jsonl";
-/// How much of the log's end is read back for rotation (a few hours).
-const TAIL_BYTES: u64 = 512 * 1024;
+/// How much of the log's end is read back for rotation. The history
+/// period turns once per history airing, about hourly, so its four
+/// periods need over three hours of the log; at about 1.4 kB a page and
+/// 35 pages a block (the pod, 10 Dec 2026) 512 kB held 1.9 hours, and
+/// the quarter and year never came round. 2 MiB holds about seven hours
+/// (docs/08 "History feature").
+const TAIL_BYTES: u64 = 2 * 1024 * 1024;
 
 /// The end of the as-aired log, starting at a line boundary.
 pub(super) fn tail(state: &Path) -> String {

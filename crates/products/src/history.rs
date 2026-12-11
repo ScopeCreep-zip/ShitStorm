@@ -1,9 +1,10 @@
-//! The history pages of the trends product (docs/08 "History pages"):
-//! after the trend chart, one period's pages each airing. The period is
-//! the one aired least recently (ties: week, month, quarter, year), the
-//! rule the feature rotation uses. Its catalog-by-vendor table always
-//! leads; the other subjects follow least recently aired first, and those
-//! the slot has no time for rotate to a later airing.
+//! The history pages of the trends product (docs/08 "History pages"),
+//! aired on the history feature's own turn ("History feature"): one
+//! period's pages each airing. The period is the one aired least recently
+//! (ties: week, month, quarter, year), the rule the feature rotation uses.
+//! Its catalog-by-vendor table always leads; the other subjects follow
+//! least recently aired first, and those the slot has no time for rotate
+//! to a later airing.
 
 use station_contracts::publication::{HistoryView, Period, PeriodHistory, Publication, Scope};
 use station_contracts::scene::{HistoryPage, HistorySubject, PageBody};
@@ -16,9 +17,14 @@ use crate::{Compiler, Draft};
 /// period as its context line.
 pub(crate) const HISTORY_TITLE: &str = "Historical Trends";
 
+/// The prefix of every period's rotation key; only history pages carry
+/// one, so the as-aired log tells a history airing from a chart airing of
+/// the same product (`rotation::product_key`).
+pub(crate) const PERIOD_KEY_PREFIX: &str = "trends.period.";
+
 /// The rotation key a period airs under.
-fn period_key(period: Period) -> String {
-    format!("trends.period.{}", period.noun())
+pub(crate) fn period_key(period: Period) -> String {
+    format!("{PERIOD_KEY_PREFIX}{}", period.noun())
 }
 
 /// The period aired least recently; ties in `Period::ALL` order.
@@ -138,10 +144,16 @@ pub(crate) fn words(page: &HistoryPage) -> u64 {
 }
 
 impl Compiler<'_> {
+    /// The history feature's pages; `None` when there are none to show.
+    pub(crate) fn history(&self) -> Option<Vec<Draft>> {
+        let drafts = self.history_drafts(self.live?);
+        (!drafts.is_empty()).then_some(drafts)
+    }
+
     /// The chosen period's drafts, credited to the catalog retrieval, or
     /// for the station record to the station alone. Empty without a
     /// history view whose credit resolves.
-    pub(crate) fn history_drafts(&self, publication: &Publication) -> Vec<Draft> {
+    fn history_drafts(&self, publication: &Publication) -> Vec<Draft> {
         let Some(view) = publication.views.history.as_ref().filter(|v| {
             v.credit_ids
                 .iter()

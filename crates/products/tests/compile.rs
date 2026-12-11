@@ -333,11 +333,15 @@ fn feature_rotation_produces_each_mode() {
         let block = BLOCK + offset;
         let plan = plan(block, Some(&publication), NOW);
         let feature = scene(&plan, "feature");
-        let mode = &design.flavor.feature_rotation[(block % 5) as usize];
+        let rotation = &design.flavor.feature_rotation;
+        let mode = &rotation[usize::try_from(block).unwrap() % rotation.len()];
         let (product, body) = match mode.as_str() {
+            // The synthetic publication has no history view: the turn
+            // passes to the next mode in clock order (the live history is
+            // in the renderer's `hour.rs`).
+            "history" | "regional" => ("regional", "outages"),
             "media" => ("media", "media"),
             "trends" => ("trends", "trend"),
-            "regional" => ("regional", "outages"),
             "education" => ("education", "tip"),
             "strategic" => ("feature", "conditions"),
             other => panic!("unexpected mode {other}"),
@@ -359,7 +363,10 @@ fn feature_rotation_produces_each_mode() {
         seen.push(body);
     }
     seen.sort_unstable();
-    assert_eq!(seen, ["conditions", "media", "outages", "tip", "trend"]);
+    assert_eq!(
+        seen,
+        ["conditions", "media", "outages", "outages", "tip", "trend"]
+    );
 }
 
 #[test]
@@ -464,29 +471,37 @@ fn correction_leads_continuity_and_the_ticker() {
 }
 
 #[test]
-fn up_next_is_built_from_the_rundown() {
-    let design = design();
+fn up_next_lists_the_rest_of_the_block_then_the_next_block() {
     let plan = plan(BLOCK, None, NOW);
     let up_next = scene(&plan, "up-next");
-    match &up_next.pages[0].body {
-        PageBody::UpNext { entries } => {
-            assert_eq!(entries.len(), LIMITS.up_next_entries);
-            assert_eq!(entries[0].title, "Security on the 8s");
-            assert_eq!(entries[0].starts_in_seconds, 30);
-            // Past the end of the block the clock repeats; the station ID
-            // (150 s) and continuity slots are interstitials, not listed.
-            assert_eq!(
-                entries[1].title,
-                design.product("conditions").unwrap().title
-            );
-            assert_eq!(entries[1].starts_in_seconds, 158);
-            for not_programme in ["station-id", "continuity"] {
-                let title = &design.product(not_programme).unwrap().title;
-                assert!(entries.iter().all(|e| &e.title != title), "{entries:?}");
-            }
-        }
-        other => panic!("{other:?}"),
-    }
+    let entries: Vec<_> = up_next
+        .pages
+        .iter()
+        .flat_map(|page| match &page.body {
+            PageBody::UpNext { entries } => entries.clone(),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    // Two pages of six rows: Security on the 8s and Hints and tips close
+    // this block, then every slot of the next but its own Up next.
+    assert_eq!(up_next.pages.len(), 2);
+    let titles: Vec<&str> = entries.iter().map(|e| e.title.as_str()).collect();
+    assert_eq!(
+        titles[..3],
+        [
+            "Security on the 8s",
+            "Hints and tips",
+            station().name.as_str()
+        ]
+    );
+    assert_eq!(titles.len(), 12);
+    assert_eq!(titles[11], "Hints and tips");
+    let starts: Vec<u32> = entries.iter().map(|e| e.starts_in_seconds).collect();
+    // From 450 s into the block: 480, 570, then 600 + each slot's start.
+    assert_eq!(
+        starts,
+        [30, 120, 150, 158, 210, 270, 330, 390, 450, 540, 630, 720]
+    );
 }
 
 #[test]
@@ -535,7 +550,7 @@ fn station_name_comes_from_configuration() {
 /// the patch slot (the outlook) carries it with its audiences and expiry;
 /// the conditions slot's (what holds now) does not.
 #[test]
-fn the_watch_banner_heads_the_outlook_pages_only() {
+fn the_watch_banner_opens_the_first_outlook_page_only() {
     let plan = plan(BLOCK, Some(&publication(3)), NOW);
     let alerts: Vec<_> = plan
         .scenes
@@ -550,8 +565,11 @@ fn the_watch_banner_heads_the_outlook_pages_only() {
         alerts.iter().any(|(product, _)| *product == "patch"),
         "{alerts:?}"
     );
-    for (product, alert) in &alerts {
+    let first_patch = alerts.iter().position(|(product, _)| *product == "patch");
+    for (index, (product, alert)) in alerts.iter().enumerate() {
         match *product {
+            // As the watch statement opened the R08 text, not each page.
+            "patch" if Some(index) != first_patch => assert_eq!(alert, &None),
             "patch" => assert!(
                 alert
                     .as_ref()

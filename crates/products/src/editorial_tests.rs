@@ -125,8 +125,10 @@ fn scene<'a>(plan: &'a BlockPlan, slot_product: &str) -> &'a Scene {
 
 fn strategic_block() -> u64 {
     let design = design();
-    (BLOCK..BLOCK + 5)
-        .find(|b| design.flavor.feature_rotation[usize::try_from(b % 5).unwrap()] == "strategic")
+    (BLOCK..BLOCK + 6)
+        .find(|b| {
+            station_playout::feature_mode(&design, *b) == station_playout::FeatureMode::Strategic
+        })
         .expect("strategic mode in rotation")
 }
 

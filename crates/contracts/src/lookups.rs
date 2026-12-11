@@ -1,7 +1,8 @@
 //! Records the newsroom asks the broker to fetch by name: the CVE Program
 //! record of each CVE on air whose card has no CVE record yet, so its
 //! CVSS score is not called unknown merely because the hourly delta
-//! release never carried it. The newsroom owns `spool/lookups/` and
+//! release never carried it; and every CVE on air, for the enrichment
+//! sources (NIST NVD's own score, OSV's package record). The newsroom owns `spool/lookups/` and
 //! replaces the file by rename after each publication; the broker only
 //! reads it, and fetches only from the origin its registry entry names.
 
@@ -18,6 +19,9 @@ pub const CVE_LOOKUPS_MAX: usize = 64;
 pub struct CveLookups {
     pub version: u32,
     pub cve_ids: Vec<String>,
+    /// Every card's CVE, for the lookups of the enrichment sources.
+    #[serde(default)]
+    pub enrich_ids: Vec<String>,
 }
 
 impl CveLookups {
@@ -25,13 +29,22 @@ impl CveLookups {
     /// anything else in the file is ignored, never requested.
     #[must_use]
     pub fn valid_ids(&self) -> Vec<&str> {
-        self.cve_ids
-            .iter()
-            .map(String::as_str)
-            .filter(|id| is_cve_id(id))
-            .take(CVE_LOOKUPS_MAX)
-            .collect()
+        valid(&self.cve_ids)
     }
+
+    /// [`Self::valid_ids`] of `enrich_ids`.
+    #[must_use]
+    pub fn valid_enrich_ids(&self) -> Vec<&str> {
+        valid(&self.enrich_ids)
+    }
+}
+
+fn valid(ids: &[String]) -> Vec<&str> {
+    ids.iter()
+        .map(String::as_str)
+        .filter(|id| is_cve_id(id))
+        .take(CVE_LOOKUPS_MAX)
+        .collect()
 }
 
 /// `CVE-YYYY-NNNN` with 4 to 19 sequence digits, as the KEV schema bounds it.
@@ -59,7 +72,9 @@ mod tests {
                 "../../etc/passwd".into(),
                 "CVE-2026-80325?x=1".into(),
             ],
+            enrich_ids: vec!["CVE-2026-80325&x".into(), "CVE-2026-80325".into()],
         };
         assert_eq!(file.valid_ids(), ["CVE-2026-145693"]);
+        assert_eq!(file.valid_enrich_ids(), ["CVE-2026-80325"]);
     }
 }

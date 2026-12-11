@@ -26,7 +26,6 @@ pub struct PageLimits {
     pub advisories: usize,
     pub headlines: usize,
     pub media_rows: usize,
-    pub up_next_entries: usize,
     pub source_rows: usize,
     pub tips_per_scene: usize,
     pub corrections_per_block: usize,
@@ -52,7 +51,6 @@ pub const LIMITS: PageLimits = PageLimits {
     headlines: 2,
     // The design's single fixed query a page (layouts.json `media`).
     media_rows: 1,
-    up_next_entries: 5,
     source_rows: 5,
     tips_per_scene: 4,
     corrections_per_block: 2,
