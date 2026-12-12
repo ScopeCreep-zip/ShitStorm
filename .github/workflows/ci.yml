@@ -48,12 +48,22 @@ jobs:
   test:
     name: Rust workspace tests
     runs-on: ubuntu-24.04
+    # A clean run takes about 15 minutes; a hang fails here, not at the
+    # runner's six-hour limit.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install ffmpeg (encode-chain and transmitter end-to-end tests)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # The encode-chain and transmitter end-to-end tests run the FFmpeg the
+      # station ships (nix/ffmpeg.nix, 9.1). Ubuntu's 6.1 stalls in the
+      # encoder probe, and the AAC settings are tuned for 9.1 (docs/08).
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+      - name: Put the station's FFmpeg on PATH
+        run: |
+          ffmpeg=$(nix develop "path:." --command sh -c 'command -v ffmpeg')
+          dirname "$ffmpeg" >> "$GITHUB_PATH"
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo test --workspace --locked --no-fail-fast
@@ -105,7 +115,24 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
       - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-      - run: nix flake check --print-build-logs
+      # Voice and music are untracked release assets (docs/09 "Acquire release
+      # audio assets"); the build re-checks every pinned digest, so a cached
+      # copy cannot change what is built.
+      - id: audio
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            production/music/tracks
+            production/narration/voices
+          key: release-audio-${{ hashFiles('production/music/catalog.json', 'production/narration/tts-engine.json') }}
+      - name: Fetch the voice and music
+        if: steps.audio.outputs.cache-hit != 'true'
+        run: |
+          python3 -I tools/fetch-voice.py
+          python3 -I tools/fetch-music.py
+      # `path:` because the repository uses SHA-256 object ids, which Nix's
+      # git fetcher rejects; it also takes in the untracked assets.
+      - run: nix flake check --print-build-logs "path:."
 
   sbom:
     name: SBOM (CycloneDX and Nix closure inventory)
@@ -117,7 +144,22 @@ jobs:
           persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
       - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-      - run: nix build --print-build-logs --out-link result-sbom .#sbom
+      # Voice and music are untracked release assets (docs/09 "Acquire release
+      # audio assets"); the build re-checks every pinned digest, so a cached
+      # copy cannot change what is built.
+      - id: audio
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            production/music/tracks
+            production/narration/voices
+          key: release-audio-${{ hashFiles('production/music/catalog.json', 'production/narration/tts-engine.json') }}
+      - name: Fetch the voice and music
+        if: steps.audio.outputs.cache-hit != 'true'
+        run: |
+          python3 -I tools/fetch-voice.py
+          python3 -I tools/fetch-music.py
+      - run: nix build --print-build-logs --out-link result-sbom "path:.#sbom"
       - run: cp -RL result-sbom sbom
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

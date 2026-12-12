@@ -6,9 +6,12 @@
 //! rather than skip, when the tools are missing: a silent skip would read as
 //! a pass for the format gate.
 
+mod support;
+
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use station_media::testsrc::{BAR_COLOURS, PatternLayout};
 
@@ -17,6 +20,8 @@ const FPS: u32 = 30;
 const SAMPLE_RATE: u32 = 48_000;
 const WIDTH: usize = 1920;
 const HEIGHT: usize = 1080;
+/// Far beyond a debug-build run of the 20-second fixture on a CI runner.
+const PLAYOUT_LIMIT: Duration = Duration::from_secs(300);
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -34,26 +39,25 @@ fn run_playout(output: &Path, extra: &[&str]) -> String {
     let state = output.with_extension("state");
     let _ = std::fs::remove_dir_all(&state);
     let _ = std::fs::remove_file(output);
-    let result = Command::new(env!("CARGO_BIN_EXE_station-playout"))
-        .arg("--config")
-        .arg(repo_root())
-        .arg("--state")
-        .arg(&state)
-        .args([
-            "--source",
-            "test",
-            "--fast",
-            "--encoder",
-            "x264",
-            "--output-file",
-        ])
-        .arg(output)
-        .args(extra)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run station-playout");
-    let log = String::from_utf8_lossy(&result.stderr).into_owned();
-    assert!(result.status.success(), "station-playout failed: {log}");
+    let (status, log) = support::run_bounded(
+        Command::new(env!("CARGO_BIN_EXE_station-playout"))
+            .arg("--config")
+            .arg(repo_root())
+            .arg("--state")
+            .arg(&state)
+            .args([
+                "--source",
+                "test",
+                "--fast",
+                "--encoder",
+                "x264",
+                "--output-file",
+            ])
+            .arg(output)
+            .args(extra),
+        PLAYOUT_LIMIT,
+    );
+    assert!(status.success(), "station-playout failed: {log}");
     log
 }
 

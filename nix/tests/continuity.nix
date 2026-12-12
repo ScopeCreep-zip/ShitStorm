@@ -120,7 +120,7 @@ in
         for entry in ${station}/share/station/intelligence/*; do
           [ "$(basename "$entry")" = source-registry.json ] || ln -s "$entry" "$out/share/station/intelligence/"
         done
-        jq '(.sources[] | select(.id == "cisa")) |= (.live_enabled = true | .url = "https://${feedHost}/all.xml")' \
+        jq '(.sources[] | select(.id == "cisa")) |= (.live_enabled = true | .url = "https://${feedHost}/all.xml" | .allowed_origin = "https://${feedHost}")' \
           ${station}/share/station/intelligence/source-registry.json \
           > "$out/share/station/intelligence/source-registry.json"
       '';

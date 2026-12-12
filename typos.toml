@@ -1,12 +1,26 @@
 [default]
 extend-ignore-re = [
-  "[0-9a-f]{40,64}", # hashes
+  "[0-9a-f]{40,64}",                      # hashes
   "CVE-\\d{4}-\\d+",
+  "PNGs",
+  "\\b\\d+(ND|nd|ST|st|RD|rd|TH|th)\\b",  # ordinals ("92ND")
+  "\"socres\"|socres of the overlapping", # quoted verbatim from IODA's documentation
 ]
 
 [default.extend-words]
 # Proper names and protocol words that look like typos.
 ue = "ue"
+cna = "cna"                   # CVE Numbering Authority
+thn = "thn"                   # The Hacker News source id
+hpe = "hpe"                   # Hewlett Packard Enterprise
+ot = "ot"                     # operational technology
+paeth = "paeth"               # PNG filter
+flate = "flate"               # the flate2 crate
+serie = "serie"               # RIPEstat field name (serie_0)
+dne = "dne"                   # CVE Services error code CVE_RECORD_DNE; a bidi test string
+nd = "nd"                     # a name/day pair in narration
+unparseable = "unparseable"
+uncatalogued = "uncatalogued"
 
 [files]
 extend-exclude = [
@@ -15,7 +29,11 @@ extend-exclude = [
   "reports/",
   "*.zip",
   "Cargo.lock",
+  "*.bdf",                               # font glyph names
+  "**/tests/fixtures/",                  # third-party data captured verbatim
+  "production/music/catalog.json",       # track titles as published
   "production/music/tracks/",
   "production/narration/voices/",
   "assets/maps/",
+  "nix/tests/backup-test-recipient.txt", # a key
 ]
