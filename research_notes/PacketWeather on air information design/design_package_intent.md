@@ -2,7 +2,7 @@
 
 Path abbreviations used in citations:
 - `D/` = `design/PacketWeather-v0.21/` (the spec, read-only)
-- `Z12/` = `scratch/zips/docs-and-assets-v0.12/PacketWeather-v0.12/`
+- `Z12/` = the unpacked v0.12 design zip (`docs-and-assets-v0.12/PacketWeather-v0.12/`)
 - `Z13/`, `Z14/` = `.../zips/consolidated-v0.13/PacketWeather-v0.13/`, `.../zips/consolidated-v0.14/PacketWeather-v0.14/`
 - `docs/08` = `docs/08-runtime-layout.md`
 - `layouts` = `D/production/layouts.json`; `products` = `D/production/products.json`; `catalog` = `D/production/narration/catalog.json`; `bindings` = `D/production/narration/bindings.json`; `schema` = `D/contracts/product-page.schema.json`; `visREADME` = `D/references/visual/README.md`

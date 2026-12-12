@@ -8,7 +8,7 @@
 - Publication revision 1078 (`/var/lib/station/publication/current.json`, created 13:35:54Z).
 - `playout/as-aired.jsonl`, 1,810 rows from 04:42Z.
 - `newsroom/newsroom.sqlite`, with its WAL, copied out with `docker exec … cat` and `docker cp`.
-- The frames in `scratch/live3/`: f001–f078, taken 13:01:07–13:11:23Z, one every 8 s, publication revisions 987–1011.
+- The frames in a local capture folder (`live3/`): f001–f078, taken 13:01:07–13:11:23Z, one every 8 s, publication revisions 987–1011.
 
 **Primary sources, fetched now with a generic User-Agent**
 - CISA KEV JSON (catalogVersion 2026.12.09, released 2026-12-09T20:16:27Z, count 1,821).

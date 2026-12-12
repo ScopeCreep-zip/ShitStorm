@@ -24,9 +24,9 @@ Two facts in the station's own record need correcting:
 
 ## Evidence and method
 
-**What actually airs.** I looked at 78 frames from the live pod, one every 8 s from 13:01:07 to 13:11:23 UTC on 10 Dec 2026, in `scratch/live3/`. I read these individually: f001, f009, f016, f019, f023, f031, f042, f049, f053, f054, f062, f064, f068 and f073. The rest I read on `sheet.png`.
+**What actually airs.** I looked at 78 frames from the live pod, one every 8 s from 13:01:07 to 13:11:23 UTC on 10 Dec 2026, in a local capture folder (`live3/`). I read these individually: f001, f009, f016, f019, f023, f031, f042, f049, f053, f054, f062, f064, f068 and f073. The rest I read on `sheet.png`.
 
-**Reference captures.** I downloaded TWCClassics-hosted captures R02, R03, R04 and R08, as listed in `design/PacketWeather-v0.21/references/visual/README.md`, into `scratch/refimg/` and viewed them. These are off-air recordings, so they are primary visual evidence, but the hosting and dating are a fan archive's.
+**Reference captures.** I downloaded TWCClassics-hosted captures R02, R03, R04 and R08, as listed in `design/PacketWeather-v0.21/references/visual/README.md`, into a local folder (`refimg/`) and viewed them. These are off-air recordings, so they are primary visual evidence, but the hosting and dating are a fan archive's.
 
 **Evidence tags used below:**
 - **[P]**: primary (a dated recording, contemporary press or an NWS document).
