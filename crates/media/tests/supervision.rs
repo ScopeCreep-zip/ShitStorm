@@ -134,7 +134,17 @@ fn killed_encoder_is_restarted_with_a_new_epoch() {
             out.to_str().unwrap(),
         ],
     );
-    std::thread::sleep(Duration::from_millis(2500));
+    // Kill once the first encoder has written more than a second of video
+    // (4.5 Mb/s), not after a fixed sleep: a loaded runner starts it later.
+    let started = Instant::now();
+    while std::fs::metadata(&out).map_or(0, |m| m.len()) < 1_000_000 {
+        assert!(
+            started.elapsed() < Duration::from_millis(4500),
+            "{}",
+            log(&dir)
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
     let pids = child_ffmpeg_pids(child.id());
     assert_eq!(pids.len(), 1, "one ffmpeg child expected, found {pids:?}");
     // SAFETY: signalling a process we just looked up as our grandchild.
