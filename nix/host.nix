@@ -26,6 +26,13 @@
       }
     ];
 
+    # The release signing key (docs/09 "Sign a release"), made by
+    # tools/make-release-key.sh; its secret half is the repository secret
+    # NIX_SIGNING_KEY.
+    services.station.releasePublicKeys = [
+      "station-release-1:MUImVLi6KxUnkm2PJ8LeeaOoUt3P7gXWTZckC4rln4g="
+    ];
+
     # Example UEFI layout. Replace both devices and filesystem types with the
     # actual host's generated hardware configuration before building to install.
     fileSystems."/" = lib.mkDefault {
