@@ -123,7 +123,7 @@ fn enabled_source_is_fetched_into_the_spool_with_a_receipt() {
 
     let request = &server.requests()[0];
     assert_eq!(request.method, "GET");
-    assert_eq!(request.header("user-agent"), Some("station-broker/0.1"));
+    assert_eq!(request.header("user-agent"), Some("station-broker/1.0.0"));
     assert_eq!(request.header("accept"), Some("application/json"));
     assert_eq!(request.header("authorization"), None);
     assert_eq!(request.header("if-none-match"), None);

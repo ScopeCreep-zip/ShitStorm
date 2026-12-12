@@ -27,7 +27,7 @@ Each service is its own process with its own state directory; handoffs are files
 | `crates/contracts` | Shared types: design contracts, observations, publication, block plan, media traits |
 | `crates/playout` | The ten-minute programming clock |
 | `crates/acquisition` | `station-broker`: policy-bound HTTPS fetcher |
-| `crates/parsers` | `station-parser`: KEV, EPSS, CVE, Statuspage, GCP, status feeds (Azure, Okta, Fastly), RSS/Atom/RDF, GHSA, Radar, IODA, GDELT |
+| `crates/parsers` | `station-parser`: KEV, EPSS, CVE, Statuspage, GCP, status feeds (Azure, Okta, Fastly), RSS/Atom/RDF, GHSA, OSV, IODA (countries, networks and their countries), GDELT GKG |
 | `crates/newsroom` | `station-newsroom`: storage, impact model, attribution, publication, public export |
 | `crates/products` | Block plan compiler: pages, fallbacks, ticker |
 | `crates/renderer` | 1080p CPU renderer; `station-render` for stills and benchmarks |

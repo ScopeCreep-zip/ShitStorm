@@ -32,4 +32,4 @@ pub mod timeutil;
 pub mod url;
 
 /// Generic, identifiable client name. No station, operator or host details.
-pub const USER_AGENT: &str = "station-broker/0.1";
+pub const USER_AGENT: &str = concat!("station-broker/", env!("CARGO_PKG_VERSION"));
