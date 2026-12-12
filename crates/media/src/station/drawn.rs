@@ -51,8 +51,11 @@ impl Timeline<'_> {
     }
 
     /// `plan` with every Up next row's start filled in; `None` when it has
-    /// no Up next page. A row whose start cannot be read is logged and
-    /// drawn without a time.
+    /// no Up next page. A row whose start cannot be read is drawn without
+    /// a time and logged, except a row of the next block while that block
+    /// is not prepared yet: at a block's first frame the planner has not
+    /// prepared the one after it, and the plan is rebuilt with the times
+    /// once it has, long before the Up next scene airs.
     fn timed(&self, plan: &BlockPlan) -> Option<BlockPlan> {
         let listed = plan
             .scenes
@@ -64,7 +67,9 @@ impl Timeline<'_> {
         }
         let mut timed = plan.clone();
         let unknown = time_up_next(&mut timed, |block, slot| self.starts_unix(block, slot));
-        for (block, slot, title) in unknown {
+        let on_air = self.on_air.live.plan.block_index;
+        let pending = |block: u64| block == on_air + 1 && self.next.is_none();
+        for (block, slot, title) in unknown.into_iter().filter(|(b, ..)| !pending(*b)) {
             eprintln!(
                 "station: block {}: Up next row `{title}` (block {block}, slot {slot}) has no start on the timeline",
                 plan.block_index
