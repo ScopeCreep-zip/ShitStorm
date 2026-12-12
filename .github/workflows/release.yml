@@ -31,9 +31,16 @@ jobs:
           persist-credentials: false
       # No shared build cache here: a release is built from source and
       # cache.nixos.org substitutes only.
-      # `path:` because the repository uses SHA-256 object ids, which Nix's
-      # git fetcher rejects ("wrong length for hash algorithm 'sha1'").
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      # The untracked voice and music, from upstream; the build checks each
+      # against its pinned digest (docs/09 "Acquire release audio assets").
+      - name: Fetch the voice and music
+        run: |
+          python3 -I tools/fetch-voice.py
+          python3 -I tools/fetch-music.py
+      # `path:` because the repository uses SHA-256 object ids, which Nix's
+      # git fetcher rejects ("wrong length for hash algorithm 'sha1'"), and
+      # because it takes in the untracked assets.
       - name: Build the station, the appliance system and the SBOM
         run: |
           nix build --print-build-logs --out-link result-station "path:.#station"
