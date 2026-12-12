@@ -55,8 +55,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install ffmpeg (encode-chain and transmitter end-to-end tests)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # The encode-chain and transmitter end-to-end tests run the FFmpeg the
+      # station ships (nix/ffmpeg.nix, 9.1). Ubuntu's 6.1 stalls in the
+      # encoder probe, and the AAC settings are tuned for 9.1 (docs/08).
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+      - name: Put the station's FFmpeg on PATH
+        run: |
+          ffmpeg=$(nix develop "path:." --command sh -c 'command -v ffmpeg')
+          dirname "$ffmpeg" >> "$GITHUB_PATH"
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo test --workspace --locked --no-fail-fast
