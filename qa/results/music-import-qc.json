@@ -1,0 +1,10 @@
+{
+  "test": "synthetic MP3 only, not a broadcast asset",
+  "digest_match": "pass",
+  "tampered_bytes": "rejected",
+  "decode": "pass",
+  "sample_count": 240000,
+  "measured_lufs": "-22.25",
+  "measured_dbtp": "-21.48",
+  "pcm_sha256": "b0332cf460c6d85bd8b3af28b00190c5a0f1fc17b566338e27e713a7491b1851"
+}

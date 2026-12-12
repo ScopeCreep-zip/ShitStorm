@@ -1,0 +1,134 @@
+{
+  "status": "documented element/property selection; not executed on GStreamer or Qotom",
+  "documentation": {
+    "appsrc": "https://gstreamer.freedesktop.org/documentation/app/appsrc.html",
+    "vah264enc": "https://gstreamer.freedesktop.org/documentation/va/vah264enc.html",
+    "flvmux": "https://gstreamer.freedesktop.org/documentation/flv/flvmux.html",
+    "rtmp2sink": "https://gstreamer.freedesktop.org/documentation/rtmp2/rtmp2sink.html"
+  },
+  "video": [
+    {
+      "element": "appsrc",
+      "name": "video_in",
+      "properties": {
+        "is-live": true,
+        "format": "time",
+        "do-timestamp": false,
+        "block": false,
+        "max-bytes": 24883200
+      },
+      "caps": "video/x-raw,format=RGBA,width=1920,height=1080,framerate=30/1,pixel-aspect-ratio=1/1"
+    },
+    {
+      "element": "queue",
+      "properties": {
+        "max-size-buffers": 3,
+        "max-size-bytes": 0,
+        "max-size-time": 0
+      }
+    },
+    {
+      "element": "videoconvert",
+      "note": "Explicit RGB source range/transfer and BT.709 limited-range conversion validated by ramp fixture"
+    },
+    {
+      "caps": "video/x-raw,format=NV12,colorimetry=bt709"
+    },
+    {
+      "element": "vah264enc",
+      "properties": {
+        "bitrate": 4500,
+        "rate-control": "cbr",
+        "key-int-max": 60,
+        "b-frames": 0,
+        "cabac": true,
+        "dct8x8": true,
+        "cpb-size": 9000
+      }
+    },
+    {
+      "element": "h264parse",
+      "properties": {
+        "config-interval": -1
+      }
+    },
+    {
+      "caps": "video/x-h264,stream-format=avc,alignment=au,profile=high"
+    }
+  ],
+  "audio": [
+    {
+      "element": "appsrc",
+      "name": "audio_in",
+      "properties": {
+        "is-live": true,
+        "format": "time",
+        "do-timestamp": false,
+        "block": false,
+        "max-bytes": 76800
+      },
+      "caps": "audio/x-raw,format=F32LE,layout=interleaved,rate=48000,channels=2"
+    },
+    {
+      "element": "audioconvert"
+    },
+    {
+      "element": "audioresample"
+    },
+    {
+      "element": "avenc_aac",
+      "properties": {
+        "bitrate": 160000
+      }
+    },
+    {
+      "element": "aacparse"
+    },
+    {
+      "caps": "audio/mpeg,mpegversion=4,stream-format=raw"
+    }
+  ],
+  "mux": {
+    "element": "flvmux",
+    "properties": {
+      "streamable": true
+    },
+    "video_pad": "video",
+    "audio_pad": "audio"
+  },
+  "offline_sink": {
+    "element": "filesink",
+    "location": "operator-selected local test output"
+  },
+  "encoder_live_sink": {
+    "element": "appsink",
+    "note": "bounded queue, no network"
+  },
+  "transmitter": [
+    {
+      "element": "appsrc",
+      "caps": "video/x-flv",
+      "properties": {
+        "is-live": true,
+        "do-timestamp": false,
+        "format": "time"
+      }
+    },
+    {
+      "element": "rtmp2sink",
+      "properties": {
+        "location": "set in-process from protected credential and approved endpoint, never print"
+      },
+      "note": "RTMPS only; no certificate override; verify bad cert rejection and no secret in errors/logs before activation"
+    }
+  ],
+  "startup_preflight": [
+    "gst-inspect-1.0 on every element and property; exact versions captured",
+    "vainfo H264 encode profile; actual render node verified",
+    "validate negotiated caps and independent ffprobe",
+    "reject missing properties; no automatic software live fallback",
+    "bounded push monitoring; appsrc nonblocking is not a queue bound by itself; check current-level-bytes and fail session before enqueue when cap exceeded"
+  ],
+  "reconnect": "new epoch, FLV header + AAC/AVC config + fresh IDR; no backlog",
+  "software_test_only": "FFmpeg/libx264 offline QA allowed; no alternative production path"
+}

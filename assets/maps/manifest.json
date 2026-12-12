@@ -1,0 +1,20 @@
+[
+  {
+    "id": "map.world.admin0.110m",
+    "category": "map",
+    "format": "packetweather-map-1 (JSON)",
+    "path": "assets/maps/world-admin0-110m.json",
+    "sha256": "06b63f132a4ac1d5c1d4aac0a515d071b776d601ae3b210b19a2fbc971e0aa09",
+    "projection": "equirectangular (plate carree), 180W-180E, 57S-85N, 10 units per degree (3600 x 1420); Antarctica omitted",
+    "content": "176 Admin-0 countries, 7615 points after Douglas-Peucker at 0.1 degree; ISO 3166-1 alpha-2 from ISO_A2_EH, English short name and label point per country",
+    "source": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_110m_admin_0_countries.geojson",
+    "source_sha256": "6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f",
+    "source_dataset": "Natural Earth 1:110m Cultural Vectors, Admin 0 - Countries (v5.1.2, natural-earth-vector tag commit f1890d9)",
+    "license": "Public domain (https://www.naturalearthdata.com/about/terms-of-use/)",
+    "author": "Natural Earth (naturalearthdata.com)",
+    "build": "assets/maps/build-world-admin0-110m.py (offline; stdlib Python)",
+    "build_sha256": "ead99faf99003b5986beab63e28645447afce22a1313cb14848876578287a54c",
+    "provenance": "Downloaded 2026-12-09 at v5.1.1 (9380cca); re-pinned 2026-12-10 to v5.1.2, whose file is byte-identical (same source_sha256); derived file only, source not bundled",
+    "status": "acquired; renderer loads it for radar and regional maps, text table if missing or tampered"
+  }
+]

@@ -1,0 +1,4083 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CICM per-event evidence vector; qualified publisher-internal inputs, not feed fields",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "scope": {
+      "enum": [
+        "consumer",
+        "enterprise",
+        "developer",
+        "critical_infrastructure",
+        "internet_infrastructure",
+        "emerging_technology"
+      ]
+    },
+    "region_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "conflicts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "type": "boolean"
+        },
+        "outlook": {
+          "type": "boolean"
+        },
+        "preparedness": {
+          "type": "boolean"
+        },
+        "strategic": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "conditions",
+        "outlook",
+        "preparedness",
+        "strategic"
+      ]
+    },
+    "predicates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "coverage_complete": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "evidence_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "uniqueItems": true
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "known_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "evidence_ids",
+                "valid_until",
+                "known_at"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "review_no_broad_harm": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "evidence_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "uniqueItems": true
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "known_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "evidence_ids",
+                "valid_until",
+                "known_at"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observed_harm": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "evidence_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "uniqueItems": true
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "known_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "evidence_ids",
+                "valid_until",
+                "known_at"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recovery": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "evidence_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "uniqueItems": true
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "known_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "evidence_ids",
+                "valid_until",
+                "known_at"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "research": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "evidence_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "uniqueItems": true
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "known_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "evidence_ids",
+                "valid_until",
+                "known_at"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "credible_hazard": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "evidence_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "uniqueItems": true
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "known_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "evidence_ids",
+                "valid_until",
+                "known_at"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confirmed_activity": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "evidence_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "uniqueItems": true
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "known_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "evidence_ids",
+                "valid_until",
+                "known_at"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "official_warning": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "evidence_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "uniqueItems": true
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "known_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "evidence_ids",
+                "valid_until",
+                "known_at"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "coverage_complete",
+        "review_no_broad_harm",
+        "observed_harm",
+        "recovery",
+        "research",
+        "credible_hazard",
+        "confirmed_activity",
+        "official_warning"
+      ]
+    },
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "technical_harm": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "potential": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "limited_compromise",
+                      "material_confidentiality_integrity_or_availability_loss",
+                      "systemwide_loss_of_control",
+                      "widespread_sensitive_information_loss",
+                      "systemic_trust_failure",
+                      "no_consequence_established"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "realized": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "limited_compromise",
+                      "material_confidentiality_integrity_or_availability_loss",
+                      "systemwide_loss_of_control",
+                      "widespread_sensitive_information_loss",
+                      "systemic_trust_failure",
+                      "no_consequence_established"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "potential",
+            "realized"
+          ]
+        },
+        "direct_reach": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "potential": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "individual_scope",
+                      "deployment_scope",
+                      "organization_scope",
+                      "multiple_organizations",
+                      "ecosystem_scope",
+                      "systemic_scope",
+                      "reach_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "realized": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "individual_scope",
+                      "deployment_scope",
+                      "organization_scope",
+                      "multiple_organizations",
+                      "ecosystem_scope",
+                      "systemic_scope",
+                      "reach_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "potential",
+            "realized"
+          ]
+        },
+        "indirect_reach": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "potential": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "dependent_entity_affected",
+                      "downstream_multi_entity_impact",
+                      "potential_dependency_only",
+                      "reach_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "realized": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "dependent_entity_affected",
+                      "downstream_multi_entity_impact",
+                      "potential_dependency_only",
+                      "reach_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "potential",
+            "realized"
+          ]
+        },
+        "human_consequences": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "potential": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "limited_individual_harm",
+                      "material_individual_harm",
+                      "documented_large_population_sensitive_exposure",
+                      "documented_serious_health_or_safety_consequences",
+                      "harm_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "realized": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "limited_individual_harm",
+                      "material_individual_harm",
+                      "documented_large_population_sensitive_exposure",
+                      "documented_serious_health_or_safety_consequences",
+                      "harm_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "potential",
+            "realized"
+          ]
+        },
+        "functional_criticality": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "potential": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "ordinary_function",
+                      "important_function",
+                      "essential_function_context",
+                      "major_essential_function_loss",
+                      "major_systemic_service_loss",
+                      "partial_service_degradation",
+                      "function_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "realized": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "ordinary_function",
+                      "important_function",
+                      "essential_function_context",
+                      "major_essential_function_loss",
+                      "major_systemic_service_loss",
+                      "partial_service_degradation",
+                      "function_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "potential",
+            "realized"
+          ]
+        },
+        "physical_consequences": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "potential": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "limited_process_disruption",
+                      "material_process_disruption",
+                      "documented_equipment_damage_or_safety_system_loss",
+                      "physical_harm_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "realized": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "limited_process_disruption",
+                      "material_process_disruption",
+                      "documented_equipment_damage_or_safety_system_loss",
+                      "physical_harm_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "potential",
+            "realized"
+          ]
+        },
+        "economic_consequences": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "potential": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "bounded_loss",
+                      "material_business_loss",
+                      "documented_cross_sector_economic_disruption",
+                      "economic_harm_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "realized": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "bounded_loss",
+                      "material_business_loss",
+                      "documented_cross_sector_economic_disruption",
+                      "economic_harm_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "potential",
+            "realized"
+          ]
+        },
+        "strategic_consequences": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "potential": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "strategic_research",
+                      "national_capability_or_international_security_significance",
+                      "documented_strategic_consequence",
+                      "strategic_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "realized": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "strategic_research",
+                      "national_capability_or_international_security_significance",
+                      "documented_strategic_consequence",
+                      "strategic_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "potential",
+            "realized"
+          ]
+        },
+        "propagation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "potential": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "dependency_relationship_only",
+                      "qualified_downstream_exposure",
+                      "confirmed_cascading_consequences",
+                      "propagation_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "realized": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "dependency_relationship_only",
+                      "qualified_downstream_exposure",
+                      "confirmed_cascading_consequences",
+                      "propagation_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "potential",
+            "realized"
+          ]
+        },
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "potential": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "transient",
+                      "ongoing",
+                      "irreversible_or_long_lived",
+                      "duration_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "realized": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "claim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "minItems": 1,
+                    "maxItems": 32
+                  },
+                  "known_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "confidence": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ]
+                  },
+                  "basis": {
+                    "enum": [
+                      "primary_observation",
+                      "official_advisory",
+                      "independent_measurement",
+                      "investigation",
+                      "reviewed_analysis"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "lower": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "upper": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "enum": [
+                              "devices",
+                              "deployments",
+                              "organizations",
+                              "tenants",
+                              "people",
+                              "records",
+                              "services",
+                              "hours",
+                              "days",
+                              "USD",
+                              "EUR",
+                              "percent",
+                              "other"
+                            ]
+                          },
+                          "denominator": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "denominator_unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "population_definition": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        },
+                        "required": [
+                          "lower",
+                          "upper",
+                          "unit",
+                          "denominator",
+                          "denominator_unit",
+                          "population_definition"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effect": {
+                    "enum": [
+                      "transient",
+                      "ongoing",
+                      "irreversible_or_long_lived",
+                      "duration_unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "claim_id",
+                  "evidence_ids",
+                  "known_at",
+                  "valid_from",
+                  "valid_until",
+                  "confidence",
+                  "basis",
+                  "description",
+                  "quantity",
+                  "effect"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "potential",
+            "realized"
+          ]
+        }
+      },
+      "required": [
+        "technical_harm",
+        "direct_reach",
+        "indirect_reach",
+        "human_consequences",
+        "functional_criticality",
+        "physical_consequences",
+        "economic_consequences",
+        "strategic_consequences",
+        "propagation",
+        "persistence"
+      ]
+    },
+    "qualified_exposure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "enum": [
+            "established",
+            "not_established",
+            "unknown"
+          ]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "known_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "value",
+        "evidence_ids",
+        "known_at",
+        "valid_until"
+      ]
+    },
+    "practical_feasibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "enum": [
+            "established",
+            "not_established",
+            "unknown"
+          ]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "known_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "value",
+        "evidence_ids",
+        "known_at",
+        "valid_until"
+      ]
+    },
+    "preparedness": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "issuer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "scope": {
+            "enum": [
+              "consumer",
+              "enterprise",
+              "developer",
+              "critical_infrastructure",
+              "internet_infrastructure",
+              "emerging_technology"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "obligation": {
+            "enum": [
+              "recommendation",
+              "policy",
+              "requirement",
+              "unknown"
+            ]
+          },
+          "urgency": {
+            "enum": [
+              "routine",
+              "accelerated",
+              "immediate",
+              "unknown"
+            ]
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "known_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "minItems": 1,
+            "maxItems": 32
+          }
+        },
+        "required": [
+          "claim_id",
+          "issuer_id",
+          "scope",
+          "action",
+          "obligation",
+          "urgency",
+          "deadline",
+          "known_at",
+          "valid_until",
+          "evidence_ids"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 32
+    },
+    "strategic": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "significance": {
+            "enum": [
+              "routine",
+              "significant",
+              "high",
+              "unknown"
+            ]
+          },
+          "phase": {
+            "enum": [
+              "potential",
+              "realized",
+              "enduring"
+            ]
+          },
+          "scope": {
+            "enum": [
+              "consumer",
+              "enterprise",
+              "developer",
+              "critical_infrastructure",
+              "internet_infrastructure",
+              "emerging_technology"
+            ]
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "minItems": 1,
+            "maxItems": 32
+          },
+          "known_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "claim_id",
+          "significance",
+          "phase",
+          "scope",
+          "evidence_ids",
+          "known_at",
+          "valid_until"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 32
+    }
+  },
+  "required": [
+    "version",
+    "event_id",
+    "scope",
+    "region_id",
+    "as_of",
+    "conflicts",
+    "predicates",
+    "dimensions",
+    "qualified_exposure",
+    "practical_feasibility",
+    "preparedness",
+    "strategic"
+  ]
+}

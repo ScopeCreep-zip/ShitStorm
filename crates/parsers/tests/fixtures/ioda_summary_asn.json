@@ -1,0 +1,103 @@
+{
+ "type": "outages.summary",
+ "metadata": {
+  "requestTime": "2026-12-11T02:11:15+00:00",
+  "responseTime": "2026-12-11T02:11:17+00:00"
+ },
+ "requestParameters": {
+  "from": "1796951474",
+  "until": "1796955074",
+  "limit": 500,
+  "page": null,
+  "relatedTo": null,
+  "entityType": "asn",
+  "entityCode": null,
+  "orderBy": null,
+  "ignoreMethods": null,
+  "extendWindow": 1209600
+ },
+ "error": null,
+ "perf": null,
+ "data": [
+  {
+   "scores": {
+    "merit-nt.median": 1405523.3333333333,
+    "ping-slash24.median": 229667.98396793584,
+    "bgp.median": 61635.54957469431,
+    "overall": 19896184094426068
+   },
+   "event_cnt": 3,
+   "entity": {
+    "code": "327934",
+    "name": "AS327934 (Tunisie-Telecom)",
+    "subnames": [],
+    "type": "asn",
+    "attrs": {
+     "fqid": "asn.327934",
+     "ip_count": "1415424",
+     "name": "Tunisie-Telecom",
+     "org": "SOCIETE NATIONALE DES TELECOMMUNICATIONS (Tunisie Telecom)"
+    }
+   }
+  },
+  {
+   "scores": {
+    "bgp.median": 70511.93548387097,
+    "ping-slash24.median": 129727.56172839509,
+    "overall": 9147341463.072483
+   },
+   "event_cnt": 2,
+   "entity": {
+    "code": "26548",
+    "name": "AS26548 (PUREVOLTAGE-INC)",
+    "subnames": [],
+    "type": "asn",
+    "attrs": {
+     "org": "PureVoltage Hosting Inc.",
+     "fqid": "asn.26548",
+     "ip_count": "62976",
+     "name": "PUREVOLTAGE-INC"
+    }
+   }
+  },
+  {
+   "scores": {
+    "bgp.median": 1423123.3333333333,
+    "overall": 1423123.3333333333
+   },
+   "event_cnt": 1,
+   "entity": {
+    "code": "22925",
+    "name": "AS22925 (ALLIED-TELECOM)",
+    "subnames": [],
+    "type": "asn",
+    "attrs": {
+     "name": "ALLIED-TELECOM",
+     "fqid": "asn.22925",
+     "ip_count": "79104",
+     "org": "Allied Telecom Group, LLC"
+    }
+   }
+  },
+  {
+   "scores": {
+    "bgp.median": 1096383.1076388888,
+    "overall": 1096383.1076388888
+   },
+   "event_cnt": 1,
+   "entity": {
+    "code": "17307",
+    "name": "AS17307 (VIRTELA-1)",
+    "subnames": [],
+    "type": "asn",
+    "attrs": {
+     "ip_count": "49152",
+     "name": "VIRTELA-1",
+     "org": "NTT Global Networks Incorporated",
+     "fqid": "asn.17307"
+    }
+   }
+  }
+ ],
+ "copyright": "This data is Copyright (c) 2021-2025 Georgia Tech Research Corporation. All Rights Reserved."
+}

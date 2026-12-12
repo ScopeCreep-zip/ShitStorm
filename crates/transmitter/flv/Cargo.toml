@@ -1,0 +1,11 @@
+[package]
+name = "station-flv"
+description = "Minimal FLV tag reader/writer shared by station-playout and station-transmitter."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

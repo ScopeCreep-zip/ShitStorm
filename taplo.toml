@@ -1,0 +1,12 @@
+include = [
+  "Cargo.toml",
+  "*/Cargo.toml",
+  "crates/**/Cargo.toml",
+  "*.toml",
+  ".cargo/*.toml",
+]
+exclude = ["target/**", "design/**"]
+
+[formatting]
+align_entries = false
+array_auto_collapse = false

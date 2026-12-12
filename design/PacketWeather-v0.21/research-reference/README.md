@@ -1,0 +1,3 @@
+# Quarantined v0.12 reference artifacts
+
+Historical synthetic experiments and their original configuration dependencies. NOT active specifications, runtime inputs, source of current severity thresholds, or production approvals. Do not import these into the appliance or use them to bypass evidence or licensing requirements. The old classifier uses scalar reach thresholds; old product compilers lack complete provenance validation. Their past test reports apply only to those snapshots. Partial audition ratings have unconfirmed provenance and are not approval evidence. All active contracts are outside this folder. Original relative paths retained for reproducibility.

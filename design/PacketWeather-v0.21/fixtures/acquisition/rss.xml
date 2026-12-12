@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Fixture News</title><link>https://example.invalid/</link><description>Synthetic only</description><item><guid isPermaLink="false">fixture-news-1</guid><title>Fixture CVE-2099-9001 report</title><description>Unverified fixture headline. Not a real event.</description><link>https://example.invalid/report</link><pubDate>Wed, 09 Dec 2026 01:00:00 GMT</pubDate></item></channel></rss>

@@ -1,0 +1,24 @@
+[package]
+name = "station-newsroom"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "station_newsroom"
+path = "src/lib.rs"
+
+[[bin]]
+name = "station-newsroom"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+station-contracts.workspace = true
+rusqlite = { version = "0.44", features = ["bundled"] }
+sha2 = "0.11.3"
+time = { version = "0.3", features = ["parsing", "formatting"] }
+
+[lints]
+workspace = true

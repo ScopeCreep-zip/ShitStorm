@@ -1,0 +1,539 @@
+{
+  "periods": [
+    {
+      "period": "week",
+      "from": "2026-12-03",
+      "to": "2026-12-09",
+      "prior_from": "2026-11-26",
+      "prior_to": "2026-12-02",
+      "kev": {
+        "total": 11,
+        "prior_total": 5,
+        "vendors": [
+          {
+            "name": "Microsoft",
+            "current": 3,
+            "prior": 1
+          },
+          {
+            "name": "Ping Identity",
+            "current": 2,
+            "prior": 0
+          },
+          {
+            "name": "Cisco",
+            "current": 2,
+            "prior": 2
+          },
+          {
+            "name": "Rejetto",
+            "current": 1,
+            "prior": 0
+          }
+        ],
+        "ransomware": 1
+      },
+      "due": {
+        "total": 6,
+        "prior_total": 18,
+        "vendors": [
+          {
+            "name": "Ping Identity",
+            "current": 2,
+            "prior": 0
+          },
+          {
+            "name": "Microsoft",
+            "current": 1,
+            "prior": 0
+          },
+          {
+            "name": "Rejetto",
+            "current": 1,
+            "prior": 0
+          }
+        ]
+      },
+      "weekly": [],
+      "conditions": {
+        "recorded_days": 0,
+        "audiences": []
+      }
+    },
+    {
+      "period": "month",
+      "from": "2026-11-10",
+      "to": "2026-12-09",
+      "prior_from": "2026-10-11",
+      "prior_to": "2026-11-09",
+      "kev": {
+        "total": 48,
+        "prior_total": 34,
+        "vendors": [
+          {
+            "name": "Mitel",
+            "current": 5,
+            "prior": 0
+          },
+          {
+            "name": "Microsoft",
+            "current": 4,
+            "prior": 1
+          },
+          {
+            "name": "Cisco",
+            "current": 3,
+            "prior": 2
+          },
+          {
+            "name": "Danfoss",
+            "current": 3,
+            "prior": 0
+          }
+        ],
+        "ransomware": 2
+      },
+      "due": {
+        "total": 22,
+        "prior_total": 27,
+        "vendors": [
+          {
+            "name": "Microsoft",
+            "current": 6,
+            "prior": 4
+          },
+          {
+            "name": "Hewlett Packard Enterprise (HPE)",
+            "current": 3,
+            "prior": 0
+          },
+          {
+            "name": "Cisco",
+            "current": 3,
+            "prior": 1
+          },
+          {
+            "name": "Apple",
+            "current": 2,
+            "prior": 3
+          }
+        ]
+      },
+      "weekly": [],
+      "conditions": {
+        "recorded_days": 0,
+        "audiences": []
+      }
+    },
+    {
+      "period": "quarter",
+      "from": "2026-09-10",
+      "to": "2026-12-09",
+      "prior_from": "2026-06-11",
+      "prior_to": "2026-09-09",
+      "kev": {
+        "total": 92,
+        "prior_total": 81,
+        "vendors": [
+          {
+            "name": "Microsoft",
+            "current": 14,
+            "prior": 12
+          },
+          {
+            "name": "Cisco",
+            "current": 8,
+            "prior": 5
+          },
+          {
+            "name": "Apple",
+            "current": 6,
+            "prior": 4
+          },
+          {
+            "name": "Google",
+            "current": 5,
+            "prior": 7
+          }
+        ],
+        "ransomware": 9
+      },
+      "due": {
+        "total": 70,
+        "prior_total": 64,
+        "vendors": [
+          {
+            "name": "Microsoft",
+            "current": 13,
+            "prior": 11
+          },
+          {
+            "name": "Cisco",
+            "current": 7,
+            "prior": 6
+          },
+          {
+            "name": "Apple",
+            "current": 5,
+            "prior": 2
+          }
+        ]
+      },
+      "weekly": [
+        {
+          "at": "2026-09-10",
+          "value": 6
+        },
+        {
+          "at": "2026-09-17",
+          "value": 9
+        },
+        {
+          "at": "2026-09-24",
+          "value": 4
+        },
+        {
+          "at": "2026-10-01",
+          "value": 8
+        },
+        {
+          "at": "2026-10-08",
+          "value": 7
+        },
+        {
+          "at": "2026-10-15",
+          "value": 5
+        },
+        {
+          "at": "2026-10-22",
+          "value": 11
+        },
+        {
+          "at": "2026-10-29",
+          "value": 6
+        },
+        {
+          "at": "2026-11-05",
+          "value": 9
+        },
+        {
+          "at": "2026-11-12",
+          "value": 7
+        },
+        {
+          "at": "2026-11-19",
+          "value": 5
+        },
+        {
+          "at": "2026-11-26",
+          "value": 4
+        },
+        {
+          "at": "2026-12-03",
+          "value": 11
+        }
+      ],
+      "conditions": {
+        "recorded_days": 0,
+        "audiences": []
+      }
+    },
+    {
+      "period": "year",
+      "from": "2025-12-11",
+      "to": "2026-12-09",
+      "prior_from": "2024-12-12",
+      "prior_to": "2025-12-10",
+      "kev": {
+        "total": 349,
+        "prior_total": 244,
+        "vendors": [
+          {
+            "name": "Microsoft",
+            "current": 44,
+            "prior": 38
+          },
+          {
+            "name": "Cisco",
+            "current": 21,
+            "prior": 17
+          },
+          {
+            "name": "Apple",
+            "current": 15,
+            "prior": 9
+          },
+          {
+            "name": "Google",
+            "current": 14,
+            "prior": 11
+          }
+        ],
+        "ransomware": 31
+      },
+      "due": {
+        "total": 301,
+        "prior_total": 233,
+        "vendors": [
+          {
+            "name": "Microsoft",
+            "current": 40,
+            "prior": 35
+          },
+          {
+            "name": "Cisco",
+            "current": 19,
+            "prior": 15
+          },
+          {
+            "name": "Apple",
+            "current": 14,
+            "prior": 8
+          }
+        ]
+      },
+      "weekly": [
+        {
+          "at": "2025-12-11",
+          "value": 6
+        },
+        {
+          "at": "2025-12-18",
+          "value": 7
+        },
+        {
+          "at": "2025-12-25",
+          "value": 4
+        },
+        {
+          "at": "2026-01-01",
+          "value": 9
+        },
+        {
+          "at": "2026-01-08",
+          "value": 6
+        },
+        {
+          "at": "2026-01-15",
+          "value": 3
+        },
+        {
+          "at": "2026-01-22",
+          "value": 8
+        },
+        {
+          "at": "2026-01-29",
+          "value": 6
+        },
+        {
+          "at": "2026-02-05",
+          "value": 10
+        },
+        {
+          "at": "2026-02-12",
+          "value": 6
+        },
+        {
+          "at": "2026-02-19",
+          "value": 7
+        },
+        {
+          "at": "2026-02-26",
+          "value": 4
+        },
+        {
+          "at": "2026-03-05",
+          "value": 6
+        },
+        {
+          "at": "2026-03-12",
+          "value": 9
+        },
+        {
+          "at": "2026-03-19",
+          "value": 6
+        },
+        {
+          "at": "2026-03-26",
+          "value": 7
+        },
+        {
+          "at": "2026-04-02",
+          "value": 3
+        },
+        {
+          "at": "2026-04-09",
+          "value": 8
+        },
+        {
+          "at": "2026-04-16",
+          "value": 6
+        },
+        {
+          "at": "2026-04-23",
+          "value": 5
+        },
+        {
+          "at": "2026-04-30",
+          "value": 11
+        },
+        {
+          "at": "2026-05-07",
+          "value": 8
+        },
+        {
+          "at": "2026-05-14",
+          "value": 6
+        },
+        {
+          "at": "2026-05-21",
+          "value": 4
+        },
+        {
+          "at": "2026-05-28",
+          "value": 8
+        },
+        {
+          "at": "2026-06-04",
+          "value": 7
+        },
+        {
+          "at": "2026-06-11",
+          "value": 9
+        },
+        {
+          "at": "2026-06-18",
+          "value": 5
+        },
+        {
+          "at": "2026-06-25",
+          "value": 7
+        },
+        {
+          "at": "2026-07-02",
+          "value": 8
+        },
+        {
+          "at": "2026-07-09",
+          "value": 4
+        },
+        {
+          "at": "2026-07-16",
+          "value": 7
+        },
+        {
+          "at": "2026-07-23",
+          "value": 6
+        },
+        {
+          "at": "2026-07-30",
+          "value": 10
+        },
+        {
+          "at": "2026-08-06",
+          "value": 5
+        },
+        {
+          "at": "2026-08-13",
+          "value": 8
+        },
+        {
+          "at": "2026-08-20",
+          "value": 6
+        },
+        {
+          "at": "2026-08-27",
+          "value": 9
+        },
+        {
+          "at": "2026-09-03",
+          "value": 4
+        },
+        {
+          "at": "2026-09-10",
+          "value": 8
+        },
+        {
+          "at": "2026-09-17",
+          "value": 6
+        },
+        {
+          "at": "2026-09-24",
+          "value": 7
+        },
+        {
+          "at": "2026-10-01",
+          "value": 5
+        },
+        {
+          "at": "2026-10-08",
+          "value": 9
+        },
+        {
+          "at": "2026-10-15",
+          "value": 6
+        },
+        {
+          "at": "2026-10-22",
+          "value": 4
+        },
+        {
+          "at": "2026-10-29",
+          "value": 7
+        },
+        {
+          "at": "2026-11-05",
+          "value": 8
+        },
+        {
+          "at": "2026-11-12",
+          "value": 6
+        },
+        {
+          "at": "2026-11-19",
+          "value": 5
+        },
+        {
+          "at": "2026-11-26",
+          "value": 9
+        },
+        {
+          "at": "2026-12-03",
+          "value": 11
+        }
+      ],
+      "conditions": {
+        "recorded_days": 0,
+        "audiences": []
+      }
+    }
+  ],
+  "records": [
+    {
+      "unit": "week",
+      "records_from": "2021-11-08",
+      "launch": "2021-11-03",
+      "start": "2022-02-28",
+      "count": 95
+    },
+    {
+      "unit": "month",
+      "records_from": "2021-12-01",
+      "launch": "2021-11-03",
+      "start": "2022-03-01",
+      "count": 226
+    },
+    {
+      "unit": "year",
+      "records_from": "2022-01-01",
+      "launch": "2021-11-03",
+      "start": "2022-01-01",
+      "count": 555
+    }
+  ],
+  "station_from": "2026-12-10",
+  "catalog_total": 1821,
+  "credit_ids": [
+    "kev@1796877743"
+  ]
+}

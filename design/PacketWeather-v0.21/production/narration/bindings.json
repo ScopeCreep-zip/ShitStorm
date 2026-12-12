@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "catalog": "catalog.json",
+  "text_policy": "Approved claim sentence exactly as published; prefix trusted spoken credit(s) from same claim. No URL speech. An optional preapproved catalog variant may replace the default only if same claim IDs and semantics; no unsupported inferred variants. No raw publisher text.",
+  "cue_timing": {
+    "sample_rate": 48000,
+    "lookahead_seconds": 60,
+    "clip_max_seconds": 30,
+    "text_max_unicode": 500,
+    "queue_max": 16,
+    "workers": 1,
+    "cache_bytes": 1073741824,
+    "guard_samples": 12000,
+    "artistic_wpm": [
+      135,
+      155
+    ],
+    "sentence_pause_ms": [
+      350,
+      600
+    ],
+    "duration_acceptance": "measured decoded PCM, never word estimate"
+  },
+  "products": {
+    "station-id": {
+      "intro_template": "station-id.ident",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "identity"
+    },
+    "conditions": {
+      "intro_template": "conditions.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "assessment"
+    },
+    "radar": {
+      "intro_template": "radar.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "map"
+    },
+    "vulnerabilities": {
+      "intro_template": "vulnerabilities.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "table"
+    },
+    "patch": {
+      "intro_template": "patch.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "table"
+    },
+    "consumer": {
+      "intro_template": "consumer.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "advisory"
+    },
+    "news": {
+      "intro_template": "news.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "brief"
+    },
+    "feature": {
+      "intro_template": "feature.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "router"
+    },
+    "up-next": {
+      "intro_template": "up-next.next",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "schedule"
+    },
+    "briefing": {
+      "intro_template": "briefing.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "briefing"
+    },
+    "continuity": {
+      "intro_template": "continuity.ident",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "identity"
+    },
+    "media": {
+      "intro_template": "media.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "chart"
+    },
+    "trends": {
+      "intro_template": "trends.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "chart"
+    },
+    "regional": {
+      "intro_template": "regional.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "map"
+    },
+    "education": {
+      "intro_template": "education.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "advisory"
+    },
+    "bulletin": {
+      "intro_template": "bulletin.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "bulletin"
+    },
+    "correction": {
+      "intro_template": "correction.intro",
+      "claim_order": "same as atomic visible claim group; never read undisplayed evidence as new claim",
+      "require_attribution": true,
+      "fallback": "silent or approved fixed continuity",
+      "layout_recipe": "correction"
+    }
+  },
+  "source_prefix": {
+    "external": "According to {sources}, the following information was reported. {approved_sentence}",
+    "derived": "PacketWeather assessment, based on {sources}. {approved_sentence}",
+    "local": "{approved_sentence}",
+    "retrospective": "A subsequent report from {sources} states the following. {approved_sentence}"
+  },
+  "voice_identity": "no approved voice; Piper initial implementation; Kokoro audition comparison retained; voice approval requires actual audition and target host benchmark"
+}

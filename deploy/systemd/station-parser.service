@@ -1,0 +1,17 @@
+[Unit]
+Description=Station observation parser
+After=station-broker.service
+
+[Service]
+User=station-parser
+Type=exec
+ExecStart=/opt/station/current/bin/station-parser run --config /opt/station/current/share/station --state /var/lib/station
+ReadOnlyPaths=/var/lib/station/control
+ReadWritePaths=/var/lib/station/spool /var/lib/station/parsers
+CPUWeight=50
+IOWeight=50
+Slice=station-bulk.slice
+MemoryHigh=192M
+MemoryMax=256M
+TasksMax=32
+OOMScoreAdjust=800

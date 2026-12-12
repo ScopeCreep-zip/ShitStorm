@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "asset_id": "map.naturalearth.local-lowres",
+  "license": "public domain",
+  "rights_evidence": "https://www.naturalearthdata.com/about/terms-of-use/",
+  "origin": "Natural Earth low-resolution countries data, bundled with pyogrio 0.12.1 test fixture",
+  "source_package_version": "0.12.1",
+  "source_repository": "https://github.com/geopandas/pyogrio",
+  "upstream_target": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.1/geojson/ne_110m_admin_0_countries.geojson",
+  "upstream_target_acquisition": "download failed; local fixture not represented as version 5.1.1",
+  "scope": "offline prototype geometry; no assertion of present-day boundaries or populations",
+  "geometry_path": "assets/maps/naturalearth-local/geometry.json",
+  "geometry_sha256": "79d68357f1c51adca96fdc403a8eb3eeae67b4edfe1350555272d5bcf3ecddff",
+  "source_files": [
+    {
+      "path": "assets/maps/naturalearth-local/naturalearth_lowres.cpg",
+      "sha256": "09fc313075748ce8ead962229ed89c919d5a9ff71974ee725a0b48bb87d975a2",
+      "bytes": 10
+    },
+    {
+      "path": "assets/maps/naturalearth-local/naturalearth_lowres.dbf",
+      "sha256": "d2ae1c99adcf8e4586a5b12c639672035fa2f3f469e7255947de00401c3ed7e1",
+      "bytes": 48869
+    },
+    {
+      "path": "assets/maps/naturalearth-local/naturalearth_lowres.prj",
+      "sha256": "98aaf3d1c0ecadf1a424a4536de261c3daf4e373697cb86c40c43b989daf52eb",
+      "bytes": 143
+    },
+    {
+      "path": "assets/maps/naturalearth-local/naturalearth_lowres.shp",
+      "sha256": "08e341606e8391e458c3f08deb312de664b56bfae376064c5aa0aee6681a5f55",
+      "bytes": 180924
+    },
+    {
+      "path": "assets/maps/naturalearth-local/naturalearth_lowres.shx",
+      "sha256": "8b0be2ad97dd484aee5c2ebc98697d5372e832b8ae58a35a661aeef6b985668d",
+      "bytes": 1516
+    }
+  ],
+  "feature_count": 177,
+  "mapped_iso3_count": 172,
+  "unmapped_names": [
+    "Norway",
+    "France",
+    "N. Cyprus",
+    "Somaliland",
+    "Kosovo"
+  ],
+  "transform": "Keep only geometry, display name and unambiguous ISO3 codes. Repair invalid polygon geometry with shapely.make_valid. Round to six decimal degrees. Preserve interior rings. No population estimates."
+}

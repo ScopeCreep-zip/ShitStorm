@@ -1,0 +1,42 @@
+[
+  {
+    "id": "ident",
+    "text": "You are watching PacketWeather. Your forecast for a connected world."
+  },
+  {
+    "id": "conditions",
+    "text": "And now, your current cyber conditions. Widespread harm has not been established in the available observations."
+  },
+  {
+    "id": "watch",
+    "text": "A threat watch is in effect for enterprise infrastructure. Affected operators should consult the vendor advisory."
+  },
+  {
+    "id": "bulletin",
+    "text": "A PacketWeather security bulletin follows. Severe disruption has been documented in the affected region."
+  },
+  {
+    "id": "numbers",
+    "text": "The published severity score is nine point eight. The estimated probability of exploitation in the next thirty days is three point two percent."
+  },
+  {
+    "id": "technical",
+    "text": "C V E, twenty twenty-six, one two three four. E C D S A, M L Kem, and Log four jay."
+  },
+  {
+    "id": "strategic",
+    "text": "Recent cryptographic research has significant strategic implications. Accelerated migration is advised, but widespread harm has not been established."
+  },
+  {
+    "id": "recovery",
+    "text": "Connectivity measurements indicate recovery. The full extent of the disruption remains uncertain."
+  },
+  {
+    "id": "correction",
+    "text": "A correction to an earlier PacketWeather report. The previous assessment has been withdrawn."
+  },
+  {
+    "id": "fallback",
+    "text": "Current approved information is unavailable. Stay tuned for your next security briefing."
+  }
+]

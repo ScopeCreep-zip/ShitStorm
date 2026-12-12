@@ -1,0 +1,21 @@
+[default]
+extend-ignore-re = [
+  "[0-9a-f]{40,64}", # hashes
+  "CVE-\\d{4}-\\d+",
+]
+
+[default.extend-words]
+# Proper names and protocol words that look like typos.
+ue = "ue"
+
+[files]
+extend-exclude = [
+  "design/",
+  "research_notes/",
+  "reports/",
+  "*.zip",
+  "Cargo.lock",
+  "production/music/tracks/",
+  "production/narration/voices/",
+  "assets/maps/",
+]

@@ -1,0 +1,593 @@
+//! Structural and editorial promises of the product compiler.
+
+pub mod common;
+
+use common::*;
+
+#[test]
+fn pages_tile_scenes_and_scenes_tile_the_block() {
+    let design = design();
+    let station = station();
+    for size in [0usize, 1, 2, 5, 9, 60] {
+        let publication = publication(size);
+        for block in (BLOCK..BLOCK + 12).chain([0, 1, 123_456]) {
+            let rundown = compile_block(&design, block, block * 600);
+            let now = i64::try_from(block * 600).unwrap();
+            for source in [None, Some(&publication)] {
+                let plan = compile(
+                    &design,
+                    &station,
+                    &rundown,
+                    source,
+                    now,
+                    &mut Checks::default(),
+                );
+                check_plan(&plan, &rundown)
+                    .unwrap_or_else(|p| panic!("block {block} size {size}: {p:?}"));
+                assert_eq!(plan.scenes.len(), 11);
+                for scene in &plan.scenes {
+                    for page in &scene.pages {
+                        let (count, limit) = item_count(&page.body);
+                        assert!(
+                            count <= limit,
+                            "{} holds {count} > {limit}",
+                            scene.product_id
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn compilation_is_deterministic() {
+    let publication = publication(9);
+    let a = plan(BLOCK + 2, Some(&publication), NOW + 1200);
+    let b = plan(BLOCK + 2, Some(&publication), NOW + 1200);
+    assert_eq!(a, b);
+    assert_eq!(
+        serde_json::to_string(&a).unwrap(),
+        serde_json::to_string(&b).unwrap()
+    );
+}
+
+#[test]
+fn live_publication_airs_the_mapped_products() {
+    let publication = publication(9);
+    let plan = plan(BLOCK, Some(&publication), NOW);
+    assert_eq!(plan.publication_id.as_deref(), Some("synthetic-test"));
+    assert_eq!(plan.publication_revision, Some(7));
+    // Local Forecast pages lead conditions and patch (then Extended).
+    let expect = [
+        ("station-id", None, "ident"),
+        ("conditions", Some("local_forecast"), "conditions"),
+        ("radar", None, "outages"),
+        ("vulnerabilities", None, "vulnerabilities"),
+        ("patch", Some("extended_forecast"), "patches"),
+        ("consumer", None, "consumer_advisories"),
+        ("news", None, "news"),
+        ("up-next", None, "up_next"),
+        ("continuity", None, "tip"),
+    ];
+    for (product, lead, body) in expect {
+        let scene = scene(&plan, product);
+        assert_eq!(scene.fallback, None, "{product}");
+        let kinds = scene.pages.iter().map(|p| kind(&p.body));
+        let leading: Vec<&str> = kinds.take_while(|k| k.ends_with("forecast")).collect();
+        let ends = leading.first().zip(leading.last()).map(|(a, b)| (*a, *b));
+        assert_eq!(ends, lead.map(|l| ("local_forecast", l)), "{product}");
+        for page in scene.pages.iter().skip(leading.len()) {
+            assert_eq!(kind(&page.body), body, "{product}");
+            if needs_credit(&page.body) {
+                assert!(!page.credits.is_empty(), "{product}");
+                assert!(page.as_of_unix.is_some(), "{product}");
+            } else {
+                assert!(page.credits.is_empty(), "{product} is local");
+            }
+        }
+    }
+    // Vulnerability pages credit both sources, display and spoken in step.
+    let vulns = scene(&plan, "vulnerabilities");
+    assert_eq!(vulns.pages[0].credits, ["Example KEV", "Example EPSS"]);
+    assert_eq!(
+        vulns.pages[0].spoken_credits,
+        ["Example KEV spoken", "Example EPSS spoken"]
+    );
+    assert!(vulns.pages.len() > 1, "nine cards paginate");
+    // The board shows all six scopes: the most significant alone first,
+    // then the rest in scope order, three to a page.
+    let rows = condition_pages(scene(&plan, "conditions"));
+    assert_eq!(rows[0].len(), 1);
+    assert!(rows[1..].iter().all(|p| !p.is_empty() && p.len() <= 3));
+    let mut scopes: Vec<Scope> = rows.iter().flatten().map(|r| r.scope).collect();
+    scopes.sort();
+    assert_eq!(scopes, Scope::ALL);
+    // Every card is on a board page and then on a detail page of its own.
+    let boards: Vec<usize> = vulns
+        .pages
+        .iter()
+        .map(|p| match &p.body {
+            PageBody::Vulnerabilities { cards } => cards.len(),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert!(boards[0] > 1 && boards[0] <= 6, "{boards:?}");
+    assert!(
+        boards.iter().skip_while(|n| **n > 1).all(|n| *n == 1),
+        "{boards:?}"
+    );
+}
+
+fn condition_pages(scene: &Scene) -> Vec<Vec<ScopeAssessment>> {
+    scene
+        .pages
+        .iter()
+        .filter(|p| !matches!(p.body, PageBody::LocalForecast { .. }))
+        .map(|p| match &p.body {
+            PageBody::Conditions { rows } => rows.clone(),
+            other => panic!("{other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn radar_prefers_outages_then_incidents_then_fallback() {
+    let mut publication = publication(3);
+    publication.views.outages.clear();
+    let plan_incidents = plan(BLOCK, Some(&publication), NOW);
+    assert_eq!(
+        kind(&scene(&plan_incidents, "radar").pages[0].body),
+        "incidents"
+    );
+    publication.views.incidents.clear();
+    let plan_none = plan(BLOCK, Some(&publication), NOW);
+    let radar = scene(&plan_none, "radar");
+    assert_eq!(radar.fallback, Some(Fallback::SourceStatus));
+    assert_eq!(kind(&radar.pages[0].body), "source_status");
+}
+
+#[test]
+fn no_or_expired_publication_means_fallbacks_everywhere() {
+    let design = design();
+    let publication = publication(9);
+    let expired_now = publication.valid_until_unix;
+    let wrong_schema = Publication {
+        schema_version: 99,
+        ..publication.clone()
+    };
+    for (source, now) in [
+        (None, NOW),
+        (Some(&publication), expired_now),
+        (Some(&wrong_schema), NOW),
+    ] {
+        let plan = plan(BLOCK, source, now);
+        assert_eq!(plan.publication_id, None);
+        assert_eq!(plan.publication_revision, None);
+        for (scene, slot) in plan.scenes.iter().zip(&design.flavor.slots) {
+            for page in &scene.pages {
+                assert!(
+                    !needs_credit(&page.body),
+                    "{} aired sourced content",
+                    scene.product_id
+                );
+                assert_eq!(page.credits, Vec::<String>::new());
+            }
+            let local = matches!(
+                slot.product_id.as_str(),
+                "station-id" | "up-next" | "continuity"
+            );
+            // With no data the feature slot keeps its mode and airs that
+            // product's own catalog fallback.
+            let fallback = if slot.product_id == "feature" {
+                design.product(&scene.product_id).unwrap().fallback
+            } else {
+                slot.fallback
+            };
+            if local {
+                assert_eq!(scene.fallback, None, "{}", slot.product_id);
+            } else {
+                assert_eq!(scene.fallback, Some(fallback), "{}", slot.product_id);
+                let expected = match fallback {
+                    Fallback::SourceStatus => "source_status",
+                    _ => "tip",
+                };
+                // The briefing keeps its local intro and its action tip.
+                assert!(
+                    scene.pages.iter().any(|p| kind(&p.body) == expected),
+                    "{} shows {expected}",
+                    slot.product_id
+                );
+            }
+        }
+        // A source-status page without a publication lists every source
+        // that feeds the product, none of them as healthy.
+        match &scene(&plan, "conditions").pages[0].body {
+            PageBody::SourceStatus {
+                sources,
+                product_title,
+            } => {
+                assert_ne!(sources.as_slice(), []);
+                assert!(sources.iter().all(|s| s.state != SourceState::Ok));
+                assert_eq!(product_title, "Current conditions");
+            }
+            other => panic!("{other:?}"),
+        }
+        // The clock's mode at BLOCK, media, keeps its turn.
+        assert_eq!(scene(&plan, "feature").product_id, "media");
+        assert!(plan.ticker[0].contains("not the same as no risk"));
+        assert!(plan.ticker[0].ends_with(&plan.station_name));
+    }
+}
+
+fn plan_at(block: u64, publication: &Publication) -> BlockPlan {
+    plan(block, Some(publication), (block * 600).cast_signed())
+}
+
+#[test]
+fn empty_views_fall_back_and_list_source_health() {
+    let publication = publication(0);
+    let plan = plan(BLOCK, Some(&publication), NOW);
+    let conditions = scene(&plan, "conditions");
+    assert_eq!(conditions.fallback, Some(Fallback::SourceStatus));
+    // Every source mapped to the product is listed across the pages, the
+    // one the publication reports with its state and the rest as what the
+    // registry says (all disabled as shipped), never left out.
+    let listed: Vec<SourceRow> = conditions
+        .pages
+        .iter()
+        .flat_map(|p| match &p.body {
+            PageBody::SourceStatus { sources, .. } => sources.clone(),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    // Pages that do not fit the slot rotate, so over consecutive blocks
+    // every source is listed.
+    let expected = station().sources.rows("conditions", &[]);
+    let mut seen: Vec<String> = listed.iter().map(|r| r.source_id.clone()).collect();
+    for block in BLOCK + 1..BLOCK + 6 {
+        for page in &scene(&plan_at(block, &publication), "conditions").pages {
+            if let PageBody::SourceStatus { sources, .. } = &page.body {
+                seen.extend(sources.iter().map(|r| r.source_id.clone()));
+            }
+        }
+    }
+    for row in &expected {
+        assert!(
+            seen.contains(&row.source_id),
+            "{} never listed",
+            row.source_id
+        );
+    }
+    assert!(listed.iter().any(|r| r.source_id == "kev"));
+    assert_eq!(scene(&plan, "patch").fallback, Some(Fallback::Evergreen));
+    assert_eq!(kind(&scene(&plan, "news").pages[0].body), "tip");
+}
+
+#[test]
+fn item_without_resolvable_credit_does_not_air() {
+    let mut publication = publication(3);
+    for card in &mut publication.views.vulnerabilities {
+        card.credit_ids = ids("not-in-registry");
+    }
+    publication.views.news[0].credit_ids.clear();
+    let dropped = publication.views.news[0].story_id.clone();
+    let plan = plan(BLOCK, Some(&publication), NOW);
+
+    let vulns = scene(&plan, "vulnerabilities");
+    assert_eq!(vulns.fallback, Some(Fallback::SourceStatus));
+    assert!(vulns.pages.iter().all(|p| kind(&p.body) == "source_status"));
+
+    let news = scene(&plan, "news");
+    assert_eq!(news.fallback, None);
+    for page in &news.pages {
+        if let PageBody::News { items } = &page.body {
+            assert!(items.iter().all(|i| i.story_id != dropped));
+        }
+    }
+    // Nothing uncredited reaches the ticker either.
+    assert!(plan.ticker.iter().all(|t| !t.contains("CVE-2099")));
+}
+
+#[test]
+fn uncredited_scope_is_unknown_and_all_unknown_is_source_status() {
+    let mut publication = publication(1);
+    publication.views.conditions[0].credit_ids.clear();
+    publication.views.conditions.remove(5);
+    let plan_a = plan(BLOCK, Some(&publication), NOW);
+    let mut rows: Vec<ScopeAssessment> = condition_pages(scene(&plan_a, "conditions"))
+        .into_iter()
+        .flatten()
+        .collect();
+    // The Local Forecast leads the slot, so the board's last page may
+    // rotate to a later block; every audience that airs is as published or
+    // unknown, never left looking calm.
+    rows.sort_by_key(|r| r.scope);
+    assert!(rows.len() >= 4, "{}", rows.len());
+    for row in &rows {
+        let uncredited = row.scope == Scope::ALL[0] || row.scope == Scope::ALL[5];
+        assert_eq!(
+            row.current == CurrentCondition::Unknown,
+            uncredited,
+            "{:?}",
+            row.scope
+        );
+        if uncredited {
+            assert_eq!(row.outlook, ThreatOutlook::Unknown);
+        }
+    }
+    assert!(rows.iter().any(|r| r.scope == Scope::ALL[0]));
+    for row in &mut publication.views.conditions {
+        row.current = CurrentCondition::Unknown;
+        row.outlook = ThreatOutlook::Unknown;
+    }
+    let plan_b = plan(BLOCK, Some(&publication), NOW);
+    assert_eq!(
+        scene(&plan_b, "conditions").fallback,
+        Some(Fallback::SourceStatus)
+    );
+}
+
+#[test]
+fn feature_rotation_produces_each_mode() {
+    let design = design();
+    let mut publication = publication(4);
+    publication.views.conditions[1].strategic_significance = StrategicSignificance::Potential;
+    let mut seen = Vec::new();
+    for offset in 0..design.flavor.feature_rotation.len() as u64 {
+        let block = BLOCK + offset;
+        let plan = plan(block, Some(&publication), NOW);
+        let feature = scene(&plan, "feature");
+        let rotation = &design.flavor.feature_rotation;
+        let mode = &rotation[usize::try_from(block).unwrap() % rotation.len()];
+        // The synthetic publication has no history view: the history
+        // turn keeps its minute and airs trends' fallback (the live
+        // history is in the renderer's `hour.rs`).
+        if mode == "history" {
+            assert_eq!(feature.product_id, "trends");
+            assert_eq!(feature.fallback, Some(Fallback::SourceStatus));
+            continue;
+        }
+        let (product, body) = match mode.as_str() {
+            "regional" => ("regional", "outages"),
+            "media" => ("media", "media"),
+            "trends" => ("trends", "trend"),
+            "education" => ("education", "tip"),
+            "strategic" => ("feature", "conditions"),
+            other => panic!("unexpected mode {other}"),
+        };
+        assert_eq!(feature.product_id, product);
+        assert_eq!(feature.fallback, None, "{mode}");
+        assert_eq!(kind(&feature.pages[0].body), body, "{mode}");
+        if mode == "strategic" {
+            assert_eq!(feature.pages[0].title, "Strategic outlook");
+            match &feature.pages[0].body {
+                PageBody::Conditions { rows } => {
+                    // Only the strategic row, and never the outlook board.
+                    assert_eq!(rows.len(), 1);
+                    assert!(rows.iter().all(|r| r.outlook == ThreatOutlook::Unknown));
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+        seen.push(body);
+    }
+    seen.sort_unstable();
+    assert_eq!(seen, ["conditions", "media", "outages", "tip", "trend"]);
+}
+
+/// Every page lasts at least its product's minimum; Security on the 8s
+/// lasts at least its parts' design seconds, longer when a part's page
+/// needs more (docs/08 "Content sets the pace").
+#[test]
+fn no_page_is_shorter_than_the_minimum() {
+    let design = design();
+    let parts: u64 = design
+        .flavor
+        .briefing_parts_seconds
+        .iter()
+        .map(|s| u64::from(*s) * 30)
+        .sum();
+    for size in [0usize, 1, 9, 60] {
+        let mut publication = publication(size);
+        publication.views.corrections.push(correction());
+        publication.views.bulletins.push(bulletin());
+        for block in BLOCK..BLOCK + 5 {
+            let plan = plan(block, Some(&publication), NOW);
+            for scene in &plan.scenes {
+                if scene.product_id == "briefing" {
+                    assert!(scene.end_frame - scene.start_frame >= parts);
+                }
+                let min = u64::from(design.layouts.minimum_page_seconds(&scene.product_id)) * 30;
+                for (index, page) in scene.pages.iter().enumerate() {
+                    let length = page.end_frame - page.start_frame;
+                    assert!(
+                        length >= min,
+                        "{} page {index} lasts {length} frames",
+                        scene.product_id
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Sixty cards: none squeezed onto a page, and every one airs on the
+/// board in the pass (docs/08 "Content sets the pace").
+#[test]
+fn overflow_is_paginated_not_squeezed_and_every_card_airs() {
+    let publication = publication(60);
+    let plan = plan(BLOCK, Some(&publication), NOW);
+    let vulns = scene(&plan, "vulnerabilities");
+    let mut aired = std::collections::BTreeSet::new();
+    for page in &vulns.pages {
+        match &page.body {
+            // A board page holds at most its limit; a one-card page is a
+            // card's detail.
+            PageBody::Vulnerabilities { cards } => {
+                assert!(cards.len() <= LIMITS.vulnerability_cards);
+                aired.extend(cards.iter().map(|c| c.cve_id.clone()));
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+    assert_eq!(aired.len(), 60);
+    assert!(vulns.pages.len() >= 10);
+    // Freshest catalog additions lead.
+    match &vulns.pages[0].body {
+        PageBody::Vulnerabilities { cards } => {
+            assert_eq!(cards[0].kev_date_added.as_deref(), Some("2099-01-02"));
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+fn correction() -> CorrectionItem {
+    CorrectionItem {
+        correction_id: "cor-1".into(),
+        withdrawn: "An earlier synthetic report named the wrong example product.".into(),
+        replacement: Some("The affected product is Example Gateway.".into()),
+        issued_unix: NOW - 120,
+        credit_ids: ids("news"),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn correction_leads_continuity_and_the_ticker() {
+    let mut publication = publication(4);
+    publication.views.corrections.push(correction());
+    let plan = plan(BLOCK, Some(&publication), NOW);
+    let continuity = scene(&plan, "continuity");
+    assert_eq!(kind(&continuity.pages[0].body), "correction");
+    assert_eq!(continuity.pages[0].start_frame, continuity.start_frame);
+    assert_eq!(continuity.pages[0].credits, ["Example News"]);
+    assert_eq!(kind(&continuity.pages.last().unwrap().body), "tip");
+    assert!(
+        plan.ticker[0].starts_with("Correction:"),
+        "{}",
+        plan.ticker[0]
+    );
+    assert!(plan.ticker[0].ends_with(" - Example News"));
+}
+
+#[test]
+fn up_next_lists_the_rest_of_the_block_then_the_next_block_in_air_order() {
+    let plan = plan(BLOCK, None, NOW);
+    let up_next = scene(&plan, "up-next");
+    let entries: Vec<_> = up_next
+        .pages
+        .iter()
+        .flat_map(|page| match &page.body {
+            PageBody::UpNext { entries } => entries.clone(),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    // Two pages of six rows: Security on the 8s and Hints and tips close
+    // this block, then every slot of the next but its own Up next.
+    assert_eq!(up_next.pages.len(), 2);
+    let titles: Vec<&str> = entries.iter().map(|e| e.title.as_str()).collect();
+    assert_eq!(
+        titles[..3],
+        [
+            "Security on the 8s",
+            "Hints and tips",
+            station().name.as_str()
+        ]
+    );
+    assert_eq!(titles.len(), 12);
+    assert_eq!(titles[11], "Hints and tips");
+    // The next block in the clock's order, the feature row (index 9)
+    // naming its mode; no row carries a time.
+    assert_eq!(
+        titles[3..9],
+        [
+            "Current conditions",
+            "Internet radar",
+            "Vulnerability board",
+            "Patch outlook",
+            "Consumer advisory",
+            "News desk",
+        ]
+    );
+    assert_eq!(titles[10], "Security on the 8s");
+}
+
+#[test]
+fn evergreen_library_is_reviewed_size_and_tips_do_not_repeat_in_a_block() {
+    let station = station();
+    assert!((12..=20).contains(&station.tips.len()));
+    for tip in &station.tips {
+        assert!(tip.text.chars().count() < 240, "{}", tip.id);
+        assert_ne!(tip.audiences, []);
+    }
+    let plan = plan(BLOCK, None, NOW);
+    for scene in &plan.scenes {
+        let mut headings: Vec<&str> = scene
+            .pages
+            .iter()
+            .filter_map(|p| match &p.body {
+                PageBody::Tip { heading, .. } => Some(heading.as_str()),
+                _ => None,
+            })
+            .collect();
+        let before = headings.len();
+        headings.sort_unstable();
+        headings.dedup();
+        assert_eq!(headings.len(), before, "{} repeats a tip", scene.product_id);
+    }
+}
+
+#[test]
+fn station_name_comes_from_configuration() {
+    let design = design();
+    let mut station = station();
+    station.name = "Test Station Nine".into();
+    let plan = compile(
+        &design,
+        &station,
+        &compile_block(&design, BLOCK, BLOCK * 600),
+        None,
+        NOW,
+        &mut Checks::default(),
+    );
+    assert_eq!(plan.station_name, "Test Station Nine");
+    assert_eq!(plan.scenes[0].pages[0].title, "Test Station Nine");
+}
+
+/// The banner heads the outlook it states: every Local Forecast page of
+/// the patch slot (the outlook) carries it with its audiences and expiry;
+/// the conditions slot's (what holds now) does not.
+#[test]
+fn the_watch_banner_opens_the_first_outlook_page_only() {
+    let plan = plan(BLOCK, Some(&publication(3)), NOW);
+    let alerts: Vec<_> = plan
+        .scenes
+        .iter()
+        .flat_map(|s| s.pages.iter().map(move |p| (s.product_id.as_str(), p)))
+        .filter_map(|(product, p)| match &p.body {
+            PageBody::LocalForecast { forecast } => Some((product, forecast.alert.clone())),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        alerts.iter().any(|(product, _)| *product == "patch"),
+        "{alerts:?}"
+    );
+    let first_patch = alerts.iter().position(|(product, _)| *product == "patch");
+    for (index, (product, alert)) in alerts.iter().enumerate() {
+        match *product {
+            // As the watch statement opened the R08 text, not each page.
+            "patch" if Some(index) != first_patch => assert_eq!(alert, &None),
+            "patch" => assert!(
+                alert
+                    .as_ref()
+                    .is_some_and(|a| a.outlook == ThreatOutlook::Watch
+                        && !a.scopes.is_empty()
+                        && a.display.contains("UNTIL")),
+                "{alert:?}"
+            ),
+            _ => assert_eq!(alert, &None, "{product}"),
+        }
+    }
+}

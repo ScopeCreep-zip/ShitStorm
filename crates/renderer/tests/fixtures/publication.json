@@ -1,0 +1,969 @@
+{
+ "schema_version": 1,
+ "publication_id": "synthetic-fixture-2099-01-02",
+ "revision": 42,
+ "created_unix": 4071038100,
+ "valid_until_unix": 4102444800,
+ "policy_version": "synthetic-fixture",
+ "credits": [
+  {
+   "id": "kev",
+   "source_id": "example.kev",
+   "display_name": "Example KEV Catalog (synthetic)",
+   "spoken_name": "the synthetic example K E V catalog",
+   "evidence_unix": 4071037800
+  },
+  {
+   "id": "epss",
+   "source_id": "example.epss",
+   "display_name": "Example EPSS (synthetic)",
+   "spoken_name": "synthetic example E P S S",
+   "evidence_unix": 4071037800
+  },
+  {
+   "id": "psirt",
+   "source_id": "example.psirt",
+   "display_name": "Example Corp PSIRT (synthetic)",
+   "spoken_name": "the synthetic Example Corp security team",
+   "evidence_unix": 4071037800
+  },
+  {
+   "id": "wire",
+   "source_id": "example.wire",
+   "display_name": "Example Wire (synthetic)",
+   "spoken_name": "synthetic Example Wire",
+   "evidence_unix": 4071037800
+  },
+  {
+   "id": "daily",
+   "source_id": "example.daily",
+   "display_name": "Example Security Daily (synthetic)",
+   "spoken_name": "synthetic Example Security Daily",
+   "evidence_unix": 4071037800
+  },
+  {
+   "id": "status",
+   "source_id": "example.status",
+   "display_name": "Example Cloud Status (synthetic)",
+   "spoken_name": "the synthetic Example Cloud status page",
+   "evidence_unix": 4071037800
+  },
+  {
+   "id": "outage",
+   "source_id": "example.outage",
+   "display_name": "Example Outage Monitor (synthetic)",
+   "spoken_name": "the synthetic Example outage monitor",
+   "evidence_unix": 4071037800
+  },
+  {
+   "id": "media",
+   "source_id": "example.media",
+   "display_name": "Example Media Index (synthetic)",
+   "spoken_name": "the synthetic Example media index",
+   "evidence_unix": 4071037800
+  },
+  {
+   "id": "cert",
+   "source_id": "example.cert",
+   "display_name": "Example CERT (synthetic)",
+   "spoken_name": "the synthetic Example cert",
+   "evidence_unix": 4071037800
+  }
+ ],
+ "views": {
+  "conditions": [
+   {
+    "scope": "consumer",
+    "current": "no_new_reports",
+    "outlook": "watch",
+    "current_event_count": 0,
+    "outlook_event_count": 1,
+    "evidence_unix": 4071035100,
+    "credit_ids": [
+     "kev",
+     "cert"
+    ],
+    "current_credit_ids": [],
+    "outlook_credit_ids": [
+     "kev",
+     "cert"
+    ]
+   },
+   {
+    "scope": "enterprise",
+    "current": "localized_incident",
+    "outlook": "scoped_warning",
+    "current_event_count": 2,
+    "outlook_event_count": 2,
+    "evidence_unix": 4071035520,
+    "credit_ids": [
+     "status",
+     "psirt"
+    ],
+    "current_credit_ids": [
+     "status"
+    ],
+    "outlook_credit_ids": [
+     "psirt"
+    ]
+   },
+   {
+    "scope": "developer",
+    "current": "no_widespread_harm_established",
+    "outlook": "research_advisory",
+    "current_event_count": 1,
+    "outlook_event_count": 1,
+    "evidence_unix": 4071035940,
+    "credit_ids": [
+     "wire"
+    ],
+    "current_credit_ids": [
+     "wire"
+    ],
+    "outlook_credit_ids": [
+     "wire"
+    ],
+    "provider_reports": [
+     {
+      "provider": "Example Cloud Status (synthetic)",
+      "statement": "Elevated API errors (synthetic)",
+      "credit_ids": [
+       "status"
+      ]
+     }
+    ]
+   },
+   {
+    "scope": "critical_infrastructure",
+    "current": "severe_observed",
+    "outlook": "severe_threat_warning",
+    "current_event_count": 3,
+    "outlook_event_count": 4,
+    "evidence_unix": 4071036360,
+    "credit_ids": [
+     "outage",
+     "cert",
+     "kev"
+    ],
+    "current_credit_ids": [
+     "outage",
+     "cert"
+    ],
+    "outlook_credit_ids": [
+     "cert",
+     "kev"
+    ]
+   },
+   {
+    "scope": "internet_infrastructure",
+    "current": "recovering",
+    "outlook": "unknown",
+    "current_event_count": 1,
+    "outlook_event_count": 0,
+    "evidence_unix": 4071036780,
+    "credit_ids": [
+     "status"
+    ],
+    "current_credit_ids": [
+     "status"
+    ],
+    "outlook_credit_ids": []
+   },
+   {
+    "scope": "emerging_technology",
+    "current": "unknown",
+    "outlook": "unknown",
+    "current_event_count": 0,
+    "outlook_event_count": 0,
+    "evidence_unix": null,
+    "credit_ids": [],
+    "current_credit_ids": [],
+    "outlook_credit_ids": []
+   }
+  ],
+  "vulnerabilities": [
+   {
+    "cve_id": "CVE-2099-1001",
+    "vendor": "Example Corp",
+    "product": "Edge Gateway",
+    "name": "Synthetic authentication bypass in the management interface",
+    "kev_date_added": "2099-01-02",
+    "kev_due_date": "2099-01-23",
+    "known_ransomware_use": false,
+    "cvss_score": 9.8,
+    "cvss_version": "3.1",
+    "cvss_issuer": "Example CNA",
+    "epss_probability": 0.872,
+    "epss_date": "2099-01-01",
+    "fix_available": true,
+    "credit_ids": [
+     "kev",
+     "epss"
+    ]
+   },
+   {
+    "cve_id": "CVE-2099-1038",
+    "vendor": "Example Systems",
+    "product": "Mail Relay",
+    "name": "Synthetic remote code execution in message parsing",
+    "kev_date_added": "2099-01-02",
+    "kev_due_date": "2099-01-23",
+    "known_ransomware_use": true,
+    "cvss_score": 9.1,
+    "cvss_version": "3.1",
+    "cvss_issuer": "Example CNA",
+    "epss_probability": 0.431,
+    "epss_date": "2099-01-01",
+    "fix_available": true,
+    "credit_ids": [
+     "kev",
+     "epss"
+    ]
+   },
+   {
+    "cve_id": "CVE-2099-1075",
+    "vendor": "Example Networks",
+    "product": "Branch Router OS",
+    "name": "Synthetic command injection in the web console",
+    "kev_date_added": "2099-01-02",
+    "kev_due_date": "2099-01-23",
+    "known_ransomware_use": false,
+    "cvss_score": 8.8,
+    "cvss_version": "3.1",
+    "cvss_issuer": "Example CNA",
+    "epss_probability": 0.118,
+    "epss_date": "2099-01-01",
+    "fix_available": null,
+    "credit_ids": [
+     "kev",
+     "epss"
+    ]
+   },
+   {
+    "cve_id": "CVE-2099-1112",
+    "vendor": "Example Soft",
+    "product": "Document Server",
+    "name": "Synthetic path traversal allowing file disclosure",
+    "kev_date_added": "2099-01-02",
+    "kev_due_date": "2099-01-23",
+    "known_ransomware_use": false,
+    "cvss_score": 7.5,
+    "cvss_version": "3.1",
+    "cvss_issuer": "Example CNA",
+    "epss_probability": 0.052,
+    "epss_date": "2099-01-01",
+    "fix_available": true,
+    "credit_ids": [
+     "kev",
+     "epss"
+    ]
+   },
+   {
+    "cve_id": "CVE-2099-1149",
+    "vendor": "Example Devices",
+    "product": "Camera Firmware",
+    "name": "Synthetic hard-coded credential",
+    "kev_date_added": "2099-01-01",
+    "kev_due_date": "2099-01-22",
+    "known_ransomware_use": false,
+    "cvss_score": 9.8,
+    "cvss_version": "3.1",
+    "cvss_issuer": "Example CNA",
+    "epss_probability": 0.664,
+    "epss_date": "2099-01-01",
+    "fix_available": false,
+    "credit_ids": [
+     "kev",
+     "epss"
+    ]
+   },
+   {
+    "cve_id": "CVE-2099-1186",
+    "vendor": "Example Cloudware",
+    "product": "Sync Agent",
+    "name": "Synthetic privilege escalation in the update service",
+    "kev_date_added": "2099-01-01",
+    "kev_due_date": "2099-01-22",
+    "known_ransomware_use": true,
+    "cvss_score": 7.8,
+    "cvss_version": "3.1",
+    "cvss_issuer": "Example CNA",
+    "epss_probability": 0.021,
+    "epss_date": "2099-01-01",
+    "fix_available": true,
+    "credit_ids": [
+     "kev",
+     "epss"
+    ]
+   },
+   {
+    "cve_id": "CVE-2099-1223",
+    "vendor": "Example Data",
+    "product": "Report Engine",
+    "name": "Synthetic deserialization of untrusted data",
+    "kev_date_added": "2099-01-01",
+    "kev_due_date": "2099-01-22",
+    "known_ransomware_use": false,
+    "cvss_score": 8.1,
+    "cvss_version": "3.1",
+    "cvss_issuer": "Example CNA",
+    "epss_probability": 0.094,
+    "epss_date": "2099-01-01",
+    "fix_available": true,
+    "credit_ids": [
+     "kev",
+     "epss"
+    ]
+   },
+   {
+    "cve_id": "CVE-2099-1260",
+    "vendor": "Example Labs",
+    "product": "Build Runner",
+    "name": "Synthetic improper access control on job tokens",
+    "kev_date_added": null,
+    "kev_due_date": null,
+    "known_ransomware_use": false,
+    "cvss_score": null,
+    "cvss_version": null,
+    "cvss_issuer": null,
+    "epss_probability": null,
+    "epss_date": null,
+    "fix_available": null,
+    "credit_ids": [
+     "psirt"
+    ]
+   },
+   {
+    "cve_id": "CVE-2099-1297",
+    "vendor": "Example Corp",
+    "product": "VPN Concentrator",
+    "name": "Synthetic buffer overflow in session handling",
+    "kev_date_added": null,
+    "kev_due_date": null,
+    "known_ransomware_use": false,
+    "cvss_score": 9.0,
+    "cvss_version": "3.1",
+    "cvss_issuer": "Example CNA",
+    "epss_probability": 0.3,
+    "epss_date": "2099-01-01",
+    "fix_available": true,
+    "credit_ids": [
+     "psirt"
+    ]
+   }
+  ],
+  "patches": [
+   {
+    "vendor": "Example Corp",
+    "product": "Edge Gateway",
+    "advisory_id": "EX-SA-2099-001",
+    "cve_ids": [
+     "CVE-2099-1001"
+    ],
+    "fixed_version": "4.2.1",
+    "deadline": "2099-01-23",
+    "published_unix": 4071028200,
+    "credit_ids": [
+     "psirt"
+    ]
+   },
+   {
+    "vendor": "Example Systems",
+    "product": "Mail Relay",
+    "advisory_id": "EX-SA-2099-002",
+    "cve_ids": [
+     "CVE-2099-1038"
+    ],
+    "fixed_version": "11.0.3",
+    "deadline": null,
+    "published_unix": 4071028860,
+    "credit_ids": [
+     "psirt",
+     "kev"
+    ]
+   },
+   {
+    "vendor": "Example Networks",
+    "product": "Branch Router OS",
+    "advisory_id": "EX-SA-2099-003",
+    "cve_ids": [
+     "CVE-2099-1075",
+     "CVE-2099-2000",
+     "CVE-2099-2001",
+     "CVE-2099-2002",
+     "CVE-2099-2003",
+     "CVE-2099-2004"
+    ],
+    "fixed_version": null,
+    "deadline": "2099-01-22",
+    "published_unix": 4071029520,
+    "credit_ids": [
+     "psirt"
+    ]
+   },
+   {
+    "vendor": "Example Soft",
+    "product": "Document Server",
+    "advisory_id": "EX-SA-2099-004",
+    "cve_ids": [
+     "CVE-2099-1112"
+    ],
+    "fixed_version": "2.8.0",
+    "deadline": null,
+    "published_unix": 4071030180,
+    "credit_ids": [
+     "psirt",
+     "kev"
+    ]
+   },
+   {
+    "vendor": "Example Devices",
+    "product": "Camera Firmware",
+    "advisory_id": "EX-SA-2099-005",
+    "cve_ids": [
+     "CVE-2099-1149"
+    ],
+    "fixed_version": "1.0.9",
+    "deadline": null,
+    "published_unix": 4071030840,
+    "credit_ids": [
+     "psirt"
+    ]
+   },
+   {
+    "vendor": "Example Cloudware",
+    "product": "Sync Agent",
+    "advisory_id": "EX-SA-2099-006",
+    "cve_ids": [
+     "CVE-2099-1186"
+    ],
+    "fixed_version": "7.5.2",
+    "deadline": "2099-01-23",
+    "published_unix": 4071031500,
+    "credit_ids": [
+     "psirt",
+     "kev"
+    ]
+   }
+  ],
+  "advisories": [
+   {
+    "advisory_id": "EX-CERT-2099-004",
+    "title": "Synthetic advisory: update home routers that use Example Networks firmware released before December 2098",
+    "cve_ids": [
+     "CVE-2099-1075"
+    ],
+    "published_unix": 4071034200,
+    "credit_ids": [
+     "cert"
+    ],
+    "consumer": {
+     "category": "Home router",
+     "action": "Check the router maker's website or app for a firmware update and install it."
+    }
+   },
+   {
+    "advisory_id": "EX-CERT-2099-003",
+    "title": "Synthetic advisory: phishing messages imitate Example Bank delivery notices",
+    "cve_ids": [],
+    "published_unix": 4071033660,
+    "credit_ids": [
+     "cert"
+    ]
+   },
+   {
+    "advisory_id": "EX-CERT-2099-002",
+    "title": "Synthetic advisory: Example Devices cameras should be removed from direct internet exposure until patched",
+    "cve_ids": [
+     "CVE-2099-1149",
+     "CVE-2099-1150"
+    ],
+    "published_unix": 4071033120,
+    "credit_ids": [
+     "cert"
+    ]
+   },
+   {
+    "advisory_id": "EX-CERT-2099-001",
+    "title": "Synthetic advisory: enable automatic updates for Example Soft Document Server",
+    "cve_ids": [
+     "CVE-2099-1112"
+    ],
+    "published_unix": 4071032580,
+    "credit_ids": [
+     "cert"
+    ]
+   },
+   {
+    "advisory_id": "EX-CERT-2098-212",
+    "title": "Synthetic advisory: year-end reminder to review account recovery settings",
+    "cve_ids": [],
+    "published_unix": 4071032040,
+    "credit_ids": [
+     "cert"
+    ]
+   }
+  ],
+  "news": [
+   {
+    "story_id": "syn-001",
+    "title": "Synthetic: Example Corp ships fix for Edge Gateway authentication flaw",
+    "cve_ids": [
+     "CVE-2099-1001"
+    ],
+    "published_unix": 4071037800,
+    "credit_ids": [
+     "wire"
+    ]
+   },
+   {
+    "story_id": "syn-002",
+    "title": "Synthetic: Example Cloud restores storage service after regional disruption",
+    "cve_ids": [],
+    "published_unix": 4071037020,
+    "credit_ids": [
+     "daily"
+    ]
+   },
+   {
+    "story_id": "syn-003",
+    "title": "Synthetic: researchers at Example Labs describe new technique for auditing build pipelines",
+    "cve_ids": [],
+    "published_unix": 4071036240,
+    "credit_ids": [
+     "wire"
+    ]
+   },
+   {
+    "story_id": "syn-004",
+    "title": "Synthetic: Example CERT urges router owners to install December firmware",
+    "cve_ids": [],
+    "published_unix": 4071035460,
+    "credit_ids": [
+     "daily"
+    ]
+   },
+   {
+    "story_id": "syn-005",
+    "title": "Synthetic: Example Systems confirms limited exploitation of Mail Relay flaw before patch release, says no customer data was affected",
+    "cve_ids": [],
+    "published_unix": 4071034680,
+    "credit_ids": [
+     "wire"
+    ]
+   },
+   {
+    "story_id": "syn-006",
+    "title": "Synthetic: Example Outage Monitor reports connectivity returning in Exampleland North",
+    "cve_ids": [],
+    "published_unix": 4071033900,
+    "credit_ids": [
+     "daily"
+    ]
+   },
+   {
+    "story_id": "syn-007",
+    "title": "Synthetic: Example Devices schedules camera firmware update for next week",
+    "cve_ids": [],
+    "published_unix": 4071033120,
+    "credit_ids": [
+     "wire"
+    ]
+   },
+   {
+    "story_id": "syn-008",
+    "title": "Synthetic: open-source Example Runner project adopts signed releases",
+    "cve_ids": [],
+    "published_unix": 4071032340,
+    "credit_ids": [
+     "daily"
+    ]
+   }
+  ],
+  "incidents": [
+   {
+    "incident_id": "syn-inc-1",
+    "provider": "Example Cloud",
+    "title": "Synthetic: elevated error rates for object storage in one region",
+    "phase": "disruption",
+    "provider_severity": "major",
+    "components": [
+     "Object storage",
+     "Console"
+    ],
+    "started_unix": 4071033360,
+    "updated_unix": 4071037380,
+    "credit_ids": [
+     "status"
+    ]
+   },
+   {
+    "incident_id": "syn-inc-2",
+    "provider": "Example Cloud",
+    "title": "Synthetic: delayed delivery of notification email",
+    "phase": "recovering",
+    "provider_severity": "minor",
+    "components": [
+     "Notifications"
+    ],
+    "started_unix": 4071024120,
+    "updated_unix": 4071036000,
+    "credit_ids": [
+     "status"
+    ]
+   },
+   {
+    "incident_id": "syn-inc-3",
+    "provider": "Example Cloud",
+    "title": "Synthetic: API authentication failures",
+    "phase": "resolved",
+    "provider_severity": "critical",
+    "components": [
+     "API",
+     "Identity"
+    ],
+    "started_unix": 4071006900,
+    "updated_unix": 4071019200,
+    "credit_ids": [
+     "status"
+    ]
+   }
+  ],
+  "outages": [
+   {
+    "event_id": "syn-out-1",
+    "entity_type": "country",
+    "entity_code": "XA",
+    "entity_name": "Exampleland North",
+    "scope": "national",
+    "cause": "government-directed (reported)",
+    "ongoing": true,
+    "started_unix": 4071010800,
+    "ended_unix": null,
+    "credit_ids": [
+     "outage"
+    ]
+   },
+   {
+    "event_id": "syn-out-2",
+    "entity_type": "country",
+    "entity_code": "XB",
+    "entity_name": "Exampleland South",
+    "scope": "regional",
+    "cause": null,
+    "ongoing": true,
+    "started_unix": 4071014400,
+    "ended_unix": null,
+    "credit_ids": [
+     "outage"
+    ]
+   },
+   {
+    "event_id": "syn-out-3",
+    "entity_type": "asn",
+    "entity_code": "AS64500",
+    "entity_name": "Example Telecom",
+    "scope": null,
+    "cause": "cable fault (reported)",
+    "ongoing": false,
+    "started_unix": 4071018000,
+    "ended_unix": 4071025200,
+    "credit_ids": [
+     "outage"
+    ]
+   },
+   {
+    "event_id": "syn-out-4",
+    "entity_type": "region",
+    "entity_code": "XC-01",
+    "entity_name": "Sample Province",
+    "scope": "regional",
+    "cause": "power failure (reported)",
+    "ongoing": true,
+    "started_unix": 4071021600,
+    "ended_unix": null,
+    "credit_ids": [
+     "outage"
+    ]
+   },
+   {
+    "event_id": "syn-out-5",
+    "entity_type": "asn",
+    "entity_code": "AS64501",
+    "entity_name": "Example Mobile",
+    "scope": "national",
+    "cause": null,
+    "ongoing": false,
+    "started_unix": 4071025200,
+    "ended_unix": 4071032400,
+    "credit_ids": [
+     "outage"
+    ]
+   },
+   {
+    "event_id": "syn-out-6",
+    "entity_type": "country",
+    "entity_code": "XD",
+    "entity_name": "Testonia",
+    "scope": null,
+    "cause": null,
+    "ongoing": true,
+    "started_unix": 4071028800,
+    "ended_unix": null,
+    "credit_ids": [
+     "outage"
+    ]
+   }
+  ],
+  "media": [
+   {
+    "query_id": "syn-q0",
+    "label": "Ransomware (synthetic topic)",
+    "matched": 1204,
+    "total": 58210,
+    "window_start_unix": 4070948400,
+    "window_end_unix": 4071034800,
+    "credit_ids": [
+     "media"
+    ]
+   },
+   {
+    "query_id": "syn-q1",
+    "label": "Data breach (synthetic topic)",
+    "matched": 2310,
+    "total": 58210,
+    "window_start_unix": 4070948400,
+    "window_end_unix": 4071034800,
+    "credit_ids": [
+     "media"
+    ]
+   },
+   {
+    "query_id": "syn-q2",
+    "label": "Phishing (synthetic topic)",
+    "matched": 655,
+    "total": 58210,
+    "window_start_unix": 4070948400,
+    "window_end_unix": 4071034800,
+    "credit_ids": [
+     "media"
+    ]
+   },
+   {
+    "query_id": "syn-q3",
+    "label": "Zero-day (synthetic topic)",
+    "matched": 402,
+    "total": 58210,
+    "window_start_unix": 4070948400,
+    "window_end_unix": 4071034800,
+    "credit_ids": [
+     "media"
+    ]
+   },
+   {
+    "query_id": "syn-q4",
+    "label": "Outage (synthetic topic)",
+    "matched": 1877,
+    "total": 58210,
+    "window_start_unix": 4070948400,
+    "window_end_unix": 4071034800,
+    "credit_ids": [
+     "media"
+    ]
+   }
+  ],
+  "kev_trend": {
+   "days": [
+    {
+     "date": "2098-12-19",
+     "additions": 1,
+     "complete": true
+    },
+    {
+     "date": "2098-12-20",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2098-12-21",
+     "additions": 3,
+     "complete": true
+    },
+    {
+     "date": "2098-12-22",
+     "additions": 2,
+     "complete": true
+    },
+    {
+     "date": "2098-12-23",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2098-12-24",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2098-12-25",
+     "additions": 4,
+     "complete": true
+    },
+    {
+     "date": "2098-12-26",
+     "additions": 1,
+     "complete": false
+    },
+    {
+     "date": "2098-12-27",
+     "additions": 2,
+     "complete": true
+    },
+    {
+     "date": "2098-12-28",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2098-12-29",
+     "additions": 5,
+     "complete": true
+    },
+    {
+     "date": "2098-12-30",
+     "additions": 3,
+     "complete": true
+    },
+    {
+     "date": "2098-12-31",
+     "additions": 1,
+     "complete": true
+    },
+    {
+     "date": "2099-01-01",
+     "additions": 7,
+     "complete": true
+    }
+   ],
+   "last_7_days": 19,
+   "previous_7_days": 10,
+   "catalog_total": 1483,
+   "credit_ids": [
+    "kev"
+   ]
+  },
+  "bulletins": [
+   {
+    "bulletin_id": "syn-bul-1",
+    "headline": "Synthetic test bulletin: Example CERT urges immediate update of Example Corp Edge Gateway",
+    "action": "Update Edge Gateway to version 4.2.1 or disable remote management until the update is applied.",
+    "expires_unix": 4071060000,
+    "credit_ids": [
+     "cert"
+    ]
+   }
+  ],
+  "corrections": [
+   {
+    "correction_id": "syn-cor-1",
+    "withdrawn": "An earlier synthetic report said the Example Corp flaw affected VPN Concentrator.",
+    "replacement": "The affected product is Example Corp Edge Gateway. VPN Concentrator is not affected by that flaw.",
+    "issued_unix": 4071037200,
+    "credit_ids": [
+     "wire"
+    ]
+   }
+  ],
+  "source_health": [
+   {
+    "source_id": "kev",
+    "display_name": "Example KEV Catalog (synthetic)",
+    "freshness": "current",
+    "last_success_unix": 4071037800
+   },
+   {
+    "source_id": "epss",
+    "display_name": "Example EPSS (synthetic)",
+    "freshness": "current",
+    "last_success_unix": 4071037500
+   },
+   {
+    "source_id": "psirt",
+    "display_name": "Example Corp PSIRT (synthetic)",
+    "freshness": "current",
+    "last_success_unix": 4071037200
+   },
+   {
+    "source_id": "wire",
+    "display_name": "Example Wire (synthetic)",
+    "freshness": "stale",
+    "last_success_unix": 4071003000
+   },
+   {
+    "source_id": "daily",
+    "display_name": "Example Security Daily (synthetic)",
+    "freshness": "current",
+    "last_success_unix": 4071036600
+   },
+   {
+    "source_id": "status",
+    "display_name": "Example Cloud Status (synthetic)",
+    "freshness": "current",
+    "last_success_unix": 4071036300
+   },
+   {
+    "source_id": "outage",
+    "display_name": "Example Outage Monitor (synthetic)",
+    "freshness": "current",
+    "last_success_unix": 4071036000
+   },
+   {
+    "source_id": "media",
+    "display_name": "Example Media Index (synthetic)",
+    "freshness": "unavailable",
+    "last_success_unix": null
+   }
+  ],
+  "consumer_advisories": [
+   {
+    "advisory_id": "EX-CERT-2099-004",
+    "title_claim_id": "consumer-router-title",
+    "body_claim_ids": [
+     "consumer-router-body"
+    ],
+    "action_claim_ids": [
+     "consumer-router-action"
+    ]
+   }
+  ]
+ },
+ "claims": [
+  {
+   "claim_id": "consumer-router-title",
+   "text": "On the radar for home routers: a security advisory from Example CERT (synthetic).",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "cert"
+   ]
+  },
+  {
+   "claim_id": "consumer-router-body",
+   "text": "The advisory covers CVE-2099-1075.",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "cert"
+   ]
+  },
+  {
+   "claim_id": "consumer-router-action",
+   "text": "Check the router maker's website or app for a firmware update and install it.",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "cert"
+   ]
+  }
+ ]
+}

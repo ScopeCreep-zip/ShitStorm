@@ -1,0 +1,287 @@
+{
+  "schema_version": 4,
+  "status": "design draft; field descriptions require typed template structs",
+  "bindings": [
+    {
+      "product_id": "station-id",
+      "template_id": "brand.ident",
+      "views": [
+        "local.brand"
+      ],
+      "binding_fields_description": "station identity",
+      "fallback": "station continuity",
+      "duration_seconds": 8,
+      "asset_group": "station-id",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "conditions",
+      "template_id": "conditions.board",
+      "views": [
+        "impact.scope_conditions",
+        "source.health"
+      ],
+      "binding_fields_description": "scope, condition, potential intensity, observed harm/reach, evidence time, coverage, assessment revision, semantic icon; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
+      "fallback": "source-status",
+      "duration_seconds": 52,
+      "asset_group": "status icons",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "radar",
+      "template_id": "map.timeline",
+      "views": [
+        "outage.series",
+        "outage.status"
+      ],
+      "binding_fields_description": "region ID, interval, metric, coverage",
+      "fallback": "source-status",
+      "duration_seconds": 60,
+      "asset_group": "offline map + legend",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "vulnerabilities",
+      "template_id": "vulnerability.table",
+      "views": [
+        "vulnerability.cards",
+        "impact.event_assessments"
+      ],
+      "binding_fields_description": "CVE, KEV, attributed severity, dated EPSS; scoped impact, evidence revision and potential/observed distinction where applicable; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
+      "fallback": "source-status",
+      "duration_seconds": 60,
+      "asset_group": "severity/status icons",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "patch",
+      "template_id": "patch.calendar",
+      "views": [
+        "vendor.patches",
+        "impact.preparedness"
+      ],
+      "binding_fields_description": "vendor, product, fixed version, release date; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
+      "fallback": "evergreen",
+      "duration_seconds": 60,
+      "asset_group": "calendar and update icons",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "consumer",
+      "template_id": "advisory.card",
+      "views": [
+        "advisory.public",
+        "impact.event_assessments"
+      ],
+      "binding_fields_description": "category, reviewed action, attribution; scoped impact, evidence revision and potential/observed distinction where applicable; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
+      "fallback": "evergreen",
+      "duration_seconds": 60,
+      "asset_group": "category icons",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "news",
+      "template_id": "news.headline",
+      "views": [
+        "news.approved",
+        "impact.event_assessments"
+      ],
+      "binding_fields_description": "original factual brief, publisher, time; scoped impact, evidence revision and potential/observed distinction where applicable; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
+      "fallback": "evergreen",
+      "duration_seconds": 90,
+      "asset_group": "news panel",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "feature",
+      "template_id": "feature.router",
+      "views": [
+        "feature.eligible"
+      ],
+      "binding_fields_description": "selected approved feature; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
+      "fallback": "evergreen",
+      "duration_seconds": 60,
+      "asset_group": "feature panels",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "up-next",
+      "template_id": "continuity.next",
+      "views": [
+        "rundown.next"
+      ],
+      "binding_fields_description": "next product title, start time",
+      "fallback": "station continuity",
+      "duration_seconds": 30,
+      "asset_group": "brand chrome",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "briefing",
+      "template_id": "briefing.sequence",
+      "views": [
+        "briefing.approved",
+        "impact.event_assessments"
+      ],
+      "binding_fields_description": "eligible cards, explicit uncertainty; scoped impact, evidence revision and potential/observed distinction where applicable; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
+      "fallback": "source-status",
+      "duration_seconds": 90,
+      "asset_group": "briefing panels",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "continuity",
+      "template_id": "continuity.card",
+      "views": [
+        "local.evergreen"
+      ],
+      "binding_fields_description": "reviewed continuity text",
+      "fallback": "station continuity",
+      "duration_seconds": 30,
+      "asset_group": "brand chrome",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "media",
+      "template_id": "media.chart",
+      "views": [
+        "media.attention",
+        "impact.scope_conditions"
+      ],
+      "binding_fields_description": "query label, matched, total, percentage; separately labeled conditions, no combined score; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
+      "fallback": "source-status",
+      "duration_seconds": 60,
+      "asset_group": "chart legend",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "trends",
+      "template_id": "trend.chart",
+      "views": [
+        "kev.weekly"
+      ],
+      "binding_fields_description": "dated counts, completeness",
+      "fallback": "source-status",
+      "duration_seconds": 60,
+      "asset_group": "chart legend",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "regional",
+      "template_id": "map.regional",
+      "views": [
+        "outage.regional"
+      ],
+      "binding_fields_description": "region ID, status, observed time",
+      "fallback": "source-status",
+      "duration_seconds": 60,
+      "asset_group": "offline map",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "education",
+      "template_id": "advisory.card",
+      "views": [
+        "local.education"
+      ],
+      "binding_fields_description": "reviewed tip",
+      "fallback": "evergreen",
+      "duration_seconds": 60,
+      "asset_group": "category icons",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "bulletin",
+      "template_id": "bulletin.full",
+      "views": [
+        "advisory.urgent",
+        "impact.event_assessments"
+      ],
+      "binding_fields_description": "official source, action, expiry; scoped impact, evidence revision and potential/observed distinction where applicable; separately labeled current conditions, threat outlook, action urgency, strategic significance where applicable; evidence revision and coverage",
+      "fallback": "source-status",
+      "duration_seconds": 30,
+      "asset_group": "alert chrome",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    },
+    {
+      "product_id": "correction",
+      "template_id": "correction.strip",
+      "views": [
+        "publication.corrections"
+      ],
+      "binding_fields_description": "previous claim, corrected claim, source",
+      "fallback": "source-status",
+      "duration_seconds": 15,
+      "asset_group": "correction icon",
+      "provenance_contract": {
+        "required_for_external_or_derived_claims": true,
+        "publication_revision_shared_with_narration": true,
+        "fallback": "withhold unsupported claim; source status or local continuity"
+      }
+    }
+  ]
+}

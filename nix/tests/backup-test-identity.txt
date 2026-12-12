@@ -1,0 +1,3 @@
+# Test-only age identity for nix/tests/restore.nix. It protects nothing:
+# the VM test encrypts a synthetic newsroom backup to it and decrypts it again.
+AGE-SECRET-KEY-PQ-14PWWVY8DPN9NPUH7MNHXMSK2QR7WK4953HX4SNSZWA62M0PM4YNQ9PUA9J

@@ -1,0 +1,122 @@
+{
+ "type": "outages.summary",
+ "metadata": {
+  "requestTime": "2026-12-10T10:17:44+00:00",
+  "responseTime": "2026-12-10T10:17:46+00:00"
+ },
+ "requestParameters": {
+  "from": "1796894264",
+  "until": "1796897864",
+  "limit": 500,
+  "page": null,
+  "relatedTo": null,
+  "entityType": "country",
+  "entityCode": null,
+  "orderBy": null,
+  "ignoreMethods": null,
+  "extendWindow": 1209600
+ },
+ "error": null,
+ "perf": null,
+ "data": [
+  {
+   "scores": {
+    "ping-slash24.median": 67866.82316636358,
+    "bgp.median": 7048.377059928214,
+    "overall": 478350959.53600174
+   },
+   "event_cnt": 2,
+   "entity": {
+    "code": "TN",
+    "name": "Tunisia",
+    "subnames": [],
+    "type": "country",
+    "attrs": {
+     "fqid": "geo.netacuity.AF.TN"
+    }
+   }
+  },
+  {
+   "scores": {
+    "ping-slash24.median": 43093.700938158145,
+    "bgp.median": 571.424859246427,
+    "overall": 24624811.992994636
+   },
+   "event_cnt": 2,
+   "entity": {
+    "code": "PY",
+    "name": "Paraguay",
+    "subnames": [],
+    "type": "country",
+    "attrs": {
+     "fqid": "geo.netacuity.SA.PY"
+    }
+   }
+  },
+  {
+   "scores": {
+    "ping-slash24.median": 352945.92302405497,
+    "overall": 352945.92302405497
+   },
+   "event_cnt": 1,
+   "entity": {
+    "code": "EG",
+    "name": "Egypt",
+    "subnames": [],
+    "type": "country",
+    "attrs": {
+     "fqid": "geo.netacuity.AF.EG"
+    }
+   }
+  },
+  {
+   "scores": {
+    "ping-slash24.median": 243090.45045045044,
+    "overall": 243090.45045045044
+   },
+   "event_cnt": 1,
+   "entity": {
+    "code": "PF",
+    "name": "French Polynesia",
+    "subnames": [],
+    "type": "country",
+    "attrs": {
+     "fqid": "geo.netacuity.OC.PF"
+    }
+   }
+  },
+  {
+   "scores": {
+    "merit-nt.median": 89688.27586206897,
+    "overall": 89688.27586206897
+   },
+   "event_cnt": 1,
+   "entity": {
+    "code": "IL",
+    "name": "Israel",
+    "subnames": [],
+    "type": "country",
+    "attrs": {
+     "fqid": "geo.netacuity.AS.IL"
+    }
+   }
+  },
+  {
+   "scores": {
+    "bgp.median": 16810.14749262537,
+    "overall": 16810.14749262537
+   },
+   "event_cnt": 1,
+   "entity": {
+    "code": "BW",
+    "name": "Botswana",
+    "subnames": [],
+    "type": "country",
+    "attrs": {
+     "fqid": "geo.netacuity.AF.BW"
+    }
+   }
+  }
+ ],
+ "copyright": "This data is Copyright (c) 2021-2025 Georgia Tech Research Corporation. All Rights Reserved."
+}

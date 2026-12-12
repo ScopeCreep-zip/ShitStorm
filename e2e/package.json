@@ -1,0 +1,38 @@
+{
+  "name": "station-e2e",
+  "version": "0.0.1",
+  "packageManager": "pnpm@10.28.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || >=23.6.0"
+  },
+  "scripts": {
+    "test:broadcast": "wdio run broadcast/wdio.conf.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@types/node": "26.5.0",
+    "@wdio/cli": "10.2.0",
+    "@wdio/globals": "10.2.0",
+    "@wdio/local-runner": "10.2.0",
+    "@wdio/mocha-framework": "10.2.0",
+    "@wdio/spec-reporter": "10.2.0",
+    "@wdio/types": "10.2.0",
+    "expect-webdriverio": "8.1.0",
+    "hls.js": "1.7.5",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0",
+    "typescript": "5.9.3",
+    "webdriverio": "10.2.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "mocha>glob": "^14.0.6",
+      "mocha>minimatch": "^11.0.10",
+      "readdir-glob>minimatch": "^11.0.10"
+    },
+    "onlyBuiltDependencies": []
+  }
+}

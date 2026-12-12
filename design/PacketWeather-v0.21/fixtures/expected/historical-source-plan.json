@@ -1,0 +1,1568 @@
+{
+  "source": {
+    "source_id": "historical.microsoft.2024-07-20",
+    "publisher": "Microsoft",
+    "url": "https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/",
+    "published_date": "2024-07-20",
+    "known_at": "2024-07-21T00:00:00Z",
+    "valid_until": "2024-07-22T00:00:00Z",
+    "basis": "Manual factual projection from public report inspected 2026-12-09; not a historical archive capture. Date-only cutoff conservatively assigned to following UTC day.",
+    "facts": {
+      "affected_devices_estimate": 8500000,
+      "affected_population": "Windows devices",
+      "share_upper_percent_exclusive": 1,
+      "broad_economic_societal_effects_reported": true,
+      "critical_service_dependencies_reported": true,
+      "cause": "faulty software update"
+    },
+    "scope": "enterprise"
+  },
+  "vector": {
+    "version": 1,
+    "event_id": "crowdstrike-2024-source-replay",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2024-07-21T00:00:00Z",
+    "conflicts": {
+      "conditions": false,
+      "outlook": false,
+      "preparedness": false,
+      "strategic": false
+    },
+    "predicates": {
+      "coverage_complete": null,
+      "review_no_broad_harm": null,
+      "observed_harm": {
+        "evidence_ids": [
+          "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+        ],
+        "known_at": "2024-07-21T00:00:00Z",
+        "valid_until": "2024-07-22T00:00:00Z"
+      },
+      "recovery": null,
+      "research": null,
+      "credible_hazard": null,
+      "confirmed_activity": null,
+      "official_warning": null
+    },
+    "dimensions": {
+      "technical_harm": {
+        "potential": [],
+        "realized": []
+      },
+      "direct_reach": {
+        "potential": [],
+        "realized": [
+          {
+            "evidence_ids": [
+              "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+            ],
+            "known_at": "2024-07-21T00:00:00Z",
+            "valid_until": "2024-07-22T00:00:00Z",
+            "claim_id": "affected",
+            "effect": "ecosystem_scope",
+            "valid_from": "2024-07-21T00:00:00Z",
+            "confidence": "moderate",
+            "basis": "primary_observation",
+            "description": "Microsoft estimated 8.5 million affected Windows devices.",
+            "quantity": {
+              "lower": 8500000,
+              "upper": 8500000,
+              "unit": "devices",
+              "denominator": null,
+              "denominator_unit": null,
+              "population_definition": "Microsoft estimate, not exact count; Windows devices affected by faulty update"
+            }
+          }
+        ]
+      },
+      "indirect_reach": {
+        "potential": [],
+        "realized": []
+      },
+      "human_consequences": {
+        "potential": [],
+        "realized": []
+      },
+      "functional_criticality": {
+        "potential": [],
+        "realized": []
+      },
+      "physical_consequences": {
+        "potential": [],
+        "realized": []
+      },
+      "economic_consequences": {
+        "potential": [],
+        "realized": [
+          {
+            "evidence_ids": [
+              "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+            ],
+            "known_at": "2024-07-21T00:00:00Z",
+            "valid_until": "2024-07-22T00:00:00Z",
+            "claim_id": "economic",
+            "effect": "documented_cross_sector_economic_disruption",
+            "valid_from": "2024-07-21T00:00:00Z",
+            "confidence": "high",
+            "basis": "reviewed_analysis",
+            "description": "Microsoft described broad societal and economic effects on an ecosystem serving critical services.",
+            "quantity": null
+          }
+        ]
+      },
+      "strategic_consequences": {
+        "potential": [],
+        "realized": []
+      },
+      "propagation": {
+        "potential": [],
+        "realized": []
+      },
+      "persistence": {
+        "potential": [],
+        "realized": []
+      }
+    },
+    "qualified_exposure": {
+      "value": "unknown",
+      "evidence_ids": [],
+      "known_at": "2024-07-21T00:00:00Z",
+      "valid_until": "2024-07-22T00:00:00Z"
+    },
+    "practical_feasibility": {
+      "value": "unknown",
+      "evidence_ids": [],
+      "known_at": "2024-07-21T00:00:00Z",
+      "valid_until": "2024-07-22T00:00:00Z"
+    },
+    "preparedness": [],
+    "strategic": []
+  },
+  "assessment": {
+    "event_id": "crowdstrike-2024-source-replay",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2024-07-21T00:00:00Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "c23fa71b946dcdfa4fe8338b3fc07c02a45a6647a95a35362c1be856afb4beb3",
+    "preview": {
+      "current_conditions": "severe_observed",
+      "threat_outlook": "unknown"
+    },
+    "public_label_projection": {
+      "current_conditions": "localized_incident",
+      "threat_outlook": "unknown",
+      "authorized": false
+    },
+    "potential_severity": "unknown",
+    "realized_severity": "severe",
+    "action_urgency": "unknown",
+    "strategic_significance": "unknown",
+    "preparedness_claim_ids": [],
+    "strategic_claim_ids": [],
+    "reason": {
+      "conditions": "affirmative_current_severe_consequence",
+      "outlook": "insufficient_evidence"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "observed_harm": [
+        "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+      ]
+    },
+    "potential_effects": [],
+    "realized_effects": [
+      {
+        "dimension": "economic_consequences",
+        "effect": "documented_cross_sector_economic_disruption",
+        "grade": "severe",
+        "evidence_ids": [
+          "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+        ],
+        "known_at": "2024-07-21T00:00:00Z",
+        "valid_until": "2024-07-22T00:00:00Z",
+        "claim_id": "economic",
+        "valid_from": "2024-07-21T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Microsoft described broad societal and economic effects on an ecosystem serving critical services.",
+        "quantity": null
+      }
+    ],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "publication": {
+    "publication_id": "historical-crowdstrike-qa",
+    "revision": 1,
+    "policy_version": "0.12",
+    "assessment_time": "2024-07-21T00:00:00Z",
+    "claims": [
+      {
+        "claim_id": "affected",
+        "text": "Microsoft estimated 8.5 million affected Windows devices, under one percent of Windows machines.",
+        "kind": "external",
+        "evidence_ids": [
+          "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+        ],
+        "credits": [
+          {
+            "source_id": "historical.microsoft.2024-07-20",
+            "display_name": "Microsoft | report of July 20, 2024",
+            "spoken_name": "Microsoft",
+            "evidence_id": "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b",
+            "evidence_time": "2024-07-20T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/"
+          }
+        ],
+        "verification_status": "attributed",
+        "derived_by": null
+      },
+      {
+        "claim_id": "impact",
+        "text": "Broad economic and societal disruption was reported.",
+        "kind": "external",
+        "evidence_ids": [
+          "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+        ],
+        "credits": [
+          {
+            "source_id": "historical.microsoft.2024-07-20",
+            "display_name": "Microsoft | report of July 20, 2024",
+            "spoken_name": "Microsoft",
+            "evidence_id": "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b",
+            "evidence_time": "2024-07-20T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/"
+          }
+        ],
+        "verification_status": "attributed",
+        "derived_by": null
+      },
+      {
+        "claim_id": "derived",
+        "text": "PacketWeather historical assessment: severe observed consequences, not evidence of malicious activity.",
+        "kind": "derived",
+        "evidence_ids": [
+          "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+        ],
+        "credits": [
+          {
+            "source_id": "historical.microsoft.2024-07-20",
+            "display_name": "Microsoft | report of July 20, 2024",
+            "spoken_name": "Microsoft",
+            "evidence_id": "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b",
+            "evidence_time": "2024-07-20T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/"
+          }
+        ],
+        "verification_status": "derived",
+        "derived_by": "PacketWeather CICM qualitative historical preview"
+      }
+    ]
+  },
+  "plan": {
+    "fixture_only": true,
+    "product_id": "news",
+    "start_frame": 0,
+    "end_frame": 1800,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 0,
+        "end_frame": 600,
+        "start_sample": 0,
+        "end_sample": 960000,
+        "product_id": "news",
+        "template_id": "news.headline",
+        "publication_id": "historical-crowdstrike-qa",
+        "revision": 1,
+        "expires_at": "2024-07-22T00:00:00Z",
+        "axis": null,
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "affected"
+        ],
+        "credits": [
+          {
+            "source_id": "historical.microsoft.2024-07-20",
+            "display_name": "Microsoft | report of July 20, 2024",
+            "spoken_name": "Microsoft",
+            "evidence_id": "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b",
+            "evidence_time": "2024-07-20T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/"
+          }
+        ],
+        "evidence_ids": [
+          "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "Enterprise environments",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "lifetime": "page",
+            "text": "Microsoft estimated 8.5 million affected Windows devices, under one percent of Windows machines.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "affected"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.document",
+            "asset_sha256": "3ec84a9788978c5a7ab891d72e136eb1852dd12d4e5d5f8b1357ac3a8af6dad1",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "HISTORICAL REPORT",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "Microsoft | report of July 20, 2024 | 2024-07-20",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "affected"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "HISTORICAL REPLAY \u2022 JULY 2024 \u2022 DEVELOPMENT PREVIEW",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 0
+        },
+        "narration": {
+          "product_id": "news",
+          "page_index": 0,
+          "publication_id": "historical-crowdstrike-qa",
+          "revision": 1,
+          "claim_ids": [
+            "affected"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "news.intro",
+              "caption_text": "And now, the cybersecurity news desk.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "And now, the cybersecurity news desk."
+            },
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Microsoft on July twenty, twenty twenty four, the following information was reported. Microsoft estimated 8.5 million affected Windows devices, under one percent of Windows machines.",
+              "claim_ids": [
+                "affected"
+              ],
+              "evidence_ids": [
+                "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+              ],
+              "spoken_text": "According to Microsoft on July twenty, twenty twenty four, the following information was reported. Microsoft estimated eight point five million affected Windows devices, under one percent of Windows machines."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 12000,
+          "allowed_end_sample": 948000,
+          "estimated_samples": 804267,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 0,
+          "end_sample": 960000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "fc9b6bfa39ebb196ba308d6dc874c425c787826f67ce2a6a0968a46bbaa27b2c"
+      },
+      {
+        "page_index": 1,
+        "start_frame": 600,
+        "end_frame": 1200,
+        "start_sample": 960000,
+        "end_sample": 1920000,
+        "product_id": "news",
+        "template_id": "news.headline",
+        "publication_id": "historical-crowdstrike-qa",
+        "revision": 1,
+        "expires_at": "2024-07-22T00:00:00Z",
+        "axis": null,
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "affected",
+          "impact"
+        ],
+        "credits": [
+          {
+            "source_id": "historical.microsoft.2024-07-20",
+            "display_name": "Microsoft | report of July 20, 2024",
+            "spoken_name": "Microsoft",
+            "evidence_id": "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b",
+            "evidence_time": "2024-07-20T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/"
+          }
+        ],
+        "evidence_ids": [
+          "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "Enterprise environments",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              221
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              221
+            ],
+            "lifetime": "page",
+            "text": "Microsoft estimated 8.5 million affected Windows devices, under one percent of Windows machines.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "affected"
+            ]
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              513,
+              1218,
+              221
+            ],
+            "clip": [
+              570,
+              513,
+              1218,
+              221
+            ],
+            "lifetime": "page",
+            "text": "Broad economic and societal disruption was reported.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "impact"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.document",
+            "asset_sha256": "3ec84a9788978c5a7ab891d72e136eb1852dd12d4e5d5f8b1357ac3a8af6dad1",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "HISTORICAL REPORT",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "Microsoft | report of July 20, 2024 | 2024-07-20",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "affected",
+              "impact"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "HISTORICAL REPLAY \u2022 JULY 2024 \u2022 DEVELOPMENT PREVIEW",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 607
+        },
+        "narration": {
+          "product_id": "news",
+          "page_index": 1,
+          "publication_id": "historical-crowdstrike-qa",
+          "revision": 1,
+          "claim_ids": [
+            "affected",
+            "impact"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Microsoft on July twenty, twenty twenty four, the following information was reported. Microsoft estimated 8.5 million affected Windows devices, under one percent of Windows machines.",
+              "claim_ids": [
+                "affected"
+              ],
+              "evidence_ids": [
+                "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+              ],
+              "spoken_text": "According to Microsoft on July twenty, twenty twenty four, the following information was reported. Microsoft estimated eight point five million affected Windows devices, under one percent of Windows machines."
+            },
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Microsoft on July twenty, twenty twenty four, the following information was reported. Broad economic and societal disruption was reported.",
+              "claim_ids": [
+                "impact"
+              ],
+              "evidence_ids": [
+                "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+              ],
+              "spoken_text": "According to Microsoft on July twenty, twenty twenty four, the following information was reported. Broad economic and societal disruption was reported."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 996000,
+          "allowed_end_sample": 1908000,
+          "estimated_samples": 1124267,
+          "estimated_fit": false,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 960000,
+          "end_sample": 1920000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "f84de58efbdea8393d712d82808810a279d7436da407aa4988cd97d56c4acb3d"
+      },
+      {
+        "page_index": 2,
+        "start_frame": 1200,
+        "end_frame": 1800,
+        "start_sample": 1920000,
+        "end_sample": 2880000,
+        "product_id": "news",
+        "template_id": "news.headline",
+        "publication_id": "historical-crowdstrike-qa",
+        "revision": 1,
+        "expires_at": "2024-07-22T00:00:00Z",
+        "axis": null,
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "affected",
+          "derived"
+        ],
+        "credits": [
+          {
+            "source_id": "historical.microsoft.2024-07-20",
+            "display_name": "Microsoft | report of July 20, 2024",
+            "spoken_name": "Microsoft",
+            "evidence_id": "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b",
+            "evidence_time": "2024-07-20T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/"
+          }
+        ],
+        "evidence_ids": [
+          "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "Enterprise environments",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              221
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              221
+            ],
+            "lifetime": "page",
+            "text": "Microsoft estimated 8.5 million affected Windows devices, under one percent of Windows machines.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "affected"
+            ]
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              513,
+              1218,
+              221
+            ],
+            "clip": [
+              570,
+              513,
+              1218,
+              221
+            ],
+            "lifetime": "page",
+            "text": "PacketWeather historical assessment: severe observed consequences, not evidence of malicious activity.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "derived"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.document",
+            "asset_sha256": "3ec84a9788978c5a7ab891d72e136eb1852dd12d4e5d5f8b1357ac3a8af6dad1",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "HISTORICAL REPORT | CICM",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "Microsoft | report of July 20, 2024 | 2024-07-20",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "affected",
+              "derived"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "HISTORICAL REPLAY \u2022 JULY 2024 \u2022 DEVELOPMENT PREVIEW",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 1207
+        },
+        "narration": {
+          "product_id": "news",
+          "page_index": 2,
+          "publication_id": "historical-crowdstrike-qa",
+          "revision": 1,
+          "claim_ids": [
+            "affected",
+            "derived"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Microsoft on July twenty, twenty twenty four, the following information was reported. Microsoft estimated 8.5 million affected Windows devices, under one percent of Windows machines.",
+              "claim_ids": [
+                "affected"
+              ],
+              "evidence_ids": [
+                "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+              ],
+              "spoken_text": "According to Microsoft on July twenty, twenty twenty four, the following information was reported. Microsoft estimated eight point five million affected Windows devices, under one percent of Windows machines."
+            },
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "PacketWeather assessment, based on Microsoft on July twenty, twenty twenty four. PacketWeather historical assessment: severe observed consequences, not evidence of malicious activity.",
+              "claim_ids": [
+                "derived"
+              ],
+              "evidence_ids": [
+                "d0a98ccb9bb997daaf28094a84abd5f79617d81f4ebbabbdf87a2cb3ca63d43b"
+              ],
+              "spoken_text": "PacketWeather assessment, based on Microsoft on July twenty, twenty twenty four. PacketWeather historical assessment: severe observed consequences, not evidence of malicious activity."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 1956000,
+          "allowed_end_sample": 2868000,
+          "estimated_samples": 1145600,
+          "estimated_fit": false,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 1920000,
+          "end_sample": 2880000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "2f2b31474762fa38e32551ce59c8afebfd5b4dc0bc9862ab88768a7eb23f12f3"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  }
+}

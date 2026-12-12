@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "production_allowed": false,
+  "gates": [
+    {
+      "id": "lockfiles",
+      "status": "blocked",
+      "required_evidence": "real Cargo.lock and flake.lock, cargo audit/deny and closure SBOM"
+    },
+    {
+      "id": "sources",
+      "status": "blocked",
+      "required_evidence": "captured responses, rights, actual origin and schema validation for activated subset"
+    },
+    {
+      "id": "renderer",
+      "status": "blocked",
+      "required_evidence": "approved period artwork, font, maps, all 17 scene golden frames"
+    },
+    {
+      "id": "voice",
+      "status": "blocked",
+      "required_evidence": "approved model and voice hashes, listening and timing"
+    },
+    {
+      "id": "music",
+      "status": "blocked",
+      "required_evidence": "approved actual recordings and rights, decoded signal QC"
+    },
+    {
+      "id": "calibration",
+      "status": "blocked",
+      "required_evidence": "point-in-time historical and ordinary-day evaluation"
+    },
+    {
+      "id": "security",
+      "status": "blocked",
+      "required_evidence": "full pinned OWASP applicability and effective isolation tests"
+    },
+    {
+      "id": "media",
+      "status": "blocked",
+      "required_evidence": "Qotom VAAPI, TLS mock ingest, real signal checks"
+    },
+    {
+      "id": "operations",
+      "status": "blocked",
+      "required_evidence": "72h soak, rollover, recovery, platform/legal approval"
+    }
+  ]
+}

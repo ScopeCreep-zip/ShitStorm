@@ -1,0 +1,24 @@
+# cargo-deny: advisories, bans and sources. Run as
+#   cargo deny check advisories bans sources
+# (the licence check is not used; licensing is settled outside the build).
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Internal path dependencies carry no version; every member is publish = false.
+allow-wildcard-paths = true
+# The design forbids OpenSSL/native-tls in the network services.
+deny = [
+  { name = "openssl" },
+  { name = "openssl-sys" },
+  { name = "native-tls" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

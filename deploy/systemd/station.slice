@@ -1,0 +1,6 @@
+[Unit]
+Description=Broadcast station
+
+[Slice]
+# The station-wide memory target in config/runtime-profile.json.
+MemoryHigh=12G

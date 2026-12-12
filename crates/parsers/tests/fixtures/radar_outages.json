@@ -1,0 +1,61 @@
+{
+  "success": true,
+  "errors": [],
+  "result": {
+    "annotations": [
+      {
+        "id": "1201",
+        "asns": [],
+        "asnsDetails": [],
+        "dataSource": "ALL",
+        "description": "Fixture description. Never read.",
+        "endDate": null,
+        "eventType": "OUTAGE",
+        "linkedUrl": "https://social.example/post/1",
+        "locations": ["IQ"],
+        "locationsDetails": [{"code": "IQ", "name": "Iraq"}],
+        "origins": [],
+        "originsDetails": [],
+        "outage": {"outageCause": "GOVERNMENT_DIRECTED", "outageType": "NATIONWIDE"},
+        "scope": null,
+        "startDate": "2026-12-09T04:00:00Z"
+      },
+      {
+        "id": "1200",
+        "asns": [64500, 64501],
+        "asnsDetails": [{"asn": "64500", "name": "EXAMPLE-NET", "locations": {"code": "BR", "name": "Brazil"}}],
+        "dataSource": "ALL",
+        "description": "Never read.",
+        "endDate": "2026-12-08T10:30:00Z",
+        "eventType": "OUTAGE",
+        "linkedUrl": "",
+        "locations": ["BR"],
+        "locationsDetails": [{"code": "BR", "name": "Brazil"}],
+        "outage": {"outageCause": "CABLE_CUT", "outageType": "NETWORK"},
+        "scope": "Example Net",
+        "startDate": "2026-12-08T06:00:00Z"
+      },
+      {
+        "id": "1199",
+        "asns": [],
+        "asnsDetails": [],
+        "dataSource": "ALL",
+        "endDate": "2026-12-07T12:00:00Z",
+        "eventType": "OUTAGE",
+        "locations": ["US"],
+        "locationsDetails": [{"code": "US", "name": "United States"}],
+        "outage": {"outageCause": "SOLAR_FLARE", "outageType": "ORBITAL"},
+        "scope": "Somewhere",
+        "startDate": "2026-12-07T08:00:00Z"
+      },
+      {
+        "id": "1198",
+        "asns": [],
+        "locations": [],
+        "outage": {"outageCause": "UNKNOWN", "outageType": "PLATFORM"},
+        "startDate": "2026-12-06T08:00:00Z",
+        "endDate": "2026-12-06T09:00:00Z"
+      }
+    ]
+  }
+}

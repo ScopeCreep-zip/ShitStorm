@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "note": "Allow-list of ingest endpoints for station-transmitter. Select one with --ingest <id>. URLs name the RTMP application only; the stream key is never written here. Plain rtmp:// entries are refused unless they are loopback addresses and --allow-insecure-local is given (tests only).",
+  "default_ingest": "twitch-global",
+  "ingests": [
+    {
+      "id": "twitch-global",
+      "url": "rtmps://ingest.global-contribute.live-video.net:443/app"
+    }
+  ]
+}

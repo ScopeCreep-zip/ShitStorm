@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "deployment": "noncommercial public Twitch information broadcast",
+  "monetization": false,
+  "distribution_modes": [
+    "public_live",
+    "public_vod",
+    "public_clips",
+    "local_install",
+    "redistributable_bundle"
+  ],
+  "principle": "Preserve each functional requirement. Replace restricted inputs, not functions. Noncommercial is not private or research-only; Twitch advertising and platform terms must be considered separately.",
+  "licenses": {
+    "default_eligible": [
+      "CC0-1.0",
+      "public-domain-verified",
+      "CC-BY-4.0",
+      "CC-BY-NC-4.0",
+      "CC-BY-3.0"
+    ],
+    "review": [
+      "CC-BY-SA-4.0",
+      "CC-BY-NC-SA-4.0",
+      "custom",
+      "GPL",
+      "LGPL",
+      "BSD",
+      "MIT"
+    ],
+    "reject_for_adaptation": [
+      "CC-BY-ND-4.0",
+      "CC-BY-NC-ND-4.0"
+    ],
+    "reject": [
+      "personal-only",
+      "research-only",
+      "unknown",
+      "all-rights-reserved-without-grant"
+    ]
+  },
+  "rules": [
+    "Rights are purpose-specific: collection, local analysis, facts-only reporting, public display, synchronization, clips/VOD, redistribution of original and derivative asset.",
+    "Do not bundle NC assets in a generally reusable software distribution by default; acquire separately for the noncommercial deployment profile.",
+    "Do not copy proprietary media, protected article expression or publisher logos; attributed independently expressed factual claims remain eligible where collection and reporting terms permit.",
+    "Keep source-specific attribution and license notices. Record artifact identity, retrieval date, revision, exact original license evidence and SHA-256.",
+    "If a source cannot be licensed, select the next same-function source. Never substitute one measurement as if identical; change attribution, units, scope and confidence.",
+    "Fallbacks are continuity measures, not permission to remove product families. Keep explicit coverage gap until replacement acquired and tested.",
+    "No automatic runtime downloads or broad source expansion; review changes and deploy through Nix."
+  ]
+}

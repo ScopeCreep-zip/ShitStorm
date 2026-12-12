@@ -1,0 +1,15 @@
+{
+  "query_details": {"title": "ransomware", "date_resolution": "15m"},
+  "timeline": [
+    {
+      "series": "Article Count",
+      "data": [
+        {"date": "20261209T160000Z", "value": 12, "norm": 3456},
+        {"date": "20261209T161500Z", "value": 0, "norm": 3120},
+        {"date": "20261209T163000Z", "value": 0, "norm": 0},
+        {"date": "20261209T164500Z", "value": 7.0, "norm": 2890.0},
+        {"date": "20261209T170000Z", "value": 3, "norm": 911}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "version": "0.12",
+  "status": "draft; no source activated or rights approved",
+  "selection_order": [
+    "authority_rank_desc",
+    "proximity_rank_desc",
+    "evidence_time_desc",
+    "evidence_id_asc"
+  ],
+  "max_display_credits": 2,
+  "unknown_independence_counts": false,
+  "conflict_policy": "withhold unqualified claim; separately attributed alternatives or abstain",
+  "derived_attribution": "PacketWeather CICM",
+  "authority_domains": {
+    "known_exploitation": [
+      "kev",
+      "cisa",
+      "cert_eu",
+      "ncsc",
+      "cert_cc"
+    ],
+    "affected_versions": [
+      "cve",
+      "osv",
+      "github_advisories",
+      "msrc",
+      "ubuntu",
+      "siemens"
+    ],
+    "probability": [
+      "epss"
+    ],
+    "severity": [
+      "nvd",
+      "cve"
+    ],
+    "service_impact": [
+      "cloudflare_status",
+      "github_status",
+      "atlassian_status",
+      "gcp",
+      "aws",
+      "azure",
+      "okta",
+      "stripe",
+      "fastly",
+      "npm",
+      "anthropic_status",
+      "siemens_cloud"
+    ],
+    "connectivity": [
+      "ioda",
+      "ioda_asn",
+      "ripe",
+      "radar"
+    ],
+    "media_attention": [
+      "gdelt",
+      "gdelt_gkg"
+    ]
+  },
+  "public_export_allowlist": [
+    "report_id",
+    "revision",
+    "headline",
+    "claims",
+    "scope",
+    "assessment_time",
+    "credits",
+    "corrections",
+    "methodology_version"
+  ],
+  "public_site": "separate optional static deployment; mandatory export contract"
+}

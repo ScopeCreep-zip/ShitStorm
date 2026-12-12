@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "rule_id": "forecast-lexicon-1",
+  "note": "Reviewed build-time rule for the forecast voice (docs/08 'Forecast voice'). Every weather word the station says or shows comes from this file: each CICM output level, each evidence type and each unknown reason, each catalog template that uses a weather word is mapped to one phrase class, and crates/narration/src/forecast.rs rejects an entry whose class is stronger than the level allows, a phrase that uses a word reserved for a stronger class, a phrase without its scope or subject, and any word that implies safety or global reach. Changing a phrase is a reviewed change to this file; the code holds the ceilings.",
+  "classes": {
+    "unknown": { "label": "VISIBILITY POOR", "sky": "sky.fog", "fallback_icon": "mosaic.unknown" },
+    "calm": { "label": "CALM", "sky": "sky.calm", "fallback_icon": "mosaic.world" },
+    "clearing": { "label": "CLEARING", "sky": "sky.clearing", "fallback_icon": "mosaic.update" },
+    "disturbance": { "label": "UNSETTLED", "sky": "sky.disturbance", "fallback_icon": "mosaic.new_item" },
+    "showers": { "label": "SCATTERED", "sky": "sky.showers", "fallback_icon": "mosaic.corrupt_data" },
+    "watch": { "label": "WATCH", "sky": "sky.watch", "fallback_icon": "mosaic.notice" },
+    "warning": { "label": "WARNING", "sky": "sky.warning", "fallback_icon": "mosaic.advisory" },
+    "storm": { "label": "STORMY", "sky": "sky.storm", "fallback_icon": "mosaic.advisory" }
+  },
+  "current": {
+    "unknown": { "class": "unknown", "phrase": "visibility poor for {scope}" },
+    "no_new_reports": { "class": "calm", "phrase": "calm for {scope}" },
+    "no_widespread_harm_established": { "class": "calm", "phrase": "quiet for {scope}, with no confirmed widespread harm" },
+    "localized_incident": { "class": "showers", "phrase": "scattered disruptions for {scope}" },
+    "localized_incident_one": { "class": "showers", "phrase": "an isolated disruption for {scope}" },
+    "severe_observed": { "class": "storm", "phrase": "a storm of severe disruption over {scope}" },
+    "recovering": { "class": "clearing", "phrase": "clearing for {scope} after an earlier disruption" }
+  },
+  "outlook": {
+    "unknown": { "class": "unknown", "phrase": "visibility poor for {scope}" },
+    "research_advisory": { "class": "disturbance", "phrase": "a disturbance on the horizon for {scope}, from new vulnerability reports" },
+    "watch": { "class": "watch", "phrase": "a cyber watch for {scope}" },
+    "scoped_warning": { "class": "warning", "phrase": "a cyber warning for {scope}" },
+    "severe_threat_warning": { "class": "storm", "phrase": "a severe storm warning for {scope}" }
+  },
+  "evidence": {
+    "kev_added": { "class": "watch", "phrase": "an exploitation watch for {subject}" },
+    "ransomware_use": { "class": "watch", "phrase": "a ransomware watch for {subject}" },
+    "epss": { "class": "disturbance", "phrase": "FIRST estimates a {percent} percent chance of exploitation activity for {subject} in the next 30 days" },
+    "deadline_due": { "class": "watch", "phrase": "a US federal patch deadline for {subject}" },
+    "provider_reported": {
+      "class": "calm",
+      "phrase": "a status update from {subject}: {statement}"
+    },
+    "provider_disruption": { "class": "showers", "phrase": "an isolated disruption at {subject}" },
+    "provider_recovering": { "class": "clearing", "phrase": "clearing at {subject} as a fix takes hold" },
+    "provider_resolved": { "class": "clearing", "phrase": "clearing at {subject}, with its incident resolved" },
+    "trend_rising": { "class": "disturbance", "phrase": "an unsettled week: {count} flaws joined the known exploited list, up from {previous} the week before" },
+    "trend_easing": { "class": "calm", "phrase": "a calmer week: {count} flaws joined the known exploited list, down from {previous} the week before" },
+    "trend_steady": { "class": "calm", "phrase": "a steady week: {count} flaws joined the known exploited list, the same as the week before" }
+  },
+  "unknown_reasons": {
+    "not_monitored": { "class": "unknown", "phrase": "visibility poor for {scope}: it is not monitored, as no public source reports its current conditions", "figure": "No public status feed" },
+    "no_coverage": { "class": "unknown", "phrase": "visibility poor for {scope}: not covered by monitored sources", "figure": "No coverage" },
+    "stale": { "class": "unknown", "phrase": "visibility poor for {scope}: the latest readings are out of date", "figure": "Readings out of date" },
+    "conflict": { "class": "unknown", "phrase": "visibility poor for {scope}: sources disagree", "figure": "Sources disagree" },
+    "incident_unconfirmed": { "class": "unknown", "phrase": "visibility poor for {scope}: a provider incident is open with no recent update", "figure": "Incident unconfirmed" }
+  },
+  "catalog": {
+    "radar.outage": "showers",
+    "radar.network_outage": "showers",
+    "radar.recovery": "clearing",
+    "radar.unknown": "unknown",
+    "radar.none": "calm",
+    "radar.provider_incident": "showers",
+    "radar.provider_incident_direct": "showers",
+    "radar.provider_incident_unrated": "showers",
+    "radar.provider_incident_unrated_direct": "showers",
+    "radar.provider_recovering": "clearing",
+    "radar.provider_recovering_direct": "clearing",
+    "radar.provider_resolved": "clearing",
+    "radar.provider_resolved_direct": "clearing",
+    "regional.observed": "showers",
+    "regional.unknown": "unknown",
+    "vulnerabilities.kev": "watch",
+    "vulnerabilities.kev_product": "watch",
+    "vulnerabilities.kev_product_short": "watch",
+    "vulnerabilities.ransomware": "watch",
+    "patch.unknown": "unknown",
+    "briefing.no_harm": "calm",
+    "bulletin.warning": "warning",
+    "bulletin.disruption": "storm",
+    "fallback.stale": "unknown",
+    "fallback.unavailable": "unknown",
+    "fallback.product_unavailable": "unknown",
+    "fallback.no_items": "calm"
+  }
+}

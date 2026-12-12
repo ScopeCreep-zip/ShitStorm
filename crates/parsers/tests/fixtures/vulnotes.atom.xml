@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en-us">
+  <title>Example Coordination Centre Vulnerability Notes</title>
+  <link href="https://kb.example.org/vuls/" rel="alternate"/>
+  <link href="https://kb.example.org/vuls/atomfeed/" rel="self"/>
+  <id>https://kb.example.org/vuls/</id>
+  <updated>2026-12-09T16:04:11.123456+00:00</updated>
+  <entry>
+    <title>VU#123456: Example router firmware contains hard-coded credentials</title>
+    <link href="https://kb.example.org/vuls/id/123456/comments" rel="replies"/>
+    <link href="https://kb.example.org/vuls/id/123456" rel="alternate"/>
+    <published>2026-12-08T14:00:00+00:00</published>
+    <updated>2026-12-09T16:04:11.123456+00:00</updated>
+    <id>https://kb.example.org/vuls/id/123456</id>
+    <summary type="html">&lt;h3&gt;Overview&lt;/h3&gt; Heap overflow.</summary>
+    <content type="html">&lt;script&gt;never read&lt;/script&gt;</content>
+  </entry>
+  <entry>
+    <title type="html">VU#654321: &lt;b&gt;Example&lt;/b&gt; library CVE-2026-20001 and CVE-2026-20002</title>
+    <link href="https://kb.example.org/vuls/id/654321"/>
+    <updated>2026-12-07T09:00:00Z</updated>
+    <id>https://kb.example.org/vuls/id/654321</id>
+  </entry>
+</feed>

@@ -1,0 +1,1043 @@
+{
+  "version": 2,
+  "canvas": [
+    1920,
+    1080
+  ],
+  "regions": {
+    "title": [
+      96,
+      54,
+      1728,
+      100
+    ],
+    "body": [
+      96,
+      170,
+      1728,
+      598
+    ],
+    "credits": [
+      96,
+      780,
+      1728,
+      82
+    ],
+    "captions": [
+      96,
+      874,
+      1728,
+      86
+    ],
+    "ticker": [
+      96,
+      972,
+      1728,
+      54
+    ],
+    "body_left": [
+      120,
+      192,
+      420,
+      548
+    ],
+    "body_right": [
+      570,
+      192,
+      1218,
+      548
+    ],
+    "title_text": [
+      112,
+      72,
+      1260,
+      68
+    ],
+    "clock": [
+      1400,
+      72,
+      400,
+      68
+    ],
+    "bug": [
+      108,
+      980,
+      340,
+      40
+    ],
+    "ticker_text": [
+      468,
+      980,
+      1336,
+      40
+    ],
+    "content": [
+      120,
+      192,
+      1680,
+      548
+    ],
+    "icon_area": [
+      144,
+      226,
+      360,
+      360
+    ],
+    "assessment_text": [
+      570,
+      192,
+      1218,
+      548
+    ],
+    "chart_plot": [
+      260,
+      260,
+      1430,
+      410
+    ],
+    "chart_header": [
+      120,
+      186,
+      1680,
+      60
+    ],
+    "chart_legend": [
+      120,
+      696,
+      1680,
+      58
+    ],
+    "map_plot": [
+      120,
+      210,
+      1110,
+      526
+    ],
+    "map_legend": [
+      1260,
+      210,
+      540,
+      526
+    ],
+    "alert_strip": [
+      96,
+      54,
+      1304,
+      100
+    ],
+    "sidebar": [
+      1320,
+      192,
+      480,
+      548
+    ],
+    "sidebar_main": [
+      120,
+      192,
+      1176,
+      548
+    ]
+  },
+  "palette": {
+    "top": "#AD5429",
+    "field_top": "#303CC4",
+    "field_bottom": "#181C68",
+    "panel": "#202568",
+    "border_light": "#858FE0",
+    "border_dark": "#121543",
+    "text": "#E9E9E2",
+    "accent": "#E4D45E",
+    "bulletin": "#A52324",
+    "shadow": "#101029"
+  },
+  "type_sizes": {
+    "headline": 72,
+    "condition": 60,
+    "secondary": 48,
+    "body": 42,
+    "ticker": 36,
+    "metadata": 30
+  },
+  "rules": {
+    "minimum_page_seconds": 10,
+    "transition_frames": 15,
+    "source_credits_max": 2,
+    "source_credits_lines": 2,
+    "shadow_offset_px": [
+      3,
+      3
+    ],
+    "bevel_px": 3,
+    "gradient_bands": 24,
+    "image_filter": "nearest for bitmap sprites",
+    "pagination": "measure exact glyph advances; break at spaces; no shrink below role; if a claim cannot fit remove entire claim, show approved shorter variant or fallback",
+    "warning": "no official EAS tones; text labels mandatory; derived severe gate",
+    "font": "local licensed development font; final authentic atlas requires approval",
+    "minimum_page_exceptions": {
+      "station-id": 8,
+      "briefing_intro": 5
+    },
+    "title_safe_px": [
+      96,
+      54
+    ],
+    "caption_guard_samples": 12000,
+    "minimum_credit_lines": 1,
+    "row_height": 160,
+    "row_gap": 23,
+    "line_height_multiplier": 1.12,
+    "body_reading_wpm": 150,
+    "asset_approval_required": true,
+    "development_sprites_only": true,
+    "source_credits": "one or two sources with dates per page; page split on overflow, retain same claim and full ledger; never suppress essential attribution",
+    "transition": "15-frame opaque wipe; neutral closing/opening decoration only; switch factual scene and source credits atomically at midpoint; no speech during transition; cuts for correction and urgent strip."
+  },
+  "templates": {
+    "station-id": {
+      "template_id": "brand.ident",
+      "mode": "identity",
+      "items_per_page": 1,
+      "required_fields": [
+        "message"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.world",
+      "reference_ids": [
+        "R10",
+        "R02"
+      ],
+      "fallback": "continuity",
+      "recipe": {
+        "kind": "identity",
+        "title": "PACKETWEATHER",
+        "fields": [
+          "message"
+        ],
+        "composition": "centered_message",
+        "motion": "cut"
+      }
+    },
+    "conditions": {
+      "template_id": "conditions.board",
+      "mode": "assessment",
+      "items_per_page": 1,
+      "required_fields": [
+        "items"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.computer",
+      "reference_ids": [
+        "R02",
+        "R03",
+        "R13"
+      ],
+      "fallback": "source-status",
+      "recipe": {
+        "kind": "assessment",
+        "title": "CURRENT CONDITIONS",
+        "fields": [
+          "items[].scope",
+          "items[].current_conditions",
+          "items[].condition_claim_id",
+          "items[].threat_outlook",
+          "items[].outlook_claim_id",
+          "items[].coverage",
+          "items[].as_of",
+          "items[].action_claim_ids[]",
+          "items[].strategic_claim_ids[]"
+        ],
+        "composition": "scope_then_axis_pages",
+        "motion": "wipe"
+      }
+    },
+    "radar": {
+      "template_id": "map.timeline",
+      "mode": "map",
+      "items_per_page": 1,
+      "required_fields": [
+        "region_label_claim_id",
+        "status_claim_id",
+        "points"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.world",
+      "reference_ids": [
+        "R05",
+        "R07"
+      ],
+      "fallback": "source-status",
+      "recipe": {
+        "kind": "map",
+        "title": "INTERNET RADAR",
+        "fields": [
+          "region_id",
+          "region_label_claim_id",
+          "status_claim_id",
+          "metric_label",
+          "unit",
+          "points[].at",
+          "points[].value",
+          "points[].claim_id",
+          "coverage"
+        ],
+        "composition": "map_plot_and_legend",
+        "motion": "wipe"
+      }
+    },
+    "vulnerabilities": {
+      "template_id": "vulnerability.table",
+      "mode": "table",
+      "items_per_page": 3,
+      "required_fields": [
+        "items"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.protected_file",
+      "reference_ids": [
+        "R04",
+        "R02"
+      ],
+      "fallback": "source-status",
+      "recipe": {
+        "kind": "table",
+        "title": "VULNERABILITY OUTLOOK",
+        "fields": [
+          "items[].cve",
+          "items[].name_claim_id",
+          "items[].kev_claim_id",
+          "items[].severity_claim_id",
+          "items[].epss_claim_id",
+          "items[].action_claim_id"
+        ],
+        "composition": "three_row_table_or_detail_pages",
+        "motion": "wipe"
+      }
+    },
+    "patch": {
+      "template_id": "patch.calendar",
+      "mode": "table",
+      "items_per_page": 3,
+      "required_fields": [
+        "items"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.update",
+      "reference_ids": [
+        "R04",
+        "R03"
+      ],
+      "fallback": "evergreen",
+      "recipe": {
+        "kind": "table",
+        "title": "PATCH OUTLOOK",
+        "fields": [
+          "items[].product_claim_id",
+          "items[].version_claim_id",
+          "items[].action_claim_id",
+          "items[].date_claim_id"
+        ],
+        "composition": "three_row_table_or_detail_pages",
+        "motion": "wipe"
+      }
+    },
+    "consumer": {
+      "template_id": "advisory.card",
+      "mode": "text",
+      "items_per_page": 1,
+      "required_fields": [
+        "title_claim_id",
+        "body_claim_ids",
+        "action_claim_ids"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.notice",
+      "reference_ids": [
+        "R08",
+        "R14"
+      ],
+      "fallback": "evergreen",
+      "recipe": {
+        "kind": "advisory",
+        "title": "CONSUMER ADVISORY",
+        "fields": [
+          "title_claim_id",
+          "body_claim_ids[]",
+          "action_claim_ids[]"
+        ],
+        "composition": "heading_and_claim_pages",
+        "motion": "wipe"
+      }
+    },
+    "news": {
+      "template_id": "news.headline",
+      "mode": "text",
+      "items_per_page": 1,
+      "required_fields": [
+        "headline_claim_id",
+        "body_claim_ids"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.document",
+      "reference_ids": [
+        "R08",
+        "R04"
+      ],
+      "fallback": "evergreen",
+      "recipe": {
+        "kind": "brief",
+        "title": "CYBERSECURITY NEWS",
+        "fields": [
+          "headline_claim_id",
+          "body_claim_ids[]",
+          "scope"
+        ],
+        "composition": "heading_and_claim_pages",
+        "motion": "wipe"
+      }
+    },
+    "feature": {
+      "template_id": "feature.router",
+      "mode": "router",
+      "items_per_page": 1,
+      "required_fields": [
+        "mode",
+        "payload"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.index",
+      "reference_ids": [
+        "R09",
+        "R03",
+        "R11"
+      ],
+      "fallback": "evergreen",
+      "recipe": {
+        "kind": "router",
+        "title": "ROTATING FEATURE",
+        "fields": [
+          "mode",
+          "payload"
+        ],
+        "composition": "route_to_mode",
+        "motion": "wipe",
+        "routes": {
+          "media": "media",
+          "trends": "trends",
+          "regional": "regional",
+          "education": "education",
+          "strategic": "news"
+        },
+        "title_override": {
+          "strategic": "STRATEGIC OUTLOOK"
+        }
+      }
+    },
+    "up-next": {
+      "template_id": "continuity.next",
+      "mode": "schedule",
+      "items_per_page": 1,
+      "required_fields": [
+        "next_product_id",
+        "starts_at"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.index",
+      "reference_ids": [
+        "R11",
+        "R10"
+      ],
+      "fallback": "continuity",
+      "recipe": {
+        "kind": "schedule",
+        "title": "COMING UP",
+        "fields": [
+          "next_product_id",
+          "starts_at"
+        ],
+        "composition": "centered_schedule",
+        "motion": "cut"
+      }
+    },
+    "briefing": {
+      "template_id": "briefing.sequence",
+      "mode": "assessment",
+      "items_per_page": 1,
+      "required_fields": [
+        "items",
+        "advisory_claim_ids",
+        "recap_claim_ids"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.computer",
+      "reference_ids": [
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "fallback": "source-status",
+      "recipe": {
+        "kind": "briefing",
+        "title": "SECURITY ON THE 8S",
+        "fields": [
+          "items[].scope",
+          "items[].current_conditions",
+          "items[].condition_claim_id",
+          "items[].threat_outlook",
+          "items[].outlook_claim_id",
+          "items[].coverage",
+          "items[].as_of",
+          "items[].action_claim_ids[]",
+          "items[].strategic_claim_ids[]",
+          "advisory_claim_ids[]",
+          "recap_claim_ids[]"
+        ],
+        "composition": "fixed_five_phase_sequence",
+        "motion": "cut",
+        "phase_seconds": [
+          5,
+          20,
+          25,
+          25,
+          15
+        ]
+      }
+    },
+    "continuity": {
+      "template_id": "continuity.card",
+      "mode": "identity",
+      "items_per_page": 1,
+      "required_fields": [
+        "message"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.world",
+      "reference_ids": [
+        "R01",
+        "R10"
+      ],
+      "fallback": "continuity",
+      "recipe": {
+        "kind": "identity",
+        "title": "PACKETWEATHER",
+        "fields": [
+          "message"
+        ],
+        "composition": "centered_message",
+        "motion": "cut"
+      }
+    },
+    "media": {
+      "template_id": "media.chart",
+      "mode": "chart",
+      "items_per_page": 1,
+      "required_fields": [
+        "metric_claim_id",
+        "points"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.document",
+      "reference_ids": [
+        "R04",
+        "R03"
+      ],
+      "fallback": "source-status",
+      "recipe": {
+        "kind": "chart",
+        "title": "MEDIA OUTLOOK",
+        "fields": [
+          "topic",
+          "metric_claim_id",
+          "points[].at",
+          "points[].value",
+          "points[].claim_id"
+        ],
+        "composition": "chart_and_legend",
+        "motion": "wipe"
+      }
+    },
+    "trends": {
+      "template_id": "trend.chart",
+      "mode": "chart",
+      "items_per_page": 1,
+      "required_fields": [
+        "points"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.index",
+      "reference_ids": [
+        "R04",
+        "R03"
+      ],
+      "fallback": "source-status",
+      "recipe": {
+        "kind": "chart",
+        "title": "HISTORICAL TRENDS",
+        "fields": [
+          "metric",
+          "unit",
+          "points[].at",
+          "points[].value",
+          "points[].claim_id"
+        ],
+        "composition": "chart_and_legend",
+        "motion": "wipe"
+      }
+    },
+    "regional": {
+      "template_id": "map.regional",
+      "mode": "map",
+      "items_per_page": 1,
+      "required_fields": [
+        "region_label_claim_id",
+        "status_claim_id",
+        "points"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.world",
+      "reference_ids": [
+        "R07",
+        "R05"
+      ],
+      "fallback": "source-status",
+      "recipe": {
+        "kind": "map",
+        "title": "REGIONAL CONDITIONS",
+        "fields": [
+          "region_id",
+          "region_label_claim_id",
+          "status_claim_id",
+          "metric_label",
+          "unit",
+          "points[].at",
+          "points[].value",
+          "points[].claim_id",
+          "coverage"
+        ],
+        "composition": "map_plot_and_legend",
+        "motion": "wipe"
+      }
+    },
+    "education": {
+      "template_id": "advisory.card",
+      "mode": "text",
+      "items_per_page": 1,
+      "required_fields": [
+        "title_claim_id",
+        "body_claim_ids",
+        "action_claim_ids"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.document",
+      "reference_ids": [
+        "R08",
+        "R14"
+      ],
+      "fallback": "evergreen",
+      "recipe": {
+        "kind": "advisory",
+        "title": "SECURITY TIP",
+        "fields": [
+          "title_claim_id",
+          "body_claim_ids[]",
+          "action_claim_ids[]"
+        ],
+        "composition": "heading_and_claim_pages",
+        "motion": "wipe"
+      }
+    },
+    "bulletin": {
+      "template_id": "bulletin.full",
+      "mode": "text",
+      "items_per_page": 1,
+      "required_fields": [
+        "headline_claim_id",
+        "action_claim_ids"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.advisory",
+      "reference_ids": [
+        "R06",
+        "R12"
+      ],
+      "fallback": "source-status",
+      "recipe": {
+        "kind": "bulletin",
+        "title": "PACKETWEATHER BULLETIN",
+        "fields": [
+          "headline_claim_id",
+          "action_claim_ids[]",
+          "scope",
+          "valid_until"
+        ],
+        "composition": "exceptional_body_with_scope",
+        "motion": "cut"
+      }
+    },
+    "correction": {
+      "template_id": "correction.strip",
+      "mode": "text",
+      "items_per_page": 1,
+      "required_fields": [
+        "replacement_claim_id"
+      ],
+      "regions": [
+        "title",
+        "body",
+        "credits",
+        "captions",
+        "ticker"
+      ],
+      "development_icon": "mosaic.notice",
+      "reference_ids": [
+        "R06",
+        "R11"
+      ],
+      "fallback": "source-status",
+      "recipe": {
+        "kind": "correction",
+        "title": "CORRECTION",
+        "fields": [
+          "previous_publication_id",
+          "previous_revision",
+          "replacement_claim_id"
+        ],
+        "composition": "exceptional_body_with_revision",
+        "motion": "cut"
+      }
+    }
+  },
+  "layers": [
+    {
+      "z": 0,
+      "id": "background",
+      "lifetime": "theme",
+      "region": "canvas",
+      "operations": [
+        "fill",
+        "banded_gradient"
+      ],
+      "persists": true
+    },
+    {
+      "z": 10,
+      "id": "chrome",
+      "lifetime": "template",
+      "region": "canvas",
+      "operations": [
+        "rect",
+        "bevel",
+        "divider"
+      ],
+      "persists": false
+    },
+    {
+      "z": 20,
+      "id": "content",
+      "lifetime": "page",
+      "region": "body",
+      "operations": [
+        "text",
+        "chart",
+        "map",
+        "table"
+      ],
+      "persists": false
+    },
+    {
+      "z": 30,
+      "id": "symbols",
+      "lifetime": "page",
+      "region": "body",
+      "operations": [
+        "sprite",
+        "sprite_sequence",
+        "legend"
+      ],
+      "persists": false
+    },
+    {
+      "z": 40,
+      "id": "title_and_provenance",
+      "lifetime": "page",
+      "region": "title_text+credits",
+      "operations": [
+        "text"
+      ],
+      "persists": false
+    },
+    {
+      "z": 50,
+      "id": "sidebar",
+      "lifetime": "block",
+      "region": "sidebar",
+      "operations": [
+        "text",
+        "sprite"
+      ],
+      "persists": true,
+      "enabled_only_for_sidebar_template": true
+    },
+    {
+      "z": 60,
+      "id": "station_bug_clock",
+      "lifetime": "station",
+      "region": "bug+clock",
+      "operations": [
+        "text",
+        "sprite"
+      ],
+      "persists": true
+    },
+    {
+      "z": 70,
+      "id": "lower_display_line",
+      "lifetime": "station",
+      "region": "ticker_text",
+      "operations": [
+        "crawl",
+        "text"
+      ],
+      "persists": true
+    },
+    {
+      "z": 75,
+      "id": "captions",
+      "lifetime": "speech_cue",
+      "region": "captions",
+      "operations": [
+        "text"
+      ],
+      "persists": true
+    },
+    {
+      "z": 80,
+      "id": "alert_correction",
+      "lifetime": "approved_overlay",
+      "region": "alert_strip",
+      "operations": [
+        "text",
+        "rect"
+      ],
+      "persists": true
+    },
+    {
+      "z": 90,
+      "id": "bulletin",
+      "lifetime": "exceptional_page",
+      "region": "body",
+      "operations": [
+        "rect",
+        "text"
+      ],
+      "persists": false,
+      "replaces_content_and_symbols": true,
+      "never_covers_credits_captions_clock": true
+    }
+  ],
+  "semantic_styles": {
+    "current_conditions": {
+      "unknown": {
+        "label": "CONDITIONS UNKNOWN",
+        "production_asset_id": "status.unknown",
+        "development_asset_id": "mosaic.unknown",
+        "requires_calibrated_severe": false
+      },
+      "no_new_reports": {
+        "label": "NO NEW REPORTS IN MONITORED SOURCES",
+        "production_asset_id": "status.ordinary",
+        "development_asset_id": "mosaic.computer",
+        "requires_calibrated_severe": false
+      },
+      "no_widespread_harm_established": {
+        "label": "NO WIDESPREAD HARM ESTABLISHED",
+        "production_asset_id": "status.ordinary",
+        "development_asset_id": "mosaic.computer",
+        "requires_calibrated_severe": false
+      },
+      "localized_incident": {
+        "label": "OBSERVED SCOPED INCIDENT",
+        "production_asset_id": "status.incident",
+        "development_asset_id": "mosaic.advisory",
+        "requires_calibrated_severe": false
+      },
+      "severe_observed": {
+        "label": "SEVERE OBSERVED CONDITIONS",
+        "production_asset_id": "status.severe_observed",
+        "development_asset_id": "mosaic.advisory",
+        "requires_calibrated_severe": true
+      },
+      "recovering": {
+        "label": "RECOVERY REPORTED",
+        "production_asset_id": "status.recovering",
+        "development_asset_id": "mosaic.connection",
+        "requires_calibrated_severe": false
+      }
+    },
+    "threat_outlook": {
+      "unknown": {
+        "label": "THREAT OUTLOOK UNKNOWN",
+        "production_asset_id": "status.unknown",
+        "development_asset_id": "mosaic.unknown",
+        "requires_calibrated_severe": false
+      },
+      "research_advisory": {
+        "label": "RESEARCH ADVISORY",
+        "production_asset_id": "status.research",
+        "development_asset_id": "mosaic.notice",
+        "requires_calibrated_severe": false
+      },
+      "watch": {
+        "label": "THREAT WATCH",
+        "production_asset_id": "status.watch",
+        "development_asset_id": "mosaic.notice",
+        "requires_calibrated_severe": false
+      },
+      "scoped_warning": {
+        "label": "SCOPED THREAT WARNING",
+        "production_asset_id": "status.warning",
+        "development_asset_id": "mosaic.advisory",
+        "requires_calibrated_severe": false
+      },
+      "severe_threat_warning": {
+        "label": "SEVERE THREAT WARNING",
+        "production_asset_id": "status.severe_threat",
+        "development_asset_id": "mosaic.advisory",
+        "requires_calibrated_severe": true
+      }
+    }
+  },
+  "motion": {
+    "cut": {
+      "frames": 0
+    },
+    "wipe": {
+      "frames": 15,
+      "close": [
+        0,
+        7
+      ],
+      "swap_at": 7,
+      "open": [
+        7,
+        15
+      ],
+      "geometry": "horizontal opaque neutral blue rectangle closes over page body and title/credits together; open from same edge; persistent bug, clock and LDL unaffected; old and new facts never composited together"
+    },
+    "dissolve": {
+      "frames": 15,
+      "allowed": "decorative background only, no fact/source overlap"
+    },
+    "slide": {
+      "frames": 15,
+      "allowed": "decorative chrome only; never move captions or attribution outside safe regions"
+    },
+    "ticker": {
+      "pixels_per_second": 90,
+      "direction": "left",
+      "gap_px": 96,
+      "rule": "advance from absolute frame index; swap approved queue at item boundary or immediately on correction; no new content from feed"
+    },
+    "clock": {
+      "refresh_frames": 30,
+      "timezone": "runtime profile station timezone or UTC",
+      "format": "HH:MM UTC (or explicit configured zone)"
+    }
+  }
+}

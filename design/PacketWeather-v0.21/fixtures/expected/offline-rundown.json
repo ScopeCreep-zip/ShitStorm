@@ -1,0 +1,701 @@
+{
+  "notice": "SYNTHETIC TEST ONLY — NEVER BROADCAST",
+  "observations": [
+    {
+      "schema_version": 2,
+      "revision": "401326270932673811c6eb9af29eceb46ab27bd1de7d592db1cdeaf393191c11",
+      "digest": "401326270932673811c6eb9af29eceb46ab27bd1de7d592db1cdeaf393191c11",
+      "received_at": "2026-12-09T03:00:00Z",
+      "source_id": "kev",
+      "record_id": "CVE-2099-9001",
+      "kind": "kev",
+      "published_at": "2026-12-09T00:00:00Z",
+      "observed_at": null,
+      "effective_date": "2026-12-09",
+      "event_at": null,
+      "payload": {
+        "cve": "CVE-2099-9001",
+        "catalog_version": "2026.12.09",
+        "date_added": "2026-12-09",
+        "vendor": "Fixture Vendor",
+        "product": "Fixture Application",
+        "name": "Fixture advisory",
+        "required_action": "Consult the fixture vendor guidance.",
+        "due_date": "2026-12-30",
+        "ransomware_use": "unknown"
+      }
+    },
+    {
+      "schema_version": 2,
+      "revision": "17b4db933efaf4ec9c5f1ba3484e3a496a2330c44c3d43780903fc7b2d49b605",
+      "digest": "17b4db933efaf4ec9c5f1ba3484e3a496a2330c44c3d43780903fc7b2d49b605",
+      "received_at": "2026-12-09T03:00:00Z",
+      "source_id": "epss",
+      "record_id": "CVE-2099-9001:2026-12-09",
+      "kind": "epss",
+      "published_at": "2026-12-09T00:00:00Z",
+      "observed_at": null,
+      "effective_date": "2026-12-09",
+      "event_at": null,
+      "payload": {
+        "cve": "CVE-2099-9001",
+        "probability": 0.032,
+        "percentile": 0.63,
+        "score_date": "2026-12-09",
+        "model_version": "v2026.06.15"
+      }
+    },
+    {
+      "schema_version": 2,
+      "revision": "4b34f5cc8a04094c8f0a49b1e1b6c61e08e283b79290c2621360736515c6507a",
+      "digest": "4b34f5cc8a04094c8f0a49b1e1b6c61e08e283b79290c2621360736515c6507a",
+      "received_at": "2026-12-09T03:00:00Z",
+      "source_id": "cve",
+      "record_id": "CVE-2099-9001",
+      "kind": "vulnerability",
+      "published_at": "2026-12-09T00:00:00Z",
+      "observed_at": null,
+      "effective_date": null,
+      "event_at": null,
+      "payload": {
+        "id": "CVE-2099-9001",
+        "aliases": [],
+        "state": "published",
+        "description": "Fictional test vulnerability.",
+        "affected": [
+          {
+            "ecosystem": null,
+            "vendor": "Fixture Vendor",
+            "product": "Fixture Application",
+            "version_text": "1.0",
+            "status": "affected",
+            "fixed_version": null
+          }
+        ],
+        "severity": [],
+        "references": []
+      }
+    },
+    {
+      "schema_version": 2,
+      "revision": "be23091247a9e1dacb4c23a71389b9f274d6a80c71422b0af1ac04943c782525",
+      "digest": "be23091247a9e1dacb4c23a71389b9f274d6a80c71422b0af1ac04943c782525",
+      "received_at": "2026-12-09T03:00:00Z",
+      "source_id": "nvd",
+      "record_id": "CVE-2099-9001",
+      "kind": "vulnerability",
+      "published_at": "2026-12-09T00:00:00Z",
+      "observed_at": null,
+      "effective_date": null,
+      "event_at": null,
+      "payload": {
+        "id": "CVE-2099-9001",
+        "aliases": [],
+        "state": "published",
+        "description": "Fixture vulnerability only.",
+        "affected": [],
+        "severity": [
+          {
+            "system": "CVSS 3.1",
+            "score": 8.1,
+            "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "assessor": "fixture@example.invalid"
+          }
+        ],
+        "references": []
+      }
+    },
+    {
+      "schema_version": 2,
+      "revision": "bafe1da95d349c895f192c56392da7144d540275b8e3141100000e278874865f",
+      "digest": "bafe1da95d349c895f192c56392da7144d540275b8e3141100000e278874865f",
+      "received_at": "2026-12-09T03:00:00Z",
+      "source_id": "bleeping",
+      "record_id": "fixture-news-1",
+      "kind": "news",
+      "published_at": "2026-12-09T01:00:00Z",
+      "observed_at": null,
+      "effective_date": null,
+      "event_at": null,
+      "payload": {
+        "native_id": "fixture-news-1",
+        "title": "Fixture CVE-2099-9001 report",
+        "excerpt": "Unverified fixture headline. Not a real event.",
+        "url": "https://example.invalid/report",
+        "cves": [
+          "CVE-2099-9001"
+        ],
+        "content_class": "unknown"
+      }
+    },
+    {
+      "schema_version": 2,
+      "revision": "a1d1c1fb73fc5083384b29706ecf9e92fe238d2cbbb7bea136468dc4ac7e378c",
+      "digest": "a1d1c1fb73fc5083384b29706ecf9e92fe238d2cbbb7bea136468dc4ac7e378c",
+      "received_at": "2026-12-09T03:00:00Z",
+      "source_id": "npm",
+      "record_id": "fixture-incident",
+      "kind": "outage",
+      "published_at": null,
+      "observed_at": "2026-12-09T01:00:00Z",
+      "effective_date": null,
+      "event_at": null,
+      "payload": {
+        "incident_id": "fixture-incident",
+        "provider": "Fixture Service",
+        "title": "Fixture service disruption",
+        "state": "investigating",
+        "components": [
+          "Fixture API"
+        ],
+        "region_ids": [],
+        "observed_impact": null,
+        "cause": null,
+        "url": "https://example.invalid/incident",
+        "update_at": "2026-12-09T01:00:00Z"
+      }
+    }
+  ],
+  "publication": {
+    "publication_id": "synthetic-001",
+    "revision": 1,
+    "policy_version": "0.12",
+    "assessment_time": "2026-12-09T03:00:00Z",
+    "claims": [
+      {
+        "claim_id": "cve-name",
+        "text": "TEST: Fixture Application, fictional advisory",
+        "kind": "external",
+        "evidence_ids": [
+          "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+        ],
+        "credits": [
+          {
+            "source_id": "cve",
+            "display_name": "TEST CVE Program",
+            "spoken_name": "Test CVE Program",
+            "evidence_id": "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest"
+          }
+        ],
+        "verification_status": "attributed",
+        "derived_by": null
+      },
+      {
+        "claim_id": "kev",
+        "text": "TEST: Listed in fixture KEV catalog on December 9; not exploitation onset.",
+        "kind": "external",
+        "evidence_ids": [
+          "980ae7989cd8e74596ed10331159a11eac44ef7ff7714eca8e3ee07c0454b515"
+        ],
+        "credits": [
+          {
+            "source_id": "kev",
+            "display_name": "TEST CISA",
+            "spoken_name": "Test CISA",
+            "evidence_id": "980ae7989cd8e74596ed10331159a11eac44ef7ff7714eca8e3ee07c0454b515",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+          }
+        ],
+        "verification_status": "attributed",
+        "derived_by": null
+      },
+      {
+        "claim_id": "cvss",
+        "text": "TEST: Fixture CVSS 3.1 score 8.1.",
+        "kind": "external",
+        "evidence_ids": [
+          "ef9e2feaf17fc49e4e89dafc18cbd7aeaba16d233ce17a12ec604c5ccb35d046"
+        ],
+        "credits": [
+          {
+            "source_id": "nvd",
+            "display_name": "TEST NIST NVD",
+            "spoken_name": "Test NIST NVD",
+            "evidence_id": "ef9e2feaf17fc49e4e89dafc18cbd7aeaba16d233ce17a12ec604c5ccb35d046",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://services.nvd.nist.gov/rest/json/cves/2.0"
+          }
+        ],
+        "verification_status": "attributed",
+        "derived_by": null
+      },
+      {
+        "claim_id": "epss",
+        "text": "TEST: Fixture EPSS 3.2 percent for December 9, model v2026.06.15.",
+        "kind": "external",
+        "evidence_ids": [
+          "3fe0bc80d76ee382e82b9cce8e866f06c6960d9e6394877ab41c8bf94e2a5138"
+        ],
+        "credits": [
+          {
+            "source_id": "epss",
+            "display_name": "TEST FIRST EPSS",
+            "spoken_name": "Test FIRST EPSS",
+            "evidence_id": "3fe0bc80d76ee382e82b9cce8e866f06c6960d9e6394877ab41c8bf94e2a5138",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
+          }
+        ],
+        "verification_status": "attributed",
+        "derived_by": null
+      },
+      {
+        "claim_id": "condition-unknown",
+        "text": "TEST: Current consequences cannot be established from available observations.",
+        "kind": "local",
+        "evidence_ids": [],
+        "credits": [],
+        "verification_status": "local",
+        "derived_by": null
+      },
+      {
+        "claim_id": "outlook-unknown",
+        "text": "TEST: Current threat scope is unknown.",
+        "kind": "local",
+        "evidence_ids": [],
+        "credits": [],
+        "verification_status": "local",
+        "derived_by": null
+      }
+    ]
+  },
+  "rundown": [
+    {
+      "scheduled_product": "station-id",
+      "actual_product": "station-id",
+      "fallback": null,
+      "template": "brand.ident",
+      "asset_id": "mosaic.world",
+      "start_frame": 0,
+      "duration_frames": 240,
+      "start_sample": 0,
+      "end_sample": 384000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "station-id",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "payload": {
+          "message": "PACKETWEATHER — SYNTHETIC TEST ONLY"
+        }
+      },
+      "claim_ids": [],
+      "display_claims": [],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 384000
+      },
+      "credits": []
+    },
+    {
+      "scheduled_product": "conditions",
+      "actual_product": "conditions",
+      "fallback": null,
+      "template": "conditions.board",
+      "asset_id": "mosaic.computer",
+      "start_frame": 240,
+      "duration_frames": 1560,
+      "start_sample": 384000,
+      "end_sample": 2880000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "conditions",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "payload": {
+          "items": [
+            {
+              "scope": "enterprise",
+              "current_conditions": "unknown",
+              "threat_outlook": "unknown",
+              "action_claim_ids": [],
+              "strategic_claim_ids": [],
+              "coverage": "unknown",
+              "as_of": "2026-12-09T03:00:00Z",
+              "condition_claim_id": "condition-unknown",
+              "outlook_claim_id": "outlook-unknown"
+            }
+          ]
+        }
+      },
+      "claim_ids": [
+        "condition-unknown",
+        "outlook-unknown"
+      ],
+      "display_claims": [
+        "TEST: Current consequences cannot be established from available observations.",
+        "TEST: Current threat scope is unknown."
+      ],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 2496000
+      },
+      "credits": []
+    },
+    {
+      "scheduled_product": "radar",
+      "actual_product": "continuity",
+      "fallback": "source-status",
+      "template": "continuity.card",
+      "asset_id": "mosaic.world",
+      "start_frame": 1800,
+      "duration_frames": 1800,
+      "start_sample": 2880000,
+      "end_sample": 5760000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "continuity",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "payload": {
+          "message": "TEST — Current approved observations unavailable."
+        }
+      },
+      "claim_ids": [],
+      "display_claims": [],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 2880000
+      },
+      "credits": []
+    },
+    {
+      "scheduled_product": "vulnerabilities",
+      "actual_product": "vulnerabilities",
+      "fallback": null,
+      "template": "vulnerability.table",
+      "asset_id": "mosaic.protected_file",
+      "start_frame": 3600,
+      "duration_frames": 1800,
+      "start_sample": 5760000,
+      "end_sample": 8640000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "vulnerabilities",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "payload": {
+          "items": [
+            {
+              "cve": "CVE-2099-9001",
+              "name_claim_id": "cve-name",
+              "kev_claim_id": "kev",
+              "severity_claim_id": "cvss",
+              "epss_claim_id": "epss",
+              "action_claim_id": null
+            }
+          ]
+        }
+      },
+      "claim_ids": [
+        "cve-name",
+        "kev",
+        "cvss",
+        "epss"
+      ],
+      "display_claims": [
+        "TEST: Fixture Application, fictional advisory",
+        "TEST: Listed in fixture KEV catalog on December 9; not exploitation onset.",
+        "TEST: Fixture CVSS 3.1 score 8.1.",
+        "TEST: Fixture EPSS 3.2 percent for December 9, model v2026.06.15."
+      ],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 2880000
+      },
+      "credits": [
+        {
+          "source_id": "cve",
+          "display_name": "TEST CVE Program",
+          "spoken_name": "Test CVE Program",
+          "evidence_id": "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b",
+          "evidence_time": "2026-12-09T00:00:00Z",
+          "retrospective": false,
+          "public_url": "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest"
+        },
+        {
+          "source_id": "kev",
+          "display_name": "TEST CISA",
+          "spoken_name": "Test CISA",
+          "evidence_id": "980ae7989cd8e74596ed10331159a11eac44ef7ff7714eca8e3ee07c0454b515",
+          "evidence_time": "2026-12-09T00:00:00Z",
+          "retrospective": false,
+          "public_url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+        },
+        {
+          "source_id": "nvd",
+          "display_name": "TEST NIST NVD",
+          "spoken_name": "Test NIST NVD",
+          "evidence_id": "ef9e2feaf17fc49e4e89dafc18cbd7aeaba16d233ce17a12ec604c5ccb35d046",
+          "evidence_time": "2026-12-09T00:00:00Z",
+          "retrospective": false,
+          "public_url": "https://services.nvd.nist.gov/rest/json/cves/2.0"
+        },
+        {
+          "source_id": "epss",
+          "display_name": "TEST FIRST EPSS",
+          "spoken_name": "Test FIRST EPSS",
+          "evidence_id": "3fe0bc80d76ee382e82b9cce8e866f06c6960d9e6394877ab41c8bf94e2a5138",
+          "evidence_time": "2026-12-09T00:00:00Z",
+          "retrospective": false,
+          "public_url": "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
+        }
+      ]
+    },
+    {
+      "scheduled_product": "patch",
+      "actual_product": "continuity",
+      "fallback": "evergreen",
+      "template": "continuity.card",
+      "asset_id": "mosaic.world",
+      "start_frame": 5400,
+      "duration_frames": 1800,
+      "start_sample": 8640000,
+      "end_sample": 11520000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "continuity",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "payload": {
+          "message": "TEST — Next cybersecurity report coming up."
+        }
+      },
+      "claim_ids": [],
+      "display_claims": [],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 2880000
+      },
+      "credits": []
+    },
+    {
+      "scheduled_product": "consumer",
+      "actual_product": "continuity",
+      "fallback": "evergreen",
+      "template": "continuity.card",
+      "asset_id": "mosaic.world",
+      "start_frame": 7200,
+      "duration_frames": 1800,
+      "start_sample": 11520000,
+      "end_sample": 14400000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "continuity",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "payload": {
+          "message": "TEST — Next cybersecurity report coming up."
+        }
+      },
+      "claim_ids": [],
+      "display_claims": [],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 2880000
+      },
+      "credits": []
+    },
+    {
+      "scheduled_product": "news",
+      "actual_product": "continuity",
+      "fallback": "evergreen",
+      "template": "continuity.card",
+      "asset_id": "mosaic.world",
+      "start_frame": 9000,
+      "duration_frames": 2700,
+      "start_sample": 14400000,
+      "end_sample": 18720000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "continuity",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "payload": {
+          "message": "TEST — Next cybersecurity report coming up."
+        }
+      },
+      "claim_ids": [],
+      "display_claims": [],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 4320000
+      },
+      "credits": []
+    },
+    {
+      "scheduled_product": "feature",
+      "actual_product": "continuity",
+      "fallback": "evergreen",
+      "template": "continuity.card",
+      "asset_id": "mosaic.world",
+      "start_frame": 11700,
+      "duration_frames": 1800,
+      "start_sample": 18720000,
+      "end_sample": 21600000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "continuity",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "payload": {
+          "message": "TEST — Next cybersecurity report coming up."
+        }
+      },
+      "claim_ids": [],
+      "display_claims": [],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 2880000
+      },
+      "credits": []
+    },
+    {
+      "scheduled_product": "up-next",
+      "actual_product": "up-next",
+      "fallback": null,
+      "template": "continuity.next",
+      "asset_id": "mosaic.index",
+      "start_frame": 13500,
+      "duration_frames": 900,
+      "start_sample": 21600000,
+      "end_sample": 23040000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "up-next",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "payload": {
+          "next_product_id": "briefing",
+          "starts_at": "2026-12-09T03:08:00Z"
+        }
+      },
+      "claim_ids": [],
+      "display_claims": [],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 1440000
+      },
+      "credits": []
+    },
+    {
+      "scheduled_product": "briefing",
+      "actual_product": "briefing",
+      "fallback": null,
+      "template": "briefing.sequence",
+      "asset_id": "mosaic.computer",
+      "start_frame": 14400,
+      "duration_frames": 2700,
+      "start_sample": 23040000,
+      "end_sample": 27360000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "briefing",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "payload": {
+          "items": [
+            {
+              "scope": "enterprise",
+              "current_conditions": "unknown",
+              "threat_outlook": "unknown",
+              "action_claim_ids": [],
+              "strategic_claim_ids": [],
+              "coverage": "unknown",
+              "as_of": "2026-12-09T03:00:00Z",
+              "condition_claim_id": "condition-unknown",
+              "outlook_claim_id": "outlook-unknown"
+            }
+          ],
+          "advisory_claim_ids": [
+            "kev"
+          ],
+          "recap_claim_ids": [
+            "condition-unknown"
+          ]
+        }
+      },
+      "claim_ids": [
+        "condition-unknown",
+        "outlook-unknown",
+        "kev"
+      ],
+      "display_claims": [
+        "TEST: Current consequences cannot be established from available observations.",
+        "TEST: Current threat scope is unknown.",
+        "TEST: Listed in fixture KEV catalog on December 9; not exploitation onset."
+      ],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 4320000
+      },
+      "credits": [
+        {
+          "source_id": "kev",
+          "display_name": "TEST CISA",
+          "spoken_name": "Test CISA",
+          "evidence_id": "980ae7989cd8e74596ed10331159a11eac44ef7ff7714eca8e3ee07c0454b515",
+          "evidence_time": "2026-12-09T00:00:00Z",
+          "retrospective": false,
+          "public_url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+        }
+      ]
+    },
+    {
+      "scheduled_product": "continuity",
+      "actual_product": "continuity",
+      "fallback": null,
+      "template": "continuity.card",
+      "asset_id": "mosaic.world",
+      "start_frame": 17100,
+      "duration_frames": 900,
+      "start_sample": 27360000,
+      "end_sample": 28800000,
+      "page": {
+        "schema_version": 1,
+        "product_id": "continuity",
+        "publication_id": null,
+        "revision": null,
+        "expires_at": null,
+        "payload": {
+          "message": "TEST — Current approved information unavailable."
+        }
+      },
+      "claim_ids": [],
+      "display_claims": [],
+      "speech": {
+        "approved": false,
+        "mode": "silence",
+        "sample_count": 1440000
+      },
+      "credits": []
+    }
+  ]
+}

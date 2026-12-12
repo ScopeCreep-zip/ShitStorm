@@ -1,0 +1,11 @@
+target/
+/state/
+# End-to-end broadcast tests: dependencies and each run's shots and evidence.
+/e2e/node_modules/
+/e2e/broadcast/out/
+
+# Voice model and music recordings are release assets pinned by SHA-256 in
+# production/narration/tts-engine.json and production/music/catalog.json;
+# the `path:` flake reference copies them in (nix/assets.nix).
+/production/music/tracks/
+/production/narration/voices/

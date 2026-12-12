@@ -1,0 +1,1 @@
+20 asset hashes verified; 11 slots; 18000 frames; 28800000 samples/channel; deterministic repeat; synthetic cryptography binding preserved

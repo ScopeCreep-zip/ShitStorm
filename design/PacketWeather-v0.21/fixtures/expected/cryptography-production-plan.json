@@ -1,0 +1,1747 @@
+{
+  "notice": "Synthetic design demonstration only; not a current report or actual source evidence.",
+  "assessment": {
+    "event_id": "crypto-undisclosed",
+    "scope": "enterprise",
+    "region_id": null,
+    "as_of": "2026-12-09T23:59:59Z",
+    "policy_version": "0.16-evidence-vector",
+    "input_digest": "1b9a76dc21ec0d096ddca8547baed7932c42b545a3463ba0c5561d00401778f6",
+    "preview": {
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "watch"
+    },
+    "public_label_projection": {
+      "current_conditions": "no_widespread_harm_established",
+      "threat_outlook": "watch",
+      "authorized": false
+    },
+    "potential_severity": "severe",
+    "realized_severity": "unknown",
+    "action_urgency": "accelerated",
+    "strategic_significance": "high",
+    "preparedness_claim_ids": [
+      "crypto-undisclosed:action"
+    ],
+    "strategic_claim_ids": [
+      "crypto-undisclosed:strategic"
+    ],
+    "reason": {
+      "conditions": "review_no_broad_harm",
+      "outlook": "credible_hazard"
+    },
+    "coverage": "unknown",
+    "predicate_evidence": {
+      "review_no_broad_harm": [
+        "fixture:crypto-undisclosed:review_no_broad_harm"
+      ],
+      "credible_hazard": [
+        "fixture:crypto-undisclosed:credible_hazard"
+      ]
+    },
+    "potential_effects": [
+      {
+        "dimension": "technical_harm",
+        "effect": "systemic_trust_failure",
+        "grade": "severe",
+        "claim_id": "fixture:crypto-undisclosed:potential:technical_harm:0",
+        "evidence_ids": [
+          "fixture:crypto-undisclosed:potential:technical_harm:0"
+        ],
+        "known_at": "2026-12-09T00:00:00Z",
+        "valid_from": "2026-12-09T00:00:00Z",
+        "valid_until": "2026-12-10T00:00:00Z",
+        "confidence": "high",
+        "basis": "reviewed_analysis",
+        "description": "Potential systemic consequence, not evidence that cryptography has been broken in practice.",
+        "quantity": null
+      }
+    ],
+    "realized_effects": [],
+    "exposure_established": false,
+    "feasibility_established": false,
+    "media_used": false,
+    "public_severe_gate": false
+  },
+  "plan": {
+    "fixture_only": true,
+    "product_id": "conditions",
+    "start_frame": 0,
+    "end_frame": 1560,
+    "pages": [
+      {
+        "page_index": 0,
+        "start_frame": 0,
+        "end_frame": 390,
+        "start_sample": 0,
+        "end_sample": 624000,
+        "product_id": "conditions",
+        "template_id": "conditions.board",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": {
+          "name": "current_conditions",
+          "value": "no_widespread_harm_established",
+          "label": "NO WIDESPREAD HARM ESTABLISHED",
+          "semantic_asset_id": "status.ordinary"
+        },
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "crypto-current"
+        ],
+        "credits": [
+          {
+            "source_id": "cve",
+            "display_name": "TEST CVE Program",
+            "spoken_name": "Test CVE Program",
+            "evidence_id": "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest"
+          }
+        ],
+        "evidence_ids": [
+          "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "Enterprise environments | Coverage: unknown | 2026-12-09T03:00:00Z",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              130
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              130
+            ],
+            "lifetime": "page",
+            "text": "NO WIDESPREAD HARM ESTABLISHED",
+            "role": "condition",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": [
+              "crypto-current"
+            ]
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              426,
+              1218,
+              308
+            ],
+            "clip": [
+              570,
+              426,
+              1218,
+              308
+            ],
+            "lifetime": "page",
+            "text": "TEST: Widespread operational compromise has not been established.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "crypto-current"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.computer",
+            "asset_sha256": "0fce5b817ceacd3abe21c0a9d2192491ba5a4286a2835ede1a81363ff1840ff9",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "CURRENT CONDITIONS",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "TEST CVE Program | 2026-12-09",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "crypto-current"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "cut",
+          "frames": 0,
+          "swap_at_frame": 0
+        },
+        "narration": {
+          "product_id": "conditions",
+          "page_index": 0,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "crypto-current"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "conditions.intro",
+              "caption_text": "Here are your current cyber conditions.",
+              "claim_ids": [],
+              "evidence_ids": [],
+              "spoken_text": "Here are your current cyber conditions."
+            },
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Test CVE Program on December nine, twenty twenty six, the following information was reported. TEST: Widespread operational compromise has not been established.",
+              "claim_ids": [
+                "crypto-current"
+              ],
+              "evidence_ids": [
+                "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+              ],
+              "spoken_text": "According to Test C V E Program on December nine, twenty twenty six, the following information was reported. TEST: Widespread operational compromise has not been established."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 12000,
+          "allowed_end_sample": 612000,
+          "estimated_samples": 740267,
+          "estimated_fit": false,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 0,
+          "end_sample": 624000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "18add64ae498c37b4268fb5405e9503f66c37ab70785e826f9a63ba43d8f7ab3"
+      },
+      {
+        "page_index": 1,
+        "start_frame": 390,
+        "end_frame": 780,
+        "start_sample": 624000,
+        "end_sample": 1248000,
+        "product_id": "conditions",
+        "template_id": "conditions.board",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": {
+          "name": "threat_outlook",
+          "value": "watch",
+          "label": "THREAT WATCH",
+          "semantic_asset_id": "status.watch"
+        },
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "crypto-outlook"
+        ],
+        "credits": [
+          {
+            "source_id": "cve",
+            "display_name": "TEST CVE Program",
+            "spoken_name": "Test CVE Program",
+            "evidence_id": "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest"
+          }
+        ],
+        "evidence_ids": [
+          "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "Enterprise environments | Coverage: unknown | 2026-12-09T03:00:00Z",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              130
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              130
+            ],
+            "lifetime": "page",
+            "text": "THREAT WATCH",
+            "role": "condition",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": [
+              "crypto-outlook"
+            ]
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              426,
+              1218,
+              308
+            ],
+            "clip": [
+              570,
+              426,
+              1218,
+              308
+            ],
+            "lifetime": "page",
+            "text": "TEST: Elevated watch; practical feasibility remains uncertain.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "crypto-outlook"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.notice",
+            "asset_sha256": "6c8a3898f61dabccde41c108a8f02712f935789a88dce26b82da54c465779227",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "THREAT OUTLOOK",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "TEST CVE Program | 2026-12-09",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "crypto-outlook"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 397
+        },
+        "narration": {
+          "product_id": "conditions",
+          "page_index": 1,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "crypto-outlook"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Test CVE Program on December nine, twenty twenty six, the following information was reported. TEST: Elevated watch; practical feasibility remains uncertain.",
+              "claim_ids": [
+                "crypto-outlook"
+              ],
+              "evidence_ids": [
+                "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+              ],
+              "spoken_text": "According to Test C V E Program on December nine, twenty twenty six, the following information was reported. TEST: Elevated watch; practical feasibility remains uncertain."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 660000,
+          "allowed_end_sample": 1236000,
+          "estimated_samples": 562134,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 624000,
+          "end_sample": 1248000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "918d449a4f0d2341232780b5a761dbec500eee833951091edb92224b3eac2f92"
+      },
+      {
+        "page_index": 2,
+        "start_frame": 780,
+        "end_frame": 1170,
+        "start_sample": 1248000,
+        "end_sample": 1872000,
+        "product_id": "conditions",
+        "template_id": "conditions.board",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": null,
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "action"
+        ],
+        "credits": [
+          {
+            "source_id": "cve",
+            "display_name": "TEST CVE Program",
+            "spoken_name": "Test CVE Program",
+            "evidence_id": "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest"
+          }
+        ],
+        "evidence_ids": [
+          "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "Enterprise environments",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "lifetime": "page",
+            "text": "TEST: Follow applicable migration guidance.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "action"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.computer",
+            "asset_sha256": "0fce5b817ceacd3abe21c0a9d2192491ba5a4286a2835ede1a81363ff1840ff9",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "ACTION & PREPAREDNESS",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "TEST CVE Program | 2026-12-09",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "action"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 787
+        },
+        "narration": {
+          "product_id": "conditions",
+          "page_index": 2,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "action"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Test CVE Program on December nine, twenty twenty six, the following information was reported. TEST: Follow applicable migration guidance.",
+              "claim_ids": [
+                "action"
+              ],
+              "evidence_ids": [
+                "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+              ],
+              "spoken_text": "According to Test C V E Program on December nine, twenty twenty six, the following information was reported. TEST: Follow applicable migration guidance."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 1284000,
+          "allowed_end_sample": 1860000,
+          "estimated_samples": 519467,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 1248000,
+          "end_sample": 1872000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "edbe3defae74facc019a26b2455d17caee1a4af627e39961d78849274d5b187d"
+      },
+      {
+        "page_index": 3,
+        "start_frame": 1170,
+        "end_frame": 1560,
+        "start_sample": 1872000,
+        "end_sample": 2496000,
+        "product_id": "conditions",
+        "template_id": "conditions.board",
+        "publication_id": "synthetic-001",
+        "revision": 1,
+        "expires_at": "2026-12-10T00:00:00Z",
+        "axis": null,
+        "phase": null,
+        "variant": "claims",
+        "claim_ids": [
+          "strategy"
+        ],
+        "credits": [
+          {
+            "source_id": "cve",
+            "display_name": "TEST CVE Program",
+            "spoken_name": "Test CVE Program",
+            "evidence_id": "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b",
+            "evidence_time": "2026-12-09T00:00:00Z",
+            "retrospective": false,
+            "public_url": "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest"
+          }
+        ],
+        "evidence_ids": [
+          "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+        ],
+        "nodes": [
+          {
+            "z": 0,
+            "layer": "background",
+            "op": "banded_gradient",
+            "rect": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "clip": [
+              0,
+              0,
+              1920,
+              1080
+            ],
+            "lifetime": "theme",
+            "palette_from": "field_top",
+            "palette_to": "field_bottom",
+            "bands": 24
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "clip": [
+              96,
+              54,
+              1728,
+              100
+            ],
+            "lifetime": "template",
+            "palette": "top"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "bevel",
+            "rect": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "clip": [
+              96,
+              170,
+              1728,
+              598
+            ],
+            "lifetime": "template",
+            "palette": "panel"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "clip": [
+              96,
+              780,
+              1728,
+              82
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 10,
+            "layer": "chrome",
+            "op": "rect",
+            "rect": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "clip": [
+              96,
+              972,
+              1728,
+              54
+            ],
+            "lifetime": "template",
+            "palette": "border_dark"
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "clip": [
+              570,
+              192,
+              1218,
+              84
+            ],
+            "lifetime": "page",
+            "text": "Enterprise environments",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 20,
+            "layer": "content",
+            "op": "text",
+            "rect": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "clip": [
+              570,
+              286,
+              1218,
+              448
+            ],
+            "lifetime": "page",
+            "text": "TEST: Significant long-term implications.",
+            "role": "body",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "strategy"
+            ]
+          },
+          {
+            "z": 30,
+            "layer": "symbols",
+            "op": "sprite",
+            "rect": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "clip": [
+              284,
+              362,
+              80,
+              88
+            ],
+            "lifetime": "page",
+            "asset_id": "mosaic.computer",
+            "asset_sha256": "0fce5b817ceacd3abe21c0a9d2192491ba5a4286a2835ede1a81363ff1840ff9",
+            "integer_scale": 4,
+            "filter": "nearest"
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "clip": [
+              112,
+              72,
+              1260,
+              68
+            ],
+            "lifetime": "page",
+            "text": "STRATEGIC OUTLOOK",
+            "role": "headline",
+            "align": "left",
+            "palette": "accent",
+            "claim_ids": []
+          },
+          {
+            "z": 40,
+            "layer": "title_and_provenance",
+            "op": "text",
+            "rect": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "clip": [
+              112,
+              786,
+              1690,
+              34
+            ],
+            "lifetime": "page",
+            "text": "TEST CVE Program | 2026-12-09",
+            "role": "metadata",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": [
+              "strategy"
+            ]
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "text",
+            "rect": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "clip": [
+              108,
+              980,
+              340,
+              40
+            ],
+            "lifetime": "station",
+            "text": "PACKETWEATHER",
+            "role": "ticker",
+            "align": "left",
+            "palette": "text",
+            "claim_ids": []
+          },
+          {
+            "z": 60,
+            "layer": "station_bug_clock",
+            "op": "clock",
+            "rect": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "clip": [
+              1400,
+              72,
+              400,
+              68
+            ],
+            "lifetime": "station",
+            "clock_format": "HH:MM UTC",
+            "role": "secondary",
+            "refresh_frames": 30
+          },
+          {
+            "z": 70,
+            "layer": "lower_display_line",
+            "op": "crawl",
+            "rect": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "clip": [
+              468,
+              980,
+              1336,
+              40
+            ],
+            "lifetime": "station",
+            "text": "TEST ONLY • NO LIVE DATA",
+            "role": "ticker",
+            "pixels_per_second": 90,
+            "gap_px": 96,
+            "claim_ids": []
+          },
+          {
+            "z": 75,
+            "layer": "captions",
+            "op": "reserved",
+            "rect": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "clip": [
+              96,
+              874,
+              1728,
+              86
+            ],
+            "lifetime": "speech_cue"
+          }
+        ],
+        "transition": {
+          "kind": "wipe",
+          "frames": 15,
+          "swap_at_frame": 1177
+        },
+        "narration": {
+          "product_id": "conditions",
+          "page_index": 3,
+          "publication_id": "synthetic-001",
+          "revision": 1,
+          "claim_ids": [
+            "strategy"
+          ],
+          "speech_parts": [
+            {
+              "template_id": "claim.attributed-verbatim",
+              "caption_text": "According to Test CVE Program on December nine, twenty twenty six, the following information was reported. TEST: Significant long-term implications.",
+              "claim_ids": [
+                "strategy"
+              ],
+              "evidence_ids": [
+                "6e111a961513016fe97835375bd053f92a2fc066761348a52ddd2e163361261b"
+              ],
+              "spoken_text": "According to Test C V E Program on December nine, twenty twenty six, the following information was reported. TEST: Significant long-term implications."
+            }
+          ],
+          "template_version": 1,
+          "pronunciation_version": 1,
+          "allowed_start_sample": 1908000,
+          "allowed_end_sample": 2484000,
+          "estimated_samples": 498134,
+          "estimated_fit": true,
+          "actual_samples": null,
+          "approved_voice": null,
+          "mode": "silence",
+          "reason": "unapproved_voice_and_unmeasured_audio",
+          "captions_when_admitted": "sentence-boundaries_from_actual_PCM_lengths"
+        },
+        "music": {
+          "mode": "silence",
+          "reason": "no_approved_recordings",
+          "start_sample": 1872000,
+          "end_sample": 2496000,
+          "asset_id": null
+        },
+        "fixture_only": true,
+        "scene_digest": "a827d3f13afcc56578886fde2f5859aa3d313a3d9808fbb28257b96c0f17138b"
+      }
+    ],
+    "deferred_claim_ids": [],
+    "artwork_approved": false,
+    "voice_approved": false,
+    "maps_approved": false,
+    "actual_rendered_frames": 0,
+    "actual_synthesized_samples": 0
+  }
+}

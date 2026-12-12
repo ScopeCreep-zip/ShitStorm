@@ -1,0 +1,168 @@
+{
+  "version": "0.16-evidence-vector",
+  "status": "Versioned deterministic qualitative rule table; preview severe branches implemented; public severe labels remain blocked pending calibration",
+  "scopes": [
+    "consumer",
+    "enterprise",
+    "developer",
+    "critical_infrastructure",
+    "internet_infrastructure",
+    "emerging_technology"
+  ],
+  "outputs": {
+    "current_conditions": [
+      "unknown",
+      "no_new_reports",
+      "no_widespread_harm_established",
+      "localized_incident",
+      "severe_observed",
+      "recovering"
+    ],
+    "threat_outlook": [
+      "unknown",
+      "research_advisory",
+      "watch",
+      "scoped_warning",
+      "severe_threat_warning"
+    ],
+    "action_urgency": "evidence-qualified recommendation records",
+    "strategic_significance": "evidence-qualified potential and realized strategic effects",
+    "media_outlook": "separate editorial metric; not classifier input"
+  },
+  "potential_severity": "attribute of threat_outlook, not sixth public assessment",
+  "dimensions": [
+    "technical_harm",
+    "direct_reach",
+    "indirect_reach",
+    "human_consequences",
+    "functional_criticality",
+    "physical_consequences",
+    "economic_consequences",
+    "strategic_consequences",
+    "propagation",
+    "persistence"
+  ],
+  "public_severe_labels_enabled": false,
+  "media_allowed_in_classifier": false,
+  "organizational_scope": "B0\u2013B6 optional descriptor, never severity threshold",
+  "numeric_thresholds": null,
+  "rules": [
+    "Current severity uses affirmative realized consequences scoped to affected population; potential and actor identity alone cannot increase it.",
+    "Threat outlook requires relevant evidence of hazard, feasibility and qualified exposure; credible research with uncertain practical feasibility can warrant watch, not exploitation assertion.",
+    "Action urgency requires applicable dated guidance; strategic implications and media attention do not alter observed severity.",
+    "Stale or insufficient evidence yields unknown for the affected predicate; no recovery inferred from silence.",
+    "Public derived severe labels disabled until historical calibration and review; attributed factual reporting remains eligible independently."
+  ],
+  "predicate_contract": "contracts/assessment-input.schema.json (v0.15 compatibility fixture only)",
+  "decision_order": {
+    "current_conditions": [
+      "unknown_if_conditions_conflict",
+      "severe_observed_if_qualified_realized_consequence",
+      "recovering_if_affirmative_same_event",
+      "localized_incident_if_affirmative",
+      "no_widespread_harm_established_if_qualified_review",
+      "no_new_reports_if_coverage_complete",
+      "unknown"
+    ],
+    "threat_outlook": [
+      "unknown_if_outlook_conflict",
+      "severe_threat_warning_if_qualified_potential_and_activity",
+      "scoped_warning_if_current_confirmed_activity_or_official_warning",
+      "watch_if_credible_hazard",
+      "research_advisory_if_research",
+      "unknown"
+    ]
+  },
+  "vector_contract": "contracts/impact-vector.schema.json",
+  "consequence_dimensions": [
+    "technical_harm",
+    "human_consequences",
+    "functional_criticality",
+    "physical_consequences",
+    "economic_consequences"
+  ],
+  "preview_severe": {
+    "realized": "current observed_harm AND at least one current, qualified, high-confidence severe realized consequence; strategic or reach alone cannot qualify",
+    "outlook": "current confirmed_activity OR official_warning, plus credible hazard, qualified exposure, practical feasibility and high-confidence severe potential consequence; all current and same scope",
+    "public_projection": "severe_observed -> localized_incident; severe_threat_warning -> scoped_warning until calibration gate passes; retain factual descriptions, no assertion of small reach"
+  },
+  "aggregate": "Group per event and audience; no recovery of one event may clear another. Show most significant eligible active scoped event first, all distinct active events retained; unknown coverage displayed independently; no global icon. Strategic significance and urgency computed separately.",
+  "effect_classes": {
+    "technical_harm": {
+      "limited_compromise": "limited",
+      "material_confidentiality_integrity_or_availability_loss": "material",
+      "systemwide_loss_of_control": "severe",
+      "widespread_sensitive_information_loss": "severe",
+      "systemic_trust_failure": "severe",
+      "no_consequence_established": "unknown"
+    },
+    "direct_reach": {
+      "individual_scope": "limited",
+      "deployment_scope": "limited",
+      "organization_scope": "material",
+      "multiple_organizations": "material",
+      "ecosystem_scope": "material",
+      "systemic_scope": "material",
+      "reach_unknown": "unknown"
+    },
+    "indirect_reach": {
+      "dependent_entity_affected": "material",
+      "downstream_multi_entity_impact": "material",
+      "potential_dependency_only": "unknown",
+      "reach_unknown": "unknown"
+    },
+    "human_consequences": {
+      "limited_individual_harm": "limited",
+      "material_individual_harm": "material",
+      "documented_large_population_sensitive_exposure": "severe",
+      "documented_serious_health_or_safety_consequences": "severe",
+      "harm_unknown": "unknown"
+    },
+    "functional_criticality": {
+      "ordinary_function": "negligible",
+      "important_function": "material",
+      "essential_function_context": "material",
+      "major_essential_function_loss": "severe",
+      "major_systemic_service_loss": "severe",
+      "partial_service_degradation": "material",
+      "function_unknown": "unknown"
+    },
+    "physical_consequences": {
+      "limited_process_disruption": "limited",
+      "material_process_disruption": "material",
+      "documented_equipment_damage_or_safety_system_loss": "severe",
+      "physical_harm_unknown": "unknown"
+    },
+    "economic_consequences": {
+      "bounded_loss": "limited",
+      "material_business_loss": "material",
+      "documented_cross_sector_economic_disruption": "severe",
+      "economic_harm_unknown": "unknown"
+    },
+    "strategic_consequences": {
+      "strategic_research": "material",
+      "national_capability_or_international_security_significance": "material",
+      "documented_strategic_consequence": "material",
+      "strategic_unknown": "unknown"
+    },
+    "propagation": {
+      "dependency_relationship_only": "unknown",
+      "qualified_downstream_exposure": "material",
+      "confirmed_cascading_consequences": "material",
+      "propagation_unknown": "unknown"
+    },
+    "persistence": {
+      "transient": "limited",
+      "ongoing": "material",
+      "irreversible_or_long_lived": "material",
+      "duration_unknown": "unknown"
+    }
+  },
+  "effect_semantics": {
+    "severe_grade": "Provisional historical-review category, not an externally supplied severity flag. Only the named consequence effect classes in consequence_dimensions qualify; direct/indirect reach, criticality context, strategic importance, propagation and persistence alone cannot create a severe label.",
+    "functional_criticality": "Essential-function context is material context, not severe. Only documented major essential/systemic function loss qualifies.",
+    "technical_harm": "Do not map CVSS to effect class. Severe technical effects require explicitly supported systemwide loss of control, widespread sensitive-information loss, or systemic trust failure in the named scope. A theoretical possibility belongs in potential only.",
+    "human_consequences": "Large population and serious safety require independently reviewed evidence; record actual units and population where known; no arbitrary quantitative cutoff is asserted.",
+    "qualification": "Only current, attributable, reviewed evidence of the named effect. Qualitative categories must be calibrated; do not infer them from a feed headline or from population size alone."
+  }
+}

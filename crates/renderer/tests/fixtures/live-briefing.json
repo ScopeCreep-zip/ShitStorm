@@ -1,0 +1,1013 @@
+{
+ "schema_version": 1,
+ "publication_id": "pub-3d5e746291b37807694149271e53f7f8",
+ "revision": 514,
+ "created_unix": 1796893270,
+ "valid_until_unix": 1796895070,
+ "policy_version": "cicm-0.16-evidence-vector+provenance-0.12+newsroom-rules-3+owasp-owasp-guidance-2026.12.10",
+ "credits": [
+  {
+   "id": "cloudflare_status@1796893266",
+   "source_id": "cloudflare_status",
+   "display_name": "Cloudflare",
+   "spoken_name": "Cloudflare",
+   "evidence_unix": 1796893266,
+   "advisory_id": null,
+   "public_url": null,
+   "retrospective": false
+  },
+  {
+   "id": "cve@1796752774~e67e8c7f",
+   "source_id": "cve",
+   "display_name": "CVE Program",
+   "spoken_name": "CVE Program",
+   "evidence_unix": 1796752774,
+   "advisory_id": "CVE-2026-142748",
+   "public_url": null,
+   "retrospective": false
+  },
+  {
+   "id": "cve@1796839200~f4777e2e",
+   "source_id": "cve",
+   "display_name": "CVE Program",
+   "spoken_name": "CVE Program",
+   "evidence_unix": 1796839200,
+   "advisory_id": "CVE-2026-21611",
+   "public_url": null,
+   "retrospective": false
+  },
+  {
+   "id": "cve@1796870515~6ec6cb39",
+   "source_id": "cve",
+   "display_name": "CVE Program",
+   "spoken_name": "CVE Program",
+   "evidence_unix": 1796870515,
+   "advisory_id": "CVE-2026-149219",
+   "public_url": null,
+   "retrospective": false
+  },
+  {
+   "id": "epss@1796817620",
+   "source_id": "epss",
+   "display_name": "FIRST EPSS",
+   "spoken_name": "FIRST EPSS",
+   "evidence_unix": 1796817620,
+   "advisory_id": null,
+   "public_url": null,
+   "retrospective": false
+  },
+  {
+   "id": "github_advisories@1796867307~677ac0a6",
+   "source_id": "github_advisories",
+   "display_name": "GitHub Advisory Database",
+   "spoken_name": "GitHub Advisory Database",
+   "evidence_unix": 1796867307,
+   "advisory_id": "GHSA-c35g-x539-955v",
+   "public_url": "https://github.com/advisories/GHSA-c35g-x539-955v",
+   "retrospective": false
+  },
+  {
+   "id": "github_advisories@1796867307~f369cc02",
+   "source_id": "github_advisories",
+   "display_name": "GitHub Advisory Database",
+   "spoken_name": "GitHub Advisory Database",
+   "evidence_unix": 1796867307,
+   "advisory_id": "GHSA-c35g-x539-955v",
+   "public_url": null,
+   "retrospective": false
+  },
+  {
+   "id": "kev@1796847387",
+   "source_id": "kev",
+   "display_name": "CISA",
+   "spoken_name": "CISA",
+   "evidence_unix": 1796847387,
+   "advisory_id": null,
+   "public_url": null,
+   "retrospective": false
+  },
+  {
+   "id": "kev@1796877743",
+   "source_id": "kev",
+   "display_name": "CISA",
+   "spoken_name": "CISA",
+   "evidence_unix": 1796877743,
+   "advisory_id": null,
+   "public_url": null,
+   "retrospective": false
+  },
+  {
+   "id": "msrc@1796832000~8f648450",
+   "source_id": "msrc",
+   "display_name": "Microsoft MSRC",
+   "spoken_name": "Microsoft MSRC",
+   "evidence_unix": 1796832000,
+   "advisory_id": "CVE-2026-122215",
+   "public_url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-122215",
+   "retrospective": false
+  },
+  {
+   "id": "ubuntu@1796874397~6b4f8373",
+   "source_id": "ubuntu",
+   "display_name": "Ubuntu",
+   "spoken_name": "Ubuntu",
+   "evidence_unix": 1796874397,
+   "advisory_id": "https://ubuntu.com/security/notices/USN-9759-1",
+   "public_url": "https://ubuntu.com/security/notices/USN-9759-1",
+   "retrospective": false
+  }
+ ],
+ "claims": [
+  {
+   "claim_id": "claim-a54187195f83f3ec",
+   "text": "PacketWeather CICM's assessment for Consumers, based on observations from CVE Program and Microsoft MSRC: current conditions no new reports; threat outlook research advisory; action urgency unknown; strategic significance unknown.",
+   "kind": "derived",
+   "verification": "derived",
+   "credit_ids": [
+    "cve@1796870515~6ec6cb39",
+    "msrc@1796832000~8f648450"
+   ]
+  },
+  {
+   "claim_id": "claim-3fd7993333850847",
+   "text": "PacketWeather CICM's assessment for Enterprise, based on observations from CISA: current conditions no new reports; threat outlook watch; action urgency required; strategic significance unknown.",
+   "kind": "derived",
+   "verification": "derived",
+   "credit_ids": [
+    "kev@1796847387",
+    "github_advisories@1796867307~f369cc02"
+   ]
+  },
+  {
+   "claim_id": "claim-b8f88b2e3deef87a",
+   "text": "PacketWeather CICM's assessment for Developers, based on observations from CVE Program and Ubuntu: current conditions no new reports; threat outlook research advisory; action urgency recommended; strategic significance unknown.",
+   "kind": "derived",
+   "verification": "derived",
+   "credit_ids": [
+    "cve@1796839200~f4777e2e",
+    "ubuntu@1796874397~6b4f8373",
+    "github_advisories@1796867307~677ac0a6"
+   ]
+  },
+  {
+   "claim_id": "claim-40489a237ee3ed0c",
+   "text": "PacketWeather CICM's assessment for Internet infrastructure, based on observations from Cloudflare and CISA: current conditions no new reports; threat outlook watch; action urgency unknown; strategic significance unknown.",
+   "kind": "derived",
+   "verification": "derived",
+   "credit_ids": [
+    "cloudflare_status@1796893266",
+    "kev@1796847387"
+   ]
+  },
+  {
+   "claim_id": "claim-c690e6f7763d3de2",
+   "text": "CVE-2026-142748: Microsoft .NET Framework Code Injection Vulnerability; added to the Known Exploited Vulnerabilities catalog 2026-12-09; CVSS 3.1 base score 9.8 from microsoft (CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C); EPSS probability 0.09176 on 2026-12-09 (model v2026.06.15); according to CISA and CVE Program.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387",
+    "cve@1796752774~e67e8c7f",
+    "epss@1796817620"
+   ]
+  },
+  {
+   "claim_id": "claim-13c23fbeb10efb4d",
+   "text": "CVE-2026-145693: Microsoft Exchange Server Improper Neutralization of Input During Web Page Generation (Cross-site Scripting) Vulnerability; added to the Known Exploited Vulnerabilities catalog 2026-12-07; EPSS probability 0.03058 on 2026-12-09 (model v2026.06.15); according to CISA and FIRST EPSS.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387",
+    "epss@1796817620"
+   ]
+  },
+  {
+   "claim_id": "claim-af23de3d154e7a7f",
+   "text": "CVE-2026-80325: Ping Identity PingIDM Incorrect Permission Assignment for Critical Resource Vulnerability; added to the Known Exploited Vulnerabilities catalog 2026-12-04; EPSS probability 0.32436 on 2026-12-09 (model v2026.06.15); according to CISA and FIRST EPSS.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387",
+    "epss@1796817620"
+   ]
+  },
+  {
+   "claim_id": "claim-45151f8e760d7d05",
+   "text": "CVE-2026-139934: Microsoft Azure API Management Incorrect Authorization Vulnerability; added to the Known Exploited Vulnerabilities catalog 2026-12-04; EPSS probability 0.09728 on 2026-12-09 (model v2026.06.15); according to CISA and FIRST EPSS.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387",
+    "epss@1796817620"
+   ]
+  },
+  {
+   "claim_id": "claim-97ef866f77477e57",
+   "text": "CVE-2026-80326: Ping Identity PingIDM Improper Preservation of Permissions Vulnerability; added to the Known Exploited Vulnerabilities catalog 2026-12-04; EPSS probability 0.02527 on 2026-12-09 (model v2026.06.15); according to CISA and FIRST EPSS.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387",
+    "epss@1796817620"
+   ]
+  },
+  {
+   "claim_id": "claim-115f344d414bbb9c",
+   "text": "CVE-2026-87887: Acronis Acronis Backup Incorrect Authorization Vulnerability; added to the Known Exploited Vulnerabilities catalog 2026-12-03; EPSS probability 0.04833 on 2026-12-09 (model v2026.06.15); according to CISA and FIRST EPSS.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387",
+    "epss@1796817620"
+   ]
+  },
+  {
+   "claim_id": "claim-12c87aef1d3fbd03",
+   "text": "CVE-2026-61500: Rejetto HTTP File Server (HFS) Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG) Vulnerability; added to the Known Exploited Vulnerabilities catalog 2026-11-30; EPSS probability 0.5532 on 2026-12-09 (model v2026.06.15); according to CISA and FIRST EPSS.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387",
+    "epss@1796817620"
+   ]
+  },
+  {
+   "claim_id": "claim-5558aa420726c781",
+   "text": "Microsoft Exchange Server: advisory CVE-2026-145693, remediation deadline 2026-12-10; according to CISA.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387"
+   ]
+  },
+  {
+   "claim_id": "claim-ad21ecbe38c17ddb",
+   "text": "Cisco Secure Email Gateway: advisory CVE-2026-131530, remediation deadline 2026-12-12; according to CISA.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387"
+   ]
+  },
+  {
+   "claim_id": "claim-0f86d63a511fe900",
+   "text": "Microsoft .NET Framework: advisory CVE-2026-142748, remediation deadline 2026-12-12; according to CISA.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387"
+   ]
+  },
+  {
+   "claim_id": "claim-b52932ee067427a3",
+   "text": "F5 BIG-IP APM: advisory CVE-2026-145717, remediation deadline 2026-12-12; according to CISA.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387"
+   ]
+  },
+  {
+   "claim_id": "claim-5f2b5615095b8df3",
+   "text": "Linux Kernel: advisory CVE-2026-52910, remediation deadline 2026-12-12; according to CISA.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387"
+   ]
+  },
+  {
+   "claim_id": "claim-f85460bd264c09e3",
+   "text": "TYPO3 TYPO3 CMS: advisory CVE-2026-125160, remediation deadline 2026-12-14; according to CISA.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387"
+   ]
+  },
+  {
+   "claim_id": "claim-f8ebad5e317b17ef",
+   "text": "Acronis Acronis Backup: advisory CVE-2026-87887, remediation deadline 2026-12-17; according to CISA.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387"
+   ]
+  },
+  {
+   "claim_id": "claim-97b4aa1920d0a2f3",
+   "text": "F5 AI Guardrails and Red Team: advisory CVE-2026-144435, remediation deadline 2026-12-23; according to CISA.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387"
+   ]
+  },
+  {
+   "claim_id": "claim-a90759014b7f2250",
+   "text": "Meta Platforms WhatsApp: advisory CVE-2026-23871, remediation deadline 2026-12-23; according to CISA.",
+   "kind": "external",
+   "verification": "confirmed",
+   "credit_ids": [
+    "kev@1796847387"
+   ]
+  },
+  {
+   "claim_id": "claim-d43dbc8179bfe64f",
+   "text": "nuget Microsoft.AspNetCore.App.Runtime.linux-arm: advisory GHSA-c35g-x539-955v, fixed in 10.0.16; according to GitHub Advisory Database.",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "github_advisories@1796867307~f369cc02"
+   ]
+  },
+  {
+   "claim_id": "claim-ccda1115f411786d",
+   "text": "nuget Microsoft.AspNetCore.App.Runtime.linux-arm: advisory GHSA-c35g-x539-955v, fixed in 11.0.1; according to GitHub Advisory Database.",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "github_advisories@1796867307~f369cc02"
+   ]
+  },
+  {
+   "claim_id": "claim-dd114e9589a5fdea",
+   "text": "nuget Microsoft.AspNetCore.App.Runtime.linux-arm64: advisory GHSA-c35g-x539-955v, fixed in 10.0.16; according to GitHub Advisory Database.",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "github_advisories@1796867307~f369cc02"
+   ]
+  },
+  {
+   "claim_id": "claim-9e9f08d2f730ecfa",
+   "text": "According to an advisory from Ubuntu: USN-9759-1: cloud-init vulnerability",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "ubuntu@1796874397~6b4f8373"
+   ]
+  },
+  {
+   "claim_id": "claim-846ca5fc8aa71258",
+   "text": "According to an advisory from GitHub Advisory Database: Microsoft Security Advisory CVE-2026-133298 - ASP.NET Core Denial of Service Vulnerability",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "github_advisories@1796867307~677ac0a6"
+   ]
+  },
+  {
+   "claim_id": "claim-5613b210c6881b2c",
+   "text": "According to an advisory from Microsoft MSRC: CVE-2026-122215 Windows Cryptographic Services Remote Code Execution Vulnerability",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "msrc@1796832000~8f648450"
+   ]
+  },
+  {
+   "claim_id": "claim-768ee35a684dbbb9",
+   "text": "Known Exploited Vulnerabilities catalog additions from CISA: 11 in the last seven completed UTC days, 5 in the seven days before.",
+   "kind": "derived",
+   "verification": "derived",
+   "credit_ids": [
+    "kev@1796877743"
+   ]
+  },
+  {
+   "claim_id": "claim-6c8a969de36ecd46",
+   "text": "Until the fix is installed, block the known attack path with a virtual patch in a firewall or reverse proxy. Guidance: OWASP Cheat Sheet Series 2026-12-10.",
+   "kind": "local",
+   "verification": "local",
+   "credit_ids": [
+    "owasp:cheat-sheets:6f3d90952b5f"
+   ]
+  },
+  {
+   "claim_id": "claim-9ba966bf5907283d",
+   "text": "Microsoft MSRC has published a security advisory for Windows users.",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "msrc@1796832000~8f648450"
+   ]
+  },
+  {
+   "claim_id": "claim-bee5719d4f5aaa68",
+   "text": "The advisory covers CVE-2026-122215.",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "msrc@1796832000~8f648450"
+   ]
+  },
+  {
+   "claim_id": "claim-9275eaf556af8abe",
+   "text": "Install the latest Windows updates from Settings, then restart.",
+   "kind": "external",
+   "verification": "attributed",
+   "credit_ids": [
+    "msrc@1796832000~8f648450"
+   ]
+  }
+ ],
+ "views": {
+  "conditions": [
+   {
+    "scope": "consumer",
+    "current": "no_new_reports",
+    "unknown_reason": null,
+    "outlook": "research_advisory",
+    "potential_severity": null,
+    "action_urgency": "unknown",
+    "strategic_significance": "unknown",
+    "current_event_count": 0,
+    "outlook_event_count": 69,
+    "evidence_unix": 1796891874,
+    "credit_ids": [
+     "cve@1796870515~6ec6cb39",
+     "msrc@1796832000~8f648450"
+    ],
+    "current_credit_ids": [
+     "cve@1796870515~6ec6cb39",
+     "msrc@1796832000~8f648450"
+    ],
+    "outlook_credit_ids": [
+     "cve@1796870515~6ec6cb39",
+     "msrc@1796832000~8f648450"
+    ],
+    "overflow_credit_ids": []
+   },
+   {
+    "scope": "enterprise",
+    "current": "no_new_reports",
+    "unknown_reason": null,
+    "outlook": "watch",
+    "potential_severity": null,
+    "action_urgency": "required",
+    "strategic_significance": "unknown",
+    "current_event_count": 0,
+    "outlook_event_count": 11,
+    "evidence_unix": 1796893266,
+    "credit_ids": [
+     "kev@1796847387"
+    ],
+    "current_credit_ids": [
+     "kev@1796847387"
+    ],
+    "outlook_credit_ids": [
+     "kev@1796847387"
+    ],
+    "overflow_credit_ids": [
+     "github_advisories@1796867307~f369cc02"
+    ]
+   },
+   {
+    "scope": "developer",
+    "current": "no_new_reports",
+    "unknown_reason": null,
+    "outlook": "research_advisory",
+    "potential_severity": null,
+    "action_urgency": "recommended",
+    "strategic_significance": "unknown",
+    "current_event_count": 0,
+    "outlook_event_count": 40,
+    "evidence_unix": 1796892401,
+    "credit_ids": [
+     "cve@1796839200~f4777e2e",
+     "ubuntu@1796874397~6b4f8373"
+    ],
+    "current_credit_ids": [
+     "cve@1796839200~f4777e2e",
+     "ubuntu@1796874397~6b4f8373"
+    ],
+    "outlook_credit_ids": [
+     "cve@1796839200~f4777e2e",
+     "ubuntu@1796874397~6b4f8373"
+    ],
+    "overflow_credit_ids": [
+     "github_advisories@1796867307~677ac0a6"
+    ]
+   },
+   {
+    "scope": "critical_infrastructure",
+    "current": "unknown",
+    "unknown_reason": "no_coverage",
+    "outlook": "unknown",
+    "potential_severity": null,
+    "action_urgency": "unknown",
+    "strategic_significance": "unknown",
+    "current_event_count": 0,
+    "outlook_event_count": 0,
+    "evidence_unix": null,
+    "credit_ids": [],
+    "current_credit_ids": [],
+    "outlook_credit_ids": [],
+    "overflow_credit_ids": []
+   },
+   {
+    "scope": "internet_infrastructure",
+    "current": "no_new_reports",
+    "unknown_reason": null,
+    "outlook": "watch",
+    "potential_severity": null,
+    "action_urgency": "unknown",
+    "strategic_significance": "unknown",
+    "current_event_count": 0,
+    "outlook_event_count": 3,
+    "evidence_unix": 1796893266,
+    "credit_ids": [
+     "cloudflare_status@1796893266",
+     "kev@1796847387"
+    ],
+    "current_credit_ids": [
+     "cloudflare_status@1796893266",
+     "kev@1796847387"
+    ],
+    "outlook_credit_ids": [
+     "cloudflare_status@1796893266",
+     "kev@1796847387"
+    ],
+    "overflow_credit_ids": []
+   },
+   {
+    "scope": "emerging_technology",
+    "current": "unknown",
+    "unknown_reason": "no_coverage",
+    "outlook": "unknown",
+    "potential_severity": null,
+    "action_urgency": "unknown",
+    "strategic_significance": "unknown",
+    "current_event_count": 0,
+    "outlook_event_count": 0,
+    "evidence_unix": null,
+    "credit_ids": [],
+    "current_credit_ids": [],
+    "outlook_credit_ids": [],
+    "overflow_credit_ids": []
+   }
+  ],
+  "vulnerabilities": [
+   {
+    "cve_id": "CVE-2026-142748",
+    "vendor": "Microsoft",
+    "product": ".NET Framework",
+    "name": "Microsoft .NET Framework Code Injection Vulnerability",
+    "kev_date_added": "2026-12-09",
+    "kev_due_date": "2026-12-12",
+    "known_ransomware_use": null,
+    "cvss_score": 9.8,
+    "cvss_version": "3.1",
+    "cvss_issuer": "microsoft",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+    "epss_probability": 0.09176,
+    "epss_date": "2026-12-09",
+    "epss_model_version": "v2026.06.15",
+    "epss_change_7d": null,
+    "fix_available": null,
+    "ssvc": null,
+    "kev_forensic_triage": null,
+    "action_claim_id": "claim-6c8a969de36ecd46",
+    "credit_ids": [
+     "kev@1796847387",
+     "cve@1796752774~e67e8c7f"
+    ],
+    "overflow_credit_ids": [
+     "epss@1796817620"
+    ],
+    "withheld": []
+   }
+  ],
+  "patches": [
+   {
+    "vendor": "Microsoft",
+    "product": "Exchange Server",
+    "advisory_id": "CVE-2026-145693",
+    "cve_ids": [
+     "CVE-2026-145693"
+    ],
+    "fixed_version": null,
+    "deadline": "2026-12-10",
+    "published_unix": null,
+    "credit_ids": [
+     "kev@1796847387"
+    ],
+    "recommendation": {
+     "issuer": "CISA",
+     "reference": "CVE-2026-145693",
+     "published_unix": 1796601600,
+     "affected_population": "U.S. federal civilian executive branch agencies (CISA BOD 26-04)",
+     "action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage",
+     "deadline": "2026-12-10",
+     "obligation": "requirement",
+     "supersedes": null,
+     "valid_until_unix": 1797482543
+    }
+   },
+   {
+    "vendor": "Cisco",
+    "product": "Secure Email Gateway",
+    "advisory_id": "CVE-2026-131530",
+    "cve_ids": [
+     "CVE-2026-131530"
+    ],
+    "fixed_version": null,
+    "deadline": "2026-12-12",
+    "published_unix": null,
+    "credit_ids": [
+     "kev@1796847387"
+    ],
+    "recommendation": {
+     "issuer": "CISA",
+     "reference": "CVE-2026-131530",
+     "published_unix": 1796774400,
+     "affected_population": "U.S. federal civilian executive branch agencies (CISA BOD 26-04)",
+     "action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage",
+     "deadline": "2026-12-12",
+     "obligation": "requirement",
+     "supersedes": null,
+     "valid_until_unix": 1797482543
+    }
+   }
+  ],
+  "advisories": [],
+  "news": [],
+  "briefs": [],
+  "consumer_advisories": [],
+  "incidents": [],
+  "outages": [],
+  "media": [],
+  "kev_trend": {
+   "days": [
+    {
+     "date": "2026-11-26",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2026-11-27",
+     "additions": 3,
+     "complete": true
+    },
+    {
+     "date": "2026-11-28",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2026-11-29",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2026-11-30",
+     "additions": 2,
+     "complete": true
+    },
+    {
+     "date": "2026-12-01",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2026-12-02",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2026-12-03",
+     "additions": 1,
+     "complete": true
+    },
+    {
+     "date": "2026-12-04",
+     "additions": 3,
+     "complete": true
+    },
+    {
+     "date": "2026-12-05",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2026-12-06",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2026-12-07",
+     "additions": 1,
+     "complete": true
+    },
+    {
+     "date": "2026-12-08",
+     "additions": 0,
+     "complete": true
+    },
+    {
+     "date": "2026-12-09",
+     "additions": 6,
+     "complete": true
+    }
+   ],
+   "last_7_days": 11,
+   "previous_7_days": 5,
+   "catalog_total": 1821,
+   "credit_ids": [
+    "kev@1796877743"
+   ]
+  },
+  "bulletins": [],
+  "corrections": [],
+  "source_health": [
+   {
+    "source_id": "ap",
+    "display_name": "Associated Press",
+    "freshness": "current",
+    "last_success_unix": 1796888713
+   },
+   {
+    "source_id": "ars",
+    "display_name": "Ars Technica",
+    "freshness": "current",
+    "last_success_unix": 1796892068
+   },
+   {
+    "source_id": "atlassian_status",
+    "display_name": "Atlassian",
+    "freshness": "current",
+    "last_success_unix": 1796892401
+   },
+   {
+    "source_id": "aws",
+    "display_name": "AWS",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "azure",
+    "display_name": "Microsoft Azure",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "bbc",
+    "display_name": "BBC News",
+    "freshness": "current",
+    "last_success_unix": 1796892452
+   },
+   {
+    "source_id": "bleeping",
+    "display_name": "BleepingComputer",
+    "freshness": "current",
+    "last_success_unix": 1796892449
+   },
+   {
+    "source_id": "cert_cc",
+    "display_name": "CERT/CC",
+    "freshness": "current",
+    "last_success_unix": 1796877744
+   },
+   {
+    "source_id": "cert_eu",
+    "display_name": "CERT-EU",
+    "freshness": "current",
+    "last_success_unix": 1796877744
+   },
+   {
+    "source_id": "cert_pl",
+    "display_name": "CERT Polska",
+    "freshness": "current",
+    "last_success_unix": 1796877745
+   },
+   {
+    "source_id": "cisa",
+    "display_name": "CISA",
+    "freshness": "current",
+    "last_success_unix": 1796877744
+   },
+   {
+    "source_id": "cloudflare_status",
+    "display_name": "Cloudflare",
+    "freshness": "current",
+    "last_success_unix": 1796893266
+   },
+   {
+    "source_id": "cve",
+    "display_name": "CVE Program",
+    "freshness": "current",
+    "last_success_unix": 1796891488
+   },
+   {
+    "source_id": "cyberscoop",
+    "display_name": "CyberScoop",
+    "freshness": "current",
+    "last_success_unix": 1796877747
+   },
+   {
+    "source_id": "darkreading",
+    "display_name": "Dark Reading",
+    "freshness": "current",
+    "last_success_unix": 1796877747
+   },
+   {
+    "source_id": "deps",
+    "display_name": "deps.dev",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "epss",
+    "display_name": "FIRST EPSS",
+    "freshness": "current",
+    "last_success_unix": 1796877744
+   },
+   {
+    "source_id": "fastly",
+    "display_name": "Fastly",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "gcp",
+    "display_name": "Google Cloud",
+    "freshness": "current",
+    "last_success_unix": 1796877746
+   },
+   {
+    "source_id": "gdelt",
+    "display_name": "GDELT",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "github_advisories",
+    "display_name": "GitHub Advisory Database",
+    "freshness": "current",
+    "last_success_unix": 1796877745
+   },
+   {
+    "source_id": "github_status",
+    "display_name": "GitHub",
+    "freshness": "current",
+    "last_success_unix": 1796891743
+   },
+   {
+    "source_id": "guardian",
+    "display_name": "The Guardian",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "ioda",
+    "display_name": "IODA",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "jpcert",
+    "display_name": "JPCERT/CC",
+    "freshness": "current",
+    "last_success_unix": 1796888383
+   },
+   {
+    "source_id": "kev",
+    "display_name": "CISA",
+    "freshness": "current",
+    "last_success_unix": 1796877743
+   },
+   {
+    "source_id": "krebs",
+    "display_name": "KrebsOnSecurity",
+    "freshness": "current",
+    "last_success_unix": 1796892294
+   },
+   {
+    "source_id": "msrc",
+    "display_name": "Microsoft MSRC",
+    "freshness": "current",
+    "last_success_unix": 1796877745
+   },
+   {
+    "source_id": "ncsc",
+    "display_name": "UK NCSC",
+    "freshness": "current",
+    "last_success_unix": 1796877744
+   },
+   {
+    "source_id": "npm",
+    "display_name": "npm",
+    "freshness": "current",
+    "last_success_unix": 1796891860
+   },
+   {
+    "source_id": "npr",
+    "display_name": "NPR",
+    "freshness": "current",
+    "last_success_unix": 1796892243
+   },
+   {
+    "source_id": "nvd",
+    "display_name": "NIST NVD",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "nyt",
+    "display_name": "The New York Times",
+    "freshness": "current",
+    "last_success_unix": 1796891973
+   },
+   {
+    "source_id": "okta",
+    "display_name": "Okta",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "osv",
+    "display_name": "OSV",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "radar",
+    "display_name": "Cloudflare Radar",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "record",
+    "display_name": "The Record",
+    "freshness": "current",
+    "last_success_unix": 1796892105
+   },
+   {
+    "source_id": "register",
+    "display_name": "The Register",
+    "freshness": "current",
+    "last_success_unix": 1796877748
+   },
+   {
+    "source_id": "ripe",
+    "display_name": "RIPEstat",
+    "freshness": "disabled",
+    "last_success_unix": null
+   },
+   {
+    "source_id": "sans",
+    "display_name": "SANS Internet Storm Center",
+    "freshness": "current",
+    "last_success_unix": 1796892061
+   },
+   {
+    "source_id": "schneier",
+    "display_name": "Schneier on Security",
+    "freshness": "current",
+    "last_success_unix": 1796888348
+   },
+   {
+    "source_id": "securityweek",
+    "display_name": "SecurityWeek",
+    "freshness": "current",
+    "last_success_unix": 1796890491
+   },
+   {
+    "source_id": "siemens",
+    "display_name": "Siemens ProductCERT",
+    "freshness": "current",
+    "last_success_unix": 1796877746
+   },
+   {
+    "source_id": "stripe",
+    "display_name": "Stripe",
+    "freshness": "current",
+    "last_success_unix": 1796891874
+   },
+   {
+    "source_id": "thn",
+    "display_name": "The Hacker News",
+    "freshness": "current",
+    "last_success_unix": 1796890333
+   },
+   {
+    "source_id": "troyhunt",
+    "display_name": "Troy Hunt",
+    "freshness": "current",
+    "last_success_unix": 1796877748
+   },
+   {
+    "source_id": "ubuntu",
+    "display_name": "Ubuntu",
+    "freshness": "current",
+    "last_success_unix": 1796892242
+   },
+   {
+    "source_id": "wired",
+    "display_name": "WIRED",
+    "freshness": "current",
+    "last_success_unix": 1796891875
+   }
+  ]
+ }
+}

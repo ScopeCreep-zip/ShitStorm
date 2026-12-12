@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Observation envelope (payload semantic validation required)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source_id",
+    "record_id",
+    "revision",
+    "kind",
+    "received_at",
+    "event_at",
+    "published_at",
+    "observed_at",
+    "effective_date",
+    "digest",
+    "payload"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "source_id": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "record_id": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "revision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "kind": {
+      "enum": [
+        "kev",
+        "vulnerability",
+        "epss",
+        "vendor",
+        "outage",
+        "traffic",
+        "advisory",
+        "news",
+        "media"
+      ]
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "event_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "published_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "observed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "effective_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "payload": {
+      "type": "object"
+    }
+  }
+}

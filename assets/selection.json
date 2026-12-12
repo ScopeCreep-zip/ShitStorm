@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "profile": "noncommercial-public",
+  "note": "Exact selected-resource pins and evidence live in references/resource-pins.json. Upstream metadata is not local acquisition or production approval.",
+  "capabilities": [
+    {
+      "id": "broadcast_background",
+      "selected": "Original procedural gradients and square borders",
+      "license_evidence_summary": "Original project artwork",
+      "source_url": "https://github.com/netbymatt/ws4kp",
+      "replacement": "WeatherSTAR 4000+ original backgrounds only after file-level authorship/license review",
+      "integration": "Use existing 11-layer geometry; original render primitives, not copied textures; no third-party marks.",
+      "artifact_sha256": null,
+      "availability": "selected_not_acquired_or_not_live_verified"
+    },
+    {
+      "id": "weather_illustration",
+      "selected": "Tango 0.8.90",
+      "license_evidence_summary": "public domain per upstream collection",
+      "source_url": "https://github.com/nigeltao/tango-icon-library-pngs",
+      "replacement": "Firefly in the Dusk CC0 Weather Icons https://opengameart.org/content/weather-icons",
+      "integration": "Acquire sunny, few-clouds, overcast, showers and storm illustrations; map semantics to existing condition IDs; render original explicit labels for unknown, stale and corrected.",
+      "artifact_sha256": null,
+      "availability": "selected_not_acquired_or_not_live_verified",
+      "resource_pin_ids": [
+        "tango.archive"
+      ],
+      "pin_manifest": "references/resource-pins.json"
+    },
+    {
+      "id": "computer_illustration",
+      "selected": "Mosaic/NCSA existing 20 hashed assets",
+      "license_evidence_summary": "public domain declaration",
+      "source_url": "https://help.hawaii.gov/icons/",
+      "replacement": "Tango 0.8.90 computers, network and security icons",
+      "integration": "Keep the existing 20 originals; use larger weather/computer illustrations where appropriate; avoid logos.",
+      "artifact_sha256": null,
+      "availability": "20_local_assets_verified_in_existing_manifest"
+    },
+    {
+      "id": "typography",
+      "selected": "Doc D / DOCDP 1993 glyph atlases",
+      "license_evidence_summary": "CC-BY-SA-4.0",
+      "source_url": "https://virtualritz.itch.io/doc-d-pixel-fonts",
+      "replacement": "Spleen 2.0.0 BSD-2-Clause https://github.com/fcambus/spleen",
+      "integration": "Use bitmap atlas metrics and integer scaling; source, headline and captions must fit current layout; share modified font as required. Fontdue for supported outline fallback only, not atlas decoding.",
+      "artifact_sha256": null,
+      "availability": "selected_not_acquired_or_not_live_verified",
+      "resource_pin_ids": [
+        "doc-d",
+        "spleen.archive"
+      ],
+      "pin_manifest": "references/resource-pins.json"
+    },
+    {
+      "id": "maps",
+      "selected": "Natural Earth low-resolution local pyogrio 0.12.1 fixture; exact Natural Earth release unknown",
+      "license_evidence_summary": "public domain",
+      "source_url": "https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/",
+      "replacement": "Natural Earth 1:50m Admin 0 v5.1.1 https://www.naturalearthdata.com/downloads/50m-cultural-vectors/",
+      "integration": "Offline WGS84 polygon processing; preproject equirectangular, clip antimeridian; join by reviewed country mapping, do not map ambiguous identifiers or claim precise attack location. Label map boundaries as Natural Earth de facto. Source and compiled geometry hashes in assets/maps/naturalearth-local/manifest.json; production/geography.json and tools/geography_reference.py implement offline scope rendering. Version 5.1.1 remains a planned exact-release replacement, not the acquired artifact.",
+      "artifact_sha256": "79d68357f1c51adca96fdc403a8eb3eeae67b4edfe1350555272d5bcf3ecddff",
+      "availability": "local_reference_acquired_and_tested",
+      "resource_pin_ids": [
+        "natural-earth.target"
+      ],
+      "pin_manifest": "references/resource-pins.json"
+    },
+    {
+      "id": "speech",
+      "selected": "Piper en_US-norman-medium / en_US-kristin-medium",
+      "license_evidence_summary": "upstream lists public-domain training recordings; model grant separate",
+      "source_url": "https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md",
+      "replacement": "Kokoro-82M candidates https://huggingface.co/hexgrad/Kokoro-82M ; Piper en_US-joe-medium / en_US-mike-medium (CC0 chain) or en_US-kathleen-medium (CC0 + CC BY base)",
+      "integration": "Retain existing audition corpus and ratings; obtain ONNX, config and MODEL_CARD of exact revision; choose by auditory, timing and rights gates. No research-only Lessac assumption.",
+      "artifact_sha256": null,
+      "availability": "selected_not_acquired_or_not_live_verified",
+      "resource_pin_ids": [
+        "piper.norman.model",
+        "piper.norman.config",
+        "piper.norman.card",
+        "piper.kristin.model",
+        "piper.kristin.config",
+        "piper.kristin.card",
+        "kokoro.kokoro-v1_0",
+        "kokoro.af_bella",
+        "kokoro.af_heart",
+        "kokoro.af_nicole",
+        "kokoro.af_sarah",
+        "kokoro.am_fenrir",
+        "kokoro.am_michael",
+        "kokoro.am_puck",
+        "kokoro.config",
+        "piper.engine"
+      ],
+      "pin_manifest": "references/resource-pins.json"
+    },
+    {
+      "id": "music",
+      "selected": "Existing 14 identified Incompetech, Audionautix and OpenGameArt tracks",
+      "license_evidence_summary": "CC BY / CC0 declarations",
+      "source_url": "https://audionautix.com/creative-commons-music",
+      "replacement": "Expand same three catalogs with eligible CC BY, CC0 or CC BY-NC tracks; no subscriptions",
+      "integration": "Retain track catalog and music clock; acquire all eligible tracks, signature and transition cues; check composition and recording rights, sync and VOD, sample timing; target 60–100.",
+      "artifact_sha256": null,
+      "availability": "10_archive_digests_13_direct_targets_importer_tested_remote_bytes_unavailable",
+      "resource_pin_ids": [
+        "music.local-forecast",
+        "music.local-forecast-slower",
+        "music.local-forecast-elevator",
+        "music.airport-lounge",
+        "music.george-street-shuffle",
+        "music.elevator-music",
+        "music.elevator-music-2",
+        "music.bossa-nova",
+        "music.smooth-jazz-night",
+        "music.standard-jazz-bars",
+        "music.sideways-samba",
+        "music.closer-to-jazz",
+        "music.smooth-sailing",
+        "music.thorns-of-omar-v2"
+      ],
+      "pin_manifest": "references/resource-pins.json"
+    },
+    {
+      "id": "regional_connectivity",
+      "selected": "Cloudflare Radar outage annotations + HTTP series",
+      "license_evidence_summary": "CC-BY-NC-4.0",
+      "source_url": "https://developers.cloudflare.com/radar/investigate/outages/",
+      "replacement": "IODA if granted; official provider status for service-specific reporting",
+      "integration": "Use outage and traffic routes in adapter contracts, no false equivalence with IODA or claim of internet-wide coverage.",
+      "artifact_sha256": null,
+      "availability": "selected_not_acquired_or_not_live_verified"
+    },
+    {
+      "id": "routing",
+      "selected": "Cloudflare Radar BGP time series",
+      "license_evidence_summary": "CC-BY-NC-4.0",
+      "source_url": "https://developers.cloudflare.com/api/radar/bgp/methods/timeseries/",
+      "replacement": "RIPEstat only after redistribution clearance",
+      "integration": "Preserve BGP update units; no inference of actual compromise from routing changes.",
+      "artifact_sha256": null,
+      "availability": "selected_not_acquired_or_not_live_verified"
+    },
+    {
+      "id": "news",
+      "selected": "Existing specialist and mainstream RSS discovery; original evidence-backed reporting",
+      "license_evidence_summary": "source terms / facts-only reporting",
+      "source_url": "https://www.reutersagency.com/en/about/standards-values/",
+      "replacement": "Official advisories, provider incident disclosures and eligible GDELT aggregate metadata",
+      "integration": "Do not retransmit article text, photos, footage or full feeds. Preserve coverage measurement, source ledger and attributed claims; verify acquisition terms. If publisher blocks collection, use alternate reporting and primary evidence, mark coverage limitations.",
+      "artifact_sha256": null,
+      "availability": "selected_not_acquired_or_not_live_verified"
+    },
+    {
+      "id": "vulnerability",
+      "selected": "CVE + KEV + EPSS + GitHub advisories",
+      "license_evidence_summary": "CVE custom / CC0 / FIRST free use / CC BY",
+      "source_url": "https://www.cve.org/Legal/TermsOfUse",
+      "replacement": "NVD, OSV and vendor advisories subject to exact dataset rights",
+      "integration": "Preserve typed joins and field authority, no substitution of severity for exploitation or observed harm.",
+      "artifact_sha256": null,
+      "availability": "selected_not_acquired_or_not_live_verified"
+    }
+  ]
+}

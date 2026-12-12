@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title><![CDATA[Amazon Web Services Service Status]]></title>
+    <link>https://status.aws.amazon.com/</link>
+    <language>en-us</language>
+    <lastBuildDate>Thu, 10 Dec 2026 17:56:17 PST</lastBuildDate>
+    <generator>AWS Service Health Dashboard RSS Generator</generator>
+    <description><![CDATA[Receive the most recent update for events affecting the overall availability of Amazon Web Services. To receive personalized events about your specific AWS accounts and resources, try the aws.health source in EventBridge or the Health API.]]></description>
+    <ttl>5</ttl>
+
+	 <item>
+	  <title><![CDATA[Service disruption: Increased Error Rates]]></title>
+	  <link>https://status.aws.amazon.com/</link>
+	  <pubDate>Tue, 15 Sep 2026 03:27:10 PDT</pubDate>
+	  <guid isPermaLink="false">https://status.aws.amazon.com/#multipleservices-me-central-1_1789468030</guid>
+	  <description><![CDATA[We are providing an update on the disruption affecting the Middle East (UAE) (me-central-1) Region.]]></description>
+	 </item>
+
+	 <item>
+	  <title><![CDATA[Service disruption: Increased Error Rates]]></title>
+	  <link>https://status.aws.amazon.com/</link>
+	  <pubDate>Tue, 15 Sep 2026 03:22:28 PDT</pubDate>
+	  <guid isPermaLink="false">https://status.aws.amazon.com/#multipleservices-me-south-1_1789467748</guid>
+	  <description><![CDATA[We are providing an update on the disruption affecting the Middle East (Bahrain) (me-south-1) Region.]]></description>
+	 </item>
+
+	 <item>
+	  <title><![CDATA[Service disruption: Increased Error Rates]]></title>
+	  <link>https://status.aws.amazon.com/</link>
+	  <pubDate>Thu, 30 Apr 2026 00:25:54 PDT</pubDate>
+	  <guid isPermaLink="false">https://status.aws.amazon.com/#multipleservices-me-central-1_1777533954</guid>
+	  <description><![CDATA[We are providing an update on the ongoing service disruption.]]></description>
+	 </item>
+
+	 <item>
+	  <title><![CDATA[Service disruption: Increased Connectivity Issues and API Error Rates]]></title>
+	  <link>https://status.aws.amazon.com/</link>
+	  <pubDate>Thu, 30 Apr 2026 00:07:11 PDT</pubDate>
+	  <guid isPermaLink="false">https://status.aws.amazon.com/#multipleservices-me-south-1_1777532831</guid>
+	  <description><![CDATA[We are providing an update on the ongoing service disruption.]]></description>
+	 </item>
+  </channel>
+</rss>

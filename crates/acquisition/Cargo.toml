@@ -1,0 +1,47 @@
+[package]
+name = "station-acquisition"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "station_acquisition"
+path = "src/lib.rs"
+
+[[bin]]
+name = "station-broker"
+path = "src/main.rs"
+
+[dependencies]
+station-contracts.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# HTTPS client: rustls with the aws-lc-rs provider and the bundled webpki roots.
+# No OpenSSL, no native-tls, no automatic decompression (done here, bounded).
+ureq = { version = "3.6", default-features = false, features = [
+  "rustls",
+  "rustls-webpki-roots",
+] }
+rustls = { version = "0.23", default-features = false, features = [
+  "aws-lc-rs",
+  "std",
+  "tls12",
+] }
+sha2 = "0.11.3"
+# GDELT states each bulk file's MD5 in its index (`discovery`).
+md-5 = "0.11"
+flate2 = "1.1"
+time = { version = "0.3", features = ["formatting", "parsing"] }
+fastrand = "2.3"
+
+[dev-dependencies]
+# End-to-end check that the parser accepts what the broker spools.
+station-parsers = { path = "../parsers" }
+# Local TLS test server: a throwaway CA and leaf certificate per test run.
+rcgen = { version = "0.14", default-features = false, features = [
+  "aws_lc_rs",
+  "pem",
+] }
+
+[lints]
+workspace = true

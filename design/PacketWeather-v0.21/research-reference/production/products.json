@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "status": "design draft",
+  "products": [
+    {
+      "id": "station-id",
+      "title": "Station identification",
+      "input": "local",
+      "template": "brand.ident",
+      "asset_group": "station-id",
+      "duration_seconds": 8,
+      "fallback": "station continuity"
+    },
+    {
+      "id": "conditions",
+      "title": "Current conditions",
+      "input": "approved indicator observations",
+      "template": "conditions.board",
+      "asset_group": "status icons",
+      "duration_seconds": 52,
+      "fallback": "source-status"
+    },
+    {
+      "id": "radar",
+      "title": "Internet radar",
+      "input": "approved regional time series",
+      "template": "map.timeline",
+      "asset_group": "offline map + legend",
+      "duration_seconds": 60,
+      "fallback": "source-status"
+    },
+    {
+      "id": "vulnerabilities",
+      "title": "Vulnerability board",
+      "input": "KEV, CVE, vendor, EPSS",
+      "template": "vulnerability.table",
+      "asset_group": "severity/status icons",
+      "duration_seconds": 60,
+      "fallback": "source-status"
+    },
+    {
+      "id": "patch",
+      "title": "Patch outlook",
+      "input": "vendor advisory and announced schedule",
+      "template": "patch.calendar",
+      "asset_group": "calendar and update icons",
+      "duration_seconds": 60,
+      "fallback": "evergreen"
+    },
+    {
+      "id": "consumer",
+      "title": "Consumer advisory",
+      "input": "approved consumer advisory",
+      "template": "advisory.card",
+      "asset_group": "category icons",
+      "duration_seconds": 60,
+      "fallback": "evergreen"
+    },
+    {
+      "id": "news",
+      "title": "News desk",
+      "input": "approved original brief",
+      "template": "news.headline",
+      "asset_group": "news panel",
+      "duration_seconds": 90,
+      "fallback": "evergreen"
+    },
+    {
+      "id": "feature",
+      "title": "Rotating feature",
+      "input": "approved feature variants",
+      "template": "feature.router",
+      "asset_group": "feature panels",
+      "duration_seconds": 60,
+      "fallback": "evergreen"
+    },
+    {
+      "id": "up-next",
+      "title": "Up next",
+      "input": "compiled rundown",
+      "template": "continuity.next",
+      "asset_group": "brand chrome",
+      "duration_seconds": 30,
+      "fallback": "station continuity"
+    },
+    {
+      "id": "briefing",
+      "title": "Security on the 8s",
+      "input": "approved briefing snapshot",
+      "template": "briefing.sequence",
+      "asset_group": "briefing panels",
+      "duration_seconds": 90,
+      "fallback": "source-status"
+    },
+    {
+      "id": "continuity",
+      "title": "Station continuity",
+      "input": "local evergreen tip",
+      "template": "continuity.card",
+      "asset_group": "brand chrome",
+      "duration_seconds": 30,
+      "fallback": "station continuity"
+    },
+    {
+      "id": "media",
+      "title": "Media outlook",
+      "input": "approved coverage counts",
+      "template": "media.chart",
+      "asset_group": "chart legend",
+      "duration_seconds": 60,
+      "fallback": "source-status"
+    },
+    {
+      "id": "trends",
+      "title": "Weekly trends",
+      "input": "historical approved observations",
+      "template": "trend.chart",
+      "asset_group": "chart legend",
+      "duration_seconds": 60,
+      "fallback": "source-status"
+    },
+    {
+      "id": "regional",
+      "title": "Regional conditions",
+      "input": "approved regional observations",
+      "template": "map.regional",
+      "asset_group": "offline map",
+      "duration_seconds": 60,
+      "fallback": "source-status"
+    },
+    {
+      "id": "education",
+      "title": "Security education",
+      "input": "reviewed local content",
+      "template": "advisory.card",
+      "asset_group": "category icons",
+      "duration_seconds": 60,
+      "fallback": "evergreen"
+    },
+    {
+      "id": "bulletin",
+      "title": "Urgent bulletin",
+      "input": "approved urgent advisory",
+      "template": "bulletin.full",
+      "asset_group": "alert chrome",
+      "duration_seconds": 30,
+      "fallback": "source-status"
+    },
+    {
+      "id": "correction",
+      "title": "Correction",
+      "input": "approved correction",
+      "template": "correction.strip",
+      "asset_group": "correction icon",
+      "duration_seconds": 15,
+      "fallback": "source-status"
+    }
+  ]
+}

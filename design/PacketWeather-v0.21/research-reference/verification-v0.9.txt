@@ -1,0 +1,2 @@
+17 product families; 63 templates; 11 slots; estimated timing passed; deterministic repeat; fallback text verified; no audio synthesized
+Model download blocked by DNS; no audio audition, inference, or signal tests performed.

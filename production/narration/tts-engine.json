@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "engine_id": "piper",
+  "voice": "en_US-norman-medium",
+  "program": "piper-tts",
+  "args": [
+    "--model",
+    "{model}",
+    "--output_file",
+    "{output}",
+    "--length-scale",
+    "0.95"
+  ],
+  "model_path": "production/narration/voices/en_US-norman-medium.onnx",
+  "model_sha256": "b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71",
+  "locale": "en-US",
+  "parameters": {
+    "length_scale": 0.95
+  },
+  "env": {},
+  "timeout_seconds": 60,
+  "max_text_chars": 500,
+  "max_clip_seconds": 30,
+  "max_queue": 16,
+  "max_cache_bytes": 1073741824,
+  "lookahead_seconds": 60,
+  "note": "Speech engine for station-tts. Piper runs as a separate process; text goes on standard input; {model} and {output} are filled in by the worker. Set `program` to the piper-tts executable on the host (tools/fetch-voice.py downloads the voice)."
+}

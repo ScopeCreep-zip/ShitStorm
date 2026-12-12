@@ -1,0 +1,13 @@
+PRAGMA foreign_keys=ON;
+CREATE TABLE batch (batch_id TEXT PRIMARY KEY, source_id TEXT NOT NULL, committed_at TEXT NOT NULL);
+CREATE TABLE observation (id TEXT PRIMARY KEY, source_id TEXT NOT NULL, native_id TEXT NOT NULL, digest TEXT NOT NULL CHECK(length(digest)=64), kind TEXT NOT NULL, received_at TEXT NOT NULL, published_at TEXT, observed_at TEXT, envelope TEXT NOT NULL CHECK(json_valid(envelope)), UNIQUE(source_id,native_id,digest));
+CREATE INDEX observation_kind_time ON observation(kind,observed_at);
+CREATE TABLE entity (id TEXT PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL);
+CREATE TABLE entity_observation(entity_id TEXT NOT NULL REFERENCES entity(id), observation_id TEXT NOT NULL REFERENCES observation(id), PRIMARY KEY(entity_id,observation_id));
+CREATE TABLE evidence (id TEXT PRIMARY KEY, observation_id TEXT NOT NULL REFERENCES observation(id), entity_id TEXT NOT NULL REFERENCES entity(id), predicate TEXT NOT NULL, value_json TEXT NOT NULL CHECK(json_valid(value_json)), origin_group TEXT, valid_from TEXT NOT NULL, valid_until TEXT, superseded_by TEXT REFERENCES evidence(id));
+CREATE INDEX evidence_lookup ON evidence(entity_id,predicate,valid_from);
+CREATE TABLE claim (id TEXT PRIMARY KEY, entity_id TEXT NOT NULL REFERENCES entity(id), kind TEXT NOT NULL, text TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('confirmed','attributed','disputed','derived','local')), created_at TEXT NOT NULL);
+CREATE TABLE claim_evidence (claim_id TEXT NOT NULL REFERENCES claim(id), evidence_id TEXT NOT NULL REFERENCES evidence(id), PRIMARY KEY(claim_id,evidence_id));
+CREATE TABLE assessment (id TEXT PRIMARY KEY, entity_id TEXT NOT NULL REFERENCES entity(id), scope TEXT NOT NULL, as_of TEXT NOT NULL, policy_version TEXT NOT NULL, body TEXT NOT NULL CHECK(json_valid(body)));
+CREATE TABLE outbox (id TEXT PRIMARY KEY, kind TEXT NOT NULL, body TEXT NOT NULL CHECK(json_valid(body)), created_at TEXT NOT NULL, acked_at TEXT);
+PRAGMA user_version=1;

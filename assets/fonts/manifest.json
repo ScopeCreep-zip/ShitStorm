@@ -1,0 +1,69 @@
+[
+  {
+    "id": "font.spleen.6x12",
+    "category": "font",
+    "family": "Spleen",
+    "style": "Medium 6x12 (BDF)",
+    "path": "assets/fonts/spleen/spleen-6x12.bdf",
+    "sha256": "cd07a91c1ac24ac5293e87840b9444ed4d60a9938ab6066e750e1e46680b6bef",
+    "license": "BSD-2-Clause",
+    "license_path": "assets/fonts/spleen/LICENSE",
+    "author": "Frederic Cambus",
+    "source": "https://github.com/fcambus/spleen/releases/download/2.3.0/spleen-2.3.0.tar.gz",
+    "provenance": "Spleen 2.3.0 (released 2026-11-17). Release tarball downloaded 2026-12-09, SHA-256 7b5729aaa8378e9987eccdb98c644180a875dcc22ee7258d8be3791238b87a02 (matches the digest GitHub publishes for the asset); file extracted unmodified",
+    "status": "selected; ticker and caption lettering at 3x (36 px)"
+  },
+  {
+    "id": "font.spleen.12x24",
+    "category": "font",
+    "family": "Spleen",
+    "style": "Medium 12x24 (BDF)",
+    "path": "assets/fonts/spleen/spleen-12x24.bdf",
+    "sha256": "79277299aef20f21d440aa34b989610d6500212f5690abe55dbc692416676a6f",
+    "license": "BSD-2-Clause",
+    "license_path": "assets/fonts/spleen/LICENSE",
+    "author": "Frederic Cambus",
+    "source": "https://github.com/fcambus/spleen/releases/download/2.3.0/spleen-2.3.0.tar.gz",
+    "provenance": "Spleen 2.3.0, from the same verified tarball; file extracted unmodified",
+    "status": "selected; body and secondary lettering at 2x (48 px), headline at 3x (72 px)"
+  },
+  {
+    "id": "font.spleen.16x32",
+    "category": "font",
+    "family": "Spleen",
+    "style": "Medium 16x32 (BDF)",
+    "path": "assets/fonts/spleen/spleen-16x32.bdf",
+    "sha256": "38d879369ce3b03733884cb1a89627fbc4b640022d998409f5fc8507eba12c9f",
+    "license": "BSD-2-Clause",
+    "license_path": "assets/fonts/spleen/LICENSE",
+    "author": "Frederic Cambus",
+    "source": "https://github.com/fcambus/spleen/releases/download/2.3.0/spleen-2.3.0.tar.gz",
+    "provenance": "Spleen 2.3.0, from the same verified tarball; file extracted unmodified",
+    "status": "selected; metadata at 1x (32 px), condition at 2x (64 px), titles at 3x (96 px)"
+  },
+  {
+    "id": "font.station.condensed.15x26",
+    "category": "font",
+    "family": "PacketWeather Condensed",
+    "style": "15x26 (BDF), derived from Spleen 16x32",
+    "path": "assets/fonts/condensed/packetweather-condensed-15x26.bdf",
+    "sha256": "e8b49ae0bfee41a943f616251cefb8f0617f17b9ae4283ecb32163c70112e9d8",
+    "license": "BSD-2-Clause",
+    "license_path": "assets/fonts/spleen/LICENSE",
+    "author": "Frederic Cambus (Spleen); condensed by PacketWeather",
+    "source": "https://github.com/fcambus/spleen/releases/download/2.3.0/spleen-2.3.0.tar.gz",
+    "provenance": "Built offline by assets/fonts/build-condensed.py from assets/fonts/spleen/spleen-16x32.bdf (SHA-256 38d879369ce3b03733884cb1a89627fbc4b640022d998409f5fc8507eba12c9f)",
+    "status": "selected; text pages at 3x (78 px), titles, clock and the lower display line at 2x (52 px)"
+  },
+  {
+    "id": "font.spleen.license",
+    "category": "license",
+    "path": "assets/fonts/spleen/LICENSE",
+    "sha256": "f33fe8679d5b2abecc4f1313ce6c6bfa58262964de5f7bca146596a7318047af",
+    "license": "BSD-2-Clause",
+    "author": "Frederic Cambus",
+    "source": "https://github.com/fcambus/spleen/releases/download/2.3.0/spleen-2.3.0.tar.gz",
+    "provenance": "Spleen 2.3.0 LICENSE, from the same verified tarball; unmodified",
+    "status": "licence notice; must ship with the font files"
+  }
+]

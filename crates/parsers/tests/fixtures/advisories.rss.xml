@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xml:base="https://advisories.example.gov/">
+  <channel>
+    <title>Example Agency Cybersecurity Advisories</title>
+    <link>https://advisories.example.gov/</link>
+    <atom:link href="https://advisories.example.gov/all.xml" rel="self" type="application/rss+xml"/>
+    <description>Fixture channel</description>
+    <language>en</language>
+    <item>
+      <title>Example Agency Adds One Known Exploited Vulnerability to Catalog (CVE-2026-142748)</title>
+      <link>https://advisories.example.gov/news-events/alerts/2026/12/09/adds-one</link>
+      <description>&lt;p&gt;Fixture body with &lt;a href="https://tracker.example/x"&gt;a link&lt;/a&gt;. Patch now.&lt;/p&gt;</description>
+      <pubDate>Wed, 09 Dec 2026 12:00:00 EST</pubDate>
+      <dc:creator>Example Agency</dc:creator>
+      <guid isPermaLink="false">/node/24001</guid>
+      <enclosure url="https://advisories.example.gov/file.pdf" length="123" type="application/pdf"/>
+    </item>
+    <item>
+      <title><![CDATA[ICSA-26-343-01: <em>Example</em> PLC &amp; HMI Vulnerabilities]]></title>
+      <link>https://advisories.example.gov/news-events/ics-advisories/icsa-26-343-01</link>
+      <description>Affects &lt;b&gt;CVE-2026-33001&lt;/b&gt;.</description>
+      <pubDate>Tue, 08 Dec 2026 15:30:00 +0000</pubDate>
+      <guid isPermaLink="true">https://advisories.example.gov/news-events/ics-advisories/icsa-26-343-01</guid>
+    </item>
+    <item>
+      <title>Advisory without a guid or a date</title>
+      <link>https://advisories.example.gov/news-events/alerts/undated</link>
+    </item>
+  </channel>
+</rss>

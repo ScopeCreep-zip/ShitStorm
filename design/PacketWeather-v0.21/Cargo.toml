@@ -1,0 +1,28 @@
+[workspace]
+members = ["crates/contracts"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.96.1"
+version = "0.15.0"
+
+[workspace.dependencies]
+tokio = { version = "=1.48.0", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal", "fs"] }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = { version = "=1.0.145" }
+reqwest = { version = "=0.12.24", default-features = false, features = ["rustls-tls", "stream", "json"] }
+feed-rs = { version = "=2.4.0" }
+csv = { version = "=1.4.0" }
+flate2 = { version = "=1.1.5", default-features = false, features = ["rust_backend"] }
+zip = { version = "=4.6.1", default-features = false, features = ["deflate"] }
+rusqlite = { version = "=0.37.0" }
+sha2 = { version = "=0.10.9" }
+tiny-skia = { version = "=0.11.4", features = ["std", "png-format"] }
+fontdue = { version = "=0.9.3" }
+gstreamer = { version = "=0.24.2" }
+gstreamer-app = { version = "=0.24.2" }
+tracing = { version = "=0.1.41" }
+time = { version = "=0.3.44", features = ["formatting", "parsing", "serde"] }
+quick-xml = { version = "=0.40.0" }
+url = { version = "=2.5.7" }

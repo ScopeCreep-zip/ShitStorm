@@ -1,0 +1,45 @@
+{
+  "version": "3",
+  "rule_id": "news-briefs-3",
+  "note": "Reviewed build-time rules for station-written news briefs (02 'news is discovery'; evidence-rules reviewed_evidence: automatic publication blocked for unstructured high-impact claims). A relevance-admitted, fresh report with no structured evidence airs only as an attributed low-risk brief: the first template whose topic term appears in the report title (whole words, case-insensitive, punctuation as word breaks), filled with the publisher's spoken name and an entity the station already knows from its KEV and CVE vocabulary that also appears in the title. A report whose title or excerpt contains any blocked term, or a negation or uncertainty word (the discovery flag), stays discovery-only: it would assert exploitation, harm, attribution or casualties, or hedge a claim the template would flatten. The publisher's sentence is never aired. Version 2: one brief per entity and topic in the window, credited to every outlet whose report passes these rules ({publisher}: up to three spoken names, else two and the count of the others); {entity} names the one product of the entity's vendor that the reports name, when exactly one is named; {detail} is `cve_detail` filled with up to two CVE ids the titles and excerpts name, else empty. No excerpt wording is copied. The unconfirmed clause (news-hedges.json) is said once per page, not in the headline. Templates carry no weather word (forecast-lexicon-1). Version 3: a template is skipped when its title names one of the template's `exclusions` (the security-update template's are cause phrases, so \"Microsoft fixes printing issues triggered by security updates\" is a fault fixed, not new updates); the bare verb \"patch\" is no longer a security-update term (\"Businesses told to patch systems over vulnerability in Microsoft software\" reports a vulnerability); a merged report is credited only when its own title selects the same template; {publisher} names as many outlets as the item shows credits (two) and counts the rest.",
+  "cve_detail": " covering {cves}",
+  "templates": [
+    {
+      "topic": "security update",
+      "terms": ["patches", "patched", "security update", "security updates", "patch tuesday"],
+      "exclusions": ["caused by", "triggered by", "after", "known issue", "known issues"],
+      "text": "Patch news for {entity}: new security updates{detail}, reported by {publisher}."
+    },
+    {
+      "topic": "vulnerability disclosure",
+      "terms": ["vulnerability", "vulnerabilities", "flaw", "flaws", "bug", "bugs", "cve"],
+      "text": "On the radar for {entity}: a newly disclosed vulnerability{detail}, reported by {publisher}."
+    },
+    {
+      "topic": "security research",
+      "terms": ["research", "researchers", "study", "analysis"],
+      "text": "From the research desk: new security research involving {entity}{detail}, reported by {publisher}."
+    },
+    {
+      "topic": "security guidance",
+      "terms": ["guidance", "advisory", "advisories", "warns", "warning", "recommends"],
+      "text": "Advice in the outlook for {entity}: new security guidance{detail}, reported by {publisher}."
+    }
+  ],
+  "blocked_terms": [
+    "exploit", "exploits", "exploited", "exploiting", "exploitation",
+    "zero day", "zero days", "0day", "0 day", "in the wild",
+    "attack", "attacks", "attacked", "attacker", "attackers", "cyberattack", "cyberattacks",
+    "breach", "breached", "breaches", "hack", "hacked", "hacker", "hackers", "hacking",
+    "compromise", "compromised", "intrusion", "intrusions",
+    "ransomware", "extortion", "extorted", "malware", "wiper", "backdoor", "backdoored",
+    "stolen", "theft", "steal", "steals", "leak", "leaked", "leaks", "exposed", "exposes",
+    "outage", "outages", "disruption", "disrupted", "down", "offline",
+    "espionage", "spy", "spies", "spying", "state sponsored", "nation state", "apt",
+    "china", "chinese", "russia", "russian", "iran", "iranian", "north korea", "north korean",
+    "killed", "dead", "death", "deaths", "injured", "casualties", "hospital", "hospitals",
+    "arrest", "arrested", "charged", "sentenced", "indicted", "lawsuit", "fine", "fines", "fined",
+    "critical", "emergency", "urgent", "massive", "millions", "billions"
+  ],
+  "entity_stopwords": ["n/a", "unknown", "multiple", "various", "other", "generic", "internet", "server", "software", "products", "product", "apps", "app", "web", "cloud", "security", "update", "network"]
+}

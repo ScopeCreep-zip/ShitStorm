@@ -1,0 +1,538 @@
+{
+  "station-id": [
+    {
+      "id": "station-id.ident",
+      "text": "You are watching PacketWeather. Your forecast for a connected world.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "station-id.hour",
+      "text": "This is PacketWeather, with cybersecurity conditions around the clock.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "conditions": [
+    {
+      "id": "conditions.intro",
+      "text": "Here are your current cyber conditions.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "conditions.no_harm",
+      "text": "Widespread harm has not been established in the available observations.",
+      "fields": [],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "conditions.localized",
+      "text": "An incident has been confirmed in {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "conditions.severe",
+      "text": "Severe disruption has been documented in {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "authorization": "approved_scoped_severe_fact",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "conditions.unknown",
+      "text": "There is not enough current evidence to assess conditions for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "conditions.watch",
+      "text": "A threat watch is in effect for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "conditions.migration",
+      "text": "Accelerated cryptographic migration is advised by {source}.",
+      "fields": [
+        "source"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "conditions.strategic",
+      "text": "This development has significant strategic implications.",
+      "fields": [],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "radar": [
+    {
+      "id": "radar.intro",
+      "text": "Now, a look at internet connectivity.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "radar.outage",
+      "text": "Reduced connectivity has been observed in {region}, according to {source}.",
+      "fields": [
+        "region",
+        "source"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "radar.recovery",
+      "text": "Connectivity measurements in {region} indicate recovery.",
+      "fields": [
+        "region"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "radar.unknown",
+      "text": "Current connectivity measurements are unavailable for {region}.",
+      "fields": [
+        "region"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "id": "vulnerabilities.intro",
+      "text": "Here is your vulnerability outlook.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "vulnerabilities.kev",
+      "text": "{cve} has been added to the known exploited vulnerabilities catalog.",
+      "fields": [
+        "cve"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "vulnerabilities.severity",
+      "text": "The published technical severity score is {score} out of ten.",
+      "fields": [
+        "score"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "vulnerabilities.epss",
+      "text": "The estimated probability of exploitation in the next thirty days is {percent} percent.",
+      "fields": [
+        "percent"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "vulnerabilities.scope",
+      "text": "The advisory identifies {product} as affected.",
+      "fields": [
+        "product"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    }
+  ],
+  "patch": [
+    {
+      "id": "patch.intro",
+      "text": "Now, your patch outlook.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "patch.available",
+      "text": "{vendor} has released a security update for {product}.",
+      "fields": [
+        "vendor",
+        "product"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "patch.deadline",
+      "text": "The published remediation deadline is {date}.",
+      "fields": [
+        "date"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "patch.unknown",
+      "text": "Patch availability has not been established. Consult the vendor advisory.",
+      "fields": [],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "consumer": [
+    {
+      "id": "consumer.intro",
+      "text": "Here is your consumer security advisory.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "consumer.phishing",
+      "text": "Verify unexpected requests through a separate trusted channel.",
+      "fields": [],
+      "authorization": "approved_evergreen_tip",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "consumer.update",
+      "text": "Install security updates from the official software provider.",
+      "fields": [],
+      "authorization": "approved_evergreen_tip",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "consumer.scope",
+      "text": "This advisory applies to {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    }
+  ],
+  "news": [
+    {
+      "id": "news.intro",
+      "text": "And now, the cybersecurity news desk.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "news.report",
+      "text": "{source} reports a security incident involving {organization}.",
+      "fields": [
+        "source",
+        "organization"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "news.confirmed",
+      "text": "{source} has confirmed a service disruption affecting {scope}.",
+      "fields": [
+        "source",
+        "scope"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "news.unverified",
+      "text": "The reported extent of the incident has not been independently established.",
+      "fields": [],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "feature": [
+    {
+      "id": "feature.intro",
+      "text": "Next, a closer look at developments in cybersecurity.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "feature.strategic",
+      "text": "Now, your strategic outlook.",
+      "fields": [],
+      "authorization": "local_verified_schedule",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "feature.research",
+      "text": "The findings may have long term implications. Practical compromise has not been established.",
+      "fields": [],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "up-next": [
+    {
+      "id": "up-next.briefing",
+      "text": "Stay tuned for Security on the Eights.",
+      "fields": [],
+      "authorization": "local_verified_schedule",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "up-next.next",
+      "text": "Coming up, your next security briefing.",
+      "fields": [],
+      "authorization": "local_verified_schedule",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "briefing": [
+    {
+      "id": "briefing.intro",
+      "text": "And now, Security on the Eights.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "briefing.scope",
+      "text": "Here are the latest approved observations for {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "briefing.no_harm",
+      "text": "Widespread harm has not been established in the available observations.",
+      "fields": [],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "continuity": [
+    {
+      "id": "continuity.ident",
+      "text": "You are watching PacketWeather.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "continuity.return",
+      "text": "Your next cybersecurity forecast is coming up.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "media": [
+    {
+      "id": "media.intro",
+      "text": "Here is a look at cybersecurity coverage in the news.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "media.share",
+      "text": "This topic accounted for {percent} percent of monitored news coverage.",
+      "fields": [
+        "percent"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "media.caveat",
+      "text": "News coverage is not a measure of technical severity.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "trends": [
+    {
+      "id": "trends.intro",
+      "text": "Now, a look at recent trends.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "trends.kev",
+      "text": "The catalog recorded {count} additions during the last {days} days.",
+      "fields": [
+        "count",
+        "days"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "trends.caveat",
+      "text": "Catalog additions do not represent the number of attacks.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "regional": [
+    {
+      "id": "regional.intro",
+      "text": "Here are your regional internet conditions.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "regional.observed",
+      "text": "Connectivity disruption has been reported in {region}.",
+      "fields": [
+        "region"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "regional.unknown",
+      "text": "There are insufficient current measurements for {region}.",
+      "fields": [
+        "region"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    }
+  ],
+  "education": [
+    {
+      "id": "education.intro",
+      "text": "Here is your security tip.",
+      "fields": [],
+      "authorization": "reviewed_local",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "education.password",
+      "text": "Use a unique password for each account and enable multifactor authentication where available.",
+      "fields": [],
+      "authorization": "approved_evergreen_tip",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "education.verify",
+      "text": "Check the source of unexpected requests before responding.",
+      "fields": [],
+      "authorization": "approved_evergreen_tip",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ],
+  "bulletin": [
+    {
+      "id": "bulletin.intro",
+      "text": "A PacketWeather security bulletin follows.",
+      "fields": [],
+      "authorization": "approved_bulletin",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "bulletin.warning",
+      "text": "Confirmed exploitation has been reported for {product}.",
+      "fields": [
+        "product"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "bulletin.action",
+      "text": "Affected operators should follow the published guidance from {source}.",
+      "fields": [
+        "source"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "bulletin.disruption",
+      "text": "Severe disruption has been documented in {scope}.",
+      "fields": [
+        "scope"
+      ],
+      "authorization": "approved_scoped_severe_fact",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    }
+  ],
+  "correction": [
+    {
+      "id": "correction.intro",
+      "text": "A correction to an earlier PacketWeather report.",
+      "fields": [],
+      "authorization": "approved_correction",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "correction.withdraw",
+      "text": "The earlier assessment for {scope} has been withdrawn.",
+      "fields": [
+        "scope"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    },
+    {
+      "id": "correction.revised",
+      "text": "Updated information is available from {source}.",
+      "fields": [
+        "source"
+      ],
+      "authorization": "approved_claim_required",
+      "dynamic_binding": "typed publisher-generated values only; render only when complete approved claim-equivalent wording exists"
+    }
+  ],
+  "fallback": [
+    {
+      "id": "fallback.unavailable",
+      "text": "Current approved information is unavailable. We will return to this report when updated observations are available.",
+      "fields": [],
+      "authorization": "local_runtime_state",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "fallback.stale",
+      "text": "The latest observations are out of date. Current conditions cannot be established.",
+      "fields": [],
+      "authorization": "local_runtime_state",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    },
+    {
+      "id": "fallback.silent",
+      "text": "",
+      "fields": [],
+      "authorization": "local_runtime_state",
+      "dynamic_binding": "fixed text; applicable authorization still required"
+    }
+  ]
+}

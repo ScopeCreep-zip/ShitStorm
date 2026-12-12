@@ -1,0 +1,242 @@
+{
+  "version": 1,
+  "contracts": {
+    "kev_json": {
+      "docs": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "method": "GET",
+      "query": {},
+      "response": "JSON object; catalogVersion,dateReleased,count,vulnerabilities[]",
+      "mapping": "vulnerabilities[].cveID→cve; vendorProject→vendor; product→product; vulnerabilityName→name; dateAdded→date_added; requiredAction→required_action; dueDate→due_date; knownRansomwareCampaignUse Known→known else unknown; root catalogVersion→catalog_version. dateAdded is not exploitation onset.",
+      "cursor": "complete catalogVersion+hash; compare count before atomic replace",
+      "fresh_hours": 24,
+      "kind": "kev",
+      "stage": "M2",
+      "fixture": "kev.json"
+    },
+    "epss_csv": {
+      "docs": "https://www.first.org/epss/data",
+      "method": "GET",
+      "query": {},
+      "response": "gzip CSV; #model_version:...,score_date:...; cve,epss,percentile",
+      "mapping": "cve→cve; epss→probability; percentile→percentile; header→model_version and score_date. Model boundaries cannot be interpreted as threat changes.",
+      "cursor": "model_version+score_date; stage full daily batch; redirect origin must be separately recorded",
+      "fresh_hours": 48,
+      "kind": "epss",
+      "stage": "M2",
+      "fixture": "epss.csv"
+    },
+    "cve_release": {
+      "docs": "https://github.com/CVEProject/cvelistV5#releases",
+      "method": "GET",
+      "query": {},
+      "response": "GitHub release metadata: tag_name,assets[].name/browser_download_url/size/digest; ZIP of CVE JSON v5 records",
+      "mapping": "cveMetadata.cveId→id; state→state; datePublished,dateUpdated→envelope; containers.cna.descriptions first en→description; affected[] vendor/product/versions status→affected; retain CNA metric issuer and original version ranges; references[].url as inert metadata. REJECTED state supersedes earlier publication.",
+      "cursor": "daily baseline YYYY-MM-DD_all_CVEs_at_midnight.zip then same-date hourly cumulative delta; use asset name from official release inventory, never select first ZIP; missing or ambiguous asset => hold; exact delta filename/redirect evidence still needed",
+      "fresh_hours": 48,
+      "kind": "vulnerability",
+      "stage": "M2",
+      "fixture": "cve-record.json"
+    },
+    "nvd": {
+      "docs": "https://nvd.nist.gov/developers/vulnerabilities",
+      "method": "GET",
+      "query": {
+        "lastModStartDate": "UTC ISO-8601 cursor minus overlap",
+        "lastModEndDate": "fixed cycle UTC end",
+        "startIndex": 0,
+        "resultsPerPage": 2000
+      },
+      "response": "JSON {totalResults,startIndex,resultsPerPage,vulnerabilities:[{cve:...}]}",
+      "mapping": "cve.id→id; published/lastModified→envelope; descriptions en→description; metrics.cvssMetricV40/V31/V30/V2 preserve source and vector; do not flatten CPE configuration logic into confirmed deployment exposure.",
+      "cursor": "startIndex += returned page size until >= totalResults; window <=120 days; overlap 10 min; incomplete page set never commits cursor",
+      "fresh_hours": 72,
+      "kind": "vulnerability",
+      "stage": "M2",
+      "fixture": "nvd.json"
+    },
+    "osv": {
+      "docs": "https://google.github.io/osv.dev/post-v1-querybatch/",
+      "method": "POST",
+      "query": {},
+      "body": "{\"queries\":[{\"package\":{\"ecosystem\":\"PyPI\",\"name\":\"reviewed-package\"},\"version\":\"reviewed-version\"}]}",
+      "response": "results[] aligned with queries; vulns[].id,modified; next_page_token per result",
+      "mapping": "querybatch returns references, not full records. Fetch exact reviewed id via https://api.osv.dev/v1/vulns/{id}; aliases CVE→aliases, affected package/ranges/versions→affected preserving original range text, withdrawn→withdrawn.",
+      "cursor": "per-query token; continue only queries with token; max 100 queries/batch project budget; URL-encode bounded IDs; partial result never means no vulnerability",
+      "fresh_hours": 72,
+      "kind": "vulnerability",
+      "stage": "M3"
+    },
+    "github_advisory": {
+      "docs": "https://docs.github.com/en/rest/security-advisories/global-advisories",
+      "method": "GET",
+      "query": {
+        "per_page": 100,
+        "type": "reviewed",
+        "modified": "bounded UTC range"
+      },
+      "response": "array: ghsa_id,cve_id,identifiers,vulnerabilities,published_at,updated_at,withdrawn_at,cvss",
+      "mapping": "ghsa_id→id; CVE identifiers→aliases; vulnerabilities[].package.ecosystem/name and vulnerable_version_range→affected; first_patched_version.identifier→fixed_version; withdrawn_at→withdrawn; severity attributed, no observed reach inferred",
+      "cursor": "approved same-origin Link rel=next; cursor commits after all pages",
+      "fresh_hours": 72,
+      "kind": "vulnerability",
+      "stage": "M3"
+    },
+    "deps": {
+      "docs": "https://docs.deps.dev/api/v3/",
+      "method": "GET",
+      "query": {},
+      "response": "GetDependencies: nodes and edges, package version keys",
+      "mapping": "GET /v3/systems/{system}/packages/{name}/versions/{version}:dependencies; nodes[].versionKey identifies package version; edges fromNode/toNode identify relationship. One typed dependency per edge, applicability unknown; not install count.",
+      "cursor": "cache by version key; refresh daily only if requested by reviewed local entity; no network expansion from arbitrary node data",
+      "fresh_hours": 168,
+      "kind": "dependency",
+      "stage": "M3"
+    },
+    "syndication": {
+      "docs": "https://www.rssboard.org/rss-specification",
+      "method": "GET",
+      "query": {},
+      "response": "RSS 2.0 channel/item; Atom feed/entry; JSON Feed only if registered",
+      "mapping": "guid or Atom id→native_id; title→title; description/summary→bounded plain excerpt; pubDate/published and updated→envelope; link→inert https URL; extract exact CVE tokens; no enclosures, no article fetch. Registry decides publisher and role.",
+      "cursor": "native ID+content hash; if no stable ID use hash of normalized link+title+published; no deleted-item inference",
+      "fresh_hours": 48,
+      "kind": "news",
+      "stage": "M3",
+      "fixture": "rss.xml"
+    },
+    "statuspage": {
+      "docs": "https://status.npmjs.org/api",
+      "method": "GET",
+      "query": {},
+      "response": "page.id,name,updated_at; status; components[]; incidents[]; scheduled_maintenances[]",
+      "mapping": "incident.id→incident_id; name→title; status→state; updated_at→update_at; components[].name/ID→components; shortlink→inert URL; updates retain timestamp; explicitly resolved only from incident detail/history, not disappearance.",
+      "cursor": "page id+incident id+update timestamp/hash; GET /api/v2/incidents.json for resolved history; only provider-specific approved origin",
+      "fresh_hours": 1,
+      "kind": "outage",
+      "stage": "M3",
+      "fixture": "statuspage.json"
+    },
+    "gcp_incidents": {
+      "docs": "https://status.cloud.google.com/incidents.json",
+      "method": "GET",
+      "query": {},
+      "response": "array of incidents with id,begin,end,modified,updates,affected_products,external_desc",
+      "mapping": "id→incident_id; external_desc→title; modified→update_at; begin/end→event/explicit resolution only when supplied; affected_products→components; updates retained as evidence; region only if explicit.",
+      "cursor": "id+modified/hash; do not infer missing incident resolved",
+      "fresh_hours": 1,
+      "kind": "outage",
+      "stage": "M3"
+    },
+    "ioda": {
+      "docs": "https://api.ioda.inetintel.cc.gatech.edu/v2/",
+      "method": "GET",
+      "query": {
+        "from": "UTC epoch seconds (window start)",
+        "until": "UTC epoch seconds (window end)"
+      },
+      "response": "v2 envelope; data with outage summary records (capture required to freeze paths)",
+      "mapping": "Use only documented provider entity, signal, score and interval; exact paths remain blocked pending actual OpenAPI schema and fixture. No invented metric or geographic inference.",
+      "cursor": "bounded UTC windows; overlap one interval; do not interpret missing data as stable",
+      "fresh_hours": 1,
+      "kind": "traffic",
+      "stage": "hold"
+    },
+    "ripe": {
+      "docs": "https://stat.ripe.net/docs/data-api/",
+      "method": "GET",
+      "query": {},
+      "response": "RIPEstat envelope; resource-specific routing status",
+      "mapping": "Hold: no runtime query configured; noncommercial restrictions and data semantics unresolved.",
+      "cursor": "none",
+      "fresh_hours": 1,
+      "kind": "traffic",
+      "stage": "hold"
+    },
+    "radar": {
+      "docs": "https://developers.cloudflare.com/radar/investigate/outages/",
+      "method": "GET",
+      "query": {
+        "dateRange": "7d",
+        "limit": 100,
+        "offset": 0,
+        "format": "json"
+      },
+      "response": "success boolean; errors array; result.annotations[]; use id if present, startDate, endDate, locations, asns, eventType, outage.outageCause/outageType, scope; null means unknown",
+      "mapping": "Provider-attributed outage annotation -> traffic observation with source=radar, country alpha-2 when provided, time interval, scope and reported cause. Do not equate annotation counts with attack counts or population affected. Preserve unknown endDate; no recovery inference from absence. Never fetch linkedUrl automatically.",
+      "cursor": "Bounded offset pagination within 7d window; deduplicate by provider ID or stable canonical content key and preserve revisions. Stop at short page or cap; mark incomplete coverage when capped.",
+      "fresh_hours": 1,
+      "kind": "traffic",
+      "stage": "M2",
+      "routes": [
+        {
+          "id": "outages",
+          "path": "/client/v4/radar/annotations/outages",
+          "method": "GET",
+          "query": {
+            "dateRange": "7d",
+            "limit": 100,
+            "offset": 0,
+            "format": "json"
+          },
+          "docs": "https://developers.cloudflare.com/api/radar/annotations/outages/methods/list/"
+        },
+        {
+          "id": "http",
+          "path": "/client/v4/radar/http/timeseries",
+          "method": "GET",
+          "query": {
+            "dateRange": "1d",
+            "aggInterval": "1h",
+            "location": "configured ISO alpha-2",
+            "format": "json"
+          },
+          "docs": "https://developers.cloudflare.com/api/radar/http/methods/timeseries/",
+          "mapping": "result.meta lastUpdated, dateRange, units, normalization and confidenceInfo; retain timestamps and values for returned series. Validate matching array lengths, finite values and monotonic timestamps. Never infer absolute traffic volume or outage from normalized values alone."
+        },
+        {
+          "id": "bgp",
+          "path": "/client/v4/radar/bgp/timeseries",
+          "method": "GET",
+          "query": {
+            "dateRange": "1d",
+            "aggInterval": "1h",
+            "format": "json"
+          },
+          "docs": "https://developers.cloudflare.com/api/radar/bgp/methods/timeseries/",
+          "mapping": "result.meta plus result.serie_0.timestamps and values; parse numeric strings; keep BGP update counts distinct from reachability and attack evidence."
+        }
+      ],
+      "auth": "Bearer token, minimum documented User Details Read; restricted acquisition service only",
+      "activation": "Live response captures, provider terms and platform context, rate limits and fixture validation required. Routes are fixed at deploy time; do not derive paths from provider content."
+    },
+    "gdelt": {
+      "docs": "https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/",
+      "method": "GET",
+      "query": {
+        "query": "fixed local topic query",
+        "mode": "TimelineVolRaw",
+        "format": "json",
+        "startdatetime": "YYYYMMDDHHMMSS UTC",
+        "enddatetime": "YYYYMMDDHHMMSS UTC",
+        "TIMELINESMOOTH": 0
+      },
+      "response": "timeline series with date, raw value and norm (capture required to freeze exact representation)",
+      "mapping": "matched and norm per identical interval; require total>0 and matched<=total; ratio=100*matched/total. ArtList metadata is separate discovery; no article scraping. No severity input.",
+      "cursor": "topic/window; no overlapping double count; do not combine incomparable denominators",
+      "fresh_hours": 24,
+      "kind": "media",
+      "stage": "M3"
+    },
+    "unresolved": {
+      "docs": null,
+      "method": null,
+      "query": {},
+      "response": "not verified",
+      "mapping": "HOLD. No fetch, no HTML extraction, no guessed API suffix. Register an exact public documented endpoint and capture a fixture before implementing.",
+      "cursor": "none",
+      "fresh_hours": 1,
+      "kind": null,
+      "stage": "hold"
+    }
+  }
+}

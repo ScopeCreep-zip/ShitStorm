@@ -1,0 +1,222 @@
+[
+  {
+    "id": "mosaic.computer",
+    "path": "assets/mosaic/comp.blue.png",
+    "sha256": "0fce5b817ceacd3abe21c0a9d2192491ba5a4286a2835ede1a81363ff1840ff9",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/comp.blue.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.computer_alt",
+    "path": "assets/mosaic/comp.gray.png",
+    "sha256": "4e5cf683f23e979829588cf462ab6ed643c6e6db354aec599c6b8c11db9e4adc",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/comp.gray.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.advisory",
+    "path": "assets/mosaic/alert.red.png",
+    "sha256": "ac81e7868b297d13bf16aeef08989ad5f421b949329906c20c4bdb29385dbfeb",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/alert.red.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.notice",
+    "path": "assets/mosaic/alert.black.png",
+    "sha256": "6c8a3898f61dabccde41c108a8f02712f935789a88dce26b82da54c465779227",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/alert.black.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.update",
+    "path": "assets/mosaic/patch.png",
+    "sha256": "57465a8cbbca4533f39855c683f8415717890bc55fb89caece2b1c05e9d34ea7",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/patch.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.storage",
+    "path": "assets/mosaic/diskimg.png",
+    "sha256": "cadc877638a8d56ccc86e74f7fadedf0202df263fed2041742385632601ffa89",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/diskimg.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.protected_file",
+    "path": "assets/mosaic/generic.sec.png",
+    "sha256": "39fea02a766c55c480432e1e0e92ae535139fa2ea3cfc730d4f8095c225c5fc9",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/generic.sec.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.protected_folder",
+    "path": "assets/mosaic/folder.sec.png",
+    "sha256": "b596f3df0f5439ecd36f1e48a98ceb256d4fd0aaed13391f01955e00bed6e0be",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/folder.sec.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.corrupt_data",
+    "path": "assets/mosaic/broken.png",
+    "sha256": "cba27fb68e94c54a7f9dfaf15308f7b920eb814aa3073b78ed2a182997db467d",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/broken.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.new_item",
+    "path": "assets/mosaic/burst.png",
+    "sha256": "50142b98249b0baf87ac82b322e8a310b3e0fa3236223502bdd5dd53faa079f4",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/burst.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.document",
+    "path": "assets/mosaic/text.png",
+    "sha256": "3ec84a9788978c5a7ab891d72e136eb1852dd12d4e5d5f8b1357ac3a8af6dad1",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/text.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.connection",
+    "path": "assets/mosaic/transfer.png",
+    "sha256": "b0f43702b63c42ad7c6382d00962ddb7652793b2e076a93b74baf75b74e3b35c",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/transfer.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.link",
+    "path": "assets/mosaic/link.png",
+    "sha256": "9822ff70cf213f0670b7323e6b06ab950814a4e5a011a28cf30696250e3a72d4",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/link.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.world",
+    "path": "assets/mosaic/world1.png",
+    "sha256": "3b5cc866c81ec469a2da945fcdfcee74ffebc9eead8300499a7229b72b6690e7",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/world1.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.world_alt",
+    "path": "assets/mosaic/world2.png",
+    "sha256": "2fe381aa92da49f5d5aa06c0939d2c1c1aab5b5e0d919430691392358ed0fc60",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/world2.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.unknown",
+    "path": "assets/mosaic/unknown.png",
+    "sha256": "989b84a4c5d372879cd340f989addec04ac1a1b324cadad7f92d0af0cc6634a4",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/unknown.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.binary",
+    "path": "assets/mosaic/binary.png",
+    "sha256": "8ae054bb2491a2838948de17ddc1334a6780cf7a8164a4114412db734c70eb82",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/binary.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.directory",
+    "path": "assets/mosaic/folder.png",
+    "sha256": "8fb9fa51b7a9730e784fdee62a1a7d683738e2ba1157a16b972085da634754e1",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/folder.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.script",
+    "path": "assets/mosaic/script.png",
+    "sha256": "08b6e59648b73696c5f8edd616481d94b0fa54de716e2331fc0d41a57fd8916f",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/script.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  },
+  {
+    "id": "mosaic.index",
+    "path": "assets/mosaic/index.png",
+    "sha256": "0cb457274171b0d74dee3c21fe57043ff5cbfb260edf770e4db328de769b4abd",
+    "width": 20,
+    "height": 22,
+    "license": "Public domain (upstream declaration)",
+    "source": "https://help.hawaii.gov/icons/index.png",
+    "provenance": "Local Debian apache2-data 2.4.68-1~deb13u1; upstream collection declaration at https://help.hawaii.gov/icons/; remote bytes not compared",
+    "status": "acquired; candidate for visual approval"
+  }
+]

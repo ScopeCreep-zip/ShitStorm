@@ -1,0 +1,46 @@
+v0.20 resource pin validation: 36 selected resource records, 22 published digests; 389 reference entries (373 retained).
+Seven Kokoro candidates with exact commit and SHA-256; Piper model introduction commits and published model hashes; source metadata is not a local verification.
+External DNS and binary acquisition unavailable. No new remote assets acquired. No production authorization.
+verify-design.py: exit 0
+Active JSON parses
+17 product families, 11 clock slots, 18000 frames, 28800000 samples/channel; audio profile and fallback agreement
+48 source candidates disabled; independent CICM outputs; matching provenance version
+20 asset digests, candidate icon references, 14 music candidates, audition corpus hash, 250 GB budget verified
+Schema syntax valid: intelligence/observation.schema.json
+Schema syntax valid: intelligence/publication-provenance.schema.json
+64 unique planned controls (not verified compliance)
+Active Markdown relative links resolve
+Visual reference manifest: 14 references, 17 mapped product families; remote URL syntax only, not offline image availability
+
+tools/check-contracts.py: exit 0
+6 JSON schemas pass metaschema checks
+4 SQL migrations execute successfully in separate SQLite databases
+6 synthetic provider inputs normalized; idempotent database insert, evidence join, deterministic golden rundown verified
+11 continuous slots; 18000 frames and 28800000 samples/channel; no synthesized or licensed media fabricated
+12 classification fixtures and 12 urgency/strategic independence checks pass
+3 malformed inputs rejected
+17 product schema positive and 17 empty-payload rejection cases pass
+IPC cross-schema reference and malformed batch rejection pass
+
+tools/check-full-system.py: exit 0
+17 qualitative case expectations and 17 preparedness/strategy independence tests passed; not historical replay
+17/17 product families, 5 feature routes, 11 clock slots and 4-page cryptography fixture passed structural checks; 0 rendered frames, 0 synthesized samples
+
+tools/check-rights-selection.py: exit 0
+11 resource capabilities have alternatives and integration notes; 3 Radar routes; 17 products preserved; noncommercial policy consistent; no live authorization.
+
+tools/check-geography.py: exit 0
+Natural Earth geometry verified; four regional raster tests, two production map pages and fallback checks passed.
+
+tools/check-music-import.py: exit 0
+{
+  "test": "synthetic MP3 only, not a broadcast asset",
+  "digest_match": "pass",
+  "tampered_bytes": "rejected",
+  "decode": "pass",
+  "sample_count": 240000,
+  "measured_lufs": "-22.25",
+  "measured_dbtp": "-21.48",
+  "pcm_sha256": "b0332cf460c6d85bd8b3af28b00190c5a0f1fc17b566338e27e713a7491b1851"
+}
+

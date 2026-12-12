@@ -1,0 +1,2476 @@
+{
+  "version": "0.18+station",
+  "status": "48 candidate sources plus station additions (station_addition); no live activation; per-source adapter contract and onboarding gate",
+  "fields": {
+    "method": "HTTP method; the broker polls GET sources only",
+    "adapter": "parser that handles the body; 'unresolved' means no parser exists and the broker will not fetch. integration.contract names the v0.21 adapter contract: radar_outages is the parser for the radar contract's outages route; status_feed reads provider status feeds (RSS or Atom) whose contract is unresolved; deps stays unresolved until its parser exists",
+    "discovery": "optional two-step fetch: the url is a discovery document (kind github_release_asset: a GitHub release, the asset matched by repository, asset_contains and asset_suffix; kind gdelt_lastupdate: GDELT's lastupdate.txt, the listed <YYYYMMDDHHMMSS><asset_suffix> file beside the index, held to the index's size and MD5) and the body is the asset it names",
+    "time_window": "optional query window ending at each poll: <start_param>=<now - seconds>&<end_param>=<now>, Unix seconds, appended to url",
+    "lookup": "optional per-record endpoint the newsroom asks for by id (spool/lookups/cve-records.json for CVE ids, spool/lookups/networks.json for AS numbers): url holds {id} once, in its path or at the end of its last query value; fetched without credential or redirect from its own allowed_origin, spooled under this source with its adapter",
+    "station_addition": "marks a source the station adds to the design's 48 candidates and names the docs/08 entry that records why; tools/verify-design.sh removes these entries from the copy the package verifier reads",
+    "incidents_url": "statuspage sources only: the provider's recent-incidents document on allowed_origin, fetched after url in the same poll; it carries explicit resolutions that summary.json drops",
+    "credential": "optional request header carrying a token read from <credentials dir>/<id>; sent to allowed_origin only",
+    "allowed_origin": "origin of url; the only origin that ever receives the credential",
+    "allowed_redirect_origins": "origins a redirect (or discovered asset) may point at; a same-origin redirect must be listed too",
+    "body_class": "small or bulk; selects the size and timeout budget in config/runtime-profile.json",
+    "accept": "media types the response may declare; anything else is a recorded failure",
+    "endpoint_status": "verified (observed 200) | documented (provider docs only) | unconfirmed | needs_parameters | not_pollable; the broker polls only verified and documented",
+    "live_enabled": "false everywhere until the source passes its activation gate"
+  },
+  "sources": [
+    {
+      "id": "kev",
+      "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "method": "GET",
+      "adapter": "kev_json",
+      "poll_minutes": 30,
+      "role": "exploitation evidence",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "CC0-1.0; Display KEV facts; retain source/date; no third-party linked content or agency marks.",
+      "live_enabled": false,
+      "allowed_origin": "https://www.cisa.gov",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CISA",
+        "spoken_name": "CISA",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cisa",
+        "claim_authority_candidates": [
+          "known_exploitation"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "kev_json",
+        "stage": "M2",
+        "method": "GET",
+        "freshness_hours": 24,
+        "documentation": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "kev.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "rights_evidence_url": "https://github.com/cisagov/kev-data/blob/develop/LICENSE",
+      "rights_review_date": "2026-12-09",
+      "rights_decision": "selected_documented_terms_pending_activation",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "epss",
+      "url": "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
+      "method": "GET",
+      "adapter": "epss_csv",
+      "poll_minutes": 60,
+      "role": "probability",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "provider-free-use-attribution; Display published scores, date and model version; credit FIRST; no claim to underlying training telemetry.",
+      "live_enabled": false,
+      "allowed_origin": "https://epss.empiricalsecurity.com",
+      "allowed_redirect_origins": [
+        "https://epss.empiricalsecurity.com"
+      ],
+      "body_class": "small",
+      "accept": [
+        "binary/octet-stream",
+        "application/octet-stream",
+        "application/gzip",
+        "application/x-gzip"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "302 to a dated file on the same host; stored gzip-compressed, expanded by the parser under its own cap; FIRST publishes one file a day at about 12:00 UTC and answers If-None-Match with 304, so the hourly poll costs a conditional request until the new file appears",
+      "attribution": {
+        "display_name": "FIRST EPSS",
+        "spoken_name": "FIRST EPSS",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "epss",
+        "claim_authority_candidates": [
+          "probability"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "epss_csv",
+        "stage": "M2",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.first.org/epss/data",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "epss.csv"
+      },
+      "rights_profile": "noncommercial-public",
+      "rights_evidence_url": "https://www.first.org/epss/faq.html",
+      "rights_review_date": "2026-12-09",
+      "rights_decision": "selected_documented_terms_pending_activation",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "cve",
+      "url": "https://api.github.com/repos/CVEProject/cvelistV5/releases/latest",
+      "method": "GET",
+      "adapter": "cve_release",
+      "discovery": {
+        "kind": "github_release_asset",
+        "repository": "CVEProject/cvelistV5",
+        "asset_contains": "_delta_CVEs_at_",
+        "asset_suffix": ".zip"
+      },
+      "poll_minutes": 60,
+      "role": "vulnerability identity",
+      "auth": "optional token",
+      "credential": {
+        "required": false,
+        "header": "Authorization",
+        "prefix": "Bearer "
+      },
+      "activation": "onboarding",
+      "publication_rights": "CVE custom public-use license; Retain MITRE copyright designation and license with copies; identify CVE Program.",
+      "live_enabled": false,
+      "allowed_origin": "https://api.github.com",
+      "allowed_redirect_origins": [
+        "https://github.com",
+        "https://release-assets.githubusercontent.com"
+      ],
+      "body_class": "bulk",
+      "accept": [
+        "binary/octet-stream",
+        "application/octet-stream",
+        "application/zip"
+      ],
+      "endpoint_status": "verified",
+      "lookup": {
+        "url": "https://cveawg.mitre.org/api/cve/{id}",
+        "allowed_origin": "https://cveawg.mitre.org",
+        "adapter": "cve_record",
+        "accept": [
+          "application/json"
+        ]
+      },
+      "endpoint_note": "lookup: CVE Services answers a CVE JSON 5 record per id (verified 2026-12-10: 200 application/json, weak ETag, 25,000 requests per 60 s); asked for only for cards on air without a CVE record; release API is discovery only; the hourly delta asset is downloaded from github.com via a 302 to release-assets.githubusercontent.com; the midnight baseline (.zip.zip) is not fetched; delta archive layout not yet confirmed against a live file",
+      "attribution": {
+        "display_name": "CVE Program",
+        "spoken_name": "CVE Program",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cve",
+        "claim_authority_candidates": [
+          "affected_versions",
+          "severity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "cve_release",
+        "stage": "M2",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://github.com/CVEProject/cvelistV5#releases",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "cve-record.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "rights_evidence_url": "https://www.cve.org/Legal/TermsOfUse",
+      "rights_review_date": "2026-12-09",
+      "rights_decision": "selected_documented_terms_pending_activation",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "nvd",
+      "url": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+      "lookup": {
+        "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={id}",
+        "allowed_origin": "https://services.nvd.nist.gov",
+        "adapter": "nvd",
+        "accept": [
+          "application/json"
+        ],
+        "spacing_seconds": 6
+      },
+      "method": "GET",
+      "adapter": "nvd",
+      "poll_minutes": 120,
+      "role": "severity enrichment",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://services.nvd.nist.gov",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "needs_parameters",
+      "endpoint_note": "the base URL is a search over every CVE and is never polled; the station asks for each card's CVE by cveId (lookup), keyless, one request per 6 s (NVD's public limit is 5 requests in a rolling 30 s without a key); NVD relays CNA and CISA-ADP data (metrics.ssvcV203, affected): a relay, never independent corroboration; only metrics whose source is nvd@nist.gov are NVD-authored and kept (docs/08 \"Keyless sources\")",
+      "attribution": {
+        "display_name": "NIST NVD",
+        "spoken_name": "NIST NVD",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "nvd",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "nvd",
+        "stage": "M2",
+        "method": "GET",
+        "freshness_hours": 72,
+        "documentation": "https://nvd.nist.gov/developers/vulnerabilities",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "nvd_CVE-2025-3248.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "osv",
+      "url": "https://api.osv.dev/v1/vulns",
+      "lookup": {
+        "url": "https://api.osv.dev/v1/vulns/{id}",
+        "allowed_origin": "https://api.osv.dev",
+        "adapter": "osv",
+        "accept": [
+          "application/json"
+        ],
+        "spacing_seconds": 1
+      },
+      "method": "GET",
+      "adapter": "osv",
+      "poll_minutes": 1440,
+      "role": "affected packages",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.osv.dev",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "needs_parameters",
+      "endpoint_note": "the querybatch POST needs package versions the station does not hold; the station asks for each card's CVE with GET /v1/vulns/{id} (lookup), keyless; OSV answers 404 for a CVE no package ecosystem lists (docs/08 \"Keyless sources\"); the record OSV converts from the CVE List names no package, so up to 2 of its aliases in other databases (GHSA first, then PYSEC and the rest) are asked for too, one request a broker cycle (docs/08 \"OSV aliases\")",
+      "attribution": {
+        "display_name": "OSV",
+        "spoken_name": "OSV",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "osv",
+        "claim_authority_candidates": [
+          "affected_versions"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "osv",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 72,
+        "documentation": "https://google.github.io/osv.dev/get-v1-vulns/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "osv_GHSA-rvqx-wpfh-mfx7.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "github_advisories",
+      "url": "https://api.github.com/advisories?type=reviewed&per_page=100&sort=updated&direction=desc",
+      "time_window": {
+        "seconds": 86400,
+        "range_param": "modified"
+      },
+      "next_pages": 4,
+      "method": "GET",
+      "adapter": "github_advisory",
+      "poll_minutes": 60,
+      "role": "affected packages",
+      "auth": "optional token",
+      "credential": {
+        "required": false,
+        "header": "Authorization",
+        "prefix": "Bearer "
+      },
+      "activation": "onboarding",
+      "publication_rights": "CC-BY-4.0 database; Use covered advisory database content with credit and changes noted; verify API-specific terms and third-party links.",
+      "live_enabled": false,
+      "allowed_origin": "https://api.github.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "reviewed advisories modified in the day ending at each poll (time_window, GitHub date-range syntax), newest update first, 100 a page, following Link rel=next up to 4 more pages (adapter-contracts.json github_advisory); keyless, 60 requests an hour shared with cve; checked live 2026-12-11: 45 modified in 24 h, one page (docs/08 \"GitHub advisory window\")",
+      "attribution": {
+        "display_name": "GitHub Advisory Database",
+        "spoken_name": "GitHub Advisory Database",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "github",
+        "claim_authority_candidates": [
+          "affected_versions"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "github_advisory",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 72,
+        "documentation": "https://docs.github.com/en/rest/security-advisories/global-advisories",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null
+      },
+      "rights_profile": "noncommercial-public",
+      "rights_evidence_url": "https://github.com/github/advisory-database/blob/main/README.md",
+      "rights_review_date": "2026-12-09",
+      "rights_decision": "selected_documented_terms_pending_activation",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "deps",
+      "url": "https://api.deps.dev/v3/",
+      "method": "GET",
+      "adapter": "unresolved",
+      "poll_minutes": 1440,
+      "role": "dependency enrichment",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.deps.dev",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "not_pollable",
+      "endpoint_note": "base path of a per-package lookup service, not a pollable document; its v3 API answers per package version (GetVersion) and per advisory (GetAdvisory), and its advisories are OSV's, which the station already asks for by CVE (osv lookup); the station holds no package versions to ask about (docs/08 \"Keyless sources\")",
+      "attribution": {
+        "display_name": "deps.dev",
+        "spoken_name": "deps.dev",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "deps",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "deps",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 168,
+        "documentation": "https://docs.deps.dev/api/v3/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "cisa",
+      "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.cisa.gov",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CISA",
+        "spoken_name": "CISA",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cisa",
+        "claim_authority_candidates": [
+          "known_exploitation"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "official_advisory_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "cert_eu",
+      "url": "https://cert.europa.eu/publications/security-advisories-rss",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://cert.europa.eu",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CERT-EU",
+        "spoken_name": "CERT-EU",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cert_eu",
+        "claim_authority_candidates": [
+          "known_exploitation"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "official_advisory_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "ncsc",
+      "url": "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.ncsc.gov.uk",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "UK NCSC",
+        "spoken_name": "UK NCSC",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ncsc",
+        "claim_authority_candidates": [
+          "known_exploitation"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "official_advisory_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "cert_cc",
+      "url": "https://kb.cert.org/vuls/atomfeed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://kb.cert.org",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CERT/CC",
+        "spoken_name": "CERT/CC",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cert_cc",
+        "claim_authority_candidates": [
+          "known_exploitation"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "official_advisory_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "cert_pl",
+      "url": "https://cert.pl/en/rss.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://cert.pl",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CERT Polska",
+        "spoken_name": "CERT Polska",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cert_pl",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "official_advisory_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "jpcert",
+      "url": "https://www.jpcert.or.jp/english/rss/jpcert-en.rdf",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.jpcert.or.jp",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "English Security Alerts and Advisories feed (RSS 1.0/RDF); the previous URL was the research blog",
+      "attribution": {
+        "display_name": "JPCERT/CC",
+        "spoken_name": "JPCERT/CC",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "jpcert",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "official_advisory_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "msrc",
+      "url": "https://api.msrc.microsoft.com/update-guide/rss",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.msrc.microsoft.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Microsoft MSRC",
+        "spoken_name": "Microsoft MSRC",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "microsoft",
+        "claim_authority_candidates": [
+          "affected_versions"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "official_advisory_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "ubuntu",
+      "url": "https://ubuntu.com/security/notices/rss.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://ubuntu.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Ubuntu",
+        "spoken_name": "Ubuntu",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ubuntu",
+        "claim_authority_candidates": [
+          "affected_versions"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "official_advisory_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "siemens",
+      "url": "https://cert-portal.siemens.com/productcert/rss/advisories.atom",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "advisory discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://cert-portal.siemens.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml",
+        "binary/octet-stream",
+        "application/octet-stream"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "Atom served as binary/octet-stream; full history (about 2.2 MB) on every poll",
+      "attribution": {
+        "display_name": "Siemens ProductCERT",
+        "spoken_name": "Siemens ProductCERT",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "siemens",
+        "claim_authority_candidates": [
+          "affected_versions"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "official_advisory_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "sans",
+      "url": "https://isc.sans.edu/rssfeed_full.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 60,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://isc.sans.edu",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "SANS Internet Storm Center",
+        "spoken_name": "SANS Internet Storm Center",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "sans",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "expert_commentary"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed.",
+      "endpoint_note": "ISC handler diaries and podcast entries: expert commentary, not advisories. The feed declares ttl 30 but serves max-age=3600, so a 60-minute poll sees every change."
+    },
+    {
+      "id": "cloudflare_status",
+      "url": "https://www.cloudflarestatus.com/api/v2/summary.json",
+      "incidents_url": "https://www.cloudflarestatus.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.cloudflarestatus.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Cloudflare",
+        "spoken_name": "Cloudflare",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cloudflare",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "statuspage",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://status.npmjs.org/api",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "statuspage.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "github_status",
+      "url": "https://www.githubstatus.com/api/v2/summary.json",
+      "incidents_url": "https://www.githubstatus.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.githubstatus.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "GitHub",
+        "spoken_name": "GitHub",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "github",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "statuspage",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://status.npmjs.org/api",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "statuspage.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "atlassian_status",
+      "url": "https://status.atlassian.com/api/v2/summary.json",
+      "incidents_url": "https://status.atlassian.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.atlassian.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "umbrella page with no components",
+      "attribution": {
+        "display_name": "Atlassian",
+        "spoken_name": "Atlassian",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "atlassian_status",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "statuspage",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://status.npmjs.org/api",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "statuspage.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "gcp",
+      "url": "https://status.cloud.google.com/incidents.json",
+      "method": "GET",
+      "adapter": "gcp_incidents",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.cloud.google.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Google Cloud",
+        "spoken_name": "Google Cloud",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "gcp",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "gcp_incidents",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://status.cloud.google.com/incidents.json",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "aws",
+      "url": "https://status.aws.amazon.com/rss/all.rss",
+      "method": "GET",
+      "adapter": "status_feed",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.aws.amazon.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "RSS 2.0 linked from the AWS Health Dashboard; each item is one statement, its guid #<service>-<region>_<unix time> groups an event's statements, and the title's dashboard label \"Service is operating normally:\" states resolution; checked live 2026-12-11 (200 application/rss+xml, generic client, no key). The undocumented health.aws.amazon.com/public/currentevents JSON is not used",
+      "attribution": {
+        "display_name": "AWS",
+        "spoken_name": "AWS",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "aws",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "status_feed",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://health.aws.amazon.com/health/status",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "status_feed_aws.rss.xml"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "azure",
+      "url": "https://azure.status.microsoft/en-us/status/feed/",
+      "method": "GET",
+      "adapter": "status_feed",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "endpoint discovery required",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://azure.status.microsoft",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "RSS 2.0, empty when there is no qualifying public incident (no items observed on 2026-12-09 or 2026-12-10); status_feed parser: a state only from the title's first word",
+      "attribution": {
+        "display_name": "Microsoft Azure",
+        "spoken_name": "Microsoft Azure",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "microsoft",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "unresolved",
+        "stage": "hold",
+        "method": null,
+        "freshness_hours": 1,
+        "documentation": "https://azure.status.microsoft/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null,
+        "blocked_reason": "HOLD. No fetch, no HTML extraction, no guessed API suffix. Register an exact public documented endpoint and capture a fixture before implementing."
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "okta",
+      "url": "https://feeds.feedburner.com/OktaStatusRSS",
+      "method": "GET",
+      "adapter": "status_feed",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "endpoint discovery required",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://feeds.feedburner.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "Atom, 200 entries back to 2017 (observed 2026-12-10); state is written only as the title prefix ('Resolved Service Disruption'), which the status_feed parser reads; OktaTrustRSS stopped in April 2025",
+      "attribution": {
+        "display_name": "Okta",
+        "spoken_name": "Okta",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "okta",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "unresolved",
+        "stage": "hold",
+        "method": null,
+        "freshness_hours": 1,
+        "documentation": "https://status.okta.com/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null,
+        "blocked_reason": "HOLD. No fetch, no HTML extraction, no guessed API suffix. Register an exact public documented endpoint and capture a fixture before implementing."
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "stripe",
+      "url": "https://www.stripestatus.com/api/v2/summary.json",
+      "incidents_url": "https://www.stripestatus.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.stripestatus.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "status host moved; status.stripe.com/current is frozen and must not be used",
+      "attribution": {
+        "display_name": "Stripe",
+        "spoken_name": "Stripe",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "stripe",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "unresolved",
+        "stage": "hold",
+        "method": null,
+        "freshness_hours": 1,
+        "documentation": "https://status.stripe.com/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null,
+        "blocked_reason": "HOLD. No fetch, no HTML extraction, no guessed API suffix. Register an exact public documented endpoint and capture a fixture before implementing."
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "anthropic_status",
+      "station_addition": "docs/08 Unmonitored audiences",
+      "url": "https://status.claude.com/api/v2/summary.json",
+      "incidents_url": "https://status.claude.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.claude.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "Atlassian Statuspage (page tymt9n04zgry, \"Claude\"); summary.json and incidents.json answered 200 application/json to a generic client on 2026-12-10, every incident embeds its components with their status; status.anthropic.com redirects here",
+      "attribution": {
+        "display_name": "Anthropic",
+        "spoken_name": "Anthropic",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "anthropic",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "statuspage",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://status.claude.com/api",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "statuspage.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "siemens_cloud",
+      "station_addition": "docs/08 Audience evidence",
+      "url": "https://status.sw.siemens.com/api/v2/summary.json",
+      "incidents_url": "https://status.sw.siemens.com/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.sw.siemens.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "Atlassian Statuspage (page 3wss2jhm5wjk, \"Siemens Service\": Siemens Xcelerator and Insights Hub, formerly MindSphere; status.mindsphere.io redirects here); summary.json and incidents.json answered 200 application/json to a generic client on 2026-12-11, every incident embeds its components with their status",
+      "attribution": {
+        "display_name": "Siemens Service",
+        "spoken_name": "Siemens Service",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "siemens_cloud",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "statuspage",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://status.sw.siemens.com/api",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "statuspage.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "fastly",
+      "url": "https://www.fastlystatus.com/rss/",
+      "method": "GET",
+      "adapter": "status_feed",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "endpoint discovery required",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://www.fastlystatus.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "RSS 2.0 (StatusCast), one item per incident update, observed 200 to a generic client on 2026-12-10; no structured state, so status_feed leaves its incidents unknown; maintenance items carry future pubDates; /api/v2/summary.json answers 403",
+      "attribution": {
+        "display_name": "Fastly",
+        "spoken_name": "Fastly",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "fastly",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "unresolved",
+        "stage": "hold",
+        "method": null,
+        "freshness_hours": 1,
+        "documentation": "https://www.fastlystatus.com/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null,
+        "blocked_reason": "HOLD. No fetch, no HTML extraction, no guessed API suffix. Register an exact public documented endpoint and capture a fixture before implementing."
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "npm",
+      "url": "https://status.npmjs.org/api/v2/summary.json",
+      "incidents_url": "https://status.npmjs.org/api/v2/incidents.json",
+      "method": "GET",
+      "adapter": "statuspage",
+      "poll_minutes": 5,
+      "role": "service impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://status.npmjs.org",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "npm",
+        "spoken_name": "npm",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "npm",
+        "claim_authority_candidates": [
+          "service_impact"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "statuspage",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://status.npmjs.org/api",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "statuspage.json"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "ioda",
+      "url": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/summary?entityType=country",
+      "time_window": {
+        "seconds": 3600,
+        "start_param": "from",
+        "end_param": "until"
+      },
+      "method": "GET",
+      "adapter": "ioda",
+      "poll_minutes": 5,
+      "role": "connectivity impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "no verified reuse grant; Retain as research/corroboration candidate; use Radar outage annotations and HTTP measurements for public product pending permission.",
+      "live_enabled": false,
+      "allowed_origin": "https://api.ioda.inetintel.cc.gatech.edu",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "country summaries over the hour ending at each poll (time_window); requires from and until (a request without them answers 400); spec embedded in the /v2/ docs page; checked live 2026-12-10",
+      "attribution": {
+        "display_name": "IODA",
+        "spoken_name": "IODA",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ioda",
+        "claim_authority_candidates": [
+          "connectivity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "ioda",
+        "stage": "hold",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://api.ioda.inetintel.cc.gatech.edu/v2/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null,
+        "blocked_reason": "Data reuse grant not verified; Radar annotations and traffic series selected, distinct metrics."
+      },
+      "rights_profile": "noncommercial-public",
+      "rights_evidence_url": "https://ioda.inetintel.cc.gatech.edu/",
+      "rights_review_date": "2026-12-09",
+      "rights_decision": "restricted_or_uncertain_alternative_selected",
+      "replacement_source_id": "radar",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "ioda_asn",
+      "url": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/summary?entityType=asn",
+      "time_window": {
+        "seconds": 3600,
+        "start_param": "from",
+        "end_param": "until"
+      },
+      "lookup": {
+        "url": "https://api.ioda.inetintel.cc.gatech.edu/v2/entities/query?entityType=country&relatedTo=asn/{id}",
+        "allowed_origin": "https://api.ioda.inetintel.cc.gatech.edu",
+        "adapter": "ioda_entities",
+        "accept": [
+          "application/json"
+        ],
+        "spacing_seconds": 5
+      },
+      "method": "GET",
+      "adapter": "ioda",
+      "poll_minutes": 5,
+      "role": "connectivity impact",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "review required",
+      "live_enabled": false,
+      "allowed_origin": "https://api.ioda.inetintel.cc.gatech.edu",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "network (ASN) summaries over the hour ending at each poll (time_window); keyless; replaces the token-only Cloudflare Radar outage annotations for network-level outages; checked live 2026-12-11 (about 500 networks an hour, a few seen by two datasources at once); lookup (station addition): the countries IODA relates each network outage on air to, by AS number, keyless, one request per 5 s, each answer asked again after 7 days (docs/08 \"Network outages placed by country\")",
+      "attribution": {
+        "display_name": "IODA",
+        "spoken_name": "IODA",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ioda",
+        "claim_authority_candidates": [
+          "connectivity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "ioda",
+        "stage": "hold",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://api.ioda.inetintel.cc.gatech.edu/v2/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed.",
+      "station_addition": "docs/08 Keyless sources"
+    },
+    {
+      "id": "ripe",
+      "url": "https://stat.ripe.net/data/routing-status/data.json",
+      "method": "GET",
+      "adapter": "ripe",
+      "poll_minutes": 480,
+      "role": "routing context",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "provider terms; separate redistribution restrictions; Secondary analysis only until relevant redistribution rights confirmed; primary aggregate BGP reporting via Radar.",
+      "live_enabled": false,
+      "allowed_origin": "https://stat.ripe.net",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "needs_parameters",
+      "endpoint_note": "every RIPEstat data call (routing-status, country-routing-stats, visibility) answers for a named resource and none reports routing events across resources; the station keeps no reviewed resource list to poll, so the source stays unpolled; the former rights hold is removed (docs/08 \"Keyless sources\")",
+      "attribution": {
+        "display_name": "RIPEstat",
+        "spoken_name": "RIPEstat",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ripe",
+        "claim_authority_candidates": [
+          "connectivity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "ripe",
+        "stage": "hold",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://stat.ripe.net/docs/data-api/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null
+      },
+      "rights_profile": "noncommercial-public",
+      "rights_evidence_url": "https://www.ripe.net/analyse/internet-measurements/routing-information-service-ris/commercial-use/",
+      "rights_review_date": "2026-12-09",
+      "rights_decision": "restricted_or_uncertain_alternative_selected",
+      "replacement_source_id": "radar",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "radar",
+      "url": "https://api.cloudflare.com/client/v4/radar/annotations/outages",
+      "method": "GET",
+      "adapter": "radar_outages",
+      "poll_minutes": 15,
+      "role": "aggregate telemetry",
+      "auth": "token",
+      "credential": {
+        "required": true,
+        "header": "Authorization",
+        "prefix": "Bearer "
+      },
+      "activation": "retired: needs an account token (docs/08 \"Keyless sources\")",
+      "publication_rights": "CC-BY-NC-4.0; Selected for noncommercial station; credit Cloudflare Radar, date/window, transformations and license. No monetized distribution; resolve platform advertising implications before live.",
+      "live_enabled": false,
+      "allowed_origin": "https://api.cloudflare.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "documented",
+      "endpoint_note": "requires a Cloudflare account API token; the station never runs on an account or key, and radar.cloudflare.com's own pages answer automated clients with a bot challenge (checked 2026-12-11). Retired; network-level outage telemetry comes from IODA (ioda_asn)",
+      "attribution": {
+        "display_name": "Cloudflare Radar",
+        "spoken_name": "Cloudflare Radar",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cloudflare",
+        "claim_authority_candidates": [
+          "connectivity"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "radar",
+        "stage": "M2",
+        "method": "GET",
+        "freshness_hours": 1,
+        "documentation": "https://developers.cloudflare.com/radar/investigate/outages/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null,
+        "blocked_reason": "Retired: the API needs an account token; keyless replacement ioda_asn (docs/08 \"Keyless sources\")."
+      },
+      "rights_profile": "noncommercial-public",
+      "rights_evidence_url": "https://developers.cloudflare.com/radar/",
+      "rights_review_date": "2026-12-09",
+      "rights_decision": "selected_documented_terms_pending_activation",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed.",
+      "replacement_source_id": "ioda_asn"
+    },
+    {
+      "id": "bleeping",
+      "url": "https://www.bleepingcomputer.com/feed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.bleepingcomputer.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "BleepingComputer",
+        "spoken_name": "BleepingComputer",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "bleeping",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "krebs",
+      "url": "https://krebsonsecurity.com/feed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://krebsonsecurity.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml",
+        "text/html"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "RSS body served as text/html",
+      "attribution": {
+        "display_name": "KrebsOnSecurity",
+        "spoken_name": "KrebsOnSecurity",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "krebs",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "record",
+      "url": "https://therecord.media/feed",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://therecord.media",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "The Record",
+        "spoken_name": "The Record",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "record",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "cyberscoop",
+      "url": "https://cyberscoop.com/feed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://cyberscoop.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "CyberScoop",
+        "spoken_name": "CyberScoop",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "cyberscoop",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "securityweek",
+      "url": "https://www.securityweek.com/feed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.securityweek.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "SecurityWeek",
+        "spoken_name": "SecurityWeek",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "securityweek",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "darkreading",
+      "url": "https://www.darkreading.com/rss.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.darkreading.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Dark Reading",
+        "spoken_name": "Dark Reading",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "darkreading",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "thn",
+      "url": "https://feeds.feedburner.com/TheHackersNews",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://feeds.feedburner.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "FeedBurner-hosted, not the publisher's domain",
+      "attribution": {
+        "display_name": "The Hacker News",
+        "spoken_name": "The Hacker News",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "thn",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "ars",
+      "url": "https://arstechnica.com/security/feed/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://arstechnica.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Ars Technica",
+        "spoken_name": "Ars Technica",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ars",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "wired",
+      "url": "https://www.wired.com/feed/category/security/latest/rss",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.wired.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "WIRED",
+        "spoken_name": "WIRED",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "wired",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "register",
+      "url": "https://www.theregister.com/security/headlines.atom",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.theregister.com",
+      "allowed_redirect_origins": [
+        "https://api.theregister.com"
+      ],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "redirects to api.theregister.com; RSS payload despite the .atom path",
+      "attribution": {
+        "display_name": "The Register",
+        "spoken_name": "The Register",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "register",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "schneier",
+      "url": "https://www.schneier.com/feed/atom/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.schneier.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Schneier on Security",
+        "spoken_name": "Schneier on Security",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "schneier",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "troyhunt",
+      "url": "https://www.troyhunt.com/rss/",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.troyhunt.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "attribution": {
+        "display_name": "Troy Hunt",
+        "spoken_name": "Troy Hunt",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "troyhunt",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "bbc",
+      "url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://feeds.bbci.co.uk",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "documented",
+      "attribution": {
+        "display_name": "BBC News",
+        "spoken_name": "BBC News",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "bbc",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "npr",
+      "url": "https://feeds.npr.org/1019/rss.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://feeds.npr.org",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "documented",
+      "attribution": {
+        "display_name": "NPR",
+        "spoken_name": "NPR",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "npr",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "guardian",
+      "url": "https://www.theguardian.com/technology/data-computer-security/rss",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://www.theguardian.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "RSS answered 200 text/xml to a generic client and to the broker's User-Agent on 2026-12-11; the Content API needs a key and is not used",
+      "attribution": {
+        "display_name": "The Guardian",
+        "spoken_name": "The Guardian",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "guardian",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "nyt",
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://rss.nytimes.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "documented",
+      "attribution": {
+        "display_name": "The New York Times",
+        "spoken_name": "The New York Times",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "nyt",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "ap",
+      "url": "https://flipboard.com/@associatedpress/top-stories-u7govdf1z.rss",
+      "method": "GET",
+      "adapter": "syndication",
+      "poll_minutes": 30,
+      "role": "media discovery",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "metadata discovery only; publication review",
+      "live_enabled": false,
+      "allowed_origin": "https://flipboard.com",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/rdf+xml",
+        "application/xml",
+        "text/xml"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "Flipboard-hosted, not an AP endpoint",
+      "attribution": {
+        "display_name": "Associated Press",
+        "spoken_name": "Associated Press",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "ap",
+        "claim_authority_candidates": [],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "syndication",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 48,
+        "documentation": "https://www.rssboard.org/rss-specification",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "discovery_only",
+        "fixture": "rss.xml",
+        "classification": "news_discovery"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    },
+    {
+      "id": "gdelt",
+      "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=cybersecurity&mode=TimelineVolRaw&format=json&timespan=24h",
+      "method": "GET",
+      "adapter": "gdelt",
+      "poll_minutes": 30,
+      "role": "media attention",
+      "auth": "none",
+      "activation": "retired: the DOC API refuses this station's address (docs/08 \"GDELT bulk files\")",
+      "publication_rights": "aggregate reuse review; no article rebroadcast",
+      "live_enabled": false,
+      "allowed_origin": "https://api.gdeltproject.org",
+      "allowed_redirect_origins": [],
+      "body_class": "small",
+      "accept": [
+        "application/json"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "one fixed query (cybersecurity) over the last 24 hours, so no time_window is appended; checked live 2026-12-10: 200 application/json, query_details.date_resolution 15m, and only the bins GDELT reports (two for the day), which the adapter keeps as separate intervals. From about 19:25 UTC on 2026-12-10 every request, the first included, answers 429 \"Please limit requests to one every 5 seconds ... switch to our ngrams dataset\": an address-level refusal, not the poll rate. Retired; media attention comes from GDELT's bulk GKG files (gdelt_gkg)",
+      "attribution": {
+        "display_name": "GDELT",
+        "spoken_name": "GDELT",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "gdelt",
+        "claim_authority_candidates": [
+          "media_attention"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "gdelt",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 24,
+        "documentation": "https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/",
+        "verification": "documented contract or candidate; actual response bytes and rights not validated",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": null,
+        "blocked_reason": "Retired: the DOC API refuses the station's address; keyless replacement gdelt_gkg (docs/08 \"GDELT bulk files\")."
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed.",
+      "replacement_source_id": "gdelt_gkg"
+    },
+    {
+      "id": "gdelt_gkg",
+      "station_addition": "docs/08 GDELT bulk files",
+      "url": "https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/lastupdate.txt",
+      "method": "GET",
+      "adapter": "gdelt_gkg",
+      "discovery": {
+        "kind": "gdelt_lastupdate",
+        "asset_suffix": ".gkg.csv.zip",
+        "listed_under": "data.gdeltproject.org/gdeltv2/"
+      },
+      "poll_minutes": 5,
+      "role": "media attention",
+      "auth": "none",
+      "activation": "onboarding",
+      "publication_rights": "aggregate reuse review; no article rebroadcast",
+      "live_enabled": false,
+      "allowed_origin": "https://storage.googleapis.com",
+      "allowed_redirect_origins": [],
+      "body_class": "bulk",
+      "accept": [
+        "application/zip"
+      ],
+      "endpoint_status": "verified",
+      "endpoint_note": "GDELT 2.0 bulk feed, keyless; checked live 2026-12-11: lastupdate.txt answers 200 text/plain with an ETag and lists the newest export, mentions and gkg files (size, MD5, http:// URL), and each gkg.csv.zip answers 200 application/zip over HTTPS on the same host (2.3 to 7.0 MB, one tab-separated entry of 561 to 1,645 documents). A batch can be missing (20261211053000 answered 404); a 5-minute poll, mostly answered 304, sees every batch the index lists",
+      "attribution": {
+        "display_name": "GDELT",
+        "spoken_name": "GDELT",
+        "spoken_name_status": "audition pending",
+        "publisher_group": "gdelt",
+        "claim_authority_candidates": [
+          "media_attention"
+        ],
+        "authority_review": "pending",
+        "independence": "resolve per evidence origin; publisher group alone insufficient"
+      },
+      "integration": {
+        "contract": "gdelt_gkg",
+        "stage": "M3",
+        "method": "GET",
+        "freshness_hours": 24,
+        "documentation": "http://data.gdeltproject.org/documentation/GDELT-Global_Knowledge_Graph_Codebook-V2.1.pdf",
+        "verification": "live response captured 2026-12-11 (crates/parsers/tests/fixtures/gdelt_gkg_20261211060000.gkg.csv.zip)",
+        "publication_mode": "held_pending_onboarding",
+        "fixture": "gdelt_gkg_20261211060000.gkg.csv.zip"
+      },
+      "rights_profile": "noncommercial-public",
+      "pin_semantics": "Endpoint and adapter contract are fixed in this package; each retrieved observation requires timestamp, content SHA-256 and source revision when supplied. No live verification claimed."
+    }
+  ]
+}

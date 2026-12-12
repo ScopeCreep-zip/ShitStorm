@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "status": "partial_uncontrolled_scorecard",
+  "source": "User-visible audition scorecard, conversation",
+  "scale": {
+    "min": 1,
+    "max": 5,
+    "unrated": null
+  },
+  "records": [
+    {
+      "engine": "Kokoro",
+      "voice": "am_michael",
+      "model_hash": null,
+      "speed": null,
+      "sample_id": null,
+      "ratings": {
+        "Authentic cable television cadence": 2,
+        "Clear technical pronunciation": 3,
+        "Calm authority": 2,
+        "Natural sentence boundaries": 4,
+        "Correct communication of uncertainty": 2,
+        "Numerical accuracy": null,
+        "Consistent delivery": 4,
+        "Absence of audible synthesis artifacts": 2
+      },
+      "rated_count": 7,
+      "rated_points": 19,
+      "possible_rated_points": 35,
+      "selection": "not_approved",
+      "notes": "Recorded scorecard only. Actual listening conditions, clip identity and synthesis configuration are unknown; this is not a controlled audition or a completed technical validation."
+    }
+  ],
+  "other_candidates": "unrated"
+}

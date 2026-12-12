@@ -1,0 +1,39 @@
+{
+  "version": "0.7-draft",
+  "status": "uncalibrated",
+  "scopes": [
+    "consumer",
+    "enterprise",
+    "developer",
+    "critical_infrastructure",
+    "internet_infrastructure",
+    "emerging_technology"
+  ],
+  "severe_reach_min": 4,
+  "broad_exposure": [
+    "broad"
+  ],
+  "warning_exposure": [
+    "material",
+    "broad"
+  ],
+  "media_allowed_in_classifier": false,
+  "public_severe_labels_enabled": false,
+  "outputs": [
+    "potential",
+    "current_conditions",
+    "threat_outlook",
+    "action_urgency",
+    "strategic_significance"
+  ],
+  "legacy_conditions": [
+    "unknown",
+    "no_new_reports",
+    "research_advisory",
+    "watch",
+    "scoped_warning",
+    "severe_threat_warning",
+    "localized_incident",
+    "severe_observed"
+  ]
+}
