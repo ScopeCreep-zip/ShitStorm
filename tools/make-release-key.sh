@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Create the release signing key pair (docs/09 "Sign a release") and store
-# the secret half as the repository's NIX_SIGNING_KEY. The secret is never
-# printed and never passed in argv or the environment: Nix writes it into a
-# private temporary directory, `gh secret set` reads it from there on stdin,
-# and one backup copy is kept, readable by its owner only. Only the public
-# key is printed; pin it in `services.station.releasePublicKeys`.
+# the secret half as NIX_SIGNING_KEY in the repository's `release`
+# environment (docs/09 sets it up). The secret is never printed and never
+# passed in argv or the environment: Nix writes it into a private temporary
+# directory, `gh secret set` reads it from there on stdin, and one backup
+# copy is kept, readable by its owner only. Only the public key is printed;
+# pin it in `services.station.releasePublicKeys`.
 #
 # usage: tools/make-release-key.sh [KEY_NAME] [BACKUP_DIR]
 #   KEY_NAME    default station-release-1
@@ -38,7 +39,7 @@ docker run --rm -v "$work:/k" nixos/nix sh -c '
 
 [ -s "$work/key.sec" ] && [ -s "$work/key.pub" ] || { echo "key generation failed" >&2; exit 1; }
 
-gh secret set NIX_SIGNING_KEY --repo "$repo" < "$work/key.sec" >/dev/null
+gh secret set NIX_SIGNING_KEY --env release --repo "$repo" < "$work/key.sec" >/dev/null
 
 mkdir -p "$backup_dir"
 chmod 700 "$backup_dir"
@@ -46,5 +47,5 @@ cp "$work/key.sec" "$backup_dir/$name.sec"
 chmod 600 "$backup_dir/$name.sec"
 cp "$work/key.pub" "$backup_dir/$name.pub"
 
-echo "NIX_SIGNING_KEY set on $repo; secret backup at $backup_dir/$name.sec (move it to offline storage)" >&2
+echo "NIX_SIGNING_KEY set in the release environment of $repo; secret backup at $backup_dir/$name.sec (move it to offline storage)" >&2
 cat "$work/key.pub"
