@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
+mod acl;
+
 /// File name looked up inside `$CREDENTIALS_DIRECTORY`.
 pub const CREDENTIAL_NAME: &str = "stream-key";
 const MAX_KEY_BYTES: usize = 512;
@@ -93,14 +95,19 @@ impl StreamKey {
         if !meta.is_file() {
             return Err(KeyError::NotARegularFile(path.to_path_buf()));
         }
-        if meta.mode() & 0o077 != 0 {
+        // SAFETY: geteuid has no preconditions and cannot fail.
+        let me = unsafe { libc::geteuid() };
+        // With a POSIX ACL the group bits show the ACL mask, not a group's
+        // access: systemd grants a service its credential that way (0400 plus
+        // a read entry for the service user), so they are judged by the ACL.
+        let group_ok =
+            meta.mode() & 0o070 == 0 || acl::read_access(&file).is_some_and(|a| a.only_for(me));
+        if meta.mode() & 0o007 != 0 || !group_ok {
             return Err(KeyError::TooPermissive {
                 path: path.to_path_buf(),
                 mode: meta.mode(),
             });
         }
-        // SAFETY: geteuid has no preconditions and cannot fail.
-        let me = unsafe { libc::geteuid() };
         if meta.uid() != me && meta.uid() != 0 {
             return Err(KeyError::WrongOwner {
                 path: path.to_path_buf(),
