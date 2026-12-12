@@ -31,13 +31,15 @@ jobs:
           persist-credentials: false
       # No shared build cache here: a release is built from source and
       # cache.nixos.org substitutes only.
+      # `path:` because the repository uses SHA-256 object ids, which Nix's
+      # git fetcher rejects ("wrong length for hash algorithm 'sha1'").
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
       - name: Build the station, the appliance system and the SBOM
         run: |
-          nix build --print-build-logs --out-link result-station .#station
+          nix build --print-build-logs --out-link result-station "path:.#station"
           nix build --print-build-logs --out-link result-system \
-            .#nixosConfigurations.station-host.config.system.build.toplevel
-          nix build --print-build-logs --out-link result-sbom .#sbom
+            "path:.#nixosConfigurations.station-host.config.system.build.toplevel"
+          nix build --print-build-logs --out-link result-sbom "path:.#sbom"
       - name: Write the release manifest
         env:
           COMMIT: ${{ github.sha }}
